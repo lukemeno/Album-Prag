@@ -543,4 +543,6 @@ Mac entsperrt. Root hat Stadtsuche Prag/Q1085, 13 reale Katalogorte, sichtbar ge
 ## 05.11.2026 – Serverprüfungen für synchronisierte Datei- und Bildwerte
 - Migration `20261105140000_synced_file_value_checks.sql`: lehnt unsichere `documents.filename` und `image.uploaded.id` ab, entfernt unsichere Bildadressen beim Schreiben (`image`, `remoteImage`, `gallery`, `thumbnailURL`). Gilt für REST und `sync_trip_v2`.
 - Geprüft: `supabase/tests/synced_file_values/run.sh` im leeren Postgres 17, alles grün. In Produktion lesend gezählt: keine Zeile verstößt.
-- Offen: nicht eingespielt, das braucht eine eigene Freigabe; die Zählung davor wiederholen. `places.sourceURL`, `collection_entries.url` und `canonicalURL` bleiben ungeprüft.
+- Mit Freigabe des Nutzers in `prag-album` eingespielt und als Version `20261105140000` eingetragen. Probelauf davor und Prüfung danach: 0 von 43 Orten und 0 von 20 Sammlungseinträgen betroffen, Zeilenzahlen unverändert.
+- Nicht `supabase db push` benutzen: Die Migrationshistorie weicht vom Repo ab.
+- Offen: `places.sourceURL`, `collection_entries.url`, `canonicalURL` und einteilige Hosts wie `nas` bleiben ungeprüft. Änderungen daran brauchen eine neue Migration.
