@@ -23,17 +23,14 @@ struct AlbumPhoto: View {
                           uploaded.generatedSource != nil,
                           let resolvedFor = uploaded.resolvedFor {
                     unavailablePhotoPreview(key: "uploaded-\(uploaded.id)", resolvedFor: resolvedFor, size: geo.size)
-                } else if let remote = thumbnailWidth.flatMap({ asset?.remoteURL(width: $0) }) ?? asset?.remoteURL,
-                          let url = URL(string: remote), url.isFileURL,
+                } else if let url = asset?.displayImageURL(width: thumbnailWidth), url.isFileURL,
                           let image = UIImage(contentsOfFile: url.path) {
                     imageLayers(Image(uiImage: image), size: geo.size)
-                } else if let remote = thumbnailWidth.flatMap({ asset?.remoteURL(width: $0) }) ?? asset?.remoteURL, let url = URL(string: remote) {
+                } else if let url = asset?.displayImageURL(width: thumbnailWidth) {
                     AsyncImage(url: url) { phase in
                         if let image = phase.image {
                             imageLayers(image, size: geo.size)
-                        } else if phase.error != nil,
-                                  case .linkPreview(let pageURL, _, _) = asset,
-                                  let page = URL(string: pageURL) {
+                        } else if phase.error != nil, let page = asset?.previewPageURL {
                             linkPreviewFallback(page, size: geo.size)
                         } else {
                             fallback(size: geo.size)
@@ -47,7 +44,7 @@ struct AlbumPhoto: View {
             // `clipped()` beschneidet nur das Bild, nicht die Tippfläche: Ein hohes Foto würde sonst Knöpfe darüber verdecken.
             .contentShape(Rectangle())
         }.task(id: asset?.sourceURL) {
-            guard case .linkPreview(let pageURL, nil, _) = asset, let url = URL(string: pageURL) else { preview = nil; return }
+            guard asset?.displayImageURL() == nil, let url = asset?.previewPageURL else { preview = nil; return }
             preview = await LinkPreviewImageLoader.load(url)
         }
     }

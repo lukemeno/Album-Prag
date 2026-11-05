@@ -539,3 +539,11 @@ Mac entsperrt. Root hat Stadtsuche Prag/Q1085, 13 reale Katalogorte, sichtbar ge
 - Fächerknopf ist auf der Karte ausgeblendet, er verdeckte dort die Pfeile der Ortsliste. Das behebt `testChoosePlaceImageAndPersistence` nicht.
 - Offener Fehler: Abgleich-Insel hängt nur am alten `ReiseView` und erscheint nicht.
 - `design-gates` prüft Webseiten im Browser und passt nicht auf die SwiftUI-App; Ersatz ist der XCUITest-Audit.
+
+## Checkpoint 05.11.2026: Bildweg und Dateinamen aus dem Abgleich gehärtet
+
+- Befund: `places`, `documents` und `collection_entries` prüfen serverseitig nur die Mitgliedschaft. Per Test belegt: `documents.filename` überschrieb `album.json`; `UploadedPlaceImage.id` mit `../` schrieb, las, löschte und lud `.jpg`-Dateien außerhalb von `images/` hoch; `file:`-Adressen lasen lokale Bilder.
+- Behoben in der App, Daten bleiben unverändert: `UploadedPlaceImage.filename` entschärft Pfadzeichen, `SyncedImageAddress` lässt nur öffentliche Web-Adressen zu, `file:` nur unter DEBUG mit `ALBUM_TEST_STORE`; Sync-Guards für Dokument- und Reisefoto-Dateinamen.
+- Prüfung: `AlbumTests` 327 Tests, 8 übersprungen, 0 rot; `testNewIdeaLoadsPhotoAutomaticallyAndKeepsItAfterRelaunch` grün, Fixture-Bild im Screenshot sichtbar.
+- Offen: Serverseitig keine Prüfung ergänzt; manipulierte Werte bleiben in der Datenbank und werden nur in der App wirkungslos. Fremde Bildserver sehen weiter die IP. `normalizedSourcePreviewURL` kennt nur private IPv4-Schreibweisen. `Link(destination:)` mit synchronisierten Adressen öffnet weiter beliebige Schemata. Bereits lokal gespeicherte Dokumentnamen werden nicht nachträglich geprüft.
+- Nach dem Merge von `claude/new-design-659c29`: `TripLibraryPreview.isSafeForOverview` kann auf `displayImageURL()` plus bundled/uploaded schrumpfen.

@@ -329,7 +329,7 @@ private struct CollectionPreviewImage: View {
     let fallback: String
     var body: some View {
         Group {
-            if let url {
+            if let url = SyncedImageAddress.imageURL(url?.absoluteString) {
                 AsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { fallbackView }
