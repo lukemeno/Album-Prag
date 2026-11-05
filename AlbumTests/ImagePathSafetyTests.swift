@@ -130,7 +130,10 @@ final class ImagePathSafetyTests: XCTestCase {
             "https://www.instagram.com/p/abc/media/?size=l",
             "https://p16-sign.tiktokcdn.com/x.jpeg",
             "https://lh3.googleusercontent.com/x",
-            "https://HOTEL.Example/Hero.JPG"
+            "https://HOTEL.Example/Hero.JPG",
+            // Heißen nur ähnlich wie Heimnetz-Namen.
+            "https://foo.box/x.jpg", "https://home.de/x.jpg", "https://local.de/x.jpg", "https://lan.de/x.jpg", "https://fritz.boxen.de/x.jpg",
+            "https://münchen.de/x.jpg", "https://xn--e1afmkfd.xn--p1ai/x.jpg"
         ] {
             XCTAssertNotNil(SyncedImageAddress.imageURL(raw), raw)
         }
@@ -193,8 +196,69 @@ final class ImagePathSafetyTests: XCTestCase {
         "https://localhost/x", "https://LOCALHOST./x", "https://foo.local/x", "https://foo.localhost/x",
         "https://127.0.0.1/x", "https://127.1/x", "https://2130706433/x", "https://0x7f000001/x", "https://0x7f.0.0.1/x",
         "https://192.168.1.1/x", "https://10.0.0.1/x", "https://172.16.0.1/x", "https://169.254.169.254/x", "https://8.8.8.8/x",
-        "https://[::1]/x", "https://[::ffff:127.0.0.1]/x", "https://%6Cocalhost/x", "https://１２７.０.０.１/x", "https://ｌｏｃａｌｈｏｓｔ/x"
+        "https://[::1]/x", "https://[::ffff:127.0.0.1]/x", "https://%6Cocalhost/x", "https://１２７.０.０.１/x", "https://ｌｏｃａｌｈｏｓｔ/x",
+        "https://nas/x", "https://nas./x", "https://NAS/x",
+        "https://router.lan/x", "https://x.home/x", "https://x.internal/x", "https://x.intranet/x", "https://x.corp/x",
+        "https://x.localdomain/x", "https://x.home.arpa/x", "https://fritz.box/x", "https://FRITZ.BOX./x", "https://speedport.ip/x",
+        "https://router。lan/x", "https://127.0.0.①/x", "https://router.ⓛan/x", "https://ⓕritz.box/x"
     ]
+
+    // MARK: - Abgerufene Seiten
+
+    func testLinksFromSyncedEntriesCannotReachTheHomeNetwork() {
+        for raw in ["http://nas/", "http://192.168.1.1/admin", "http://router.lan/", "https://fritz.box", "http://localhost:8080/",
+                    "router.lan/admin", "fritz.box", "Schau mal http://nas/", "album://join/abc", "file:///etc/hosts"] {
+            XCTAssertNil(LinkValidation.url(raw), raw)
+            XCTAssertNil(CollectionURL.canonicalize(raw), raw)
+        }
+        for raw in ["http://alchemiae.cz/cs", "https://www.google.com/maps/search/?api=1&query=Cafe", "prague.eu/x", "https://foo.box/"] {
+            XCTAssertNotNil(LinkValidation.url(raw), raw)
+        }
+    }
+
+    func testPlaceWebsitePreviewSkipsHomeNetworkHosts() {
+        for raw in ["https://nas/", "https://router.lan/", "https://fritz.box/", "https://2130706433/", "https://0x7f.1/", "https://192.168.1.1/"] {
+            XCTAssertNil(PlaceImageService.normalizedSourcePreviewURL(raw), raw)
+        }
+        XCTAssertNotNil(PlaceImageService.normalizedSourcePreviewURL("https://pastafresca.ambi.cz/"))
+    }
+
+    func testCollectionRefreshDoesNotFetchForeignHomeNetworkAddress() async throws {
+        let store = AlbumStore(root: root)
+        for (id, url, canonical) in [("post-a", "http://nas/", "http://nas/"), ("post-b", "http://192.168.1.1/", nil), ("post-c", nil, "https://router.lan/")] as [(String, String?, String?)] {
+            store.data.collectionEntries.append(.post(id: id, authorID: "fremd", authorName: "Fremd", text: nil, url: url, canonicalURL: canonical, displayTitle: nil, caption: nil))
+            store.data.collectionSync[id] = CollectionSyncMetadata(serverVersion: 1, mutationToken: "t")
+            var fetched = false
+            await store.refreshCollectionMetadata(for: id, force: true) { _ in
+                fetched = true
+                return OEmbedService.Preview(title: "Router-Titel")
+            }
+            XCTAssertFalse(fetched, id)
+            XCTAssertNil(store.data.collectionEntries.first { $0.id == id }?.displayTitle, id)
+        }
+    }
+
+    func testPreviewDoesNotFollowRedirectIntoTheHomeNetwork() async throws {
+        RedirectStub.reset(routes: ["https://start.redirect-stub.example/": "http://router.lan/admin"])
+        URLProtocol.registerClass(RedirectStub.self)
+        defer { URLProtocol.unregisterClass(RedirectStub.self) }
+
+        do {
+            let preview = try await OEmbedService.preview(URL(string: "https://start.redirect-stub.example/")!)
+            XCTFail("Vorschau aus dem Heimnetz: \(preview.title)")
+        } catch {}
+        XCTAssertEqual(RedirectStub.requestedHosts, ["start.redirect-stub.example"])
+    }
+
+    func testPreviewStillFollowsPublicRedirects() async throws {
+        RedirectStub.reset(routes: ["https://start.redirect-stub.example/": "https://ziel.redirect-stub.example/"])
+        URLProtocol.registerClass(RedirectStub.self)
+        defer { URLProtocol.unregisterClass(RedirectStub.self) }
+
+        let preview = try await OEmbedService.preview(URL(string: "https://start.redirect-stub.example/")!)
+        XCTAssertEqual(preview.title, "Stub-Titel")
+        XCTAssertEqual(RedirectStub.requestedHosts, ["start.redirect-stub.example", "ziel.redirect-stub.example"])
+    }
 
     private func photoRow(id: UUID, tripID: UUID, owner: UUID, filename: String, deleted: Bool, storagePath: String?) throws -> Data {
         let digest = TripMemoryStorage.digest(jpeg())
@@ -235,4 +299,43 @@ private final class Probe: SupabaseStorageDownloadTransport {
     var downloads = 0
     init(bytes: Data) { self.bytes = bytes }
     func download(bucket: String, path: String) async throws -> Data { downloads += 1; return bytes }
+}
+
+/// Beantwortet Abrufe ohne Netz und merkt sich, welche Hosts angefragt wurden.
+private final class RedirectStub: URLProtocol {
+    private static let lock = NSLock()
+    private static var routes: [String: String] = [:]
+    private static var hosts: [String] = []
+
+    static func reset(routes newRoutes: [String: String]) {
+        lock.withLock { routes = newRoutes; hosts = [] }
+    }
+
+    static var requestedHosts: [String] { lock.withLock { hosts } }
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.host?.contains("redirect-stub") == true || request.url?.host == "router.lan"
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let url = request.url!
+        let target = Self.lock.withLock { () -> String? in
+            Self.hosts.append(url.host ?? "")
+            return Self.routes[url.absoluteString]
+        }
+        if let target {
+            let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: nil, headerFields: ["Location": target])!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: URL(string: target)!), redirectResponse: response)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "text/html"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("<html><title>Stub-Titel</title></html>".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }

@@ -216,6 +216,15 @@ struct TripMemorySyncMetadata: Codable, Equatable {
     var mutationToken: String
 }
 
+/// Beendet Weiterleitungen, die aus dem öffentlichen Netz ins Heimnetz führen. Die Antwort bleibt dann die Weiterleitung selbst.
+final class PublicRedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
+    static let shared = PublicRedirectGuard()
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? {
+        SyncedImageAddress.pageURL(request.url?.absoluteString) == nil ? nil : request
+    }
+}
+
 /// Adressen aus Einträgen von Mitreisenden sind fremde Eingaben: nur öffentliche Web-Adressen werden geladen,
 /// nie lokale Dateien oder Geräte im Heimnetz. Die Werte bleiben unverändert, damit der Abgleich keine Daten umschreibt.
 enum SyncedImageAddress {
@@ -232,14 +241,20 @@ enum SyncedImageAddress {
     }
 
     /// IP-Adressen fallen komplett heraus, auch Schreibweisen wie `2130706433` oder `0x7f.1`: Eine echte Domain endet auf Buchstaben.
+    /// Die letzte Stufe muss ASCII sein, weil der Abruf `router.ⓛan` zu `router.lan` umwandelt. Entspricht `album_is_public_web_address` auf dem Server.
     private static func isPublicWebAddress(_ url: URL) -> Bool {
         guard url.user == nil, url.password == nil,
               let host = url.host?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")),
-              !host.contains(":"), !host.contains("%"),
-              host != "localhost", !host.hasSuffix(".localhost"), !host.hasSuffix(".local"),
-              let lastLabel = host.split(separator: ".").last else { return false }
-        return lastLabel.contains(where: \.isLetter) && !lastLabel.hasPrefix("0x")
+              !host.contains(":"), !host.contains("%"), host.contains("."),
+              let lastLabel = host.split(separator: ".").last,
+              lastLabel.allSatisfy(\.isASCII), lastLabel.contains(where: \.isLetter), !lastLabel.hasPrefix("0x"),
+              !homeNetworkEndings.contains(String(lastLabel)), !homeNetworkHosts.contains(host) else { return false }
+        return host.allSatisfy(\.isASCII) || !["box", "ip"].contains(String(lastLabel))
     }
+
+    private static let homeNetworkEndings: Set = ["localhost", "local", "lan", "home", "internal", "intranet", "corp", "localdomain", "arpa"]
+    /// `.box` ist eine echte Endung, deshalb nur die Router-Namen selbst.
+    private static let homeNetworkHosts: Set = ["fritz.box", "speedport.ip"]
 
     /// Die QA-Fixtures legen ihre Bilder lokal ab; außerhalb eines isolierten Test-Stores gibt es diesen Weg nicht.
     private static var isolatedTestStore: Bool {
@@ -844,11 +859,9 @@ enum LinkValidation {
         return candidate
     }
 
+    /// Links kommen auch aus Einträgen von Mitreisenden und werden abgerufen, deshalb nie ins Heimnetz.
     private static func strict(_ text: String) -> URL? {
-        guard let url = URL(string: text),
-              ["https", "http"].contains(url.scheme?.lowercased() ?? ""),
-              let host = url.host, !host.isEmpty else { return nil }
-        return url
+        SyncedImageAddress.pageURL(text)
     }
 
     static func firstURL(in text: String) -> URL? {

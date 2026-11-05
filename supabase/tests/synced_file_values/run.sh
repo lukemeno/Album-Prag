@@ -27,13 +27,16 @@ apply_base() {
 }
 
 new_migration=("$migrations"/*_synced_file_value_checks.sql(N))
+address_migration=("$migrations"/*_synced_address_checks.sql(N))
 
 {
   print "== Verhalten"
   "${pg[@]}" -d postgres -c 'create database behavior' -c 'create database dirty'
   apply_base behavior
-  for file in $new_migration; do "${pg[@]}" -d behavior -1 -f "$file"; done
+  for file in $new_migration $address_migration; do "${pg[@]}" -d behavior -1 -f "$file"; done
   "${pg[@]}" -d behavior -f "$here/10_behavior_test.sql" 2>&1 | sed -E 's/^psql:[^ ]* NOTICE:  //'
+  print "== Adressen für Seitenabrufe"
+  "${pg[@]}" -d behavior -f "$here/20_address_test.sql" 2>&1 | sed -E 's/^psql:[^ ]* NOTICE:  //'
 
   print "== Migration mit vorhandener unsicherer Zeile"
   apply_base dirty
