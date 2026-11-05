@@ -30,7 +30,7 @@ Vor der Migration aufgeschrieben. Jeder Punkt hat eine Prüfung in `10_behavior_
 Vor dieser Migration aufgeschrieben.
 
 12. Ein einteiliger Host erreicht ein Gerät im Heimnetz (`http://nas/`, auch `nas.`).
-13. Eine Heimnetz-Endung kommt durch (`.lan`, `.home`, `.internal`, `.intranet`, `.corp`, `.localdomain`, `.arpa`, `fritz.box`, `speedport.ip`), auch in Großbuchstaben.
+13. Eine Heimnetz-Endung kommt durch (`.lan`, `.home`, `.internal`, `.intranet`, `.corp`, `.localdomain`, `.arpa`, `.nas`, `.ip`, `fritz.box`), auch in Großbuchstaben oder als Unterdomain wie `nas.fritz.box`.
 14. Die Endung ist mit Unicode getarnt und wird erst beim Abruf umgewandelt (`router。lan`, `127.0.0.①`, `router.ⓛan`, `ⓕritz.box`).
 15. `sourceURL`, `url` oder `canonicalURL` bleiben offen, weil nur Bildadressen geprüft werden, auf einem der Wege REST, `update` oder `sync_trip_v2`.
 16. Ein Wert ohne Schema umgeht die Prüfung, obwohl die App `https://` ergänzt (`router.lan/admin`, `Schau mal http://nas/`).

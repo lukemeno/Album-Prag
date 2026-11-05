@@ -248,13 +248,13 @@ enum SyncedImageAddress {
               !host.contains(":"), !host.contains("%"), host.contains("."),
               let lastLabel = host.split(separator: ".").last,
               lastLabel.allSatisfy(\.isASCII), lastLabel.contains(where: \.isLetter), !lastLabel.hasPrefix("0x"),
-              !homeNetworkEndings.contains(String(lastLabel)), !homeNetworkHosts.contains(host) else { return false }
-        return host.allSatisfy(\.isASCII) || !["box", "ip"].contains(String(lastLabel))
+              !homeNetworkEndings.contains(String(lastLabel)),
+              host != "fritz.box", !host.hasSuffix(".fritz.box") else { return false }
+        return host.allSatisfy(\.isASCII) || lastLabel != "box"
     }
 
-    private static let homeNetworkEndings: Set = ["localhost", "local", "lan", "home", "internal", "intranet", "corp", "localdomain", "arpa"]
-    /// `.box` ist eine echte Endung, deshalb nur die Router-Namen selbst.
-    private static let homeNetworkHosts: Set = ["fritz.box", "speedport.ip"]
+    /// `.box` ist dagegen eine echte Endung, deshalb oben nur der Router-Name mit Unterdomains wie `nas.fritz.box`.
+    private static let homeNetworkEndings: Set = ["localhost", "local", "lan", "home", "internal", "intranet", "corp", "localdomain", "arpa", "nas", "ip"]
 
     /// Die QA-Fixtures legen ihre Bilder lokal ab; außerhalb eines isolierten Test-Stores gibt es diesen Weg nicht.
     private static var isolatedTestStore: Bool {

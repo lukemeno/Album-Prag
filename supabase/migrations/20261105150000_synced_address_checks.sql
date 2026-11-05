@@ -28,9 +28,9 @@ begin
   -- Die letzte Stufe muss ASCII sein: Beim Abruf wird `127.0.0.①` zu `127.0.0.1`, `router.ⓛan` zu `router.lan` und `。` zu einem Punkt.
   -- Ausländische Endungen bleiben in der xn---Form erlaubt.
   if last_label !~ '^[a-z0-9_-]+$' or last_label !~ '[a-z]' or last_label ~ '^0x' then return false; end if;
-  if last_label in ('localhost', 'local', 'lan', 'home', 'internal', 'intranet', 'corp', 'localdomain', 'arpa') then return false; end if;
-  -- .box ist eine echte Endung, deshalb nur die Router-Namen selbst. Die Unicode-Prüfung fängt `ⓕritz.box`.
-  if host in ('fritz.box', 'speedport.ip') or (last_label in ('box', 'ip') and host ~ '[^\u0001-\u007F]') then return false; end if;
+  if last_label in ('localhost', 'local', 'lan', 'home', 'internal', 'intranet', 'corp', 'localdomain', 'arpa', 'nas', 'ip') then return false; end if;
+  -- .box ist eine echte Endung, deshalb nur der Router-Name mit Unterdomains wie `nas.fritz.box`. Die Unicode-Prüfung fängt `ⓕritz.box`.
+  if host ~ '(^|\.)fritz\.box$' or (last_label = 'box' and host ~ '[^\u0001-\u007F]') then return false; end if;
   return true;
 end;
 $$;

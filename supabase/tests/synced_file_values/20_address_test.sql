@@ -15,7 +15,7 @@ declare
     'https://prague.eu/x', 'http://alchemiae.cz/cs', 'HTTPS://WWW.Example.COM/Seite',
     'https://www.google.com/maps/search/?api=1&query=Cafe+Savoy', 'https://hotel.example:8443/',
     'https://münchen.de/x', 'https://xn--e1afmkfd.xn--p1ai/', 'https://cafe.example./',
-    'https://foo.box/', 'https://home.de/', 'https://local.de/', 'https://lan.de/', 'https://fritz.boxen.de/',
+    'https://foo.box/', 'https://home.de/', 'https://local.de/', 'https://lan.de/', 'https://fritz.boxen.de/', 'https://nofritz.box/', 'https://fritz.box.de/',
     'prague.eu/x', 'www.prague.eu', ''
   ];
   bad constant text[] := array[
@@ -23,6 +23,7 @@ declare
     'http://router.lan/', 'https://x.home/', 'https://x.internal/', 'https://x.intranet/', 'https://x.corp/',
     'https://x.localdomain/', 'https://x.home.arpa/', 'https://1.0.168.192.in-addr.arpa/',
     'http://fritz.box/', 'https://FRITZ.BOX./', 'http://speedport.ip/',
+    'http://nas.fritz.box/', 'https://www.fritz.box/', 'https://x.ip/', 'https://a.b.FRITZ.box./', 'http://fritz.nas/', 'http://x.fritz.nas/', 'http://router.speedport.ip/', 'https://ⓕritz.nas/',
     'https://router。lan/', 'https://１２７.０.０.１/', 'https://127.0.0.①/', 'https://router.ⓛan/', 'https://ⓕritz.box/', 'https://speedport.ⅰp/',
     'router.lan/admin', 'fritz.box', 'nas', 'localhost:8080/x', '192.168.1.1/admin', 'Schau mal http://nas/',
     'file:///etc/hosts', 'album://join/abc', 'javascript:alert(1)', 'mailto:a@b.de', 'ftp://example.com/x',

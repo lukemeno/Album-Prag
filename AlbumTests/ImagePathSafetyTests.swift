@@ -132,7 +132,7 @@ final class ImagePathSafetyTests: XCTestCase {
             "https://lh3.googleusercontent.com/x",
             "https://HOTEL.Example/Hero.JPG",
             // Heißen nur ähnlich wie Heimnetz-Namen.
-            "https://foo.box/x.jpg", "https://home.de/x.jpg", "https://local.de/x.jpg", "https://lan.de/x.jpg", "https://fritz.boxen.de/x.jpg",
+            "https://foo.box/x.jpg", "https://home.de/x.jpg", "https://local.de/x.jpg", "https://lan.de/x.jpg", "https://fritz.boxen.de/x.jpg", "https://nofritz.box/x.jpg", "https://fritz.box.de/x.jpg",
             "https://münchen.de/x.jpg", "https://xn--e1afmkfd.xn--p1ai/x.jpg"
         ] {
             XCTAssertNotNil(SyncedImageAddress.imageURL(raw), raw)
@@ -200,6 +200,7 @@ final class ImagePathSafetyTests: XCTestCase {
         "https://nas/x", "https://nas./x", "https://NAS/x",
         "https://router.lan/x", "https://x.home/x", "https://x.internal/x", "https://x.intranet/x", "https://x.corp/x",
         "https://x.localdomain/x", "https://x.home.arpa/x", "https://fritz.box/x", "https://FRITZ.BOX./x", "https://speedport.ip/x",
+        "https://nas.fritz.box/x", "https://www.fritz.box/x", "https://x.ip/x", "https://a.b.FRITZ.box./x", "https://fritz.nas/x", "https://x.fritz.nas/x", "https://router.speedport.ip/x", "https://ⓕritz.nas/x",
         "https://router。lan/x", "https://127.0.0.①/x", "https://router.ⓛan/x", "https://ⓕritz.box/x"
     ]
 
