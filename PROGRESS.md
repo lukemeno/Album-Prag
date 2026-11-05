@@ -539,3 +539,8 @@ Mac entsperrt. Root hat Stadtsuche Prag/Q1085, 13 reale Katalogorte, sichtbar ge
 - Fächerknopf ist auf der Karte ausgeblendet, er verdeckte dort die Pfeile der Ortsliste. Das behebt `testChoosePlaceImageAndPersistence` nicht.
 - Offener Fehler: Abgleich-Insel hängt nur am alten `ReiseView` und erscheint nicht.
 - `design-gates` prüft Webseiten im Browser und passt nicht auf die SwiftUI-App; Ersatz ist der XCUITest-Audit.
+
+## 05.11.2026 – Serverprüfungen für synchronisierte Datei- und Bildwerte
+- Migration `20261105140000_synced_file_value_checks.sql`: lehnt unsichere `documents.filename` und `image.uploaded.id` ab, entfernt unsichere Bildadressen beim Schreiben (`image`, `remoteImage`, `gallery`, `thumbnailURL`). Gilt für REST und `sync_trip_v2`.
+- Geprüft: `supabase/tests/synced_file_values/run.sh` im leeren Postgres 17, alles grün. In Produktion lesend gezählt: keine Zeile verstößt.
+- Offen: nicht eingespielt, das braucht eine eigene Freigabe; die Zählung davor wiederholen. `places.sourceURL`, `collection_entries.url` und `canonicalURL` bleiben ungeprüft.
