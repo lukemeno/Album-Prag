@@ -335,6 +335,26 @@ final class SyncRegressionTests: XCTestCase {
         XCTAssertEqual(transport.documentWriteCount, 2)
     }
 
+    func testUnsafeImageIDIsNeverUploadedButThePlaceStillSyncs() async throws {
+        let store = AlbumStore(root: root)
+        let outside = root.deletingLastPathComponent().appendingPathComponent("outside-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: outside.appendingPathExtension("jpg")) }
+        try Data("privat".utf8).write(to: outside.appendingPathExtension("jpg"))
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("images/place-image-x"), withIntermediateDirectories: true)
+        let image = UploadedPlaceImage(id: "x/../../../\(outside.lastPathComponent)", storagePath: nil, pixelWidth: 1, pixelHeight: 1)
+        let place = Place(id: "place-unsafe", title: "Fremd", image: .uploaded(image))
+        store.data.places = [place]
+        store.data.dirty = [place.id]
+        XCTAssertTrue(store.persist())
+
+        let transport = PausingSyncWriteTransport()
+        try await SupabaseSync(writeTransport: transport).pushDirtyForTesting(store: store, tripID: UUID())
+
+        XCTAssertEqual(transport.imageUploadCount, 0)
+        XCTAssertEqual(transport.placePayload?.id, place.id)
+        XCTAssertFalse(store.data.dirty.contains(place.id))
+    }
+
     func testImageUploadPreservesNewerPlacePayloadAndAttachesOnlySameImagePath() async throws {
         let store = AlbumStore(root: root)
         let image = UploadedPlaceImage(id: "image-1", storagePath: nil, pixelWidth: 1, pixelHeight: 1)
@@ -550,6 +570,7 @@ private final class PausingSyncWriteTransport: SupabaseSyncWriteTransport {
     var documentUploadPath: String?
     var documentPayload: String?
     var documentWriteCount = 0
+    var imageUploadCount = 0
     private var continuation: CheckedContinuation<Void, Never>?
 
     init(pause: Operation? = nil) { self.pause = pause }
@@ -583,6 +604,7 @@ private final class PausingSyncWriteTransport: SupabaseSyncWriteTransport {
     }
 
     func uploadImage(path: String, data: Data) async throws {
+        imageUploadCount += 1
         await waitIfNeeded(.image)
     }
 

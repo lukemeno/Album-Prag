@@ -856,7 +856,7 @@ private struct V2RevisionCache: Codable {
             guard let index = store.data.places.firstIndex(where: { $0.id == placeID }) else { continue }
             let snapshot = store.data.places[index]
             var place = snapshot
-            if case .uploaded(let image) = snapshot.image, image.storagePath == nil {
+            if case .uploaded(let image) = snapshot.image, image.storagePath == nil, image.hasSafeID {
                 let path = "\(tripID.uuidString)/\(snapshot.id)/\(image.id).jpg"
                 let bytes = try Data(contentsOf: PlaceImageStorage.localURL(for: image, root: store.root))
                 guard bytes.count <= 5_000_000 else { throw NSError(domain: "Album", code: 5, userInfo: [NSLocalizedDescriptionKey: "Bitte ein Foto unter 5 MB verwenden."]) }
@@ -1121,7 +1121,9 @@ private struct V2RevisionCache: Codable {
 
     private func applyTripPhotoRow(_ row: TripFeatureRow, store: AlbumStore, tripID: UUID) async throws {
         guard row.kind == "photo", row.id.uuidString.lowercased() == row.payload.id.lowercased(),
-              row.ownerID.uuidString.lowercased() == row.payload.authorID.lowercased() else { return }
+              row.ownerID.uuidString.lowercased() == row.payload.authorID.lowercased(),
+              row.payload.filename == row.payload.photoFilename,
+              row.payload.thumbnailFilename == row.payload.thumbnailPhotoFilename else { return }
         var photo = row.payload
         photo.deleted = row.deleted
         photo.storagePath = row.storagePath
@@ -1245,6 +1247,7 @@ private struct V2RevisionCache: Codable {
     }
 
     private func applyDocumentRow(_ row: DocumentRow, store: AlbumStore) async throws {
+        guard TravelDocument.isSafeFilename(row.filename) else { return }
         let index = store.data.documents.firstIndex { $0.id == row.id }
         let local = index.map { store.data.documents[$0] }
         let dirty = store.data.dirty.contains("doc-" + row.id)
@@ -1316,6 +1319,10 @@ private struct V2RevisionCache: Codable {
     func reconcileDocumentForTesting(store: AlbumStore, remote: TravelDocument, storagePath: String) async throws {
         let row = DocumentRow(id: remote.id, tripID: UUID(), name: remote.name, filename: remote.filename, extractedText: remote.extractedText, storagePath: storagePath, updatedAt: remote.updatedAt)
         try await applyDocumentRow(row, store: store)
+    }
+
+    func reconcileTripPhotoForTesting(rowJSON: Data, store: AlbumStore, tripID: UUID) async throws {
+        try await applyTripPhotoRow(JSONDecoder().decode(TripFeatureRow.self, from: rowJSON), store: store, tripID: tripID)
     }
 
     func reconcilePlaceForTesting(local: Place?, remote: Place, tripID: UUID, root: URL, dirty: Bool = false) async throws -> Place? {

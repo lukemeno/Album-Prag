@@ -947,6 +947,7 @@ struct OEmbedService {
 
     enum PreviewError: LocalizedError {
         case unavailable
+        case redirectBlocked
 
         var errorDescription: String? {
             "Die Link-Vorschau ist gerade nicht verfügbar. Titel und Ort kannst du direkt ergänzen."
@@ -964,6 +965,7 @@ struct OEmbedService {
             )
         }
         #endif
+        guard SyncedImageAddress.pageURL(url.absoluteString) != nil else { throw PreviewError.unavailable }
         let host = url.host?.lowercased() ?? ""
         if host == "share.google" {
             do {
@@ -999,9 +1001,13 @@ struct OEmbedService {
             }
         }
 
-        if let html = try? await fetchHTML(url), let preview = parseHTMLPreview(html.data, baseURL: html.url), preview.meaningful {
-            return normalized(preview)
-        }
+        do {
+            let html = try await fetchHTML(url)
+            if let preview = parseHTMLPreview(html.data, baseURL: html.url), preview.meaningful { return normalized(preview) }
+        } catch PreviewError.redirectBlocked {
+            // LPMetadataProvider würde derselben Weiterleitung sonst selbst folgen.
+            throw PreviewError.unavailable
+        } catch {}
         guard !Task.isCancelled else { throw CancellationError() }
         do {
             let metadata = try await LPMetadataProvider().startFetchingMetadata(for: url)
@@ -1051,8 +1057,10 @@ struct OEmbedService {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue(accept, forHTTPHeaderField: "Accept")
         request.setValue("Album/1.0", forHTTPHeaderField: "User-Agent")
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<400).contains(http.statusCode) else { throw PreviewError.unavailable }
+        let (bytes, response) = try await URLSession.shared.bytes(for: request, delegate: PublicRedirectGuard.shared)
+        guard let http = response as? HTTPURLResponse else { throw PreviewError.unavailable }
+        if (300..<400).contains(http.statusCode) { throw PreviewError.redirectBlocked }
+        guard (200..<300).contains(http.statusCode) else { throw PreviewError.unavailable }
         var data = Data()
         let expected = http.expectedContentLength > 0 ? Int(http.expectedContentLength) : 0
         data.reserveCapacity(min(expected, 2_000_000))

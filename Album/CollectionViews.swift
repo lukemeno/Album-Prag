@@ -172,7 +172,7 @@ struct CollectionDetailView: View {
                             .accessibilityIdentifier("Collection-Refresh-Preview")
                     }
                     if let text = livePost.text, !text.isEmpty { Text(text).font(.body).foregroundStyle(Stitch.inkSoft) }
-                    if let rawURL = livePost.url, let url = URL(string: rawURL) { Link(destination: url) { Label("Quelle öffnen", systemImage: "arrow.up.right.square") }.font(.body.weight(.medium)) }
+                    if let rawURL = livePost.url ?? livePost.canonicalURL, let url = LinkValidation.url(rawURL) { Link(destination: url) { Label("Quelle öffnen", systemImage: "arrow.up.right.square") }.font(.body.weight(.medium)) }
                     if dynamicTypeSize.isAccessibilitySize {
                         actionButtons(axis: .vertical)
                     } else {
@@ -329,8 +329,8 @@ private struct CollectionPreviewImage: View {
     let fallback: String
     var body: some View {
         Group {
-            if let url {
-                AsyncImage(url: url) { phase in
+            if let url = SyncedImageAddress.imageURL(url?.absoluteString) {
+                RemoteImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { fallbackView }
                 }

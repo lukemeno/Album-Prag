@@ -445,6 +445,7 @@ enum PlaceImageService {
               let host = url.host?.lowercased(), !host.isEmpty,
               url.user == nil, url.password == nil,
               !PlaceLinkMetadata.isMapProviderURL(url),
+              SyncedImageAddress.pageURL(url.absoluteString) != nil,
               !isBlockedSourcePreviewHost(host),
               var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         components.scheme = "https"
@@ -636,17 +637,9 @@ enum PlaceImageService {
 
     private static func isBlockedSourcePreviewHost(_ host: String) -> Bool {
         let clean = host.trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased()
-        guard clean != "localhost", !clean.hasSuffix(".local"), !clean.hasSuffix(".localhost"), !clean.contains(":"), !isPrivateIPv4(clean) else { return true }
         if let url = URL(string: "https://\(clean)"), PlaceLinkMetadata.isMapProviderURL(url) { return true }
         let blocked = ["google.com", "facebook.com", "instagram.com", "tiktok.com", "youtube.com", "youtu.be", "twitter.com", "x.com", "linkedin.com", "pinterest.com", "yelp.com", "goo.gl", "waze.com", "mapquest.com", "openstreetmap.org"]
         return blocked.contains { clean == $0 || clean.hasSuffix(".\($0)") }
-    }
-
-    private static func isPrivateIPv4(_ host: String) -> Bool {
-        let parts = host.split(separator: ".").compactMap { Int($0) }
-        guard parts.count == 4, host.split(separator: ".").count == 4, parts.allSatisfy({ (0...255).contains($0) }) else { return false }
-        return parts[0] == 0 || parts[0] == 10 || parts[0] == 127 || parts[0] == 169 && parts[1] == 254
-            || parts[0] == 172 && (16...31).contains(parts[1]) || parts[0] == 192 && parts[1] == 168
     }
 
     private static func fetchHTMLData(_ url: URL) async throws -> (data: Data, url: URL) {
@@ -654,7 +647,7 @@ enum PlaceImageService {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
         request.setValue("Album/1.0", forHTTPHeaderField: "User-Agent")
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let (bytes, response) = try await URLSession.shared.bytes(for: request, delegate: PublicRedirectGuard.shared)
         guard let http = response as? HTTPURLResponse, (200..<400).contains(http.statusCode), let finalURL = response.url else {
             throw URLError(.badServerResponse)
         }
@@ -673,7 +666,7 @@ enum PlaceImageService {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("image/*", forHTTPHeaderField: "Accept")
         request.setValue("Album/1.0", forHTTPHeaderField: "User-Agent")
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let (bytes, response) = try await URLSession.shared.bytes(for: request, delegate: PublicRedirectGuard.shared)
         guard let http = response as? HTTPURLResponse,
               (200..<400).contains(http.statusCode),
               let finalURL = response.url,

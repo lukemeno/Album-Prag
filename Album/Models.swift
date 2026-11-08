@@ -124,8 +124,16 @@ struct UploadedPlaceImage: Codable, Equatable {
     /// Nur von der App erzeugte Ansichten tragen eine Quelle; eigene Fotos bleiben nil.
     var generatedSource: GeneratedPlaceImageSource? = nil
 
-    var filename: String { "place-image-\(id).jpg" }
+    /// `id` kommt auch aus Einträgen von Mitreisenden und darf den Bildordner nicht verlassen. Gewöhnliche IDs bleiben unverändert.
+    var filename: String {
+        let unsafe = pathSeparatorsAndControls.union(CharacterSet(charactersIn: "%"))
+        let safeID = id.unicodeScalars.map { unsafe.contains($0) ? "%" + String($0.value, radix: 16) : String($0) }.joined()
+        return "place-image-\(safeID).jpg"
+    }
+    var hasSafeID: Bool { filename == "place-image-\(id).jpg" }
 }
+
+private let pathSeparatorsAndControls = CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "/\\"))
 
 /// A photo shared with the trip, whether or not it has been linked to a place.
 struct TripMemoryPhoto: Codable, Equatable, Identifiable {
@@ -208,11 +216,70 @@ struct TripMemorySyncMetadata: Codable, Equatable {
     var mutationToken: String
 }
 
+/// Beendet Weiterleitungen, die aus dem öffentlichen Netz ins Heimnetz führen. Die Antwort bleibt dann die Weiterleitung selbst.
+final class PublicRedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
+    static let shared = PublicRedirectGuard()
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? {
+        SyncedImageAddress.pageURL(request.url?.absoluteString) == nil ? nil : request
+    }
+}
+
+/// Adressen aus Einträgen von Mitreisenden sind fremde Eingaben: nur öffentliche Web-Adressen werden geladen,
+/// nie lokale Dateien oder Geräte im Heimnetz. Die Werte bleiben unverändert, damit der Abgleich keine Daten umschreibt.
+enum SyncedImageAddress {
+    static func imageURL(_ raw: String?, allowsLocalFiles: Bool = isolatedTestStore) -> URL? {
+        guard let raw, let url = URL(string: raw) else { return nil }
+        if url.isFileURL { return allowsLocalFiles ? url : nil }
+        return url.scheme?.lowercased() == "https" && isPublicWebAddress(url) ? url : nil
+    }
+
+    static func pageURL(_ raw: String?) -> URL? {
+        guard let raw, let url = URL(string: raw),
+              ["http", "https"].contains(url.scheme?.lowercased() ?? ""), isPublicWebAddress(url) else { return nil }
+        return url
+    }
+
+    /// IP-Adressen fallen komplett heraus, auch Schreibweisen wie `2130706433` oder `0x7f.1`: Eine echte Domain endet auf Buchstaben.
+    /// Die letzte Stufe muss ASCII sein, weil der Abruf `router.ⓛan` zu `router.lan` umwandelt. Entspricht `album_is_public_web_address` auf dem Server.
+    private static func isPublicWebAddress(_ url: URL) -> Bool {
+        guard url.user == nil, url.password == nil,
+              let host = url.host?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")),
+              !host.contains(":"), !host.contains("%"), host.contains("."),
+              let lastLabel = host.split(separator: ".").last,
+              lastLabel.allSatisfy(\.isASCII), lastLabel.contains(where: \.isLetter), !lastLabel.hasPrefix("0x"),
+              !homeNetworkEndings.contains(String(lastLabel)),
+              host != "fritz.box", !host.hasSuffix(".fritz.box") else { return false }
+        return host.allSatisfy(\.isASCII) || lastLabel != "box"
+    }
+
+    /// `.box` ist dagegen eine echte Endung, deshalb oben nur der Router-Name mit Unterdomains wie `nas.fritz.box`.
+    private static let homeNetworkEndings: Set = ["localhost", "local", "lan", "home", "internal", "intranet", "corp", "localdomain", "arpa", "nas", "ip"]
+
+    /// Die QA-Fixtures legen ihre Bilder lokal ab; außerhalb eines isolierten Test-Stores gibt es diesen Weg nicht.
+    private static var isolatedTestStore: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil
+        #else
+        false
+        #endif
+    }
+}
+
 enum PlaceImageAsset: Codable, Equatable {
     case bundled(name: String)
     case linkPreview(pageURL: String, thumbnailURL: String?, credit: String?)
     case external(ExternalPlaceImage)
     case uploaded(UploadedPlaceImage)
+
+    func displayImageURL(width: Int? = nil) -> URL? {
+        SyncedImageAddress.imageURL(width.flatMap { remoteURL(width: $0) } ?? remoteURL)
+    }
+
+    var previewPageURL: URL? {
+        guard case .linkPreview(let pageURL, _, _) = self else { return nil }
+        return SyncedImageAddress.pageURL(pageURL)
+    }
 
     var remoteURL: String? {
         switch self {
@@ -640,6 +707,11 @@ struct TravelDocument: Codable, Identifiable {
     var filename: String
     var extractedText: String
     var updatedAt = Date()
+
+    /// Der Name aus dem Abgleich wird zum Dateipfad im Reiseordner, deshalb nur ein einzelner PDF-Name.
+    static func isSafeFilename(_ name: String) -> Bool {
+        name.lowercased().hasSuffix(".pdf") && !name.hasPrefix(".") && name.rangeOfCharacter(from: pathSeparatorsAndControls) == nil
+    }
 }
 
 struct CollaborationState: Codable, Equatable {
@@ -787,11 +859,9 @@ enum LinkValidation {
         return candidate
     }
 
+    /// Links kommen auch aus Einträgen von Mitreisenden und werden abgerufen, deshalb nie ins Heimnetz.
     private static func strict(_ text: String) -> URL? {
-        guard let url = URL(string: text),
-              ["https", "http"].contains(url.scheme?.lowercased() ?? ""),
-              let host = url.host, !host.isEmpty else { return nil }
-        return url
+        SyncedImageAddress.pageURL(text)
     }
 
     static func firstURL(in text: String) -> URL? {
