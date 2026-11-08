@@ -261,6 +261,39 @@ final class ImagePathSafetyTests: XCTestCase {
         XCTAssertEqual(RedirectStub.requestedHosts, ["start.redirect-stub.example", "ziel.redirect-stub.example"])
     }
 
+    // Die Bildanzeige lädt fremde Bildadressen. Sie darf keiner Weiterleitung ins Heimnetz folgen,
+    // muss harmlose Weiterleitungen aber weiter befolgen und Fehlerantworten nicht als Bild zeigen.
+    func testRemoteImageDoesNotFollowRedirectIntoHomeNetwork() async {
+        RedirectStub.reset(routes: ["https://bild.redirect-stub.example/a.jpg": "https://router.lan/a.jpg"])
+        URLProtocol.registerClass(RedirectStub.self)
+        defer { URLProtocol.unregisterClass(RedirectStub.self) }
+
+        let image = try? await RemoteImageLoader.load(URL(string: "https://bild.redirect-stub.example/a.jpg")!)
+        XCTAssertNil(image, "Die Antwort der gestoppten Weiterleitung ist kein Bild")
+        XCTAssertEqual(RedirectStub.requestedHosts, ["bild.redirect-stub.example"])
+    }
+
+    func testRemoteImageFollowsPublicRedirect() async throws {
+        RedirectStub.reset(routes: ["https://bild.redirect-stub.example/a.jpg": "https://ziel.redirect-stub.example/a.jpg"])
+        URLProtocol.registerClass(RedirectStub.self)
+        defer { URLProtocol.unregisterClass(RedirectStub.self) }
+
+        let image = try await RemoteImageLoader.load(URL(string: "https://bild.redirect-stub.example/a.jpg")!)
+        XCTAssertNotNil(image.cgImage)
+        XCTAssertEqual(RedirectStub.requestedHosts, ["bild.redirect-stub.example", "ziel.redirect-stub.example"])
+    }
+
+    func testRemoteImageRejectsErrorsAndNonImages() async {
+        RedirectStub.reset(routes: [:])
+        URLProtocol.registerClass(RedirectStub.self)
+        defer { URLProtocol.unregisterClass(RedirectStub.self) }
+
+        for raw in ["https://bild.redirect-stub.example/fehlt.jpg", "https://bild.redirect-stub.example/seite"] {
+            let image = try? await RemoteImageLoader.load(URL(string: raw)!)
+            XCTAssertNil(image, raw)
+        }
+    }
+
     private func photoRow(id: UUID, tripID: UUID, owner: UUID, filename: String, deleted: Bool, storagePath: String?) throws -> Data {
         let digest = TripMemoryStorage.digest(jpeg())
         let row: [String: Any] = [
@@ -332,11 +365,19 @@ private final class RedirectStub: URLProtocol {
             client?.urlProtocolDidFinishLoading(self)
             return
         }
-        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "text/html"])!
+        let isImage = url.path.hasSuffix(".jpg")
+        let status = url.path.contains("fehlt") ? 404 : 200
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil,
+                                       headerFields: ["Content-Type": isImage ? "image/jpeg" : "text/html"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data("<html><title>Stub-Titel</title></html>".utf8))
+        client?.urlProtocol(self, didLoad: isImage ? Self.jpeg : Data("<html><title>Stub-Titel</title></html>".utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 
     override func stopLoading() {}
+
+    private static let jpeg = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10)).image { _ in
+        UIColor.systemRed.setFill()
+        UIBezierPath(rect: CGRect(x: 0, y: 0, width: 10, height: 10)).fill()
+    }.jpegData(compressionQuality: 0.9)!
 }
