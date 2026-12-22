@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Album · Ein Wochenende in Prag</title>
+<style>
+@font-face{font-family:Instrument;src:url("../Album/Fonts/InstrumentSerif-Regular.ttf")}
+@font-face{font-family:Caveat;src:url("../Album/Fonts/Caveat-Variable.ttf")}
+*{box-sizing:border-box}
+body{margin:0;color:var(--foreground,#20251f);font:14px/1.35 var(--font-sans,-apple-system,BlinkMacSystemFont,Arial,sans-serif)}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:760px;margin:auto}
+button{color:inherit;cursor:pointer;background:transparent;border:0;font:inherit;min-height:44px;padding:0}
+button:hover{color:var(--blue)}button:active{scale:.98}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #335ef5;outline-offset:-3px}
+svg{display:block;flex-shrink:0}button svg{pointer-events:none}
+.device{--blue:#254acf;--green:#123f35;--dim:#61665e;--ink:#172e28;--paper:#fbf9f1;color:var(--ink);background:var(--paper);height:664px;position:relative;display:flex;flex-direction:column;isolation:isolate;border-radius:33px;box-shadow:0 0 0 1px #38351220,0 3px 8px #2c201310;overflow:hidden;container-type:inline-size}
+.content{min-height:0;flex:1;display:flex;flex-direction:column}
+header{margin:19px 21px 0;display:flex;align-items:center;justify-content:space-between}
+.kicker,.eyebrow{font-size:10px;font-weight:720;letter-spacing:.13em;text-transform:uppercase}
+.kicker{display:flex;align-items:center;gap:6px;color:#42564f}
+.people{display:flex;align-items:center;gap:3px;color:#293d35}
+.people span{border-radius:50%;width:29px;height:29px;display:grid;place-items:center;font:600 12px system-ui;background:#f8ba94;box-shadow:0 0 0 2px var(--paper)}
+.people span+span{background:#c9d8fc;margin-left:-7px}
+.heading{display:flex;align-items:center;justify-content:space-between;margin:9px 21px 0;position:relative}
+h1,h2,p{margin:0}h1,h2{font:400 49px/1.05 Instrument,Georgia,serif;letter-spacing:-.025em}
+h1{font-size:clamp(43px,14cqw,52px)}h2{font-size:36px}
+.count{font-size:13px;font-variant-numeric:tabular-nums;color:var(--dim);display:flex;align-items:center;gap:8px}
+.count b{color:var(--ink);font-weight:600}
+.count i{width:24px;height:1px;background:#a5aaa4}
+.deck{position:relative;margin:26px 23px 0;height:375px;flex-shrink:0}
+.deck:before,.deck:after{content:"";position:absolute;inset:1px 5px 3px;background:#c1d5fd;border-radius:6px;transform:rotate(-4deg);box-shadow:0 1px 5px #1f38271c}
+.deck:after{transform:rotate(3.9deg);background:#f8df82}
+.deck.last:after,.deck.last:before{display:none}
+.print{position:absolute;inset:0;background:#fffefa;padding:9px 9px 0;box-shadow:0 4px 18px #3f331925,0 1px 2px #3f331926;transform:rotate(-1.3deg);border-radius:5px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;cursor:grab;z-index:2;transform-origin:center 85%;will-change:transform}
+.print:active{cursor:grabbing}
+.print img,.sheet img{display:block;object-fit:cover;pointer-events:none;width:100%;height:100%}
+.hero{height:258px;position:relative;overflow:hidden;border-radius:2px;background:#e1e2d9}
+.hero img{object-position:49% 54%}
+.photo-tag{position:absolute;top:14px;left:14px;color:#fff;display:flex;align-items:center;gap:5px;font-size:12px;font-weight:570;text-shadow:0 1px 5px #172b3b}
+.caption{margin:12px 7px;position:relative}
+.caption h2{line-height:1}
+.caption p{font:520 clamp(19px,6.45cqw,24px)/1.1 Caveat,cursive;margin-top:8px;color:var(--blue);letter-spacing:-.02em}
+.tape{position:absolute;width:82px;height:26px;left:50%;top:-12px;background:repeating-linear-gradient(90deg,#fffcdf26 0 1px,transparent 1px 4px),#eee2b8c9;transform:translateX(-50%) rotate(5deg);clip-path:polygon(0 0,100% 0,98% 20%,100% 37%,98% 60%,100% 80%,98% 100%,0 100%,2% 76%,0 53%,2% 17%);z-index:1}
+.signal{position:absolute;inset:0;display:grid;place-items:center;opacity:0;color:white;background:#0e412882;pointer-events:none}
+.signal strong{font:650 42px/1 Caveat,cursive;text-shadow:0 2px 6px #0005;transform:rotate(-7deg);border-bottom:3px solid;border-radius:14%;padding:0 4px 6px}
+.signal[data-v=no]{background:#602d2299}.signal[data-v=later]{background:#1b39a69e}
+.tip{display:flex;flex:1;align-items:center;justify-content:center;text-align:center;color:#515e54;font-size:13px;gap:9px;padding-top:7px}
+.tip svg{color:var(--blue)}
+.receipt{display:flex;align-items:center;gap:5px;justify-content:space-between;flex:1;padding:8px 16px 0;font-size:12px;line-height:1.45}
+.receipt button,.icon{width:44px;display:grid;place-items:center;color:var(--green);flex:none}
+.receipt .add{width:auto;color:var(--blue);font-weight:620;max-width:102px;text-align:right}
+.receipt b{display:block;font-size:13px}
+.done{flex:1;margin:24px 20px 0;overflow:auto;text-align:left}
+.done p{font-size:14px;color:var(--dim);margin-bottom:20px}
+.done .result{display:flex;align-items:center;gap:10px;margin-bottom:12px;border-top:1px solid #0001;padding-top:12px;font-size:13px}
+.result img{width:50px;height:60px;object-fit:cover;border-radius:5px}.result button{margin-left:auto;color:var(--blue);font-weight:600}
+.result span{flex:1}.result b{display:block;font-size:15px;margin-bottom:4px}
+.undo{display:flex;align-items:center;gap:8px;color:var(--green);font-weight:600;font-size:13px}
+nav{display:flex;align-items:center;justify-content:space-evenly;border-top:1px solid #153f3519;flex:none;height:74px;padding:4px 12px 8px}
+nav button{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:4px;flex:1;min-height:54px;font-size:11.5px;font-weight:550;color:#616c65}
+nav button[aria-current]{color:var(--blue);font-weight:720}
+nav button[aria-current] svg{stroke-width:2;fill:#dce6ff}
+.map{height:230px;margin:17px 0 0;position:relative;flex:none;overflow:hidden;background:#eae7d7}
+.map>svg{width:100%;height:100%}
+.map .spot{width:44px;height:44px;border-radius:50%;position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center}
+.spot span,.stop .number{font-size:12px;letter-spacing:-.02em;font-weight:720;display:grid;place-items:center;border-radius:100%;width:29px;height:29px;color:#fff;background:var(--green)}
+.spot span{box-shadow:0 2px 5px #0e2e3255;border:2px solid #fff}
+.spot.selected span,.stop.selected .number{color:var(--green);background:#ffdf4e;border:2px solid var(--green)}
+.spot.visited span,.stop.visited .number{background:#d5e6d9;color:var(--green)}
+.map small{position:absolute;right:9px;bottom:5px;color:#3e534b;font-size:10px}
+.day{flex:1;min-height:0;display:flex;flex-direction:column;margin:0 18px}
+.stops:has(.stop:nth-child(3)) .stop{min-height:63px}.dayhead{display:flex;align-items:center;justify-content:space-between;padding:15px 0 4px;color:#46584e}
+.dayhead span:last-child{font-size:12px}
+.stops{overflow:auto;min-height:0;flex:1;scrollbar-width:thin}
+.stop{display:flex;align-items:center;min-height:67px;gap:11px;width:100%;text-align:left;border-bottom:1px solid #0f2d2618}
+.stop .number{flex:none}.stop span:nth-child(2){flex:1}
+.stop b{font-size:16px;display:block;font-weight:620;letter-spacing:-.025em}
+.stop small{color:#57655c;display:block;font-size:12px;margin-top:3px}
+.stop.selected b{color:var(--green)}
+.stop svg{color:#677368}
+.visit{display:flex;align-items:center;justify-content:center;gap:9px;background:var(--green);color:white;margin:10px 0 14px;border-radius:25px;padding:6px 10px;font-size:13px;font-weight:570}
+.visit:hover{background:#235948;color:#fff}
+button.change{color:var(--blue);font-size:13px;font-weight:600;display:flex;align-items:center;gap:4px}
+.journal{margin:22px 18px 16px;padding:5px 16px 16px;flex:1;overflow:auto;background:repeating-linear-gradient(#fffefa 0 29px,#dce5eb 29px 30px);box-shadow:0 2px 6px #49372117;border-left:3px solid #efb5a4}
+.journal .entry{margin-top:24px;min-height:84px;display:flow-root}
+.entry figure{margin:0 0 6px 6px;background:#fff;float:right;box-shadow:0 2px 6px #4937212b;padding:5px;transform:rotate(4deg);width:84px}
+.entry img{width:100%;height:78px;display:block;object-fit:cover}.entry figcaption{font-size:10px;text-align:center;padding:4px 0 0;color:#60665e}
+.journal .entry:only-child figure{float:none;margin:0 auto 22px;width:86%;transform:rotate(2deg)}
+.journal .entry:only-child img{height:170px}.journal .entry:only-child figcaption{font-size:12px}.entry h2{font-size:31px;line-height:1.15}.entry p{color:var(--blue);font:500 22px/1.16 Caveat,cursive;margin-top:7px}.entry small{font-size:12px;color:var(--dim)}.entry b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;display:block;font-weight:600;color:#6b6f66;margin-bottom:5px}
+.scrap{flex:1;position:relative;min-height:0;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.sheet{height:303px;width:79%;margin:30px auto 0;padding:9px 9px 0;background:#fff;position:relative;transform:rotate(-4deg);box-shadow:0 5px 18px #53493726,0 1px 3px #53493721}
+.sheet img{height:238px}
+.sheet p{font:550 23px/1.15 Caveat,cursive;color:#264298;text-align:center;margin-top:9px}
+.stamp{position:absolute;right:-24px;top:-21px;transform:rotate(16deg);color:#ab4124;width:77px;height:77px}
+.film{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:24px}
+.film button{border:3px solid transparent;padding:2px;position:relative}
+.film button[aria-pressed=true]{border-color:#b6472f}
+.film img{display:block;width:52px;height:49px;object-fit:cover}
+.cover{font-size:13px;color:var(--blue);display:flex;align-items:center;gap:5px;font-weight:600}
+footer{display:flex;justify-content:space-between;gap:9px;align-items:center;max-width:760px;margin:8px auto 0;font-size:12px;color:color-mix(in srgb,currentColor 80%,transparent)}
+footer button{font-weight:600;display:flex;align-items:center;gap:6px}
+.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:655px){main{grid-template-columns:1fr;max-width:392px}.device+section{display:none}footer{max-width:392px;font-size:12px;flex-wrap:wrap;gap:0 9px}}
+@container(max-width:320px){.deck{margin-left:17px;margin-right:17px}.receipt{padding-inline:7px}.heading,header{margin-inline:16px}.sheet{width:84%}.sheet p{font-size:20px}.caption{margin-inline:4px}.caption h2{font-size:33px}.tip{font-size:12px}.stop b{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main><section class="device" aria-label="Erste Ansicht"></section><section class="device" aria-label="Zweite Ansicht"></section></main>
+<footer><span>← Nein &nbsp;·&nbsp; ↑ Später &nbsp;·&nbsp; Ja →</span><button id="restart">Neu starten</button></footer>
+<div id="live" class="sr" role="status"></div>
+<div hidden id="photos">
+<img src="../expo/prague-album/assets/native-photos/imgPhotoCharlesBridge.png" alt="Brückenturm in Prag">
+<img src="../expo/prague-album/assets/native-photos/imgThumbCafe.png" alt="Warmes Licht in einem Café">
+<img src="../expo/prague-album/assets/native-photos/imgPhotoLetna.png" alt="Blick über Prag">
+<img src="../expo/prague-album/assets/native-photos/imgPhotoOldTown.png" alt="Die Türme der Prager Altstadt">
+</div>
+<script>
+const paths={
+  ideas:'M5 18l-2-12 11-2 .4 2 M8 8l12-1 1 13-12 1z M11 17l3-4 4 3',
+  plan:'M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2z M9 3v15M15 6v15',
+  album:'M4 3h14q2 0 2 2v14q0 2-2 2H4z M8 3v18 M11 8h6 M11 11h4',
+  pin:'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0 M14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+  undo:'M9 5l-6 6 6 6M3 11h12a6 6 0 0 1 6 6v2',
+  next:'M9 6l6 6-6 6',check:'M4 12l5 5L20 6',
+  swipe:'M5 7H1l3-3M1 7l3 3 M19 7h4l-3-3M23 7l-3 3 M10 15V6a1.6 1.6 0 0 1 3.2 0v5l5 1q2 .5 1.5 3l-1.6 6H11l-5-6q-1-2 1.5-2z',
+  star:'m12 2 3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z'
+}
+const icon=(name,size=21)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`
+const images=[...document.querySelectorAll('#photos img')]
+const photo=i=>`<img draggable="false" alt="${images[i].alt}" src="${images[i].src}">`
+const places=[
+  {name:'Karlsbrücke',area:'Kleinseite',note:'Bevor die Stadt aufwacht?',time:'07:30',x:30,y:73},
+  {name:'Café Louvre',area:'Neustadt',note:'Zeit für ein zweites Frühstück?',time:'09:15',x:55,y:88},
+  {name:'Letná',area:'Letná-Park',note:'Wir bleiben bis es dunkel wird!',time:'19:30',x:41,y:13},
+  {name:'Altstädter Ring',time:'10:30',x:70,y:63},
+  {name:'Josefov',time:'12:00',x:56,y:37}
+]
+const pages={ideas:'Ideen',plan:'Tagesplan',album:'Album'}
+const words={yes:'Bin dabei',no:'Eher nicht',later:'Später'}
+const devices=[...document.querySelectorAll('.device')]
+const memories=[{img:3,note:'Endlich in Prag!',time:'16:12'},{img:1,note:'Nur noch einen Kaffee …',time:'16:54'},{img:2,note:'Unser erster Abend',time:'19:27'}]
+let views,votes,route,selected,visited,frame,cover,busy,saturday
+function start(){
+  views=['ideas','plan'];votes=[];route=[3,4];selected=3;visited=new Set();frame=0;cover=null;busy=false;saturday=false
+  render()
+}
+const num=n=>String(n).padStart(2,'0')
+function header(title,extra){
+  return `<header><div class="kicker">${icon('pin',14)}Prag &nbsp; / &nbsp; 4. bis 6. Juni</div><div class="people" aria-label="Mia und du"><span>M</span><span>Du</span></div></header>
+  <div class="heading"><h1>${title}</h1>${extra}</div>`
+}
+function ideas(){
+  const k=votes.length,p=places[k],last=k-1
+  const undo=`<button data-action="undo" class="undo" aria-label="Letzte Stimme zurücknehmen">${icon('undo',20)}`
+  if(k===3)return header('Eure Ideen','')+`<div class="done"><p>Du hast alle drei Ideen angesehen.</p>
+    ${votes.map((v,i)=>`<div class="result">${photo(i)}<span><b>${places[i].name}</b>${words[v]}</span>
+    ${route.includes(i)?'<small>Im Plan</small>':`<button data-add="${i}">+ Samstag</button>`}</div>`).join('')}
+    ${undo} Letzte Stimme zurücknehmen</button></div>`
+  return header('Ideen',`<div class="count"><b>${num(k+1)}</b><i></i>03</div>`)+`
+  <div class="deck ${k===2?'last':''}">
+    <div class="print" tabindex="0" role="group" aria-roledescription="Wischkarte" aria-label="${p.name}, Vorschlag von Mia. Links ablehnen, rechts zustimmen, oben auf später verschieben. Auch mit Pfeiltasten." aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp">
+      <div class="tape"></div>
+      <div class="hero">${photo(k)}<span class="photo-tag">${icon('pin',15)}${p.area}</span><div class="signal" aria-hidden="true"><strong></strong></div></div>
+      <div class="caption"><h2>${p.name}</h2>
+      <p>${p.note}</p></div>
+    </div>
+  </div>
+  ${k===0?`<div class="tip">${icon('swipe',22)}Mias Idee · Zum Abstimmen wischen</div>`:
+  `<div class="receipt">${undo}</button><span><b>${places[last].name}</b>${words[votes[last]]}</span>
+  ${route.includes(last)?'<span>Im Tagesplan</span>':`<button class="add" data-add="${last}">+ Samstag</button>`}</div>`}`
+}
+function mapView(){
+  const dots=route.map(i=>places[i])
+  return `<div class="map">
+  <svg viewBox="0 0 350 230" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+   <pattern id="blocks" width="54" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(-23)">
+   <path fill="#dedbcb" d="M2 2h30v16H2zM36 2h16v16H36zM2 23h18v19H2zM24 23h28v19H24z"/>
+   <path fill="#ede9d8" d="M8 6h19v7H8zM27 27h19v10H27z"/>
+   </pattern>
+  </defs>
+  <path fill="#f9f6e8" d="M0 0H350V230H0Z"/><path fill="url(#blocks)" d="M0 0H350V230H0Z"/>
+  <path fill="#bdcfac" d="M87 0H300Q273 36 195 36T87 0M0 115l38-9 24 33-27 21L0 156M0 183L53 177 89 230H0M273 230l-3-14 80-17v31M326 60l24 33V43"/>
+  <g stroke="#fffdf3" stroke-width="7" fill="none"><path d="M0 86L80 49 123 61 203 89 245 145 357 117M120 210L245 145 287 79 282 -8M196 85L145 135 203 193 218 236M357 167L282 182 245 145 174 145M2 201L72 129 16 0M0 141L84 165 147 169 225 145 258 238M118 228L130 174 161 107 249 65 351 31"/></g>
+  <path fill="#91c5cf" d="M80 240Q55 177 102 109C132 62 199 74 245 48Q289 29 301 -9H269C242 41 185 19 119 48Q41 81 39 166Q34 211 47 240Z"/>
+  <path fill="#b9d1a2" d="M77 172q-14 27 3 53q8-30-3-53M46 119Q22 150 34 162Z"/>
+  <g fill="none" stroke="#fffdf6" stroke-width="7"><path d="M31 154L121 172 165 165M60 86l70 39M187 12L202 81M268 3l49 43M31 208L110 197"/></g>
+  <g font-family="system-ui,sans-serif" fill="#5c6e60" font-size="9" font-weight="650" letter-spacing="1.6">
+  <text x="12" y="46">MALÁ</text><text x="7" y="58">STRANA</text><text x="239" y="93">JOSEFOV</text>
+  <text x="231" y="184">STARÉ MĚSTO</text><text x="108" y="15">LETNÁ</text></g>
+  <text transform="translate(78 137) rotate(-60)" font-family="Georgia" font-style="italic" fill="#31667b" font-size="12">Moldau</text>
+  <g transform="translate(299 118)" stroke="#4f6759" fill="#fbf8e9" stroke-width="1.4" stroke-linejoin="round"><path d="M0 29V11L4 0 8 11V17L14 12 20 17V11L24 0 28 11V29ZM0 11H8M20 11H28M8 17V29M20 17V29M12 29V24Q14 20 16 24V29M4 15V19M24 15V19"/><circle cx="14" cy="18" r="1.4"/></g>
+  <polyline points="${dots.map(p=>p.x*3.5+','+p.y*2.3).join(' ')}" fill="none" stroke="#12473b" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="2 7"/>
+  </svg>
+  ${route.map((id,j)=>`<button data-stop="${id}" style="left:${places[id].x}%;top:${places[id].y}%" aria-label="${places[id].name} auf der Karte" class="spot ${state(id)}"><span>${num(j+1)}</span></button>`).join('')}<small>Skizze</small></div>`
+}
+function state(id){return selected===id?'selected':visited.has(id)?'visited':''}
+function day(){
+ return header('Samstag','<span class="count">5. Juni</span>')+mapView()+`
+ <div class="day">
+ <div class="dayhead"><span class="eyebrow">Eure Route</span><span>${visited.size} von ${route.length} besucht</span></div>
+ <div class="stops">${route.map((id,j)=>`<button data-stop="${id}" class="stop ${state(id)}" aria-pressed="${selected===id}">
+ <span class="number">${visited.has(id)?icon('check',16):num(j+1)}</span>
+ <span><b>${places[id].name}</b><small>${visited.has(id)?'Besucht':'Gegen '+places[id].time+' Uhr'}</small></span>${icon('next',16)}</button>`).join('')}</div>
+ <button class="visit" data-action="visit">${visited.has(selected)?icon('undo',16)+'Besuch zurücknehmen':icon('check',17)+places[selected].name+' besucht'}</button>
+ </div>`
+}
+function album(){
+ const toggle=visited.size?`<button class="change" data-action="day">${saturday?'Freitag':'Samstag'} ${icon('next',15)}</button>`:'<span class="count">4. Juni</span>'
+ if(visited.size&&saturday)return header('Samstag',toggle)+`<div class="journal">
+ ${[...visited].map(id=>`<div class="entry">${id<3?`<figure>${photo(id)}<figcaption>Ortsvorschau</figcaption></figure>`:''}<b>5. Juni · ${places[id].area||'Prag'}</b><h2>${places[id].name}</h2>
+ ${places[id].note?`<p>„${places[id].note}“</p><small>Mias Idee</small>`:''}</div>`).join('')}
+ </div>`
+ const p=memories[frame]
+ return header('Freitag',toggle)+`<div class="scrap">
+ <div class="sheet"><div class="tape"></div>${photo(p.img)}<p>${p.note}</p>
+ <svg class="stamp" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+ <circle cx="40" cy="40" r="36"/><circle cx="40" cy="40" r="32" stroke-dasharray="2 2"/>
+ <path d="M9 31H71M9 49H71"/>
+ <g fill="currentColor" text-anchor="middle" stroke="none" font-family="system-ui" font-weight="750"><text x="40" y="26" font-size="10" letter-spacing="1">PRAHA</text><text x="40" y="44" font-size="11">04 JUN 27</text><text x="40" y="61" font-size="10">${p.time}</text></g></svg>
+ </div>
+ <div class="film">${memories.map((m,i)=>`<button data-photo="${i}" aria-pressed="${i===frame}" aria-label="Freitag ${m.time} Uhr${i===cover?', Titelbild':''}">${photo(m.img)}</button>`).join('')}</div>
+ <button data-action="cover" class="cover">${icon(cover===frame?'check':'star',17)}${cover===frame?'Titelbild lösen':cover===null?'Als Titelbild wählen':'Titelbild wechseln'}</button></div>`
+}
+function render(message=''){
+  devices.forEach((el,i)=>{
+    const tab=views[i]
+    el.innerHTML=`<div class="content">${({ideas,plan:day,album})[tab]()}</div>
+    <nav aria-label="Reise">${Object.entries(pages).map(([key,title])=>`<button data-page="${key}" ${key===tab?'aria-current="page"':''}>${icon(key,23)}${title}</button>`).join('')}</nav>`
+    const card=el.querySelector('.print')
+    if(card) swipe(card)
+    const stop=el.querySelector('.stop.selected')
+    if(stop){
+      const list=stop.parentElement
+      const row=[...list.children].indexOf(stop)
+      list.scrollTop=Math.max(0,row-1)*stop.offsetHeight
+    }
+  })
+  document.querySelector('footer span').style.visibility=votes.length<3 && (views[0]==='ideas' || views[1]==='ideas' && !matchMedia('(max-width:655px)').matches) ? 'visible':'hidden'
+  document.querySelector('#live').textContent=message
+}
+function swipe(card){
+  let pointer=null,x,y
+  const hint=card.querySelector('.signal')
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  function move(e){
+    const dx=e.clientX-x,dy=e.clientY-y
+    const vote=Math.abs(dx)>Math.abs(dy)*1.5?(dx>0?'yes':'no'):-dy>Math.abs(dx)*1.5?'later':null
+    const up=vote==='later',distance=up?-dy:Math.abs(dx)
+    const amount=vote?Math.min(distance/80,1):0
+    if(!reduced)card.style.transform=`translate(${dx*.85}px,${dy*.85}px) rotate(${dx*.06-1.3}deg)`
+    hint.dataset.v=vote||''
+    hint.style.opacity=amount
+    hint.firstChild.textContent=words[vote]||''
+    return amount===1?vote:null
+  }
+  function finish(vote,keyboard=false){
+    pointer=null
+    if(busy||!card.isConnected)return
+    if(!vote){
+      card.style.transition='transform .24s cubic-bezier(.2,.8,.2,1.15)'
+      card.style.transform=''
+      hint.style.opacity=0
+      return
+    }
+    busy=true
+    const place=places[votes.length].name
+    const commit=()=>{
+      votes.push(vote);busy=false
+      const device=card.closest('.device')
+      render(place+' · '+words[vote])
+      if(keyboard)device.querySelector('.print,.undo').focus({preventScroll:true})
+    }
+    if(reduced){commit();return}
+    const target=vote==='later'?'translateY(-145%)':`translateX(${vote==='yes'?145:-145}%) rotate(${vote==='yes'?12:-12}deg)`
+    card.style.transition='transform .19s ease-in, opacity .18s'
+    card.style.transform=target
+    card.style.opacity=0
+    setTimeout(commit,195)
+  }
+  card.onpointerdown=e=>{
+    if(busy||pointer!==null||e.button!==0||!e.isPrimary)return
+    x=e.clientX;y=e.clientY;pointer=e.pointerId
+    card.setPointerCapture(pointer)
+    card.style.transition='none'
+  }
+  card.onpointermove=e=>{if(pointer===e.pointerId)move(e)}
+  card.onpointerup=e=>{if(pointer===e.pointerId)finish(move(e))}
+  card.onlostpointercapture=card.onpointercancel=e=>{if(pointer===e.pointerId)finish(null)}
+  card.onkeydown=e=>{
+    if(pointer!==null||e.repeat)return
+    const vote={ArrowRight:'yes',ArrowLeft:'no',ArrowUp:'later'}[e.key]
+    if(vote){e.preventDefault();finish(vote,true)}
+  }
+}
+devices.forEach((device,i)=>device.onclick=e=>{
+  const button=e.target.closest('button')
+  if(!button||busy)return
+  const {action,add,stop,page,photo}=button.dataset
+  let message=''
+  if(page){
+    if(views[1-i]===page)views[1-i]=views[i]
+    views[i]=page
+  }
+  if(action==='undo'){
+    votes.pop()
+    message='Stimme zurückgenommen. Der Tagesplan bleibt unverändert.'
+  }
+  if(add!==undefined){
+    const id=Number(add)
+    if(!route.includes(id))route.push(id)
+    route.sort((a,b)=>places[a].time.localeCompare(places[b].time))
+    selected=id
+    message=places[id].name+' für Samstag eingeplant'
+    if(matchMedia('(max-width:655px)').matches)views=['plan','ideas']
+    else views[1-i]='plan'
+  }
+  if(stop!==undefined)selected=Number(stop)
+  if(action==='day')saturday=!saturday
+  if(action==='visit'){
+    if(visited.has(selected))visited.delete(selected)
+    else {saturday=true;visited.add(selected);selected=route.find(id=>!visited.has(id))??selected}
+    message=visited.size+' von '+route.length+' besucht'
+  }
+  if(photo!==undefined)frame=Number(photo)
+  if(action==='cover'){
+    cover=frame===cover?null:frame
+    message=cover===null?'Titelbild gelöst':'Titelbild gewählt'
+  }
+  const keyFocus=e.detail===0
+  const selector=page?'[aria-current]':button.classList.contains('spot')?'.spot.selected':button.classList.contains('stop')?'.stop.selected':photo!==undefined?'.film [aria-pressed=true]':action==='undo'?'.print':action?'[data-action="'+action+'"]':'[aria-current]'
+  render(message)
+  if(keyFocus)device.querySelector(selector)?.focus({preventScroll:true})
+})
+document.querySelector('#restart').onclick=()=>{if(!busy)start()}
+start()
+</script>
+</body></html>

@@ -31,6 +31,7 @@ private struct PlaceResolutionSnapshot: Equatable {
     var data: AlbumData
     var error: String?
     var syncStatus = "Auf diesem iPhone gespeichert"
+    private var invitationRevision = 0
     var syncing = false
     /// Was der letzte Abgleich von anderen gebracht hat; die Abgleich-Insel zeigt es kurz.
     var syncChange: SyncChange?
@@ -46,7 +47,7 @@ private struct PlaceResolutionSnapshot: Equatable {
     @ObservationIgnored var collectionMetadataRefreshIDs = Set<String>()
     @ObservationIgnored var collectionMetadataBackfilledIDs = Set<String>()
     private(set) var loadFailed = false
-    private var callbacksActive = true
+    private(set) var callbacksActive = true
     private var lifecycleGeneration = 0
     private var shareContextActive: Bool
     private var pendingSync: Task<Void, Never>?
@@ -70,6 +71,7 @@ private struct PlaceResolutionSnapshot: Equatable {
     @ObservationIgnored private var placeResolutionAttempts = Set<String>()
     @ObservationIgnored private var placeImageAttempts = Set<String>()
     @ObservationIgnored private var placeImageInFlight = Set<String>()
+    @ObservationIgnored private var visitsInProgress = Set<String>()
     @ObservationIgnored private var photoResolutionCoordinator: PhotoResolutionCoordinator?
     var places: [Place] { data.places.filter { !$0.deleted } }
     /// Was auf diesem iPhone noch zu entscheiden ist, auch Vorschläge, für die nur die andere Person schon ist.
@@ -144,7 +146,9 @@ private struct PlaceResolutionSnapshot: Equatable {
         return name.isEmpty ? "Ich" : name
     }
 
-    func isOpenForMe(_ place: Place) -> Bool {
+    func isOpenForMe(_ place: Place) -> Bool { Self.isOpen(place, for: me) }
+
+    static func isOpen(_ place: Place, for me: String) -> Bool {
         if place.approvals.contains(me) || place.passedBy.contains(me) { return false }
         if place.franked {
             return !place.approvals.isEmpty
@@ -169,7 +173,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         return changed
     }
 
-    init(root: URL? = nil, shareInbox: ShareInbox? = nil, publishesShareContext: Bool = true) {
+    init(root: URL? = nil, shareInbox: ShareInbox? = nil, publishesShareContext: Bool = true, localName: String? = nil) {
         self.shareInbox = shareInbox ?? ShareInbox()
         self.shareContextActive = publishesShareContext
         self.root = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Album", isDirectory: true)
@@ -194,15 +198,18 @@ private struct PlaceResolutionSnapshot: Equatable {
                 #endif
             }
             data = loadedData
-            myName = UserDefaults.standard.string(forKey: "album.myName") ?? ""
+            myName = localName ?? UserDefaults.standard.string(forKey: "album.myName") ?? ""
+            if loadedData.collaboration?.requiresInvitation == true {
+                syncStatus = "Lokal gespeichert · Gültige Einladung erneut öffnen"
+            }
         } catch {
-            myName = UserDefaults.standard.string(forKey: "album.myName") ?? ""
+            myName = localName ?? UserDefaults.standard.string(forKey: "album.myName") ?? ""
             data = AlbumData()
             loadFailed = true
             self.error = "Gespeicherte Daten konnten nicht geladen werden: \(error.localizedDescription). Bitte die App nicht löschen."
         }
         #if DEBUG
-        if let name = ProcessInfo.processInfo.environment["ALBUM_MY_NAME"] { myName = name }
+        if localName == nil, let name = ProcessInfo.processInfo.environment["ALBUM_MY_NAME"] { myName = name }
         #endif
         // Beispielorte bekommen ihre echte Lage, damit sie echte Fotos erhalten.
         for (id, lat, lng) in [("example-letna", 50.0966, 14.4165), ("example-oldtown", 50.0875, 14.4213)] {
@@ -221,7 +228,7 @@ private struct PlaceResolutionSnapshot: Equatable {
                 credit: "Demo", provider: .sourcePreview
             )]
             let oldTown = Place(id: "memory-oldtown", title: "Altstädter Ring", category: "Sehenswert", author: "Luke",
-                                image: .bundled(name: "imgPhotoOldTown"), franked: true, visited: true, plannedDate: TripInfo.legacyPragueStart, dayOrder: 1)
+                                image: .bundled(name: "imgPhotoOldTown"), lat: 50.0875, lng: 14.4213, franked: true, visited: true, plannedDate: TripInfo.legacyPragueStart, dayOrder: 1)
             let noPhoto = Place(id: "memory-cafe", title: "Café Savoy", category: "Essen & Trinken", author: "Luke",
                                 franked: true, visited: true, plannedDate: TripDay(rawValue: "2026-10-05"), dayOrder: 0)
             data.places = [letna, oldTown, noPhoto]
@@ -445,12 +452,13 @@ private struct PlaceResolutionSnapshot: Equatable {
 
     var isShared: Bool { data.collaboration != nil }
     var inviteURL: URL? {
-        guard let token = data.collaboration?.inviteToken else { return nil }
+        guard data.collaboration?.requiresInvitation != true, let token = data.collaboration?.inviteToken else { return nil }
         return InvitationLink.make(token: token)
     }
 
     @discardableResult func persist() -> Bool {
-        guard !loadFailed else { return false }
+        // Nach dem Reisewechsel kann bereits eine neue Instanz denselben Ordner besitzen.
+        guard callbacksActive, !loadFailed else { return false }
         do { try JSONEncoder().encode(data).write(to: root.appendingPathComponent("album.json"), options: .atomic); return true }
         catch { self.error = "Speichern fehlgeschlagen: \(error.localizedDescription)"; return false }
     }
@@ -472,6 +480,26 @@ private struct PlaceResolutionSnapshot: Equatable {
     func activateShareContext() {
         guard callbacksActive, !loadFailed else { return }
         shareContextActive = true
+    }
+
+    /// Mit Tag darf nur der nächste offene Stopp bestätigt werden. Das Ortsblatt arbeitet unabhängig vom Tagesplan.
+    @discardableResult func markVisited(placeID: String, on day: TripDay? = nil) -> Bool {
+        guard callbacksActive, !loadFailed, visitsInProgress.insert(placeID).inserted else { return false }
+        defer { visitsInProgress.remove(placeID) }
+        guard var place = data.places.first(where: { $0.id == placeID }), !place.deleted, place.franked else {
+            error = "Dieser Ort steht nicht mehr auf dem Reiseplan."
+            return false
+        }
+        guard !place.visited else { return false }
+        if let day {
+            guard tripCalendar.contains(day), place.plannedDate == day,
+                  plan(for: day).first(where: { !$0.visited })?.id == placeID else {
+                error = "Der Tagesplan hat sich geändert. Bitte prüfe den nächsten Stopp."
+                return false
+            }
+        }
+        place.visited = true
+        return upsert(place)
     }
 
     @discardableResult func upsert(_ input: Place, photoAutomation: PhotoAutomationIntent = .automatic) -> Bool {
@@ -914,8 +942,8 @@ private struct PlaceResolutionSnapshot: Equatable {
         franked.filter { $0.plannedDate == date }.sorted { ($0.dayOrder ?? .max, $0.title) < ($1.dayOrder ?? .max, $1.title) }
     }
 
-    func stops(for date: TripDay) -> [PlanStop] {
-        let calendar = tripCalendar
+    func stops(for date: TripDay, calendar suppliedCalendar: TripCalendar? = nil) -> [PlanStop] {
+        let calendar = suppliedCalendar ?? tripCalendar
         let window = DayPlanGenerator.windows(flights: data.trip.flights ?? [], calendar: calendar)[date]
             ?? DayPlanGenerator.Window(start: 10 * 60, end: 22 * 60)
         return DayPlanGenerator.timeline(plan(for: date), day: date, window: window, start: hotelCoordinate, calendar: calendar)
@@ -1420,10 +1448,11 @@ private struct PlaceResolutionSnapshot: Equatable {
             return false
         }
         syncing = true; syncStatus = "Album wird abgeglichen …"
+        let revision = invitationRevision
         var succeeded = false
         defer {
             syncing = false
-            if succeeded && syncRequestedWhileRunning {
+            if (succeeded || revision != invitationRevision) && syncRequestedWhileRunning {
                 syncRequestedWhileRunning = false
                 scheduleSync()
             } else if !succeeded {
@@ -1447,10 +1476,23 @@ private struct PlaceResolutionSnapshot: Equatable {
             // durable photo queue after that merge, without coupling queue
             // state to the server sync transaction itself.
             if shareContextActive { photoResolutionCoordinator?.resume() }
+            if data.collaboration?.requiresInvitation == true {
+                data.collaboration?.requiresInvitation = nil
+                guard persist() else { throw CocoaError(.fileWriteUnknown) }
+            }
             syncStatus = "Synchronisiert"
             succeeded = true
         } catch {
-            syncStatus = "Lokal gespeichert · Synchronisierung nicht erreichbar"
+            guard isActive(generation), revision == invitationRevision else { return false }
+            switch error {
+            case AlbumSyncError.membershipLost:
+                data.collaboration?.requiresInvitation = true
+                syncStatus = "Lokal gespeichert · Gültige Einladung erneut öffnen"
+            case AlbumSyncError.syncConflict:
+                syncStatus = "Lokal gespeichert · Änderungen noch nicht abgeglichen"
+            default:
+                syncStatus = "Lokal gespeichert · Synchronisierung nicht erreichbar"
+            }
             for id in data.dirty.compactMap({ $0.hasPrefix("collection:") ? String($0.dropFirst("collection:".count)) : nil }) {
                 if var metadata = data.collectionSync[id] { metadata.lastErrorCode = String(describing: error); data.collectionSync[id] = metadata }
             }
@@ -1474,6 +1516,42 @@ private struct PlaceResolutionSnapshot: Equatable {
         }
     }
 
+    func invitationStatus() async throws -> TripInvitationStatus {
+        guard let id = data.collaboration?.tripID, !loadFailed else { throw AlbumSyncError.missingTrip }
+        let generation = lifecycleGeneration
+        let status = try await service().invitationStatus(tripID: id)
+        guard isActive(generation), data.collaboration?.tripID == id, status.tripID == id else {
+            throw CancellationError()
+        }
+        return status
+    }
+
+    private var renewingInvitation = false
+
+    func renewInvitation(confirmed status: TripInvitationStatus) async throws {
+        guard callbacksActive, !loadFailed, let grant = data.collaboration,
+              grant.tripID == status.tripID, status.role == .owner, status.supportsRenewal else {
+            throw AlbumSyncError.invitationRenewalDenied
+        }
+        guard !renewingInvitation else { throw AlbumSyncError.invitationChanged }
+        renewingInvitation = true
+        defer { renewingInvitation = false }
+        let generation = lifecycleGeneration
+        let revision = invitationRevision
+        let next = try await service().renewInvitation(tripID: grant.tripID, expectedHash: status.tokenHash)
+        guard isActive(generation), revision == invitationRevision, data.collaboration?.tripID == grant.tripID else {
+            throw CancellationError()
+        }
+        guard next.tripID == grant.tripID, let token = next.inviteToken,
+              let url = InvitationLink.make(token: token), InvitationLink.token(from: url) == token else {
+            throw AlbumSyncError.invalidInvitation
+        }
+        // The server already revoked the previous link. Never restore it on a write failure.
+        data.collaboration = next
+        invitationRevision += 1
+        guard persist() else { throw CocoaError(.fileWriteUnknown) }
+    }
+
     func createSharedTrip() async throws -> URL {
         guard !loadFailed else { throw CocoaError(.fileReadCorruptFile) }
         let generation = lifecycleGeneration
@@ -1492,6 +1570,21 @@ private struct PlaceResolutionSnapshot: Equatable {
         guard let url = inviteURL else { throw AlbumSyncError.invalidInvitation }
         syncStatus = "Album kann geteilt werden"
         return url
+    }
+
+    /// Only adopt the grant verified by the staging store. The existing album owns its pending edits.
+    func acceptVerifiedInvitation(_ grant: CollaborationState) async throws {
+        guard callbacksActive, !loadFailed, let previous = data.collaboration,
+              previous.tripID == grant.tripID else { throw AlbumSyncError.missingTrip }
+        data.collaboration = grant
+        guard persist() else {
+            data.collaboration = previous
+            throw CocoaError(.fileWriteUnknown)
+        }
+        invitationRevision += 1
+        if error == AlbumSyncError.membershipLost.localizedDescription { error = nil }
+        syncStatus = "Album verbunden"
+        await sync()
     }
 
     func joinSharedTrip(url: URL) async throws {

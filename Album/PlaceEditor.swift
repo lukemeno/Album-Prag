@@ -43,11 +43,19 @@ struct PlaceEditor: View {
     @State private var baseline: Place?
     @State private var baselineQuery: String?
     @State private var editorFinished = false
+    @State private var completedTitleSearch: String?
     @State private var automaticPhotoSuppressed = false
     /// Schon gespeichert? Dann gibt es Zurücklegen und Löschen.
     private var exists: Bool { store.places.contains { $0.id == place.id } }
     private var editorTitle: String { exists ? "Bearbeiten" : "Neue Idee" }
     let categories = ["Idee", "Sehenswert", "Essen & Trinken", "Aussicht", "Unterkunft", "Shopping"]
+    /// Auch eine unbekannte oder leere Kategorie bleibt auswählbar und lesbar, statt die Anzeige zu leeren.
+    private var categoryOptions: [String] {
+        categories.contains(place.category) ? categories : [place.category] + categories
+    }
+    private func categoryTitle(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespaces).isEmpty ? "Keine Kategorie" : value
+    }
     private var hasChanges: Bool {
         guard !editorFinished, !posting, let baseline, let baselineQuery else { return false }
         return place != baseline || query != baselineQuery
@@ -56,6 +64,22 @@ struct PlaceEditor: View {
         !place.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (place.sourceURL.isEmpty || LinkValidation.url(place.sourceURL) != nil)
     }
     var body: some View {
+        ZStack {
+            if posting {
+                LetterSlotDrop(place: place, root: store.root) { dismiss() }
+                    .transition(.opacity)
+            } else {
+                editor
+            }
+        }
+        .onDisappear {
+            guard !imageChoicesPresented else { return }
+            if let id = savedNewID { newIdeas?.added(id); savedNewID = nil }
+            finishEditorIfNeeded()
+        }
+    }
+
+    private var editor: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Stitch.Space.m) { editorFormContent }
@@ -74,7 +98,7 @@ struct PlaceEditor: View {
                     endEditor(preservePendingPhoto: false)
                     dismiss()
                 }, preview: {
-                    AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 800)
+                    ReiseOrtsbild(place: place, root: store.root, width: 800)
                         .frame(height: 220).frame(maxWidth: .infinity).background(place.mat)
                         .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                 })
@@ -84,16 +108,10 @@ struct PlaceEditor: View {
                 .toolbar {
                     if !dynamicTypeSize.isAccessibilitySize {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button(action: cancel) { Image(systemName: "chevron.left") }
+                            Button(action: cancel) { Image(systemName: "xmark") }
                                 .buttonStyle(HeaderIconButton())
                                 .accessibilityLabel("Abbrechen")
                                 .accessibilityIdentifier("PlaceEditor-Cancel")
-                        }
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(action: cancel) { Image(systemName: "xmark") }
-                                .buttonStyle(HeaderIconButton())
-                                .accessibilityLabel("Schließen")
-                                .accessibilityIdentifier("PlaceEditor-Close")
                         }
                     }
                 }
@@ -107,8 +125,7 @@ struct PlaceEditor: View {
                                 .frame(maxWidth: .infinity)
                         }
                         Button(exists ? "Änderungen speichern" : "Idee speichern", action: save)
-                            .buttonStyle(InkPillButton())
-                            .accessibilityLabel("Speichern")
+                            .buttonStyle(StitchButton(primary: true))
                             .accessibilityIdentifier("PlaceEditor-Save")
                             .disabled(!valid || posting)
                             .frame(maxWidth: .infinity)
@@ -145,13 +162,6 @@ struct PlaceEditor: View {
                     guard !Task.isCancelled else { return }
                     await enrich()
                 }
-                .overlay { if posting { LetterSlotDrop(place: place, root: store.root) { dismiss() }.transition(.opacity) } }
-                .onDisappear {
-                    // Das Öffnen eines Kind-Pickers darf den Draft nicht aufräumen.
-                    guard !imageChoicesPresented else { return }
-                    if let id = savedNewID { newIdeas?.added(id); savedNewID = nil }
-                    finishEditorIfNeeded()
-                }
                 .onChange(of: photoItem) { _, item in
                     guard let item else { return }
                     beginPhotoImport(item)
@@ -185,7 +195,7 @@ struct PlaceEditor: View {
     private var ideaSection: some View {
         editorCard {
             LabeledFieldBox(label: "Name der Idee") {
-                TextField("Name der Idee", text: $place.title)
+                TextField("Zum Beispiel Café Savoy", text: $place.title)
                     .accessibilityLabel("Name der Idee")
                     .accessibilityIdentifier("PlaceEditor-Title")
                     .onChange(of: place.title) { _, title in
@@ -197,7 +207,7 @@ struct PlaceEditor: View {
                         }
                     }
             }
-            if place.title.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 {
+            if suggestingIdeas || !ideaSuggestions.isEmpty || completedTitleSearch == place.title {
                 VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                     if suggestingIdeas {
                         Label("Orte werden gesucht …", systemImage: "magnifyingglass")
@@ -222,7 +232,7 @@ struct PlaceEditor: View {
             }
             LabeledFieldBox(label: "Link zur Idee") {
                 TextField("https://…", text: $place.sourceURL)
-                    .accessibilityLabel("Link von TikTok oder Instagram")
+                    .accessibilityLabel("Link zur Idee, zum Beispiel von TikTok oder Instagram")
                     .accessibilityIdentifier("PlaceEditor-Source")
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             }
@@ -235,14 +245,14 @@ struct PlaceEditor: View {
                     .font(.footnote).foregroundStyle(Stitch.inkSoft)
             }
             LabeledFieldBox(label: "Kategorie") {
-                Picker("Kategorie", selection: $place.category) { ForEach(categories, id: \.self) { Text($0) } }
+                Picker("Kategorie", selection: $place.category) { ForEach(categoryOptions, id: \.self) { Text(categoryTitle($0)) } }
                     .pickerStyle(.menu).labelsHidden().tint(Stitch.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            LabeledFieldBox(label: place.franked || exists ? "Warum da hin?" : "Warum da hin?") {
+            LabeledFieldBox(label: "Was gefällt dir daran?") {
                 TextField("Was möchtet ihr dort erleben?", text: $place.note, axis: .vertical)
                     .lineLimit(1...6)
-                    .accessibilityLabel("Warum möchtet ihr dorthin?")
+                    .accessibilityLabel("Was gefällt dir daran?")
             }
         }
     }
@@ -288,6 +298,7 @@ struct PlaceEditor: View {
         ideaSuggestionGeneration += 1
         let generation = ideaSuggestionGeneration
         ideaSuggestions = []
+        completedTitleSearch = nil
         searchingEverywhere = false
         let term = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard term.count >= 2 else { suggestingIdeas = false; return }
@@ -333,6 +344,7 @@ struct PlaceEditor: View {
             guard !Task.isCancelled, !editorFinished, ideaSuggestionGeneration == generation,
                   place.title.trimmingCharacters(in: .whitespacesAndNewlines) == term,
                   store.tripRegionContext(for: place) == context else { return }
+            completedTitleSearch = place.title
             ideaSuggestions = Array(response.mapItems.prefix(5))
             suggestingIdeas = false
         } catch {
@@ -343,6 +355,7 @@ struct PlaceEditor: View {
     }
 
     private func invalidateIdeaSuggestions() {
+        completedTitleSearch = nil
         ideaSuggestionGeneration += 1
         ideaSuggestionTask?.cancel()
         ideaSuggestionTask = nil
@@ -367,7 +380,7 @@ struct PlaceEditor: View {
     private var locationSearchField: some View {
         VStack(spacing: Stitch.Space.xs) {
             LabeledFieldBox(label: "Ort oder Adresse") {
-                TextField("Ort oder Adresse", text: queryBinding)
+                TextField("Name, Straße oder Stadt", text: queryBinding)
                     .accessibilityLabel("Ort oder Adresse suchen")
                     .submitLabel(.search).onSubmit { search() }
             }
@@ -384,12 +397,12 @@ struct PlaceEditor: View {
     @ViewBuilder
     private var selectedLocationControls: some View {
         HStack(spacing: Stitch.Space.s) {
-            AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 200)
+            ReiseOrtsbild(place: place, root: store.root)
                 .frame(width: 66, height: 66).background(place.mat)
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(place.title).font(Stitch.Face.headline).foregroundStyle(Stitch.ink).lineLimit(2)
+                Text(place.title).font(Stitch.Face.place(24, relativeTo: .title2)).foregroundStyle(Stitch.ink).lineLimit(2)
                 Label(place.address.isEmpty ? "Ort gefunden" : place.address, systemImage: "checkmark.circle.fill")
                     .font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
             }
@@ -738,8 +751,10 @@ struct PlaceEditor: View {
             guard isCurrentImageOperation(generation), PlaceImageService.matchesRequest(requested, place) else { return }
             switch error {
             case .retryable(let retryAfter):
-                let seconds = Int((retryAfter ?? 60).rounded())
-                searchError = "Bildsuche wartet noch etwa (seconds) Sekunden."
+                let seconds = max(1, (retryAfter ?? 60).rounded(.up))
+                searchError = seconds == 1
+                    ? "Versuche die Bildsuche in einer Sekunde erneut."
+                    : "Versuche die Bildsuche in etwa \(seconds.formatted()) Sekunden erneut."
             }
         } catch {
             guard isCurrentImageOperation(generation), PlaceImageService.matchesRequest(requested, place), requested.image == place.image,
@@ -1267,6 +1282,14 @@ private struct PlaceImagePicker: View {
     let streetView: () -> Void
     @Environment(\.dismiss) private var dismiss
 
+    /// Quelle und Lizenz. In schmalen Spalten stehen sie untereinander, damit sie sich nicht überlagern.
+    @ViewBuilder private func imageLinks(_ image: PlaceImage) -> some View {
+        Link("Quelle", destination: image.sourceURL)
+        if let licenseName = image.licenseName {
+            Link("Lizenz · \(licenseName)", destination: image.licenseURL ?? image.sourceURL)
+        }
+    }
+
     /// Bild wählen (Figma 16): Hinweis, Raster der Fotos mit Bildnachweis, Apple-Karten-Vorschau als Ausweg.
     /// Ein Tipp auf ein Foto übernimmt es sofort.
     var body: some View {
@@ -1296,11 +1319,9 @@ private struct PlaceImagePicker: View {
                                     Text("Ortszuordnung bitte prüfen").font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
                                 }
                                 Text(image.credit).font(.caption2).foregroundStyle(Stitch.inkSoft).lineLimit(2)
-                                HStack(spacing: Stitch.Space.xs) {
-                                    Link("Quelle", destination: image.sourceURL)
-                                    if let licenseName = image.licenseName {
-                                        Link("Lizenz · \(licenseName)", destination: image.licenseURL ?? image.sourceURL)
-                                    }
+                                ViewThatFits(in: .horizontal) {
+                                    HStack(spacing: Stitch.Space.xs) { imageLinks(image) }
+                                    VStack(alignment: .leading, spacing: 0) { imageLinks(image) }
                                 }
                                 .font(.caption2).frame(minHeight: Stitch.Size.touch, alignment: .leading)
                             }

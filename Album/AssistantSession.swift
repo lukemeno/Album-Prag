@@ -83,10 +83,10 @@ import CoreLocation
         lastError = "Anfrage abgebrochen."
     }
 
-    func clear() {
+    func clear(keepingPreferences: Bool = false) {
         cancel()
         messages.removeAll()
-        preferences.removeAll()
+        if !keepingPreferences { preferences.removeAll() }
         actions.removeAll()
         lastUserText = ""
         lastError = nil

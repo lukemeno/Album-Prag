@@ -1,18 +1,12 @@
-import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-/// Every bucket that keeps trip files under `<trip-id>/…`.
 export const TRIP_BUCKETS = ["trip-files", "trip-images", "trip-album"] as const;
-
 export type TripAction = "delete" | "leave";
-export type TripRole = "owner" | "member";
+type Outcome = { status: "deleted" | "gone" | "left" | "forbidden" | "owner_required"; job?: string };
+type CleanupBatch = { status: "complete" | "missing" | "blocked" } |
+  { status: "pending"; trip: string; objects: { bucket_id: string; name: string }[] };
 
 export interface TripLifecycleStore {
-  tripExists(tripID: string): Promise<boolean>;
-  role(tripID: string, userID: string): Promise<TripRole | null>;
-  memberCount(tripID: string): Promise<number>;
-  deleteTrip(tripID: string): Promise<void>;
-  removeMember(tripID: string, userID: string): Promise<void>;
-  listFiles(bucket: string, prefix: string): Promise<string[]>;
+  begin(action: TripAction, tripID: string, userID: string): Promise<Outcome>;
+  batch(job: string): Promise<CleanupBatch>;
   removeFiles(bucket: string, paths: string[]): Promise<void>;
 }
 
@@ -23,103 +17,89 @@ export interface TripLifecycleResult {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/// Owners delete a trip for everyone; members leave it. The database row goes
-/// first, so a storage hiccup can only leave orphaned files, never a trip that
-/// looks alive but has lost its files.
 export async function handleTripLifecycle(action: TripAction, tripID: string, userID: string,
                                           store: TripLifecycleStore): Promise<TripLifecycleResult> {
   if (!UUID.test(tripID)) return { status: 400, body: { error: "Ungültige Reise" } };
-  tripID = tripID.toLowerCase();
-  if (!(await store.tripExists(tripID))) return { status: 200, body: { status: "gone" } };
-  const role = await store.role(tripID, userID);
-  if (!role) return { status: 403, body: { error: "Kein Mitglied dieser Reise" } };
-
-  if (action === "leave") {
-    if (role === "member") {
-      await store.removeMember(tripID, userID);
-      return { status: 200, body: { status: "left" } };
-    }
-    if (await store.memberCount(tripID) > 1) {
+  const { status, job } = await store.begin(action, tripID.toLowerCase(), userID);
+  switch (status) {
+    case "forbidden":
+      return { status: 403, body: { error: "Keine Berechtigung für diese Reise" } };
+    case "owner_required":
       return { status: 409, body: { error: "Als Besitzer kannst du die Reise nur löschen" } };
+    case "left":
+      return { status: 200, body: { status } };
+    case "gone":
+    case "deleted": {
+      if (!job && status === "gone") return { status: 200, body: { status } };
+      const storageCleanup = job ? await cleanTripStorage(job, store) : "incomplete";
+      return { status: 200, body: { status, storageCleanup } };
     }
-  } else if (role !== "owner") {
-    return { status: 403, body: { error: "Nur der Besitzer kann die Reise löschen" } };
+    default:
+      throw new Error("Invalid lifecycle response");
   }
-
-  await store.deleteTrip(tripID);
-  const storageCleanup = await removeTripFiles(tripID, store);
-  return { status: 200, body: { status: "deleted", storageCleanup } };
 }
 
-async function removeTripFiles(tripID: string, store: TripLifecycleStore): Promise<"complete" | "incomplete"> {
-  let complete = true;
-  for (const bucket of TRIP_BUCKETS) {
-    try {
-      // The app writes some buckets under the upper-case id and others under
-      // the lower-case one; storage paths are case-sensitive.
-      const prefixes = new Set([`${tripID.toLowerCase()}/`, `${tripID.toUpperCase()}/`]);
-      const paths = [...new Set((await Promise.all([...prefixes].map(prefix => store.listFiles(bucket, prefix)))).flat())];
-      for (let start = 0; start < paths.length; start += 100) {
-        await store.removeFiles(bucket, paths.slice(start, start + 100));
+// A bounded pass can finish up to 500 objects. The final read confirms deletion
+// or leaves the job for the next pass. Callers never supply storage paths.
+export async function cleanTripStorage(job: string, store: TripLifecycleStore): Promise<"complete" | "incomplete"> {
+  try {
+    for (let page = 0; page <= 5; page++) {
+      const batch = await store.batch(job);
+      if (batch.status === "complete") return "complete";
+      if (batch.status !== "pending" || page === 5 || !UUID.test(batch.trip) ||
+          batch.objects.length === 0 || batch.objects.length > 100) return "incomplete";
+      const paths = new Map<string, string[]>();
+      for (const { bucket_id, name } of batch.objects) {
+        if (!TRIP_BUCKETS.some(bucket => bucket === bucket_id) ||
+            !name.toLowerCase().startsWith(batch.trip.toLowerCase() + "/")) return "incomplete";
+        const group = paths.get(bucket_id) ?? [];
+        group.push(name);
+        paths.set(bucket_id, group);
       }
-    } catch (error) {
-      complete = false;
-      console.error(`trip ${tripID}: cleanup of ${bucket} failed`, error);
+      for (const [bucket, names] of paths) await store.removeFiles(bucket, names);
     }
+  } catch {
+    // No acknowledgement on errors. Keep file names, user IDs and service
+    // responses out of logs and out of the public JSON response.
+    return "incomplete";
   }
-  return complete ? "complete" : "incomplete";
+  return "incomplete";
 }
 
-/// Production store on the service-role client. Listing walks folders because
-/// Storage only lists one level at a time.
-export function supabaseTripStore(admin: SupabaseClient): TripLifecycleStore {
+interface Admin {
+  rpc(name: string, params: Record<string, string>): PromiseLike<{ data: unknown; error: unknown }>;
+  storage: { from(bucket: string): { remove(paths: string[]): PromiseLike<{ error: unknown }> } };
+}
+
+export function supabaseTripStore(admin: Admin): TripLifecycleStore {
   return {
-    async tripExists(tripID) {
-      const { data, error } = await admin.from("trips").select("id").eq("id", tripID).maybeSingle();
+    async begin(action, tripID, userID) {
+      const { data, error } = await admin.rpc("album_trip_lifecycle", {
+        p_action: action, p_trip_id: tripID, p_user_id: userID,
+      });
       if (error) throw error;
-      return data !== null;
+      return data as Outcome;
     },
-    async role(tripID, userID) {
-      const { data, error } = await admin.from("trip_members").select("role")
-        .eq("trip_id", tripID).eq("user_id", userID).maybeSingle();
+    async batch(job) {
+      const { data, error } = await admin.rpc("album_trip_cleanup_batch", { p_job_id: job });
       if (error) throw error;
-      return (data?.role as TripRole | undefined) ?? null;
-    },
-    async memberCount(tripID) {
-      const { count, error } = await admin.from("trip_members").select("user_id", { count: "exact", head: true })
-        .eq("trip_id", tripID);
-      if (error) throw error;
-      return count ?? 0;
-    },
-    async deleteTrip(tripID) {
-      const { error } = await admin.from("trips").delete().eq("id", tripID);
-      if (error) throw error;
-    },
-    async removeMember(tripID, userID) {
-      const { error } = await admin.from("trip_members").delete().eq("trip_id", tripID).eq("user_id", userID);
-      if (error) throw error;
-    },
-    async listFiles(bucket, prefix) {
-      const found: string[] = [];
-      const folders = [prefix.replace(/\/$/, "")];
-      while (folders.length > 0) {
-        const folder = folders.pop()!;
-        for (let offset = 0; ; offset += 1000) {
-          const { data, error } = await admin.storage.from(bucket).list(folder, { limit: 1000, offset });
-          if (error) throw error;
-          for (const item of data ?? []) {
-            // Folders come back without an id.
-            if (item.id === null) folders.push(`${folder}/${item.name}`);
-            else found.push(`${folder}/${item.name}`);
-          }
-          if ((data ?? []).length < 1000) break;
-        }
-      }
-      return found;
+      return data as CleanupBatch;
     },
     async removeFiles(bucket, paths) {
       const { error } = await admin.storage.from(bucket).remove(paths);
       if (error) throw error;
     },
   };
+}
+
+export async function retryTripCleanups(admin: Admin) {
+  const { data, error } = await admin.rpc("album_trip_cleanup_pending", {});
+  if (error) throw error;
+  if (!Array.isArray(data)) throw new Error("Invalid cleanup queue");
+  const store = supabaseTripStore(admin);
+  let complete = 0;
+  for (const { job_id } of data) {
+    if (await cleanTripStorage(job_id, store) === "complete") complete++;
+  }
+  return { complete, incomplete: data.length - complete };
 }

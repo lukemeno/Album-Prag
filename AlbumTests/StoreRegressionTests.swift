@@ -14,6 +14,22 @@ final class StoreRegressionTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    func testClearingConversationCanKeepPreferencesAcrossRelaunch() throws {
+        let root = makeRoot()
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let store = makeStore(at: root)
+        let session = AssistantSession(store: store)
+        session.messages = [AssistantMessage(role: "user", text: "Wo essen wir?", reply: nil)]
+        session.remember("Vegetarisch")
+        XCTAssertEqual(AssistantSession(store: store).messages.count, 1)
+        session.clear(keepingPreferences: true)
+        let restored = AssistantSession(store: store)
+        XCTAssertTrue(restored.messages.isEmpty)
+        XCTAssertEqual(restored.preferences, ["Vegetarisch"])
+        restored.clear()
+        XCTAssertTrue(AssistantSession(store: store).preferences.isEmpty)
+    }
+
     private func makeRoot() -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("store-regression-\(UUID().uuidString)", isDirectory: true)
         roots.append(root)
@@ -28,6 +44,75 @@ final class StoreRegressionTests: XCTestCase {
         let albumFile = root.appendingPathComponent("album.json")
         try FileManager.default.removeItem(at: albumFile)
         try FileManager.default.createDirectory(at: albumFile, withIntermediateDirectories: false)
+    }
+
+    func testMarkVisitedUsesLatestDetailsAndOnlySavesOnce() throws {
+        let root = makeRoot()
+        let store = makeStore(at: root)
+        store.data.trip = .legacyPrague()
+        let day = TripInfo.legacyPragueStart
+        let original = Place(title: "Museum", image: .bundled(name: "imgPhotoOldTown"), franked: true,
+                             plannedDate: day, planningSchemaVersion: 2, dayOrder: 1)
+        store.data.places = [original]
+        store.data.places[0].note = "Treffen am anderen Eingang"
+        var expected = store.data.places[0]
+        XCTAssertTrue(store.markVisited(placeID: original.id, on: day))
+        let saved = try XCTUnwrap(store.places.first)
+        expected.visited = true
+        expected.updatedAt = saved.updatedAt
+        XCTAssertEqual(saved, expected)
+        XCTAssertTrue(store.data.dirty.contains(original.id))
+        XCTAssertFalse(store.markVisited(placeID: original.id))
+        XCTAssertEqual(store.places.first, saved)
+        XCTAssertNil(store.error)
+        XCTAssertEqual(makeStore(at: root).places.first, saved)
+    }
+
+    func testMarkVisitedRejectsUnconfirmedDeletedAndMissingPlaces() {
+        let store = makeStore(at: makeRoot())
+        let deleted = Place(title: "Gelöscht", franked: true, deleted: true)
+        let idea = Place(title: "Nur eine Idee")
+        store.data.places = [deleted, idea]
+        let dirty = store.data.dirty
+        for id in [deleted.id, idea.id, "unbekannt"] {
+            XCTAssertFalse(store.markVisited(placeID: id))
+        }
+        XCTAssertEqual(store.data.places, [deleted, idea])
+        XCTAssertEqual(store.data.dirty, dirty)
+        XCTAssertNotNil(store.error)
+    }
+
+    func testMarkVisitedRechecksDayOrderingAndActiveTrip() {
+        let store = makeStore(at: makeRoot())
+        let day = TripInfo.legacyPragueStart
+        store.data.trip = .legacyPrague()
+        let first = Place(title: "Erster Ort", franked: true, plannedDate: day, dayOrder: 0)
+        let next = Place(title: "Zweiter Ort", franked: true, plannedDate: day, dayOrder: 1)
+        store.data.places = [next, first]
+        XCTAssertFalse(store.markVisited(placeID: first.id, on: TripInfo.legacyPragueEnd))
+        XCTAssertFalse(store.markVisited(placeID: next.id, on: day))
+        XCTAssertEqual(store.data.places, [next, first])
+        XCTAssertTrue(store.markVisited(placeID: next.id), "Das Ortsblatt darf einen späteren Ort ausdrücklich abhaken.")
+        store.stopOwnedCallbacks()
+        XCTAssertFalse(store.markVisited(placeID: first.id))
+        XCTAssertEqual(store.places.last, first)
+    }
+
+    func testMarkVisitedRollsBackOnWriteFailureAndAllowsRetry() throws {
+        let root = makeRoot()
+        let store = makeStore(at: root)
+        let stop = Place(title: "Markt", franked: true)
+        store.data.places = [stop]
+        XCTAssertTrue(store.persist())
+        let dirty = store.data.dirty
+        try makePersistenceBlocker(for: root)
+        XCTAssertFalse(store.markVisited(placeID: stop.id))
+        XCTAssertEqual(store.places.first, stop)
+        XCTAssertEqual(store.data.dirty, dirty)
+        XCTAssertNotNil(store.error)
+        try FileManager.default.removeItem(at: root.appendingPathComponent("album.json"))
+        XCTAssertTrue(store.markVisited(placeID: stop.id))
+        XCTAssertEqual(makeStore(at: root).places.first?.visited, true)
     }
 
     func testUpsertRollsBackWithoutDeletingCallerOwnedImageWhenPersistenceFails() throws {

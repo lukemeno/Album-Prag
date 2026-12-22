@@ -6,6 +6,9 @@ struct PlanStop: Identifiable, Equatable {
     var place: Place
     var slot: String
     var note: String?
+    var arrivalMinute: Int? = nil
+    var durationMinutes: Int? = nil
+    var walkingMinutes: Int? = nil
     var id: String { place.id }
 }
 
@@ -61,9 +64,7 @@ enum DayPlanGenerator {
     static func weekday(_ day: TripDay, calendar tripCalendar: TripCalendar) -> Int? {
         guard let date = tripCalendar.date(for: day) else { return nil }
         var calendar = Calendar(identifier: .gregorian)
-        if let identifier = tripCalendar.trip.timeZoneIdentifier, let zone = TimeZone(identifier: identifier) {
-            calendar.timeZone = zone
-        }
+        calendar.timeZone = tripCalendar.timeZone
         return (calendar.component(.weekday, from: date) + 5) % 7
     }
 
@@ -155,14 +156,15 @@ enum DayPlanGenerator {
     /// Ungefähre Tageszeit und Öffnungshinweis je Ort.
     static func timeline(_ ordered: [Place], day: TripDay, window: Window, start: CLLocationCoordinate2D?, calendar: TripCalendar) -> [PlanStop] {
         var clock = window.start
-        var position = start ?? ordered.first?.coordinate
-        return ordered.map { place in
+        var position = start
+        return ordered.enumerated().map { index, place in
+            var walk: Int?
             if let coordinate = place.coordinate, let current = position {
-                clock += walkingMinutes(distance(current, coordinate))
-                position = coordinate
-            } else if let coordinate = place.coordinate {
-                position = coordinate
+                let minutes = walkingMinutes(distance(current, coordinate))
+                clock += minutes
+                if index > 0 { walk = minutes }
             }
+            position = place.coordinate
             let hours = place.openingHours.flatMap(OpeningHours.init)
             var note: String?
             if let hours {
@@ -178,8 +180,10 @@ enum DayPlanGenerator {
                     }
                 }
             }
-            defer { clock += visitMinutes(place) }
-            return PlanStop(place: place, slot: slot(clock), note: note)
+            let duration = visitMinutes(place)
+            defer { clock += duration }
+            return PlanStop(place: place, slot: slot(clock), note: note,
+                            arrivalMinute: clock, durationMinutes: duration, walkingMinutes: walk)
         }
     }
 

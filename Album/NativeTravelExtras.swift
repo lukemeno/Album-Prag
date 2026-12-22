@@ -36,11 +36,7 @@ public struct NativeExpensesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.l) {
                     balanceHeader
-                    if expenses.isEmpty {
-                        emptyState
-                    } else {
-                        expenseList
-                    }
+                    if !expenses.isEmpty { expenseList }
                 }
                 .padding(.horizontal, Stitch.Space.page)
                 .padding(.top, Stitch.Space.s)
@@ -64,10 +60,12 @@ public struct NativeExpensesView: View {
                     }
                     .accessibilityLabel("Ausgaben schließen")
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { editorRoute = .add } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Ausgabe hinzufügen")
-                        .accessibilityIdentifier("expenses-add")
+                if !expenses.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { editorRoute = .add } label: { Image(systemName: "plus") }
+                            .accessibilityLabel("Ausgabe hinzufügen")
+                            .accessibilityIdentifier("expenses-add")
+                    }
                 }
             }
             .sheet(item: $editorRoute) { route in
@@ -99,13 +97,18 @@ public struct NativeExpensesView: View {
 
     private var balanceHeader: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            Text("Eure Reisekosten")
-                .font(Stitch.Face.display(34, relativeTo: .largeTitle))
+            ReiseKontext()
+            Text(expenses.isEmpty ? "Noch keine Ausgabe eingetragen" : "Eure Reisekosten")
+                .font(Stitch.Face.title(24)).tracking(-0.8).padding(.top, 12)
                 .foregroundStyle(Stitch.ink)
                 .accessibilityAddTraits(.isHeader)
             if expenses.isEmpty {
-                Text("Noch keine Ausgabe eingetragen")
-                    .font(.subheadline).foregroundStyle(Stitch.inkSoft)
+                Text("Trag ein, wer bezahlt hat und wer sich beteiligt. Album berechnet, wer wem noch Geld schuldet.")
+                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Erste Ausgabe eintragen", systemImage: "plus") { editorRoute = .add }
+                    .buttonStyle(StitchButton(primary: true))
+                    .accessibilityIdentifier("expenses-add")
             } else {
                 let mine = balances[store.me, default: 0]
                 Text(balanceText(mine))
@@ -120,38 +123,19 @@ public struct NativeExpensesView: View {
                     .accessibilityIdentifier("expenses-settle")
             }
         }
-        .padding(Stitch.Space.m)
         .stitchCard(.pinned)
-    }
-
-    private var emptyState: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Image(systemName: "wallet.bifold")
-                .font(.title2).foregroundStyle(Stitch.action).accessibilityHidden(true)
-            Text("Noch keine Ausgaben")
-                .font(.headline).foregroundStyle(Stitch.ink)
-            Text("Tragt die erste Ausgabe ein, sobald ihr unterwegs etwas gemeinsam bezahlt habt.")
-                .font(.subheadline).foregroundStyle(Stitch.inkSoft)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Ausgabe hinzufügen") { editorRoute = .add }
-                .buttonStyle(TextActionButton())
-                .accessibilityIdentifier("expenses-empty-add")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .stitchCard()
     }
 
     private var expenseList: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text("Eingetragen")
-                .font(.headline).foregroundStyle(Stitch.ink)
-                .accessibilityAddTraits(.isHeader)
+            SectionTitle("Eingetragen")
             ForEach(expenses) { expense in
-                HStack(spacing: Stitch.Space.m) {
-                    Image(systemName: "fork.knife")
+                HStack(spacing: Stitch.Space.s) {
+                    Image(systemName: "receipt")
                         .font(.title3).foregroundStyle(Stitch.action)
                         .frame(width: 44, height: 44)
                         .background(Stitch.paper, in: Circle())
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                         Text(expense.title).font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
                         Text("\(expense.payer) bezahlt · \(expense.participants.count) Beteiligte")
@@ -160,6 +144,7 @@ public struct NativeExpensesView: View {
                     Spacer(minLength: 0)
                     Text(money(expense.amountCents))
                         .font(.body.monospacedDigit().weight(.semibold)).foregroundStyle(Stitch.ink)
+                        .fixedSize()
                     Menu {
                         Button("Ausgabe bearbeiten", systemImage: "pencil") { editorRoute = .edit(expense) }
                             .accessibilityLabel("Ausgabe \(expense.title) bearbeiten")
@@ -217,6 +202,7 @@ private enum ExpenseEditorRoute: Identifiable {
 
 private struct NativeExpenseEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
     let initialParticipants: [String]
     let initialExpense: TravelExpense?
     let onSave: (TravelExpense) -> Bool
@@ -274,7 +260,8 @@ private struct NativeExpenseEditor: View {
                 Section("Ausgabe") {
                     TextField("Titel", text: $title)
                         .accessibilityIdentifier("expense-title")
-                    HStack {
+                    let fields = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.s)) : AnyLayout(HStackLayout(spacing: Stitch.Space.m))
+                    fields {
                         TextField("Betrag", text: $amount)
                             .keyboardType(.decimalPad)
                             .accessibilityIdentifier("expense-amount")
@@ -282,6 +269,8 @@ private struct NativeExpenseEditor: View {
                             ForEach(TravelCurrency.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.menu)
+                        .labelsHidden()
+                        .accessibilityLabel("Währung")
                     }
                     if currency == .czk {
                         TextField("Manueller Kurs (CZK für 1 EUR)", text: $rate)
@@ -301,10 +290,10 @@ private struct NativeExpenseEditor: View {
                             if on { selected.insert(person) } else { selected.remove(person) }
                         }))
                     }
-                    HStack {
-                        TextField("Person hinzufügen", text: $newParticipant)
+                    HStack(spacing: Stitch.Space.xs) {
+                        TextField("Name", text: $newParticipant)
                             .accessibilityIdentifier("expense-person-name")
-                        Button("Hinzufügen") {
+                        Button("Person hinzufügen", systemImage: "plus.circle.fill") {
                             let name = newParticipant.trimmingCharacters(in: .whitespacesAndNewlines)
                             guard !name.isEmpty else { return }
                             guard !participantList.contains(name) else { newParticipant = ""; return }
@@ -313,29 +302,34 @@ private struct NativeExpenseEditor: View {
                             if !participantList.contains(payer) { payer = initialParticipants.first ?? name }
                             newParticipant = ""
                         }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch)
                         .disabled(newParticipant.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("expense-add-person")
                     }
                 }
                 if let error { Text(error).font(.footnote).foregroundStyle(Stitch.action) }
             }
-            .scrollContentBackground(.hidden).background(PaperBackground())
-            .navigationTitle(initialExpense == nil ? "Ausgabe hinzufügen" : "Ausgabe bearbeiten")
-            .navigationBarTitleDisplayMode(.inline)
+            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .background(ReiseStil.papier.ignoresSafeArea())
+            .navigationTitle(initialExpense == nil ? "Neue Ausgabe" : "Ausgabe bearbeiten")
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { if hasChanges { confirmDiscard = true } else { dismiss() } }
                         .accessibilityIdentifier("expense-cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(initialExpense == nil ? "Hinzufügen" : "Speichern") { save() }
+                    Button("Speichern") { save() }
                         .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || amount.isEmpty || selected.isEmpty)
                         .accessibilityIdentifier("expense-save")
                 }
             }
             .discardGuard(hasChanges: hasChanges, isPresented: $confirmDiscard) { dismiss() }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
     }
 
     private func save() {
@@ -360,33 +354,39 @@ private struct NativeSettlementView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                Text("Diese Ausgleiche werden nur im Album vermerkt.")
-                    .font(.subheadline).foregroundStyle(Stitch.inkSoft)
-                ForEach(transfers) { transfer in
-                    HStack {
-                        Text("\(transfer.from) → \(transfer.to)")
-                        Spacer()
-                        Text(money(transfer.amountCents)).font(.body.monospacedDigit().weight(.semibold))
+            ScrollView {
+                VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                    Text("Diese Ausgleiche werden nur im Album vermerkt.")
+                        .font(.subheadline).foregroundStyle(Stitch.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(transfers) { transfer in
+                        HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.s) {
+                            Text("\(transfer.from) → \(transfer.to)")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(money(transfer.amountCents)).font(.body.monospacedDigit().weight(.semibold))
+                                .fixedSize()
+                        }
+                        .frame(minHeight: Stitch.Size.touch)
+                        .stitchCard(padding: Stitch.Space.s)
                     }
-                    .frame(minHeight: Stitch.Size.touch)
-                    .stitchCard(padding: Stitch.Space.s)
+                    if let error { Text(error).font(.footnote).foregroundStyle(Stitch.action) }
                 }
-                if let error { Text(error).font(.footnote).foregroundStyle(Stitch.action) }
-                Spacer()
+                .padding(Stitch.Space.page)
             }
-            .padding(Stitch.Space.page)
             .background(PaperBackground())
+            .safeAreaInset(edge: .bottom) {
+                Button("Als ausgeglichen markieren") {
+                    let entries = transfers.map { TravelSettlement(from: $0.from, to: $0.to, amountCents: $0.amountCents) }
+                    if onConfirm(entries) { dismiss() } else { error = "Der Ausgleich konnte nicht gespeichert werden." }
+                }
+                .buttonStyle(StitchButton(primary: true))
+                .padding(Stitch.Space.page)
+                .background(.bar)
+            }
             .navigationTitle("Ausgleichen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Als ausgeglichen markieren") {
-                        let entries = transfers.map { TravelSettlement(from: $0.from, to: $0.to, amountCents: $0.amountCents) }
-                        if onConfirm(entries) { dismiss() } else { error = "Der Ausgleich konnte nicht gespeichert werden." }
-                    }
-                }
             }
         }
         .presentationDetents([.medium, .large])
@@ -434,20 +434,17 @@ public struct NativeMemoriesView: View {
                     Button { dismiss() } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44) }
                         .accessibilityLabel("Fotos schließen")
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { photoPickerPresented = true } label: { Label("Foto aus Mediathek", systemImage: "photo.on.rectangle") }
-                        .accessibilityIdentifier("memories-library")
+                if !photoPlaces.isEmpty || !tripPhotos.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { photoPickerPresented = true } label: { Label("Foto aus Mediathek", systemImage: "photo.on.rectangle") }
+                            .accessibilityIdentifier("memories-library")
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                Button { openCamera() } label: {
-                    Image(systemName: "camera.fill").font(.title2.weight(.semibold)).frame(width: 72, height: 72)
+                if !photoPlaces.isEmpty || !tripPhotos.isEmpty {
+                    cameraButton.padding(.horizontal, Stitch.Space.page)
                 }
-                .buttonStyle(.plain).foregroundStyle(Stitch.onAction).background(Stitch.actionFill, in: Circle())
-                .frame(width: 72, height: 72).contentShape(Circle())
-                .accessibilityLabel("Mit Kamera fotografieren")
-                .accessibilityIdentifier("memories-camera")
-                .padding(.bottom, Stitch.Space.s)
             }
             .sheet(isPresented: $cameraPresented) {
                 CameraImagePicker { imageData in
@@ -489,7 +486,7 @@ public struct NativeMemoriesView: View {
             .alert("Kamera nicht verfügbar", isPresented: $cameraUnavailable) {
                 Button("Schließen", role: .cancel) {}
             } message: {
-                Text("Auf diesem Gerät ist keine Kamera verfügbar. Nutze die Mediathek oder einen echten iPhone-Simulator.")
+                Text("Auf diesem Gerät ist keine Kamera verfügbar, oder Album hat keinen Zugriff darauf. Wähle stattdessen ein Foto aus der Mediathek.")
             }
             .alert("Foto konnte nicht gespeichert werden", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("Schließen", role: .cancel) { error = nil }
@@ -526,22 +523,36 @@ public struct NativeMemoriesView: View {
         }
     }
 
+    private var cameraButton: some View {
+        Button("Foto aufnehmen", systemImage: "camera") { openCamera() }
+            .buttonStyle(StitchButton(primary: true))
+            .accessibilityIdentifier("memories-camera")
+            .padding(.vertical, Stitch.Space.xs)
+    }
+
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Image(systemName: "photo.on.rectangle.angled").font(.title2).foregroundStyle(Stitch.action)
-            Text("Noch keine Erinnerungen").font(.headline).foregroundStyle(Stitch.ink)
-            Text("Teile Fotos mit eurer Reisegruppe. Du kannst sie später freiwillig mit einem Ort verknüpfen.")
+            ReiseMotiv(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName)
+                .aspectRatio(2, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+            Text("Euer erstes Foto").font(Stitch.Face.title()).tracking(-1).foregroundStyle(Stitch.ink)
+            Text("Füge ein Foto für eure Gruppe hinzu. Den Ort kannst du auch später zuordnen.")
                 .font(.subheadline).foregroundStyle(Stitch.inkSoft).fixedSize(horizontal: false, vertical: true)
-            Button("Foto aufnehmen") { openCamera() }.buttonStyle(TextActionButton())
+            cameraButton
+            Button("Aus Mediathek wählen", systemImage: "photo.on.rectangle") { photoPickerPresented = true }
+                .buttonStyle(StitchButton())
+                .accessibilityIdentifier("memories-library")
         }
-        .padding(Stitch.Space.page).frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .stitchCard()
+        .padding(Stitch.Space.page)
     }
 
     private var photoGrid: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.l) {
             if !tripPhotos.isEmpty {
                 VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                    Text("Gemeinsame Fotos").font(.headline).foregroundStyle(Stitch.ink)
+                    SectionTitle("Gemeinsame Fotos")
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Stitch.Space.s)], spacing: Stitch.Space.s) {
                         ForEach(tripPhotos) { tripMemoryCard($0) }
                     }
@@ -549,7 +560,7 @@ public struct NativeMemoriesView: View {
             }
             if !photoPlaces.isEmpty {
                 VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                    Text("Fotos von Orten").font(.headline).foregroundStyle(Stitch.ink)
+                    SectionTitle("Fotos von Orten")
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Stitch.Space.s)], spacing: Stitch.Space.s) {
                         ForEach(photoPlaces) { memoryCard($0) }
                     }
@@ -573,7 +584,7 @@ public struct NativeMemoriesView: View {
                 .frame(height: 150).frame(maxWidth: .infinity).clipped()
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                 Text(photo.placeID.flatMap { id in store.places.first(where: { $0.id == id })?.title } ?? "Ohne Ortszuordnung")
-                    .font(.body.weight(.semibold)).foregroundStyle(Stitch.ink).lineLimit(2)
+                    .font(Stitch.Face.place(20, relativeTo: .title3)).foregroundStyle(Stitch.ink).lineLimit(2)
                 Text(photo.authorName.isEmpty ? photo.createdAt.formatted(date: .abbreviated, time: .omitted) : "Von \(photo.authorName)")
                     .font(.footnote).foregroundStyle(Stitch.inkSoft)
             }
@@ -599,7 +610,7 @@ public struct NativeMemoriesView: View {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 500)
                     .frame(height: 150).clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-                Text(place.title).font(.body.weight(.semibold)).foregroundStyle(Stitch.ink).lineLimit(2)
+                Text(place.title).font(Stitch.Face.place(20, relativeTo: .title3)).foregroundStyle(Stitch.ink).lineLimit(2)
                 Text(place.category).font(.footnote).foregroundStyle(Stitch.inkSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading).stitchCard(padding: Stitch.Space.s)

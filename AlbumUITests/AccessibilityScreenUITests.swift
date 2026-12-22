@@ -107,7 +107,7 @@ extension AlbumUITests {
         let addIdea = ideas.buttons["Neue Idee"]
         XCTAssertTrue(addIdea.waitForExistence(timeout: 8))
         XCTAssertTrue(addIdea.isHittable, "Die primäre Idee-Aktion muss erreichbar bleiben")
-        XCTAssertTrue(ideas.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sehenswert'")).firstMatch.waitForExistence(timeout: 8), "Die Kartenkategorie muss sichtbar bleiben")
+        XCTAssertTrue(ideas.stackCard.label.contains("Sehenswert"), "Die Kartenkategorie muss sichtbar bleiben")
         attachAccessibilityScreen(ideas, name: "Ideen Large Type")
 
         // Prüfe die tatsächliche 44-Punkt-Touchfläche an allen vier Randpunkten.
@@ -132,19 +132,14 @@ extension AlbumUITests {
             cancel.tap()
         }
 
-        let reject = ideas.inboxButton("Nein")
-        let approve = ideas.inboxButton("Ja")
+        let card = ideas.stackCard
+        let first = card.label
         let scroll = ideas.scrollViews.firstMatch
-        if scroll.exists {
-            for _ in 0..<3 {
-                if reject.isHittable && approve.isHittable { break }
-                scroll.swipeUp()
-            }
-        }
-        XCTAssertTrue(reject.isHittable, "Nein muss bei maximaler Schrift erreichbar sein")
-        XCTAssertTrue(approve.isHittable, "Ja muss bei maximaler Schrift erreichbar sein")
-        let sameCard = ideas.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Karlsbrücke'")).firstMatch
-        XCTAssertTrue(sameCard.exists, "Scrollen darf die Idee nicht als Offen weglegen")
+        let edge = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.75))
+        edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 0, dy: -160)))
+        XCTAssertEqual(card.label, first, "Scrollen am Rand darf keine Stimme abgeben")
+        XCTAssertFalse(ideas.buttons["native-decide-undo"].exists)
+        XCTAssertTrue(card.isHittable, "Die Karte muss bei maximaler Schrift erreichbar sein")
         attachAccessibilityScreen(ideas, name: "Ideen Large Type nach Scrollen")
     }
 }

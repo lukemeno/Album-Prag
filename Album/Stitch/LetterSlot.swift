@@ -57,94 +57,120 @@ struct SlotScene<Card: View, Receipt: View>: View {
     private let slotY: CGFloat = 150
     /// Ab hier gilt die Geste als Einwurf (Weg oder vorhergesagtes Ende).
     private let armAt: CGFloat = 0.4
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.verticalSizeClass) private var heightClass
+
     private var showsCard: Bool { !reduceMotion || keepsCardWhenReduced }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            GeometryReader { geo in
-                let rest = geo.size.height * 0.34
-                let travel = rest - (slotY - 150)
-                let shrink = min(progress / 0.5, 1)
-                ZStack(alignment: .top) {
-                    PaperBackground()
-
-                    VStack(spacing: Stitch.Space.xs) {
-                        ZStack(alignment: .top) {
-                            Capsule().fill(Stitch.ink.opacity(0.78)).frame(width: 220, height: 14)
-                                .overlay(Capsule().strokeBorder(Stitch.paper, lineWidth: 3))
-                                .overlay(SeamRing(closed: seam).fill(Stitch.action).padding(-6))
-                            // Klappe
-                            RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous).fill(Stitch.actionFill)
-                                .frame(width: 236, height: 30)
-                                .overlay(Text(labels.flap).font(.footnote.weight(.bold)).foregroundStyle(Stitch.onAction))
-                                .rotation3DEffect(.degrees(flapClosed ? 0 : -70 * min(progress / 0.3, 1)), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.6)
-                                .offset(y: -10)
-                        }
-                    }
-                    .padding(.top, slotY - 10)
-                    .zIndex(2)
-
-                    ZStack(alignment: .top) {
-                        if showsCard {
+        VStack(spacing: 0) {
+            if heightClass == .compact || type.isAccessibilitySize || failure != nil {
+                ScrollView {
+                    VStack(spacing: Stitch.Space.l) {
+                        if receiptOut {
+                            receipt
+                        } else if showsCard {
                             card
-                                .scaleEffect(1 - 0.58 * shrink, anchor: .top)
-                                .offset(y: rest - progress * travel)
-                                .rotation3DEffect(.degrees(18 * shrink), axis: (x: 1, y: 0, z: 0))
-                                .opacity(cardGone ? 0 : 1)
-                                .gesture(reduceMotion ? nil : pull(travel: travel))
                                 .accessibilityElement(children: .ignore)
                                 .accessibilityLabel(labels.cardLabel)
-                                .accessibilityHint(labels.cardHint)
-                                .accessibilityAction(named: labels.action) { throwIn() }
                                 .accessibilityIdentifier(labels.cardID)
                         }
-                        receipt
-                            .accessibilityHidden(!receiptOut)
-                            .offset(y: receiptOut || reduceMotion ? slotY + 36 : slotY - 100)
-                            .opacity(reduceMotion && !receiptOut ? 0 : 1)
+                        if let failure {
+                            Label(failure, systemImage: "exclamationmark.circle")
+                                .font(.footnote).foregroundStyle(Stitch.action)
+                                .accessibilityIdentifier("Einlass-Fehler")
+                        }
                     }
-                    .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
-                    // Was über den Schlitz hinausgeht, ist im Briefkasten verschwunden;
-                    // der Zettel kommt hinter derselben Kante wieder heraus.
-                    .mask(alignment: .top) { Rectangle().padding(.top, slotY + 4) }
-                    .zIndex(1)
+                    .frame(maxWidth: .infinity)
+                    .padding(Stitch.Space.page)
                 }
-                .frame(width: geo.size.width, height: geo.size.height)
+                .scrollBounceBehavior(.basedOnSize)
+                .padding(.top, keepsCardWhenReduced ? 76 : 0)
+                .background(PaperBackground().ignoresSafeArea())
+            } else {
+                slot
             }
-            .ignoresSafeArea()
-
-            VStack(spacing: Stitch.Space.s) {
-                if let failure {
-                    Label(failure, systemImage: "exclamationmark.circle")
-                        .font(.footnote).foregroundStyle(Stitch.action).multilineTextAlignment(.center)
-                        .transition(.opacity)
-                        .accessibilityIdentifier("Einlass-Fehler")
-                }
-                Button { stage == .done ? onFinished() : throwIn() } label: {
-                    // Erledigt zeigt sich mit Häkchen; der gesperrte Knopf bleibt sonst unverändert.
-                    HStack(spacing: Stitch.Space.xs) {
-                        if stage == .done { Image(systemName: "checkmark").accessibilityHidden(true) }
-                        Text(ctaTitle)
-                    }
-                    .contentTransition(.opacity)
-                }
-                .buttonStyle(StitchButton(primary: true))
-                .disabled(stage == .swallowing || (stage == .done && autoFinish != nil))
-                .animation(.easeInOut(duration: 0.28), value: stage)
-                .accessibilityIdentifier(labels.buttonID)
-            }
-            .animation(.easeInOut(duration: 0.28), value: failure)
-            .padding(.horizontal, Stitch.Space.page)
-            .padding(.bottom, Stitch.Space.m)
+            actionBar
         }
+        .background(Stitch.paper.ignoresSafeArea())
         .sensoryFeedback(.selection, trigger: armTick)
         .sensoryFeedback(.impact(weight: .heavy, intensity: 1), trigger: clack)
         .task {
-            // Die Tastatur des Editors darf Karte und Knopf nicht verdecken.
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             if reduceMotion && !keepsCardWhenReduced { await settleWithoutMotion() }
         }
         .onDisappear { flow?.cancel() }
+    }
+
+    private var slot: some View {
+        GeometryReader { geo in
+            let rest = max(188, geo.size.height * 0.35)
+            let travel = rest - (slotY - 150)
+            let shrink = min(progress / 0.5, 1)
+            ZStack(alignment: .top) {
+                PaperBackground()
+
+                VStack(spacing: Stitch.Space.xs) {
+                    ZStack(alignment: .top) {
+                        Capsule().fill(Stitch.ink.opacity(0.78)).frame(width: 220, height: 14)
+                            .overlay(Capsule().strokeBorder(Stitch.paper, lineWidth: 3))
+                            .overlay(SeamRing(closed: seam).fill(Stitch.action).padding(-6))
+                        // Klappe
+                        RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous).fill(Stitch.actionFill)
+                            .frame(width: 236, height: 30)
+                            .overlay(Text(labels.flap).font(.footnote.weight(.bold)).foregroundStyle(Stitch.onAction))
+                            .rotation3DEffect(.degrees(flapClosed ? 0 : -70 * min(progress / 0.3, 1)), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.6)
+                            .offset(y: -10)
+                    }
+                }
+                .padding(.top, slotY - 10)
+                .zIndex(2)
+
+                ZStack(alignment: .top) {
+                    if showsCard {
+                        card
+                            .scaleEffect(1 - 0.58 * shrink, anchor: .top)
+                            .offset(y: rest - progress * travel)
+                            .rotation3DEffect(.degrees(18 * shrink), axis: (x: 1, y: 0, z: 0))
+                            .opacity(cardGone ? 0 : 1)
+                            .gesture(reduceMotion ? nil : pull(travel: travel))
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(labels.cardLabel)
+                            .accessibilityHint(labels.cardHint)
+                            .accessibilityAction(named: labels.action) { throwIn() }
+                            .accessibilityIdentifier(labels.cardID)
+                    }
+                    receipt
+                        .accessibilityHidden(!receiptOut)
+                        .offset(y: receiptOut || reduceMotion ? slotY + 36 : slotY - 100)
+                        .opacity(reduceMotion && !receiptOut ? 0 : 1)
+                }
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                // Was über den Schlitz hinausgeht, ist im Briefkasten verschwunden;
+                // der Zettel kommt hinter derselben Kante wieder heraus.
+                .mask(alignment: .top) { Rectangle().padding(.top, slotY + 4) }
+                .zIndex(1)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .ignoresSafeArea()
+    }
+
+    private var actionBar: some View {
+        Button { stage == .done ? onFinished() : throwIn() } label: {
+            // Erledigt zeigt sich mit Häkchen; der gesperrte Knopf bleibt sonst unverändert.
+            HStack(spacing: Stitch.Space.xs) {
+                if stage == .done { Image(systemName: "checkmark").accessibilityHidden(true) }
+                Text(ctaTitle)
+            }
+            .contentTransition(.opacity)
+        }
+        .buttonStyle(StitchButton(primary: true))
+        .disabled(stage == .swallowing || (stage == .done && autoFinish != nil))
+        .animation(.easeInOut(duration: 0.28), value: stage)
+        .accessibilityIdentifier(labels.buttonID)
+        .padding(.horizontal, Stitch.Space.page)
+        .padding(.vertical, Stitch.Space.s)
     }
 
     private var ctaTitle: String {
@@ -276,7 +302,15 @@ struct LetterSlotDrop: View {
     private var card: some View {
         StampFrame(mat: place.mat, inset: 9, matWidth: 5, elevation: .floating) {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                AlbumPhoto(asset: place.displayImage, root: root).frame(width: 220, height: 190)
+                Group {
+                    if let image = place.displayImage {
+                        AlbumPhoto(asset: image, root: root)
+                    } else {
+                        ReiseMotiv(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName)
+                    }
+                }
+                .frame(width: 220, height: 190)
+                .accessibilityHidden(true)
                 Text(place.title.isEmpty ? "Neue Idee" : place.title).font(Stitch.Face.place(24, relativeTo: .title3))
                     .foregroundStyle(Stitch.ink).lineLimit(2)
                     .frame(width: 220, alignment: .leading)
@@ -295,7 +329,8 @@ struct LetterSlotDrop: View {
                     .font(.footnote).foregroundStyle(Stitch.inkSoft).multilineTextAlignment(.center)
             }
         }
-        .padding(.horizontal, Stitch.Space.l).padding(.vertical, Stitch.Space.m)
+        .padding(.horizontal, Stitch.Space.l)
+        .padding(.top, Stitch.Space.xl).padding(.bottom, Stitch.Space.m)
         .frame(width: 228)
         .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous))
         .overlay(alignment: .topTrailing) { Postmark(bottom: "IDEEN", size: 48).offset(x: 14, y: -18) }

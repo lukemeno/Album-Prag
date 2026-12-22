@@ -1,5 +1,12 @@
 import SwiftUI
 
+extension FlightLeg {
+    func shortDate(in calendar: TripCalendar) -> String {
+        guard let day = DayPlanGenerator.flightDay(self) else { return date }
+        return calendar.shortDate(day)
+    }
+}
+
 /// Ein Flug als Ticket. Tippen lässt es an Ort und Stelle zur Bordkarte aufwachsen: erst die Hülle mit weichem
 /// Überschwingen, nach 150 ms der Inhalt. Schließen kehrt um und ist jederzeit unterbrechbar.
 struct FlightTicket: View {
@@ -53,11 +60,7 @@ struct FlightTicket: View {
         .frame(minHeight: 68)
     }
 
-    private var shortDate: String {
-        let parts = leg.date.split(separator: ".")
-        guard parts.count >= 2, let day = Int(parts[0]) else { return leg.date }
-        return "\(day). Okt"
-    }
+    private var shortDate: String { leg.shortDate(in: TripCalendar(trip: TripInfo())) }
 
     private var pass: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.m) {
@@ -80,7 +83,7 @@ struct FlightTicket: View {
                 if let code = leg.bookingCode { fact("Buchung", code) }
             }
             if let back = legs.first(where: { $0.direction != leg.direction }) {
-                Text("\(back.direction == .inbound ? "Rückflug" : "Hinflug") \(back.date.prefix(6)) · \(back.departure) \(back.from) → \(back.to)")
+                Text("\(back.direction == .inbound ? "Rückflug" : "Hinflug") \(back.shortDate(in: TripCalendar(trip: TripInfo()))) · \(back.departure) \(back.from) → \(back.to)")
                     .font(.footnote.monospacedDigit()).foregroundStyle(Stitch.inkSoft)
             }
             HStack {

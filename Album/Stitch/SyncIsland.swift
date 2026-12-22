@@ -39,107 +39,12 @@ struct SyncChange: Equatable, Identifiable {
     }
 }
 
-/// Kleine Kapsel oben auf der Reise-Seite: pulsiert dezent, solange abgeglichen wird; bringt der Abgleich etwas von
-/// der anderen Person, wächst sie auf und zeigt es (Inhalt blendet nach der Hülle ein), klappt nach einigen Sekunden
-/// oder per Tipp wieder zu. Ohne Neuigkeit bleibt sie klein und verschwindet.
+/// Der ältere Reisebildschirm nutzt dieselben Meldungen wie die aktive Reiseansicht.
 struct SyncIsland: View {
-    @Environment(AlbumStore.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Beim Herunterziehen zum Abgleichen ist die Klingel die Rückmeldung; die Insel wartet.
     var suppressed = false
-    @State private var showsPulse = false
-    @State private var expanded = false
-    @State private var contentVisible = false
-    @State private var message = ""
-    @State private var pending: SyncChange?
-    @State private var collapse: Task<Void, Never>?
-
-    private let wide: CGFloat = 244
-    @ScaledMetric(relativeTo: .footnote) private var pulseWidth: CGFloat = 96
-    @ScaledMetric(relativeTo: .footnote) private var pulseHeight: CGFloat = 32
-
-    private var visible: Bool { showsPulse || expanded }
-    private var pulseWanted: Bool { store.syncing && !suppressed }
+    @State private var state = TageslichtIslandState()
 
     var body: some View {
-        Button(action: close) {
-            ZStack {
-                if expanded {
-                    Text(message)
-                        .font(.footnote.weight(.semibold)).foregroundStyle(Stitch.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, Stitch.Space.m)
-                        .accessibilityHidden(true)
-                        .opacity(contentVisible ? 1 : 0)
-                } else {
-                    pulse
-                }
-            }
-            .frame(width: expanded ? wide : pulseWidth)
-            .frame(minHeight: expanded ? Stitch.Size.touch : pulseHeight)
-            .background(Stitch.card, in: Capsule())
-            .overlay(Capsule().strokeBorder(Stitch.line, lineWidth: expanded ? 0 : 1))
-            .stitchElevation(expanded ? .floating : .pinned)
-        }
-        .buttonStyle(.plain)
-        .disabled(!expanded)
-        .frame(width: wide, alignment: .leading)
-        .opacity(visible ? 1 : 0)
-        .scaleEffect(visible ? 1 : 0.85, anchor: .leading)
-        .animation(reduceMotion ? Stitch.Motion.reducedFade : .spring(response: 0.35, dampingFraction: 0.8), value: visible)
-        .accessibilityElement(children: .ignore)
-        .accessibilityHidden(!expanded)
-        .accessibilityLabel(message)
-        .accessibilityHint("Zum Schließen tippen")
-        .accessibilityIdentifier("Abgleich-Insel")
-        .task(id: pulseWanted) {
-            guard pulseWanted else { showsPulse = false; return }
-            // Kurze Abgleiche bleiben unsichtbar, sonst flackert die Kapsel bei jedem Start.
-            try? await Task.sleep(for: .seconds(0.5))
-            if !Task.isCancelled { showsPulse = true }
-        }
-        .onChange(of: store.syncChange) { _, change in
-            guard let change else { return }
-            if suppressed { pending = change } else { open(change) }
-        }
-        .onChange(of: suppressed) { _, now in
-            if !now, let change = pending { pending = nil; open(change) }
-        }
-        .onDisappear { collapse?.cancel() }
-    }
-
-    /// Ein Punkt in Poststempel-Rot pulsiert in der kleinen Kapsel; bei „Bewegung reduzieren“ steht es still.
-    private var pulse: some View {
-        TimelineView(.animation(paused: reduceMotion || !showsPulse)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            HStack(spacing: Stitch.Space.xs) {
-                Circle().fill(Stitch.action).frame(width: 7, height: 7)
-                Text("Abgleich").font(.footnote).foregroundStyle(Stitch.inkSoft).accessibilityHidden(true)
-            }
-            .opacity(reduceMotion ? 1 : 0.65 + 0.35 * sin(t * 2.6))
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func open(_ change: SyncChange) {
-        collapse?.cancel()
-        message = change.message
-        let shell: Animation = .spring(response: 0.5, dampingFraction: 0.78)
-        // Erst wächst die Hülle, dann blendet der Text ein.
-        withAnimation(reduceMotion ? Stitch.Motion.reducedFade : shell) { expanded = true }
-        withAnimation(.easeOut(duration: 0.2).delay(reduceMotion ? 0 : 0.15)) { contentVisible = true }
-        AccessibilityNotification.Announcement(change.message).post()
-        collapse = Task {
-            try? await Task.sleep(for: .seconds(5))
-            if !Task.isCancelled { close() }
-        }
-    }
-
-    /// Zuklappen: erst verschwindet der Text, dann schrumpft die Hülle; jederzeit unterbrechbar.
-    private func close() {
-        collapse?.cancel()
-        guard expanded else { return }
-        withAnimation(.easeIn(duration: 0.12)) { contentVisible = false }
-        withAnimation(reduceMotion ? Stitch.Motion.reducedFade : .spring(response: 0.42, dampingFraction: 0.85).delay(0.06)) { expanded = false }
+        TageslichtIsland(state: state, suppressed: suppressed)
     }
 }

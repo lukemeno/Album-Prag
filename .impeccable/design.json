@@ -1,92 +1,116 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-02T00:08:09.000000+00:00",
-  "title": "Album · Briefmarke",
+  "generatedAt": "2026-12-21T15:20:50.856002+00:00",
+  "title": "Album · Reisen",
   "source": "DESIGN.md",
   "extensions": {
     "colorMeta": {
       "paper": {
         "displayName": "paper",
-        "canonical": "#F4EFE4",
-        "dark": "#1A1714",
-        "role": "neutral"
-      },
-      "paper-deep": {
-        "displayName": "paper-deep",
-        "canonical": "#E8DFD0",
-        "dark": "#2A2520",
+        "canonical": "#F7F6F4",
+        "dark": "#050813",
         "role": "neutral"
       },
       "card": {
         "displayName": "card",
-        "canonical": "#FBF8F2",
-        "dark": "#25211D",
+        "canonical": "#FFFFFF",
+        "dark": "#111628",
         "role": "neutral"
       },
       "rule": {
         "displayName": "rule",
-        "canonical": "#DDD3C2",
-        "dark": "#3E3831",
+        "canonical": "#DDDCDA",
+        "dark": "#3C4052",
         "role": "neutral"
       },
       "ink": {
         "displayName": "ink",
-        "canonical": "#1C1915",
-        "dark": "#F2EDE3",
+        "canonical": "#17171D",
+        "dark": "#F2F2F7",
         "role": "neutral"
       },
       "ink-soft": {
         "displayName": "ink-soft",
-      "canonical": "#686159",
-        "dark": "#B5ACA0",
+        "canonical": "#60606A",
+        "dark": "#B8BBC8",
         "role": "neutral"
       },
-      "postmark": {
-        "displayName": "postmark",
-        "canonical": "#B64532",
-        "dark": "#EC8672",
+      "selection": {
+        "displayName": "selection",
+        "canonical": "#E9E8E6",
+        "dark": "#343648",
         "role": "accent"
       },
-      "postmark-fill": {
-        "displayName": "postmark-fill",
-        "canonical": "#B64532",
-        "dark": "#A63D2C",
+      "action": {
+        "displayName": "action",
+        "canonical": "#292448",
+        "dark": "#CCC6FF",
         "role": "accent"
       },
-      "teal": {
-        "displayName": "teal",
-        "canonical": "#3D5C5A",
-        "dark": "#8DB3AF",
+      "action-fill": {
+        "displayName": "action-fill",
+        "canonical": "#17171D",
+        "dark": "#3D3A5F",
         "role": "accent"
+      },
+      "on-action": {
+        "displayName": "on-action",
+        "canonical": "#FFFFFF",
+        "dark": "#FFFFFF",
+        "role": "neutral"
       },
       "mat-rose": {
         "displayName": "mat-rose",
-        "canonical": "#F0CEC6",
-        "dark": "#5E3E39",
+        "canonical": "#F6C9CF",
+        "dark": "#F6C9CF",
         "role": "accent"
       },
       "mat-sky": {
         "displayName": "mat-sky",
-        "canonical": "#CBDDEB",
-        "dark": "#344758",
+        "canonical": "#CFE0F5",
+        "dark": "#CFE0F5",
         "role": "accent"
       },
       "mat-butter": {
         "displayName": "mat-butter",
-        "canonical": "#F2E3B2",
-        "dark": "#584E2F",
+        "canonical": "#F7E3A6",
+        "dark": "#F7E3A6",
         "role": "accent"
       },
       "mat-mint": {
         "displayName": "mat-mint",
-        "canonical": "#CFE3D1",
-        "dark": "#32493A",
+        "canonical": "#CDEBD9",
+        "dark": "#CDEBD9",
         "role": "accent"
       },
       "mat-lilac": {
         "displayName": "mat-lilac",
-        "canonical": "#DDD3EB",
-        "dark": "#433B56",
+        "canonical": "#E3D5F2",
+        "dark": "#E3D5F2",
+        "role": "accent"
+      },
+      "reisen-paper": {
+        "displayName": "reisen-paper",
+        "canonical": "#F7F6F4",
+        "dark": "#050813",
+        "role": "neutral"
+      },
+      "reisen-ink": {
+        "displayName": "reisen-ink",
+        "canonical": "#17171D",
+        "dark": "#F2F2F7",
+        "role": "neutral"
+      },
+      "reisen-secondary": {
+        "displayName": "reisen-secondary",
+        "canonical": "#60606A",
+        "dark": "#B8BBC8",
+        "role": "neutral"
+      },
+      "reisen-link": {
+        "displayName": "reisen-link",
+        "canonical": "#292448",
+        "dark": "#CCC6FF",
         "role": "accent"
       }
     },
@@ -101,9 +125,9 @@
     ],
     "radii": {
       "stamp": 4,
-      "thumb": 10,
-      "card": 18,
-      "floating": 26
+      "thumb": 16,
+      "card": 24,
+      "floating": 32
     },
     "sizes": {
       "page": 20,
@@ -112,14 +136,14 @@
       "thumb": 48
     },
     "typographyMeta": {
-      "display": "Fraunces SemiBold",
-      "place": "Instrument Serif Regular",
-      "body": "SF Pro",
-      "code": "SF Mono Medium",
-      "button": "Subheadline Semibold, 15 Standard; Dynamic Type"
+      "display": "Inter Bold 36 pt für Hauptüberschriften, Times New Roman 52 oder 42 pt für den Reisetitel",
+      "place": "Times New Roman, 22 bis 41 pt für Ortsnamen",
+      "body": "Inter und native Textstile mit Dynamic Type",
+      "code": "SF Pro Medium mit tabellarischen Ziffern",
+      "button": "Inter Semibold, 16 pt bei Standardgröße"
     },
     "motion": {
-      "reduceMotion": "Überblenden statt Bewegen"
+      "reduceMotion": "Sofortige Auswahl ohne Wurf, Partikel oder Kamerafahrt. Rückblick manuell blättern."
     }
   },
   "components": [
@@ -127,67 +151,109 @@
       "name": "StitchButton",
       "kind": "button",
       "refersTo": "StitchButton",
-      "description": "15 Punkte Semibold, mittig, 16/12 innen, mindestens 52 hoch, natürlicher Zeilenumbruch."
-    },
-    {
-      "name": "StampFrame",
-      "kind": "image",
-      "refersTo": "StampFrame",
-      "description": "Gezähntes Markenweiß, Pastellrand je Kategorie, echtes Ortsfoto."
-    },
-    {
-      "name": "TicketRow",
-      "kind": "card",
-      "refersTo": "TicketRow",
-      "description": "Flug und Hotel mit Abschnitt und Perforation; Titel und Details umbrechen bei großer Schrift."
-    },
-    {
-      "name": "Postmark",
-      "kind": "badge",
-      "refersTo": "Postmark",
-      "description": "Poststempel für Ja, besucht und leere Zustände."
+      "description": "Inter Semibold 16 pt, 16 pt seitlich, 12 pt vertikal, mindestens 55 pt Höhe."
     },
     {
       "name": "HeaderIconButton",
       "kind": "button",
       "refersTo": "HeaderIconButton",
-      "description": "Runder Symbolknopf mit 44 Punkten Tippfläche."
+      "description": "Symbolknopf mit 44 × 44 pt Trefferfläche."
     },
     {
       "name": "TextActionButton",
       "kind": "button",
       "refersTo": "TextActionButton",
-      "description": "Offen und leise Nebenaktionen mit mindestens 44 Punkten Tippfläche."
+      "description": "Mehrzeilige Textaktion mit mindestens 44 pt Trefferfläche."
     },
     {
       "name": "SectionTitle",
       "kind": "heading",
       "refersTo": "SectionTitle",
-      "description": "Fraunces links, optionale Zahl oder Aktion rechts."
+      "description": "Systemschrift Title 3 Semibold mit optionaler Aktion."
+    },
+    {
+      "name": "TodayHero",
+      "kind": "heading",
+      "refersTo": "TodayHero",
+      "description": "Reiseziel, Reisezeitraum und Gruppe vor der Stadtillustration. Der Zeitregler öffnet über die Uhr."
+    },
+    {
+      "name": "TodaySunArc",
+      "kind": "panel",
+      "refersTo": "TodaySunArc",
+      "description": "Lokale Zeitvorschau von 06:00 bis 23:00 mit alternativer Zeitauswahl."
+    },
+    {
+      "name": "TodayFocusCard",
+      "kind": "card",
+      "refersTo": "TodayFocusCard",
+      "description": "Nächster Halt mit Foto, Zeitangaben und Route."
     },
     {
       "name": "VisitedTrack",
       "kind": "button",
       "refersTo": "VisitedTrack",
-      "description": "Zentrierte Subheadline Semibold, skalierende Höhe, Geste oder Tippen, kein Kürzen."
+      "description": "Besuch per Knopf oder ab 80 Prozent Zug beim Loslassen bestätigen."
     },
     {
-      "name": "PlacesDrawer",
+      "name": "TodayWalletView",
+      "kind": "card",
+      "refersTo": "TodayWalletView",
+      "description": "Flüge, Unterkunft und Original-PDFs auffächern."
+    },
+    {
+      "name": "TageslichtDock",
       "kind": "panel",
-      "refersTo": "PlacesDrawer",
-      "description": "Vier Rastpunkte. Von unten im Hochformat, links im Querformat. Pin und Listenzeile teilen Auswahl; die Kapsel öffnet das verborgene Blatt. VoiceOver beschreibt die Karte und ihre Orte."
+      "refersTo": "TageslichtDock",
+      "description": "Reise, Ideen, Tag und Album innerhalb der sicheren Fläche."
+    },
+    {
+      "name": "NativeArcFAB",
+      "kind": "button",
+      "refersTo": "NativeArcFAB",
+      "description": "Schnellaktionen mit kompakter Alternative."
+    },
+    {
+      "name": "TageslichtIsland",
+      "kind": "badge",
+      "refersTo": "TageslichtIsland",
+      "description": "Bestätigung, Abgleich und nächster Halt innerhalb der App."
+    },
+    {
+      "name": "TageslichtIdeaDeck",
+      "kind": "card",
+      "refersTo": "TageslichtIdeaDeck",
+      "description": "Auf der vorderen Karte nach rechts, links oder oben wischen. VoiceOver bietet die drei Aktionen an der Karte an."
+    },
+    {
+      "name": "MapDayCarousel",
+      "kind": "panel",
+      "refersTo": "MapDayCarousel",
+      "description": "Ortsauswahl mit dem Tagesplan und der Karte verbinden."
+    },
+    {
+      "name": "TripRecapStory",
+      "kind": "panel",
+      "refersTo": "TripRecapStory",
+      "description": "Datenabhängiger Rückblick mit manuellen Bedienelementen."
+    },
+    {
+      "name": "TripRecapCard",
+      "kind": "card",
+      "refersTo": "TripRecapCard",
+      "description": "Lokale Abschlusskarte mit belegten Reiseangaben."
     }
   ],
   "narrative": {
-    "northStar": "Eine Reise als Briefmarkenalbum.",
-    "overview": "Ruhiges Papier, Tinte und Pastellränder je Ortskategorie.",
+    "northStar": "Illustrierte Reisekarten und gemeinsam ausgewählte Ideen prägen Album.",
+    "overview": "Die vier Bereiche nutzen die Reisegestaltung aus Album/Native/ReiseStil.swift und Album/Stitch/Stitch.swift. Die zeitabhängige Palette und die Kontrastberechnung stehen in Album/Native/TageslichtTheme.swift und DESIGN.md.",
     "rules": [
-      "Offen bleibt ohne Stimme für einen späteren Durchgang.",
-      "Buttonbeschriftungen stehen mittig und haben ausreichend Innenabstand.",
-      "Dynamic Type und mindestens 44 Punkte Tippflächen.",
-      "Bei Bedienungshilfen ändern sich Layout und Aktionsflächen; Texte werden nicht künstlich verkleinert.",
-      "Map und Liste teilen den Ortskontext, die Ortsliste passt sich an jede iPhone-Orientierung an.",
-      "Bei Bewegung reduzieren blendet Auswahlzustände über und lässt Pin-Federn aus."
+      "Automatisch, Hell und Dunkel auf dem Gerät speichern. Die Vorschau verändert keine Reisedaten.",
+      "Auf paper und card stehen ink, ink-soft und action. Auf action-fill steht on-action.",
+      "Dynamische Schrift auf Seite, Karte und getönter Fläche braucht 4,5 zu 1. Aussagekräftige Konturen und Auswahl brauchen 3 zu 1.",
+      "Dynamic Type, sichere Bereiche und mindestens 44 × 44 pt für Bedienziele vorsehen.",
+      "Später lässt eine Idee ohne Stimme offen. Eine Tageswahl ist eine eigene Entscheidung.",
+      "Karte und Liste behalten Auswahl und Rückweg. Der Rückblick verwendet vorhandene Orte und Fotos."
     ]
   }
 }

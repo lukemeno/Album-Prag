@@ -3,6 +3,7 @@ import MapKit
 
 struct NativeDiscoveryView: View {
     @Environment(AlbumStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.dismiss) private var dismiss
     @State private var session: DiscoverySession?
     @State private var cityQuery = ""
@@ -14,20 +15,18 @@ struct NativeDiscoveryView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                    Text("Finde Orte passend zu eurer Reise. Die Auswahl basiert auf Wikidata und Wikipedia-Artikeln, nicht auf Bewertungen.")
-                        .font(.subheadline).foregroundStyle(Stitch.inkSoft)
+                    Text("Wähle ein oder mehrere Themen für eure Reise. Die Orte stammen aus Wikidata und Wikipedia.")
+                        .font(.subheadline).foregroundStyle(ReiseStil.sekundaer)
                     if let discovery {
                         interests(discovery)
-                        if discovery.interests.isEmpty {
-                            Text("Wähle mindestens ein Thema, um passende Orte zu sehen.").font(.headline)
-                        } else {
+                        if !discovery.interests.isEmpty {
                             cityPicker(discovery)
                             phaseContent(discovery)
                         }
                     } else { ProgressView("Vorschläge werden vorbereitet …") }
                 }.padding(Stitch.Space.page)
             }
-            .background(Stitch.paper.ignoresSafeArea())
+            .background(ReiseStil.papier.ignoresSafeArea())
             .navigationTitle("Orte vorschlagen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Fertig") { dismiss() }.accessibilityIdentifier("discovery-close") } }
@@ -53,7 +52,7 @@ struct NativeDiscoveryView: View {
     private func interests(_ session: DiscoverySession) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
             Text("Was interessiert dich?").font(.headline)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: type >= .xxLarge ? 1 : 2), alignment: .leading, spacing: 8) {
                 ForEach(DiscoveryInterest.allCases) { interest in
                     let selected = session.interests.contains(interest)
                     Button {
@@ -62,14 +61,20 @@ struct NativeDiscoveryView: View {
                         session.saveInterests(next)
                     } label: {
                         Label(interest.title, systemImage: selected ? "checkmark.circle.fill" : "circle")
-                            .font(.caption.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40)
-                    }.buttonStyle(StitchButton(primary: selected))
+                            .font(Stitch.Face.footnote.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(10)
+                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                            .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.tinte)
+                            .background(selected ? ReiseStil.tinte : ReiseStil.papier, in: RoundedRectangle(cornerRadius: 16))
+                    }.buttonStyle(.plain)
                         .accessibilityIdentifier("discovery-interest-\(interest.rawValue)")
                         .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
             Button("Alle Themen") { session.saveInterests(Set(DiscoveryInterest.allCases)) }
                 .font(.caption.weight(.semibold))
+                .frame(minHeight: Stitch.Size.touch, alignment: .leading)
         }.stitchCard()
     }
 
@@ -77,18 +82,30 @@ struct NativeDiscoveryView: View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
             Text("Welche Stadt besucht ihr?").font(.headline)
             if let city = session.selectedCity {
-                HStack { Label("\(city.name), \(city.country)", systemImage: "mappin.and.ellipse"); Spacer(); Button("Ändern") { session.clearCity() } }
+                let layout = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout())
+                layout {
+                    Label("\(city.name), \(city.country)", systemImage: "mappin.and.ellipse")
+                    if type < .xxLarge { Spacer() }
+                    Button("Ändern") { session.clearCity() }.buttonStyle(TextActionButton())
+                }
             } else {
-                HStack {
+                // Bei großer Schrift steht das Feld über dem Knopf, damit beides die Breite behält.
+                let searchRow = type.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs))
+                    : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
+                searchRow {
                     TextField("Stadt suchen", text: $cityQuery).textInputAutocapitalization(.words)
+                        .submitLabel(.search)
+                        .onSubmit { if canSearchCities { startCitySearch(session) } }
                         .accessibilityIdentifier("discovery-city-query")
-                    Button("Suchen") { task?.cancel(); task = Task { await session.searchCities(cityQuery) } }
-                        .disabled(cityQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Suchen") { startCitySearch(session) }
+                        .disabled(!canSearchCities)
+                        .frame(minHeight: Stitch.Size.touch)
                         .accessibilityIdentifier("discovery-search-cities")
                 }
                 if session.citySearchHadNoResults {
                     Text("Keine passende Stadt gefunden. Suche eine konkrete Stadt.")
-                        .font(.caption).foregroundStyle(Stitch.inkSoft)
+                        .font(.caption).foregroundStyle(ReiseStil.sekundaer)
                         .accessibilityIdentifier("discovery-city-no-results")
                 }
                 ForEach(session.cityCandidates) { city in
@@ -100,6 +117,13 @@ struct NativeDiscoveryView: View {
         }.stitchCard()
     }
 
+    private var canSearchCities: Bool { !cityQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private func startCitySearch(_ session: DiscoverySession) {
+        task?.cancel()
+        task = Task { await session.searchCities(cityQuery) }
+    }
+
     @ViewBuilder private func phaseContent(_ session: DiscoverySession) -> some View {
         if let catalog = session.catalog {
             VStack(alignment: .leading, spacing: 4) {
@@ -107,7 +131,7 @@ struct NativeDiscoveryView: View {
                     .font(.caption.weight(.semibold))
                 if catalog.cacheStatus == .stale {
                     Label("Zwischengespeicherte Ergebnisse · Stand \(catalog.fetchedAt.formatted(date: .abbreviated, time: .omitted))", systemImage: "wifi.slash")
-                        .font(.caption).foregroundStyle(Stitch.inkSoft)
+                        .font(.caption).foregroundStyle(ReiseStil.sekundaer)
                 }
             }.accessibilityElement(children: .combine)
                 .accessibilityIdentifier("discovery-catalog-summary")
@@ -125,20 +149,22 @@ struct NativeDiscoveryView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(errorText(error)).font(.subheadline)
                 Button("Erneut versuchen") { task?.cancel(); task = Task { await session.retry() } }
+                    .buttonStyle(TextActionButton())
             }.stitchCard()
             if (session.catalog?.staleUntil ?? .distantPast) >= Date() {
                 resultCards(session)
             }
         case .empty:
             VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                Text("Für diese Themen gibt es in diesem Katalog keine passenden Orte.").font(.subheadline)
-                if let error = session.lastRefreshError { Text(errorText(error)).font(.caption).foregroundStyle(Stitch.inkSoft) }
-            }.stitchCard()
+                EmptyStateCard(symbol: "tray", title: "Keine passenden Orte",
+                               message: "Für diese Themen gibt es in diesem Katalog keine passenden Orte.")
+                if let error = session.lastRefreshError { Text(errorText(error)).font(.caption).foregroundStyle(ReiseStil.sekundaer) }
+            }
         case .ready:
             resultCards(session)
             Button("Aktualisieren") { task?.cancel(); task = Task { await session.refresh() } }
-                .font(.caption.weight(.semibold)).accessibilityIdentifier("discovery-refresh")
-            if let error = session.lastRefreshError { Text(errorText(error)).font(.caption).foregroundStyle(Stitch.inkSoft) }
+                .buttonStyle(TextActionButton()).accessibilityIdentifier("discovery-refresh")
+            if let error = session.lastRefreshError { Text(errorText(error)).font(.caption).foregroundStyle(ReiseStil.sekundaer) }
         }
     }
 
@@ -149,11 +175,15 @@ struct NativeDiscoveryView: View {
 
     private func discoveryCard(_ item: DiscoveryItem, session: DiscoverySession) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text(item.name).font(.headline).accessibilityIdentifier("discovery-item-\(item.qid)")
-            if let description = item.description, !description.isEmpty { Text(description).font(.subheadline).foregroundStyle(Stitch.inkSoft) }
+            Text(item.name)
+                .font(Stitch.Face.place(26, relativeTo: .title2))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("discovery-item-\(item.qid)")
+            if let description = item.description, !description.isEmpty { Text(description).font(.subheadline).foregroundStyle(ReiseStil.sekundaer) }
             Text(item.interests.filter(session.interests.contains).map(\.title).joined(separator: " · "))
                 .font(.caption.weight(.medium)).foregroundStyle(Stitch.action)
-            Text("Etwa \(item.distanceMeters) m vom Stadtzentrum").font(.caption).foregroundStyle(Stitch.inkSoft)
+            Text("Etwa \(item.distanceMeters.formatted()) m vom Stadtzentrum").font(.caption).foregroundStyle(ReiseStil.sekundaer)
             if let image = item.image {
                 AsyncImage(url: image.imageURL) { phase in
                     switch phase {
@@ -170,8 +200,6 @@ struct NativeDiscoveryView: View {
             } else { imagePlaceholder }
             DisclosureGroup("Details") {
                 VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                    Text("Lage: \(item.latitude.formatted(.number.precision(.fractionLength(5)))), \(item.longitude.formatted(.number.precision(.fractionLength(5))))")
-                        .font(.caption).foregroundStyle(Stitch.inkSoft)
                     let coordinate = CLLocationCoordinate2D(latitude: item.latitude, longitude: item.longitude)
                     if canShowMapTiles {
                         let region = MKCoordinateRegion(center: coordinate, span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012))
@@ -180,17 +208,17 @@ struct NativeDiscoveryView: View {
                             .accessibilityLabel("Karte mit der Lage von \(item.name)")
                     } else {
                         Link("In Apple Karten öffnen", destination: mapURL(for: item))
-                            .font(.caption)
+                            .buttonStyle(TextActionButton())
                     }
-                    Text("\(item.wikipediaLanguageCount) Wikipedia-Sprachartikel. Näherungswert für Bekanntheit, keine Bewertung oder Bestenliste.")
-                        .font(.caption).foregroundStyle(Stitch.inkSoft)
+                    Text(item.wikipediaLanguageCount == 1 ? "Auf Wikipedia in einer Sprache beschrieben." : "Auf Wikipedia in \(item.wikipediaLanguageCount) Sprachen beschrieben.")
+                        .font(.caption).foregroundStyle(ReiseStil.sekundaer)
                     if let image = item.image {
                         Text("Bildnachweis: \(image.credit) · \(image.licenseName)")
-                            .font(.caption2).foregroundStyle(Stitch.inkSoft)
-                        Link("Bildquelle öffnen", destination: image.sourceURL).font(.caption)
-                        Link("Lizenzdetails öffnen", destination: image.licenseURL).font(.caption)
+                            .font(.caption2).foregroundStyle(ReiseStil.sekundaer)
+                        Link("Bildquelle öffnen", destination: image.sourceURL).buttonStyle(TextActionButton())
+                        Link("Lizenzdetails öffnen", destination: image.licenseURL).buttonStyle(TextActionButton())
                     } else {
-                        Text("Für diesen Ort ist kein geprüftes Bild verfügbar.").font(.caption).foregroundStyle(Stitch.inkSoft)
+                        Text("Für diesen Ort ist kein geprüftes Bild verfügbar.").font(.caption).foregroundStyle(ReiseStil.sekundaer)
                     }
                 }.padding(.top, Stitch.Space.s)
             }
@@ -202,8 +230,8 @@ struct NativeDiscoveryView: View {
         }.stitchCard()
     }
     private var imagePlaceholder: some View {
-        Label("Kein geprüftes Bild verfügbar", systemImage: "photo").font(.caption).foregroundStyle(Stitch.inkSoft)
-            .frame(maxWidth: .infinity, minHeight: 72).background(Stitch.paper, in: RoundedRectangle(cornerRadius: 10))
+        Label("Kein geprüftes Bild verfügbar", systemImage: "photo").font(.caption).foregroundStyle(ReiseStil.sekundaer)
+            .frame(maxWidth: .infinity, minHeight: 72).background(ReiseStil.papier, in: RoundedRectangle(cornerRadius: 10))
     }
     private var canShowMapTiles: Bool {
         #if DEBUG
@@ -225,7 +253,7 @@ struct NativeDiscoveryView: View {
         case .removed(let id): Button("Entfernt · wiederherstellen") { if store.restoreDiscoveryPlace(id: id) { message = "Ort wiederhergestellt." } }.accessibilityIdentifier("discovery-restore-\(item.qid)")
         case .added: Label("In euren Ideen", systemImage: "checkmark").font(.caption.weight(.semibold))
         case .failed: Text("Speichern fehlgeschlagen").font(.caption)
-        case nil: Button("Als Idee übernehmen") { showAdoptionFeedback(item) }.font(.caption.weight(.semibold)).accessibilityIdentifier("discovery-adopt-\(item.qid)")
+        case nil: Button("Als Idee übernehmen") { showAdoptionFeedback(item) }.font(.caption.weight(.semibold)).frame(minHeight: Stitch.Size.touch).accessibilityIdentifier("discovery-adopt-\(item.qid)")
         }
     }
     private func showAdoptionFeedback(_ item: DiscoveryItem) {

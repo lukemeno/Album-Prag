@@ -50,10 +50,19 @@ struct CollectionFeed: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
             if store.collectionPosts.isEmpty {
-                EmptyStateCard(symbol: "tray.full", title: "Noch nichts gesammelt",
-                               message: "Links und Nachrichten der Gruppe bleiben hier, auch wenn du gerade offline bist.")
-                Button(action: compose) { Label("In Sammlung", systemImage: "plus") }
-                    .buttonStyle(StitchButton(primary: true))
+                VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                    ReiseMotiv(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName, thumbnail: true)
+                        .frame(width: 56, height: 60)
+                        .clipShape(RoundedRectangle(cornerRadius: 15))
+                    Text("Noch nichts gesammelt").font(Stitch.Face.section).tracking(-0.6)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Speichert Links und Nachrichten für eure Reise. Ihr könnt sie auch offline lesen.")
+                        .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(action: compose) { Label("In Sammlung", systemImage: "plus") }
+                        .buttonStyle(StitchButton(primary: true))
+                }
+                .stitchCard(.flat, padding: Stitch.Space.page)
             } else {
                 LazyVStack(spacing: Stitch.Space.xs) {
                     ForEach(store.collectionPosts) { post in
@@ -77,8 +86,8 @@ private struct CollectionRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: Stitch.Space.s) {
             CollectionPreviewImage(url: post.thumbnailURL.flatMap(URL.init), fallback: post.url == nil ? "text.quote" : "link")
-                .frame(width: 58, height: 58)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .frame(width: 62, height: 68)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                 Text(post.displayTitle ?? post.text ?? "Gesammelter Beitrag")
                     .font(.headline).foregroundStyle(Stitch.ink).lineLimit(2)
@@ -105,6 +114,9 @@ struct CollectionComposer: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section { ReiseKontext() }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 Section("Link oder Nachricht") {
                     TextField("https://…", text: $url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("Collection-URL")
                     TextField("Nachricht", text: $text, axis: .vertical).lineLimit(3...8).accessibilityIdentifier("Collection-Message")
@@ -112,6 +124,7 @@ struct CollectionComposer: View {
                 if let error { Text(error).foregroundStyle(Stitch.action).font(.footnote) }
             }
             .scrollContentBackground(.hidden).background(PaperBackground())
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Sammeln")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
@@ -183,19 +196,19 @@ struct CollectionDetailView: View {
                     }
                     if !store.collectionPlaces(for: livePost.id).isEmpty {
                         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                            Text("Orte").font(.headline)
+                            Text("Orte").font(Stitch.Face.section).foregroundStyle(Stitch.ink)
                             ForEach(store.collectionPlaces(for: livePost.id)) { place in
                                 HStack {
                                     Button(place.title) { selectedPlace = place }.font(.body)
                                     Spacer()
-                                    Button("Lösen") { unlink(place) }.font(.caption)
+                                    Button("Verknüpfung lösen") { unlink(place) }.font(.caption)
                                 }
                             }
                         }
                     }
                     placeSuggestionSection
                     VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                        Text("Kommentare").font(.headline)
+                        Text("Kommentare").font(Stitch.Face.section).foregroundStyle(Stitch.ink)
                         ForEach(store.collectionComments(for: livePost.id)) { item in
                             HStack(alignment: .top) {
                                 VStack(alignment: .leading, spacing: 2) { Text(item.authorName).font(.caption.weight(.semibold)); Text(item.text ?? "").font(.body) }
@@ -206,7 +219,23 @@ struct CollectionDetailView: View {
                             }
                             .padding(.vertical, Stitch.Space.xxs)
                         }
-                        HStack { TextField("Kommentar", text: $comment).accessibilityIdentifier("Collection-Comment"); Button("Senden") { addComment() }.accessibilityIdentifier("Collection-Comment-Send").disabled(comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+                        HStack(alignment: .bottom, spacing: Stitch.Space.xs) {
+                            TextField("Kommentar", text: $comment, axis: .vertical)
+                                .lineLimit(1...4)
+                                .submitLabel(.send)
+                                .onSubmit { if canSendComment { addComment() } }
+                                .accessibilityIdentifier("Collection-Comment")
+                            Button(action: addComment) {
+                                Image(systemName: "arrow.up.circle.fill")
+                                    .font(.title2)
+                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                    .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel("Senden")
+                            .accessibilityIdentifier("Collection-Comment-Send")
+                            .disabled(!canSendComment)
+                        }
                     }
                     if let error { Text(error).foregroundStyle(Stitch.action).font(.footnote) }
                 }
@@ -237,11 +266,17 @@ struct CollectionDetailView: View {
 
     @ViewBuilder private var placeSuggestionSection: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            HStack {
-                Text("Orte aus dem Beitrag").font(.headline)
-                Spacer()
+            // Bei großer Schrift steht der Knopf unter der Überschrift, sonst wären beide nebeneinander zu eng.
+            let stacked = dynamicTypeSize.isAccessibilitySize
+            let header = stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
+                : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
+            header {
+                Text("Orte aus dem Beitrag").font(Stitch.Face.section).foregroundStyle(Stitch.ink)
+                if !stacked { Spacer(minLength: 0) }
                 Button(findingPlaces ? "Suche …" : "Orte erkennen") { findPlaces() }
                     .font(.footnote.weight(.semibold)).disabled(findingPlaces)
+                    .frame(minHeight: Stitch.Size.touch, alignment: .leading)
             }
             if findingPlaces { ProgressView().controlSize(.small) }
             if placesSearched && placeCandidates.isEmpty {
@@ -291,6 +326,7 @@ struct CollectionDetailView: View {
     }
 
     private func toggleHeart() { do { _ = try store.setCollectionHeart(postID: livePost.id, active: !store.collectionIsHearted(livePost.id)) } catch { self.error = error.localizedDescription } }
+    private var canSendComment: Bool { !comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private func addComment() { do { _ = try store.addCollectionComment(postID: livePost.id, text: comment); comment = "" } catch { self.error = error.localizedDescription } }
     private func unlink(_ place: Place) { do { _ = try store.unlinkCollectionPlace(postID: livePost.id, placeID: place.id) } catch { self.error = error.localizedDescription } }
     private func deleteComment(_ item: CollectionEntry) { do { _ = try store.tombstoneCollectionEntry(id: item.id) } catch { self.error = error.localizedDescription } }
@@ -352,19 +388,18 @@ private struct FailedShareQueueView: View {
     var body: some View {
         Group {
             if let item {
-                HStack {
-                    Text("Geteilten Beitrag nicht importiert").font(.footnote)
-                    Spacer()
+                VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                    Text("Der Beitrag konnte nicht importiert werden.").font(.subheadline)
                     Button("Erneut versuchen") {
                         var retry = item
                         retry.state = .pending; retry.lastErrorCode = nil
                         do { try store.shareInbox.update(retry); self.item = nil; store.drainShareQueue() }
                         catch { store.shareQueueError = error.localizedDescription }
-                    }.font(.footnote.weight(.semibold))
+                    }.buttonStyle(TextActionButton())
                     Button("Verwerfen", role: .destructive) {
                         do { try store.shareInbox.remove(item); self.item = nil; store.shareQueueRevision += 1 }
                         catch { store.shareQueueError = error.localizedDescription }
-                    }.font(.footnote)
+                    }.buttonStyle(TextActionButton(tint: .red))
                 }
                 .padding(Stitch.Space.s).background(.thinMaterial).clipShape(RoundedRectangle(cornerRadius: 12)).padding(Stitch.Space.s)
             } else if let error = store.shareQueueError {

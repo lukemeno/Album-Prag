@@ -100,7 +100,7 @@ struct PhotoStack: View {
             Text("\(front + 1) / \(photos.count)")
                 .font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Stitch.onAction)
                 .padding(.horizontal, Stitch.Space.s).padding(.vertical, Stitch.Space.xxs)
-                .background(Capsule().fill(.black.opacity(0.4)))
+                .background(Capsule().fill(.black.opacity(0.68)))
                 .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch)
                 .contentShape(Rectangle())
         }
@@ -111,7 +111,7 @@ struct PhotoStack: View {
     }
 
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: 12)
+        DragGesture(minimumDistance: 24)
             .onChanged { value in
                 // Nur waagrechte Züge gehören dem Stapel; senkrechte scrollen weiter die Seite.
                 if horizontal == nil {

@@ -5,6 +5,7 @@ import UIKit
 /// predictable router so only one sheet can be active at a time.
 struct AlbumExperienceRoot: View {
     @Environment(TripLibrary.self) private var library
+    @Environment(\.tageslichtPalette) private var palette
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var tripCardNamespace
@@ -19,11 +20,14 @@ struct AlbumExperienceRoot: View {
 #endif
     @State private var clipboardOffer = false
     @State private var offeredChangeCount = -1
-    @State private var fanRequest = 0
+    @State private var island = TageslichtIslandState()
     @State private var newIdeas = NewIdeaTracker()
 
-    /// The former card-first shell is retained only for explicit native-port
-    /// fixtures. Normal library launches open the selected trip directly.
+    @Environment(\.isExampleTrip) private var isExampleTrip
+    @AppStorage("album.myName") private var myName = ""
+    @State private var openIdeas = 0
+
+    /// Die alte Einzelkarte wird nur in expliziten Tests verwendet.
     private var legacyHomeFixture: Bool {
         #if DEBUG
         return ProcessInfo.processInfo.environment["ALBUM_LEGACY_HOME_QA"] == "1"
@@ -44,9 +48,10 @@ struct AlbumExperienceRoot: View {
         #if DEBUG
         if let raw = ProcessInfo.processInfo.environment["ALBUM_START_TAB"] {
             switch raw {
-            case "Reise", "Plan": _showingTrip = State(initialValue: true)
+            case "Reise", "Plan", "Heute": _showingTrip = State(initialValue: true)
             case "Ideen": _showingTrip = State(initialValue: true); _section = State(initialValue: .ideas)
             case "Karte": _showingTrip = State(initialValue: true); _section = State(initialValue: .map)
+            case "Album": _showingTrip = State(initialValue: true); _section = State(initialValue: .album)
             case "Gruppe": _showingTrip = State(initialValue: true)
             default: break
             }
@@ -54,22 +59,46 @@ struct AlbumExperienceRoot: View {
         #endif
     }
 
+    private var overlayBlocked: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if nativeShareSheet { return true }
+        #endif
+        return sheet != nil || fanOpen || island.storyPresented
+    }
+
+    private var pageColor: Color {
+        switch section {
+        case .plan, .ideas, .day: ReiseStil.papier
+        default: palette.page
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             if let store = library.activeStore {
                 if showingTrip {
-                    NativeTripExperience(section: $section, sheet: $sheet,
-                                         namespace: tripCardNamespace,
-                                         onHome: { closeTrip() },
-                                         onAssistant: { prompt in openAssistant(prompt) },
-                                         onNativeShare: {
+                    VStack(spacing: 0) {
+                        TageslichtIsland(state: island, suppressed: overlayBlocked || clipboardOffer,
+                                         showPreview: false, allowFixture: true)
+                        if clipboardOffer && !overlayBlocked {
+                            NativeClipboardNote(onPaste: pasteClipboard, onDismiss: { clipboardOffer = false })
+                                .padding(.top, Stitch.Space.s)
+                        }
+                        NativeTripExperience(section: $section, sheet: $sheet,
+                                             namespace: tripCardNamespace,
+                                             onHome: { closeTrip() },
+                                             onAssistant: { prompt in openAssistant(prompt) },
+                                             onNativeShare: {
 #if DEBUG && targetEnvironment(simulator)
-                                             nativeShareSheet = true
+                                                 nativeShareSheet = true
 #endif
-                                         },
-                                         onFanOpenChanged: { fanOpen = $0 })
-                        .environment(store)
-                        .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+                                             },
+                                             onFanOpenChanged: { fanOpen = $0 })
+                    }
+                    .background(pageColor.ignoresSafeArea(edges: .top))
+                    .environment(island)
+                    .environment(store)
+                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
                 } else {
                     NativeHomeView(namespace: tripCardNamespace,
                                    openTrip: { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.32)) { showingTrip = true } },
@@ -78,16 +107,19 @@ struct AlbumExperienceRoot: View {
                         .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
                 }
             } else {
-                TripLibraryView().environment(library)
-            }
-
-            if library.activeStore != nil && showingTrip {
-                NativeTripPillBar(selection: $section)
-                    .padding(.horizontal, Stitch.Space.page)
-                    .padding(.bottom, Stitch.Space.xs)
-                    .accessibilityHidden(fanOpen)
-                    .allowsHitTesting(!fanOpen)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                VStack(spacing: 0) {
+                    TripLibraryView()
+                    if !library.entries.isEmpty {
+                        TageslichtDock(selection: Binding(get: { .plan }, set: { target in
+                            guard target != .plan, library.restoreLastOpenedTrip() else { return }
+                            section = target
+                        }), ideasCount: openIdeas)
+                        .task(id: library.lastOpenedID) {
+                            openIdeas = library.openIdeaCount(for: isExampleTrip ? "Du" : myName)
+                        }
+                    }
+                }
+                .background(ReiseStil.papier.ignoresSafeArea())
             }
         }
         .background(Stitch.paper.ignoresSafeArea())
@@ -99,18 +131,21 @@ struct AlbumExperienceRoot: View {
                     switch route {
                     case .add(let place): PlaceEditor(place: place)
                     case .detail(let id): PlaceDetail(placeID: id)
-                    case .dayPlan: NativeDayPlanView()
+                    case .dayPlan(let day): NativeDayPlanView(initialDay: day)
                     case .documents: TripDocumentsView()
+                    case .sharing where isExampleTrip, .name where isExampleTrip, .assistant where isExampleTrip:
+                        exampleNotice
                     case .sharing: AlbumSettings()
                     case .name: NamePrompt()
                     case .extraction(let extraction): ExtractedTripSheet(extracted: extraction)
                     case .assistant:
                         if let assistantSession {
-                            AssistantView(session: assistantSession)
+                            AssistantView(session: assistantSession,
+                                          initialDraft: assistantPrompt == NativeFABAction.rainPrompt ? NativeFABAction.rainPrompt : "")
                                 .task {
                                     guard let prompt = assistantPrompt else { return }
                                     assistantPrompt = nil
-                                    assistantSession.send(prompt)
+                                    if prompt != NativeFABAction.rainPrompt { assistantSession.send(prompt) }
                                 }
                                 .onDisappear {
                                     assistantSession.cancel()
@@ -144,12 +179,6 @@ struct AlbumExperienceRoot: View {
             }
         }
         .onAppear {
-            if library.activeStore == nil {
-                _ = library.restoreLastOpenedTrip()
-            }
-            // TripLibrary may restore the last album before this view mounts.
-            // Keep the production entry point direct instead of showing a
-            // redundant home screen in front of the active trip.
             if !explicitStartTab {
                 showingTrip = library.activeStore != nil && !legacyHomeFixture
             }
@@ -163,13 +192,24 @@ struct AlbumExperienceRoot: View {
             if phase == .active { checkPasteboard() }
             if phase == .background { library.refreshActiveEntry() }
         }
-        .onChange(of: library.activeID) { _, _ in
+        .onChange(of: library.activeID) { previousID, _ in
             // View-local assistant/discovery/sheet state must not leak across trips.
             assistantSession?.cancel()
             assistantSession = nil
             assistantPrompt = nil
             sheet = nil
+            fanOpen = false
+            clipboardOffer = false
+            if previousID != nil {
+                newIdeas = NewIdeaTracker()
+                island = TageslichtIslandState()
+                section = .plan
+            }
             showingTrip = library.activeID != nil && !legacyHomeFixture
+            if let extraction = library.activeStore?.pendingExtraction {
+                sheet = .extraction(extraction)
+                return
+            }
             guard let activeID = library.activeID,
                   let store = library.activeStore,
                   store.myName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -194,22 +234,25 @@ struct AlbumExperienceRoot: View {
             })
         }
 #endif
-        .overlay(alignment: .top) {
-            if newIdeas.toastVisible {
-                ConfirmationToast(text: "Idee hinzugefügt")
-                    .padding(.top, Stitch.Space.s)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-                    .allowsHitTesting(false)
-            }
+        .onChange(of: newIdeas.order) { _, order in
+            if !order.isEmpty { island.confirm("Idee hinzugefügt", identifier: "idea-added-toast") }
         }
-        .animation(reduceMotion ? nil : Stitch.Motion.panel, value: newIdeas.toastVisible)
-        .overlay(alignment: .top) {
-            if clipboardOffer {
-                NativeClipboardNote(onPaste: pasteClipboard, onDismiss: { clipboardOffer = false })
-                    .padding(.top, Stitch.Space.s)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+    }
+
+    private var exampleNotice: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                ReiseKontext(people: true)
+                Text("Beispielreise").font(Stitch.Face.title()).tracking(-0.9)
+                Text("Hier kannst du Ideen ausprobieren. Teilen und der Assistent stehen in deinen eigenen Reisen zur Verfügung.")
+                    .foregroundStyle(ReiseStil.sekundaer)
+                Button("Schließen") { sheet = nil }.buttonStyle(StitchButton(primary: true))
             }
+            .padding(Stitch.Space.page)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(ReiseStil.papier.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
     }
 
     private func closeTrip() {
@@ -228,6 +271,7 @@ struct AlbumExperienceRoot: View {
 
     private func openAssistant(_ prompt: String? = nil) {
         guard let store = library.activeStore else { return }
+        if isExampleTrip { sheet = .assistant; return }
         if assistantSession == nil { assistantSession = AssistantSession(store: store) }
         assistantPrompt = prompt
         sheet = .assistant
@@ -246,11 +290,14 @@ struct AlbumExperienceRoot: View {
 
     /// Looking at pasteboard metadata is permission safe. Contents are read only after the user taps Einfügen.
     private func checkPasteboard() {
+        guard !isExampleTrip else { return }
         let board = UIPasteboard.general
         guard board.changeCount != offeredChangeCount, board.hasURLs || board.hasStrings else { return }
         let count = board.changeCount
+        let tripID = library.activeID
         Task { @MainActor in
             guard let patterns = try? await board.detectedPatterns(for: [\.probableWebURL]), patterns.contains(\.probableWebURL) else { return }
+            guard library.activeID == tripID, board.changeCount == count else { return }
             offeredChangeCount = count
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) { clipboardOffer = true }
         }
@@ -258,23 +305,34 @@ struct AlbumExperienceRoot: View {
 }
 
 enum NativeTripSection: String, CaseIterable, Identifiable {
-    case plan = "Reise", ideas = "Ideen", map = "Karte"
+    case plan = "Reise", ideas = "Ideen", day = "Tag", album = "Album", map = "Karte"
     var id: String { rawValue }
     var accessibilityID: String {
-        switch self { case .plan: "native-tab-plan"; case .ideas: "native-tab-ideas"; case .map: "native-tab-map" }
+        switch self {
+        case .plan: "native-tab-plan"
+        case .ideas: "native-tab-ideas"
+        case .day: "native-tab-day"
+        case .map: "native-tab-map"
+        case .album: "native-tab-album"
+        }
     }
     var icon: String {
-        switch self { case .plan: "suitcase"; case .ideas: "tray"; case .map: "map" }
+        switch self {
+        case .plan: "book.closed"
+        case .ideas: "rectangle.portrait.on.rectangle.portrait.angled"
+        case .day, .map: "map"
+        case .album: "photo"
+        }
     }
 }
 
 enum NativeSheet: Identifiable {
-    case add(Place), detail(String), dayPlan, documents, sharing, name, extraction(ExtractedTrip), assistant, expenses, memories, cameraMemories, recap, collectionComposer, addExpense, editTrip(focusDates: Bool)
+    case add(Place), detail(String), dayPlan(TripDay), documents, sharing, name, extraction(ExtractedTrip), assistant, expenses, memories, cameraMemories, recap, collectionComposer, addExpense, editTrip(focusDates: Bool)
     var id: String {
         switch self {
         case .add(let place): "add-\(place.id)"
         case .detail(let id): "detail-\(id)"
-        case .dayPlan: "day-plan"
+        case .dayPlan(let day): "day-plan-\(day.rawValue)"
         case .documents: "documents"
         case .sharing: "sharing"
         case .name: "name"
@@ -294,18 +352,26 @@ enum NativeSheet: Identifiable {
 private struct NativeClipboardNote: View {
     let onPaste: () -> Void
     let onDismiss: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
+
     var body: some View {
-        HStack(spacing: Stitch.Space.s) {
-            Image(systemName: "link").foregroundStyle(Stitch.action).frame(width: 36, height: 36).background(Stitch.paper, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Link kopiert").font(.subheadline.weight(.semibold))
-                Text("Als Idee einwerfen?").font(.footnote).foregroundStyle(Stitch.inkSoft)
-            }
-            Spacer(minLength: 0)
-            Button("Einfügen", action: onPaste).buttonStyle(.borderedProminent).tint(Stitch.actionFill)
-            Button("Schließen", systemImage: "xmark", action: onDismiss).labelStyle(.iconOnly).buttonStyle(.plain)
-                .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+        let layout = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
+        layout {
+            Label("Link als Idee hinzufügen?", systemImage: "link")
+                .font(Stitch.Face.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Stitch.Space.xs) {
+                Button("Einfügen", action: onPaste).buttonStyle(TextActionButton())
+                Button(action: onDismiss) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Link-Hinweis schließen")
+            }
+            .layoutPriority(1)
         }
         .padding(Stitch.Space.s)
         .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))

@@ -6,7 +6,6 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    TARGETED_DEVICE_FAMILY: '1'
     DEVELOPMENT_TEAM: X7K385PZ68
     CODE_SIGN_STYLE: Automatic
     SUPABASE_URL: "https://akzrlkbylglwrlbaacjo.supabase.co"
@@ -27,6 +26,7 @@ targets:
           - group.de.privatealbum.prague
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: '1'
         PRODUCT_BUNDLE_IDENTIFIER: de.privatealbum.prague
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
@@ -42,6 +42,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIAppFonts: [Fraunces-SemiBold.ttf, InstrumentSerif-Regular.ttf, Inter-Variable.ttf, Lora-Variable.ttf, Caveat-Variable.ttf]
+        NSLocationWhenInUseUsageDescription: Album zeigt auf Wunsch deine Position auf der Karte. Im Online-Assistenten kannst du deinen Standort für Vorschläge in der Nähe mitsenden.
         NSCameraUsageDescription: Album darf die Kamera verwenden, um eigene Reiseerinnerungen zu speichern.
         UIFileSharingEnabled: false
         LSSupportsOpeningDocumentsInPlace: true
@@ -67,6 +68,7 @@ targets:
       - path: Shared
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: '1'
         PRODUCT_BUNDLE_IDENTIFIER: de.privatealbum.prague.share
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
@@ -95,6 +97,7 @@ targets:
     sources: [AlbumTests]
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: '1'
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: Album
@@ -104,6 +107,7 @@ targets:
     sources: [AlbumUITests]
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: '1'
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: Album

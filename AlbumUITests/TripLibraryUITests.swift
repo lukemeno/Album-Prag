@@ -11,13 +11,15 @@ final class TripLibraryUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(withName: Bool = true) -> XCUIApplication {
+    private func launch(withName: Bool = true, deletionPreview: Bool = false, largeText: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["ALBUM_TEST_STORE"] = slot
         app.launchEnvironment["ALBUM_EMPTY_TEST_STORE"] = "1"
         app.launchEnvironment["ALBUM_LIBRARY_QA"] = "1"
+        if deletionPreview { app.launchEnvironment["ALBUM_DELETION_PREVIEW"] = "1" }
         if withName { app.launchEnvironment["ALBUM_MY_NAME"] = "QA" }
         app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"] }
         app.launch()
         return app
     }
@@ -55,6 +57,156 @@ final class TripLibraryUITests: XCTestCase {
         tap("trip-create-save", in: app)
     }
 
+    func testCreateStaysAtBottomWithLargeText() {
+        let app = launch(largeText: true)
+        let create = app.buttons["library-create-trip-empty"]
+        XCTAssertTrue(create.waitForExistence(timeout: 15))
+        let initial = create.frame
+        XCTAssertGreaterThan(initial.midY, app.frame.height * 0.8)
+        app.swipeUp()
+        XCTAssertEqual(create.frame.midY, initial.midY, accuracy: 1)
+        XCTAssertTrue(create.isHittable)
+        let invitation = app.buttons["library-paste-invitation"]
+        XCTAssertTrue(invitation.exists)
+        XCTAssertLessThanOrEqual(invitation.frame.maxY, create.frame.minY)
+        capture("gross", from: app)
+    }
+
+    func testEmptyLibraryOffersExamples() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["library-examples"].waitForExistence(timeout: 8))
+        capture("studio-empty", from: app)
+        tap("library-examples", in: app)
+        verifyExamples(in: app)
+        XCTAssertTrue(app.buttons["library-create-trip-empty"].waitForExistence(timeout: 6))
+    }
+
+    private func verifyExamples(in app: XCUIApplication) {
+        func trip(_ city: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library-trip-' AND label CONTAINS %@", city)).firstMatch
+        }
+        func idea(_ name: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'native-idea-' AND label BEGINSWITH %@", name)).firstMatch
+        }
+        XCTAssertTrue(trip("Prag").waitForExistence(timeout: 8))
+        XCTAssertTrue(trip("Porto").exists && trip("Luzern").exists)
+        // XCUITest sieht auch die Bibliothek hinter dem Vollbild. Nur das vordere Dock ist bedienbar.
+        let ideas = app.buttons.matching(NSPredicate(format: "identifier == 'native-tab-ideas' AND value == '3 offen'")).firstMatch
+        XCTAssertTrue(ideas.isHittable)
+        if trip("Paris").exists { XCTAssertFalse(trip("Paris").isHittable) }
+        capture("studio-start", from: app)
+        ideas.tap()
+        let first = idea("An der Moldau")
+        XCTAssertTrue(first.waitForExistence(timeout: 8), app.debugDescription)
+        capture("studio-ideas", from: app)
+        first.swipeRight()
+        XCTAssertTrue(idea("Petřín").waitForExistence(timeout: 6))
+        tap("native-decide-undo", in: app)
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        tap("trip-back-library", in: app)
+        XCTAssertTrue(trip("Prag").waitForExistence(timeout: 5))
+        let days = app.buttons.matching(identifier: "native-tab-day").allElementsBoundByIndex.filter { $0.isHittable }
+        XCTAssertEqual(days.count, 1)
+        days.first?.tap()
+        XCTAssertTrue(app.buttons["studio-day-map"].waitForExistence(timeout: 6))
+        capture("studio-day", from: app)
+        tap("trip-back-library", in: app)
+        tap("library-examples-close", in: app)
+    }
+
+    func testLargeTextKeepsActionsSeparateAndScrollDoesNotVote() {
+        let app = XCUIApplication()
+        app.launchEnvironment = ["ALBUM_TEST_STORE": slot, "ALBUM_EMPTY_TEST_STORE": "1",
+                                 "ALBUM_MY_NAME": "QA", "ALBUM_LIBRARY_QA": "1"]
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+                               "-AlbumBeispielreisen"]
+        app.launch()
+        let exit = app.buttons["library-examples-close"].firstMatch
+        XCTAssertTrue(exit.waitForExistence(timeout: 15))
+        let travelers = app.staticTexts["Mit Lena und Marek"].firstMatch
+        XCTAssertTrue(travelers.exists)
+        XCTAssertLessThanOrEqual(travelers.frame.maxY, exit.frame.minY + 1)
+        let dock = ["plan", "ideas", "day", "album"].map { app.buttons["native-tab-" + $0].firstMatch }
+        for button in dock {
+            XCTAssertTrue(button.isHittable)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        }
+        for (lhs, rhs) in zip(dock, dock.dropFirst()) {
+            XCTAssertLessThanOrEqual(lhs.frame.maxX, rhs.frame.minX + 1)
+        }
+        dock[1].tap()
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'native-idea-' AND label BEGINSWITH 'An der Moldau'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 6))
+        let list = app.buttons["native-ideas-list"].firstMatch
+        let add = app.buttons["native-new-place"].firstMatch
+        XCTAssertLessThanOrEqual(list.frame.maxX, add.frame.minX + 1)
+        if card.frame.maxY > dock[1].frame.minY {
+            let origin = card.frame.minY
+            app.swipeUp()
+            XCTAssertTrue(card.exists, "Scrollen zum Kartentext darf keine Stimme abgeben")
+            XCTAssertLessThan(card.frame.minY, origin)
+            XCTAssertFalse(app.buttons["native-decide-undo"].exists)
+            for _ in 0..<3 where card.frame.maxY > dock[1].frame.minY { app.swipeUp() }
+            XCTAssertTrue(card.exists)
+            capture("studio-large-text", from: app)
+            let start = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.48))
+            start.press(forDuration: 0.08, thenDragTo: start.withOffset(.init(dx: 0, dy: -162)))
+            XCTAssertTrue(app.buttons["native-decide-undo"].waitForExistence(timeout: 4),
+                          "Am Ende der Karte soll der nächste Wisch nach oben die Idee zurücklegen")
+            XCTAssertFalse(card.exists)
+        }
+    }
+
+    func testDayPlanMovesStopAndKeepsReorderedRoute() {
+        let app = launch()
+        tap("library-examples", in: app)
+        let prague = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library-trip-' AND label CONTAINS 'Prag'")).firstMatch
+        XCTAssertTrue(prague.waitForExistence(timeout: 10))
+        let days = app.buttons.matching(identifier: "native-tab-day").allElementsBoundByIndex.filter(\.isHittable)
+        XCTAssertEqual(days.count, 1)
+        days.first?.tap()
+        tap("studio-day-plan", in: app)
+        let down = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'dayplan-down-' AND label BEGINSWITH 'St. Nikolaus'")).firstMatch
+        XCTAssertTrue(down.waitForExistence(timeout: 8))
+        down.tap()
+        let up = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'dayplan-up-' AND label BEGINSWITH 'St. Nikolaus'")).firstMatch
+        XCTAssertTrue(down.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(up.exists)
+        tap("Schließen", in: app)
+        tap("studio-day-plan", in: app)
+        XCTAssertTrue(up.waitForExistence(timeout: 8))
+        XCTAssertFalse(down.exists)
+        up.tap()
+        XCTAssertTrue(down.waitForExistence(timeout: 5))
+    }
+
+    func testStudioLaunchAndExampleSwipe() {
+        let app = launch()
+        func trip(_ city: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library-trip-' AND label CONTAINS %@", city)).firstMatch
+        }
+        create("Paris", destination: "Paris", withDates: true, in: app)
+        XCTAssertTrue(app.buttons["trip-back-library"].waitForExistence(timeout: 8))
+        capture("paris-detail", from: app)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(trip("Paris").waitForExistence(timeout: 8))
+        XCTAssertFalse(trip("Prag").exists)
+        capture("paris-start", from: app)
+        tap("native-tab-ideas", in: app)
+        XCTAssertTrue(app.staticTexts["Noch keine Ideen"].waitForExistence(timeout: 5))
+        capture("paris-empty", from: app)
+        tap("trip-back-library", in: app)
+        tap("library-examples", in: app)
+        verifyExamples(in: app)
+        XCTAssertTrue(trip("Paris").waitForExistence(timeout: 8))
+        XCTAssertFalse(trip("Prag").exists)
+        tap("native-tab-ideas", in: app)
+        XCTAssertTrue(app.staticTexts["Noch keine Ideen"].waitForExistence(timeout: 5))
+    }
+
     func testEmptyLibraryCreateCancelAndSwitchTrips() {
         let app = launch()
         XCTAssertTrue(app.staticTexts["Noch keine Reise"].waitForExistence(timeout: 8), app.debugDescription)
@@ -86,14 +238,15 @@ final class TripLibraryUITests: XCTestCase {
 
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(paris.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(berlin.exists)
     }
 
     func testTripIdeasRemainIsolatedWhenSwitchingAndRelaunching() {
         let app = launch()
         create("Paris", destination: "Paris", in: app)
         tap("native-tab-ideas", in: app)
-        tap("native-new-place", in: app)
+        tap("native-ideas-first", in: app)
         let title = app.textFields["PlaceEditor-Title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), app.debugDescription)
         title.tap()
@@ -122,41 +275,54 @@ final class TripLibraryUITests: XCTestCase {
 
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["native-tab-ideas"].waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(paris.waitForExistence(timeout: 8), app.debugDescription)
         tap("native-tab-ideas", in: app)
         showIdeaListIfAvailable(in: app)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Nur in Paris")).firstMatch.waitForExistence(timeout: 8), app.debugDescription)
     }
 
-    /// Paket 3: Eine Reise ohne Zeitraum fragt „Wann fahrt ihr?“; der Zeitraum lässt sich nachträglich
-    /// festlegen, danach gibt es den Reiseplan, und die Übersicht zeigt den Zeitraum – auch nach Neustart.
+    /// Ohne Datum kann man sofort Ideen sammeln und später den Zeitraum festlegen.
     func testTripDatesCanBeSetAfterCreation() {
         let app = launch()
-        create("Lissabon", destination: "Lissabon", in: app)
-        XCTAssertTrue(app.staticTexts["Wann fahrt ihr?"].waitForExistence(timeout: 8), app.debugDescription)
+        create("Paris", destination: "Paris", in: app)
+        let idea = app.buttons["trip-add-idea"]
+        let dates = app.buttons["native-set-dates"]
+        XCTAssertTrue(idea.waitForExistence(timeout: 8))
+        XCTAssertTrue(dates.isHittable)
+        XCTAssertGreaterThan(idea.frame.midY, app.frame.height * 0.6)
+        XCTAssertLessThanOrEqual(idea.frame.maxY, dates.frame.minY)
+        XCTAssertLessThanOrEqual(dates.frame.maxY, app.buttons["native-tab-plan"].frame.minY)
+        capture("open-trip", from: app)
+        tap("native-tab-day", in: app)
+        let dayDates = app.buttons["studio-day-edit"]
+        XCTAssertTrue(dayDates.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(dayDates.frame.midY, app.frame.height * 0.7)
+        capture("open-day", from: app)
+        tap("native-tab-plan", in: app)
         XCTAssertFalse(app.buttons["native-open-dayplan"].exists, "Ohne Zeitraum kein leerer Reiseplan")
-        XCTAssertFalse(app.buttons["native-new-place"].exists, "Im Reise-Tab gibt es kein + mehr")
+        XCTAssertFalse(app.buttons["native-fab"].exists)
 
         tap("native-set-dates", in: app)
         XCTAssertTrue(app.navigationBars["Reise bearbeiten"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.textFields["trip-create-title"].value as? String, "Lissabon", "Bearbeiten startet mit den Werten der Reise")
+        XCTAssertEqual(app.textFields["trip-create-title"].value as? String, "Paris", "Bearbeiten startet mit den Werten der Reise")
         XCTAssertTrue(app.buttons["Mit Daten"].isSelected, "„Zeitraum festlegen“ öffnet mit gewähltem Zeitraum")
         tap("trip-create-save", in: app)
 
         XCTAssertTrue(app.buttons["native-open-dayplan"].waitForExistence(timeout: 5), "Mit Zeitraum gibt es den Reiseplan")
-        XCTAssertFalse(app.staticTexts["Wann fahrt ihr?"].exists)
+        XCTAssertFalse(dates.exists)
+        XCTAssertFalse(app.buttons["native-fab"].exists)
+        XCTAssertTrue(idea.isHittable)
+        XCTAssertGreaterThan(idea.frame.midY, app.frame.height * 0.7)
         capture("dates-set", from: app)
 
         tap("trip-back-library", in: app)
-        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "library-trip-", "Lissabon")).firstMatch
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "library-trip-", "Paris")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertFalse(card.label.contains("Zeitraum offen"), "Die Übersicht übernimmt den Zeitraum: \(card.label)")
 
         app.terminate()
         let relaunched = launch()
-        // Nach dem Neustart öffnet die App die zuletzt benutzte Reise; zurück zur Übersicht.
-        tap("trip-back-library", in: relaunched)
-        let again = relaunched.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "library-trip-", "Lissabon")).firstMatch
+        let again = relaunched.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "library-trip-", "Paris")).firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 8))
         XCTAssertFalse(again.label.contains("Zeitraum offen"))
     }
@@ -185,6 +351,11 @@ final class TripLibraryUITests: XCTestCase {
     /// Paket 5: Eine neue Reise braucht nur das Ziel; der Zeitraum ist gleich gewählt und steht in der Übersicht.
     func testCreateTripWithOneFieldAndDates() {
         let app = launch()
+        let first = app.buttons["library-create-trip-empty"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        XCTAssertGreaterThan(first.frame.midY, app.frame.height * 0.8)
+        XCTAssertTrue(first.isHittable)
+        capture("erste", from: app)
         XCTAssertFalse(app.buttons["library-create-trip"].exists, "Ohne Reise gibt es nur den großen Knopf")
         create("Rom", destination: "Rom", withDates: true, in: app)
         XCTAssertTrue(app.buttons["native-open-dayplan"].waitForExistence(timeout: 8), "Mit Zeitraum gibt es gleich den Reiseplan")
@@ -192,7 +363,11 @@ final class TripLibraryUITests: XCTestCase {
         let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "library-trip-", "Rom")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertFalse(card.label.contains("Zeitraum offen"), card.label)
-        XCTAssertTrue(app.buttons["library-create-trip"].exists, "Mit einer Reise kommt das + dazu")
+        let next = app.buttons["library-create-trip"]
+        XCTAssertTrue(next.isHittable)
+        XCTAssertGreaterThan(next.frame.midY, app.frame.height * 0.7)
+        XCTAssertLessThanOrEqual(next.frame.maxY, app.buttons["native-tab-plan"].frame.minY)
+        capture("weitere", from: app)
     }
 
     /// Eigene Reise behält ihre Daten über einen Neustart, und die echte Ortssuche findet den Ort.
@@ -210,11 +385,18 @@ final class TripLibraryUITests: XCTestCase {
         var app = start()
         create("Paris", destination: "Paris", withDates: true, in: app)
         XCTAssertTrue(app.buttons["native-open-dayplan"].waitForExistence(timeout: 8))
+        let dayTile = NSPredicate(format: "identifier BEGINSWITH 'today-day-'")
+        let dates = app.buttons.matching(dayTile).allElementsBoundByIndex.map(\.identifier)
+        XCTAssertEqual(dates.count, 5, "Starttag und vier weitere Tage müssen sichtbar sein")
         app.terminate()
         app = start()
-        let november = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'Nov'")).firstMatch
-        XCTAssertTrue(november.waitForExistence(timeout: 15), "Der gewählte Zeitraum muss nach dem Neustart noch da sein")
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'Okt'")).firstMatch.exists)
+        let paris = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library-trip-' AND label CONTAINS 'Paris'")).firstMatch
+        XCTAssertTrue(paris.waitForExistence(timeout: 8))
+        paris.tap()
+        let restored = app.buttons.matching(dayTile)
+        XCTAssertTrue(restored.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertEqual(restored.allElementsBoundByIndex.map(\.identifier), dates,
+                       "Nach dem Neustart müssen dieselben Kalendertage erscheinen")
         capture("paris-dates", from: app)
 
         tap("native-tab-ideas", in: app)
@@ -301,6 +483,58 @@ final class TripLibraryUITests: XCTestCase {
         if app.buttons["trip-back-library"].waitForExistence(timeout: 6) { app.buttons["trip-back-library"].tap() }
         XCTAssertTrue(card("Paris").waitForExistence(timeout: 8), app.debugDescription)
         XCTAssertFalse(card("Berlin").exists, app.debugDescription)
+        tap("library-profile", in: app)
+        let trash = app.buttons["library-empty-trash"]
+        XCTAssertTrue(trash.waitForExistence(timeout: 5))
+        trash.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 4))
+        alert.buttons["Abbrechen"].tap()
+        XCTAssertTrue(trash.waitForExistence(timeout: 4))
+        trash.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 4))
+        alert.buttons["Endgültig löschen"].tap()
+        XCTAssertTrue(trash.waitForNonExistence(timeout: 4))
+        tap("Fertig", in: app)
+        XCTAssertTrue(card("Paris").exists)
+    }
+
+    func testAccountDeletionReviewsOwnedAndJoinedTripsAndAllowsCancellation() {
+        let app = launch(deletionPreview: true)
+        tap("library-profile", in: app)
+        tap("library-delete-account", in: app)
+        XCTAssertTrue(app.staticTexts["Für alle löschen (1)"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Berlin"].exists)
+        XCTAssertTrue(app.staticTexts["Nur verlassen (1)"].exists)
+        XCTAssertTrue(app.staticTexts["Prag"].exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        capture("account-review", from: app)
+        let review = app.buttons["account-deletion-review"]
+        if !review.isHittable { app.swipeUp() }
+        tap("account-deletion-review", in: app)
+        let confirm = app.alerts["Konto endgültig löschen?"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(confirm.buttons["Endgültig löschen"].exists)
+        capture("account-confirm", from: app)
+        confirm.buttons["Abbrechen"].tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(review.exists)
+        XCTAssertFalse(app.staticTexts["account-deletion-success"].exists)
+        tap("Schließen", in: app)
+        tap("Fertig", in: app)
+        XCTAssertTrue(app.buttons["library-create-trip-empty"].waitForExistence(timeout: 5))
+    }
+
+    func testAccountDeletionWithoutSessionOffersNoDestructiveAction() {
+        let app = launch()
+        tap("library-profile", in: app)
+        tap("library-delete-account", in: app)
+        XCTAssertTrue(app.staticTexts["account-deletion-error"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["account-deletion-review"].exists)
+        XCTAssertFalse(app.buttons["Endgültig löschen"].exists)
+        XCTAssertFalse(app.staticTexts["account-deletion-success"].exists)
+        tap("Schließen", in: app)
+        tap("Fertig", in: app)
+        XCTAssertTrue(app.buttons["library-create-trip-empty"].waitForExistence(timeout: 5))
     }
 
     func testFreshTripPromptsForNameBeforePlanIsUsable() {

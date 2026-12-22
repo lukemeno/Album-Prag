@@ -47,6 +47,10 @@ struct PlacesDrawer: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.tripClock) private var clock
+    @Environment(\.tageslichtPalette) private var palette
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
     @Binding var detent: DrawerDetent
     @Binding var filter: MapFilter
     /// Suchtext aus der Kartenleiste; leer zeigt alles.
@@ -60,6 +64,7 @@ struct PlacesDrawer: View {
     let isLandscape: Bool
     let availableHeight: CGFloat
     let availableWidth: CGFloat
+    let carousel: MapDayCarousel
     var onShow: (Place) -> Void
     var onDetails: (Place) -> Void
 
@@ -76,19 +81,21 @@ struct PlacesDrawer: View {
     var body: some View {
         VStack(spacing: 0) {
             if detent != .hidden {
-                if isLandscape && dynamicTypeSize.isAccessibilitySize {
-                    compactLandscapeHeader
-                    Group {
-                        if editing { editList } else { compactLandscapeList }
-                    }
+                if detent == .collapsed {
+                    navigationStrip
+                    ScrollView { carousel }
+                        .scrollBounceBehavior(.basedOnSize)
                 } else {
-                    header
-                        .onGeometryChange(for: CGSize.self) { $0.size } action: { headerSize = $0 }
-                        .contentShape(Rectangle())
                     Group {
-                        if editing { editList } else { list }
+                        if dynamicTypeSize.isAccessibilitySize { compactHeader } else { header }
                     }
-                    .accessibilityHidden(!isLandscape && detent == .collapsed && drag == 0)
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { headerSize = $0 }
+                    .contentShape(Rectangle())
+                    if editing {
+                        editList
+                    } else {
+                        drawerList(includesHeader: dynamicTypeSize.isAccessibilitySize)
+                    }
                 }
             }
         }
@@ -102,7 +109,11 @@ struct PlacesDrawer: View {
         .background(alignment: .topLeading) {
             if detent != .hidden {
                 // Karte (Halb) oder Papier (Liste voll); reicht unter die Tab-Leiste oder an die linke Bildschirmkante.
-                Rectangle().fill(listOnPaper ? Stitch.paper : Stitch.card)
+                Rectangle().fill(.regularMaterial)
+                    .overlay {
+                        let color = listOnPaper ? palette.page : palette.card
+                        color.opacity(listOnPaper || reduceTransparency || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)
+                    }
                     .matchedGeometryEffect(id: "places-drawer-surface", in: namespace, isSource: detent != .hidden)
                     .clipShape(surfaceShape)
                     .stitchElevation(listOnPaper ? .flat : .floating)
@@ -133,7 +144,7 @@ struct PlacesDrawer: View {
     private func extent(for detent: DrawerDetent) -> CGFloat {
         switch detent {
         case .hidden: 0
-        case .collapsed: isLandscape ? min(360, availableWidth) : headerSize.height
+        case .collapsed: isLandscape ? min(360, availableWidth) : min(232, availableHeight * 0.39)
         case .half:
             isLandscape ? min(max(availableWidth * 0.46, 420), availableWidth) : max(headerSize.height, availableHeight * 0.5)
         case .full:
@@ -237,70 +248,49 @@ struct PlacesDrawer: View {
 
     private var header: some View {
         VStack(spacing: Stitch.Space.s) {
-            grabber
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                    HStack(alignment: .top, spacing: Stitch.Space.s) {
-                        headerIdentity
-                        Spacer(minLength: 0)
-                        closeHeaderButton
-                    }
-                    if hasHeaderActions { accessibleHeaderActions }
-                }
-                .padding(.horizontal, Stitch.Space.page)
-            } else {
-                HStack(alignment: .center, spacing: Stitch.Space.s) {
-                    headerIdentity
-                    Spacer(minLength: 0)
-                    if hasHeaderActions {
-                    if !editing {
-                            planDaysButton
-                        }
-                        organizeButton
-                    }
-                    closeHeaderButton
-                }
-                .padding(.horizontal, Stitch.Space.page)
-            }
-        }
-        .padding(.bottom, Stitch.Space.s)
-    }
-
-    /// Landscape + Large Type bekommt einen kompakten festen Werkzeugkopf. Titel,
-    /// Untertitel und Filter liegen darunter in derselben vertikalen Liste wie die
-    /// Ortszeilen, damit die Liste nicht auf die Resthöhe des alten Headers schrumpft.
-    private var compactLandscapeHeader: some View {
-        VStack(spacing: 0) {
-            grabber
-            HStack(spacing: Stitch.Space.s) {
+            navigationStrip
+            HStack(alignment: .center, spacing: Stitch.Space.s) {
+                headerIdentity
                 Spacer(minLength: 0)
-                if editing {
-                    Button { editing = false } label: {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 17, weight: .semibold))
-                            .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Fertig")
-                } else {
-                    Menu {
-                        planDaysButton
-                        organizeButton
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.system(size: 17, weight: .semibold))
-                            .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Listenaktionen")
+                if hasHeaderActions {
+                    if !editing { planDaysButton }
+                    organizeButton
                 }
                 closeHeaderButton
             }
             .padding(.horizontal, Stitch.Space.page)
         }
-        .frame(minHeight: Stitch.Size.touch)
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { headerSize = $0 }
+        .padding(.bottom, Stitch.Space.s)
+    }
+
+    /// Bei großer Schrift scrollen Titel und Untertitel mit den Orten.
+    private var compactHeader: some View {
+        HStack(spacing: Stitch.Space.s) {
+            navigationStrip
+            if editing {
+                Button { editing = false } label: {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: Stitch.Size.button, height: Stitch.Size.button)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Fertig")
+            } else if hasHeaderActions {
+                Menu {
+                    planDaysButton
+                    organizeButton
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: Stitch.Size.button, height: Stitch.Size.button)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Listenaktionen")
+            }
+            closeHeaderButton
+        }
+        .padding(.trailing, Stitch.Space.page)
     }
 
     private var headerIdentity: some View {
@@ -318,8 +308,9 @@ struct PlacesDrawer: View {
     private var hasHeaderActions: Bool { !planned.isEmpty && (!isLandscape || detent != .collapsed) }
 
     private var planDaysButton: some View {
-        Button("Tage planen") { proposing = true }
+        Button("Planen") { proposing = true }
             .buttonStyle(TextActionButton())
+            .accessibilityLabel("Tage planen")
             .accessibilityHint("Schlägt für jeden Tag eine Runde vor")
     }
 
@@ -330,31 +321,20 @@ struct PlacesDrawer: View {
     }
 
     private var closeHeaderButton: some View {
-        Button {
+        let size = dynamicTypeSize.isAccessibilitySize ? Stitch.Size.button : Stitch.Size.touch
+        return Button {
             editing = false
             move(to: .hidden)
         } label: {
             Image(systemName: "xmark")
                 .font(.footnote.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(Stitch.inkSoft)
-                .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+                .frame(width: size, height: size)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Liste schließen")
-    }
-
-    private var accessibleHeaderActions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Stitch.Space.l) {
-                if !editing { planDaysButton }
-                organizeButton
-            }
-            VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                if !editing { planDaysButton }
-                organizeButton
-            }
-        }
     }
 
     private var title: String {
@@ -377,6 +357,42 @@ struct PlacesDrawer: View {
     }
 
     /// Griff: Ziehen oder Tippen ändert die Höhe.
+    private var navigationStrip: some View {
+        let compact = detent == .collapsed
+        let full = detent == .full
+        return HStack(spacing: 0) {
+            Button {
+                editing = false
+                move(to: compact ? .half : .collapsed)
+            } label: {
+                Image(systemName: compact ? "list.bullet" : "calendar")
+                    .frame(width: 48, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(compact ? "Liste öffnen" : "Tagesroute anzeigen")
+            .accessibilityIdentifier(compact ? "map-day-list" : "map-day-overview")
+            grabber
+            if compact {
+                closeHeaderButton
+            } else {
+                Button {
+                    if full { editing = false }
+                    toggleGrabber()
+                } label: {
+                    Image(systemName: full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .frame(width: 48, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(full ? "Verkleinern" : "Vergrößern")
+                .accessibilityIdentifier("map-list-resize")
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.horizontal, 10)
+        .foregroundStyle(palette.link)
+        .buttonStyle(.plain)
+    }
+
     private var grabber: some View {
         Capsule().fill(Stitch.inkSoft.opacity(0.4)).frame(width: 40, height: 5)
             .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
@@ -414,13 +430,11 @@ struct PlacesDrawer: View {
 
     private enum ListItem: Identifiable {
         case section(Section, topSpacing: CGFloat)
-        case empty(String)
         case place(PlanStop)
 
         var id: String {
             switch self {
             case .section(let section, _): section.id
-            case .empty(let sectionID): "empty-\(sectionID)"
             case .place(let stop): stop.id
             }
         }
@@ -434,7 +448,7 @@ struct PlacesDrawer: View {
     private var visiblePlaces: [Place] { store.franked.filter { filter.matches($0.category) && matchesQuery($0) } }
 
     private var sections: [Section] {
-        let calendar = store.tripCalendar
+        let calendar = clock?.calendar ?? store.tripCalendar
         let today = calendar.todayInTrip
         var result: [Section] = []
         // Die Unterkunft zuerst: Unterwegs ist ihre Adresse das, was man am häufigsten sucht.
@@ -444,7 +458,9 @@ struct PlacesDrawer: View {
         }
         for day in calendar.days {
             // Zeiten aus dem ganzen Tag rechnen, erst dann filtern: Ein Filter verschiebt keine Uhrzeiten.
-            let stops = store.stops(for: day).filter { filter.matches($0.place.category) && matchesQuery($0.place) }
+            let stops = store.stops(for: day, calendar: calendar).filter {
+                $0.place.category != "Unterkunft" && filter.matches($0.place.category) && matchesQuery($0.place)
+            }
             // Mit Filter nur Tage mit Treffern; ohne Filter alle Reisetage, damit freie Tage sichtbar sind.
             guard !stops.isEmpty || (filter == .all && query.isEmpty) else { continue }
             result.append(Section(id: "section-day-\(day.rawValue)", title: calendar.dayTitle(day), isToday: day == today, stops: stops))
@@ -465,29 +481,19 @@ struct PlacesDrawer: View {
     }
 
     private var listItems: [ListItem] {
-        sections.enumerated().flatMap { index, section in
-            var items: [ListItem] = [.section(section, topSpacing: index == 0 ? 0 : Stitch.Space.xl)]
-            if section.stops.isEmpty {
-                items.append(.empty(section.id))
-            } else {
-                items.append(contentsOf: section.stops.map(ListItem.place))
-            }
+        let groups = sections
+        return groups.enumerated().flatMap { index, section in
+            let consecutiveFreeDays = index > 0 && section.stops.isEmpty && groups[index - 1].stops.isEmpty
+            let spacing = consecutiveFreeDays ? Stitch.Space.m : Stitch.Space.xl
+            var items: [ListItem] = [.section(section, topSpacing: index == 0 ? 0 : spacing)]
+            items.append(contentsOf: section.stops.map(ListItem.place))
             return items
         }
-    }
-
-    private var list: some View {
-        drawerList(includesHeader: false)
-    }
-
-    private var compactLandscapeList: some View {
-        drawerList(includesHeader: true)
     }
 
     private func drawerList(includesHeader: Bool) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
-                // Rhythmus wie überall: Überschrift → Inhalt 12, Karte → Karte 12, Abschnitt → Abschnitt 32.
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if includesHeader {
                         headerIdentity
@@ -498,9 +504,6 @@ struct PlacesDrawer: View {
                         case .section(let section, let topSpacing):
                             sectionHeader(section)
                                 .padding(.top, topSpacing)
-                        case .empty:
-                            Text("Noch frei").font(.subheadline).foregroundStyle(Stitch.inkSoft)
-                                .padding(.top, Stitch.Space.s)
                         case .place(let stop):
                             PlaceRow(stop: stop, root: store.root, selected: selectedID == stop.id, onPaper: listOnPaper,
                                      onShow: { onShow(stop.place) }, onDetails: { onDetails(stop.place) })
@@ -534,7 +537,7 @@ struct PlacesDrawer: View {
     }
 
     private var listIsVisible: Bool {
-        isLandscape || detent == .half || detent == .full
+        detent == .half || detent == .full
     }
 
     @discardableResult
@@ -575,7 +578,7 @@ struct PlacesDrawer: View {
         guard !initialScrollApplied,
               selectionRequest == 0,
               selectedID == nil,
-              let today = store.tripCalendar.todayInTrip else { return }
+              let today = (clock?.calendar ?? store.tripCalendar).todayInTrip else { return }
         let targetID = "section-day-\(today.rawValue)"
         let expectedFilter = filter.rawValue
         guard sections.contains(where: { $0.id == targetID }) else { return }
@@ -600,18 +603,50 @@ struct PlacesDrawer: View {
         }
     }
 
-    private func sectionHeader(_ section: Section) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.xs) {
-            if section.isToday { Text("Heute").font(Stitch.Face.section).foregroundStyle(DrawerAccessibilityColors.accent) }
-            Text(section.title).font(Stitch.Face.section).foregroundStyle(Stitch.ink)
-            Spacer(minLength: 0)
-            if !section.stops.isEmpty {
-                Text(section.stops.count == 1 ? "1 Ort" : "\(section.stops.count) Orte")
-                    .font(.footnote).foregroundStyle(DrawerAccessibilityColors.secondary)
-            }
+    @ViewBuilder private func sectionHeader(_ section: Section) -> some View {
+        if section.stops.isEmpty {
+            let date = Text(section.title)
+            let title = section.isToday ? Text("\(Text("Heute").foregroundStyle(palette.link)) \(date)") : date
+            let status = Text("Noch frei").font(.subheadline)
+            Text("\(title)\n\(status)")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(palette.ink)
+                .lineSpacing(Stitch.Space.xxs)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(section.title)
+                .accessibilityValue(section.isToday ? "Heute, Noch frei" : "Noch frei")
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            occupiedSectionHeader(section)
         }
+    }
+
+    private func occupiedSectionHeader(_ section: Section) -> some View {
+        let count = section.stops.count
+        let status = count == 1 ? "1 Ort" : "\(count) Orte"
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Stitch.Space.xs))
+        return layout {
+            HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.xs) {
+                if section.isToday { Text("Heute").foregroundStyle(palette.link) }
+                Text(section.title).foregroundStyle(palette.ink)
+            }
+            .font(Stitch.Face.section)
+            if !stacked { Spacer(minLength: 0) }
+            Text(status)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(palette.ink)
+                .fixedSize(horizontal: !stacked, vertical: true)
+        }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityAddTraits(.isHeader)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(section.title)
+        .accessibilityValue(section.isToday ? "Heute, \(status)" : status)
+        .accessibilityAddTraits([.isHeader, .isStaticText])
     }
 
     // MARK: Bearbeiten
@@ -648,7 +683,7 @@ struct PlacesDrawer: View {
 
     private func editRow(_ place: Place) -> some View {
         HStack(spacing: Stitch.Space.s) {
-            AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 120).frame(width: Stitch.Size.thumb, height: Stitch.Size.thumb)
+            ReiseOrtsbild(place: place, root: store.root, width: 120).frame(width: Stitch.Size.thumb, height: Stitch.Size.thumb)
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous))
                 .accessibilityHidden(true)
             Text(place.title).font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
@@ -662,6 +697,7 @@ struct PlacesDrawer: View {
 /// Tippen zeigt ihn auf der Karte, der Pfeil öffnet das Detail.
 private struct PlaceRow: View {
     @Environment(AlbumStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let stop: PlanStop
     let root: URL
     let selected: Bool
@@ -670,25 +706,35 @@ private struct PlaceRow: View {
     var onShow: () -> Void
     var onDetails: () -> Void
     private var place: Place { stop.place }
+    /// Breite des Vorschaubilds. Die Aktionszeile rückt um Bild und Abstand ein, damit sie unter dem Namen beginnt.
+    private let thumbWidth: CGFloat = 52
 
     var body: some View {
+        let largeType = dynamicTypeSize.isAccessibilitySize
+        let actions = largeType
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
+            : AnyLayout(HStackLayout(spacing: Stitch.Space.l))
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
             HStack(spacing: Stitch.Space.s) {
                 Button(action: onShow) {
                     HStack(spacing: Stitch.Space.s) {
-                        StampFrame(mat: place.mat, inset: 4, matWidth: 2, elevation: .flat) {
-                            AlbumPhoto(asset: place.displayImage, root: root, thumbnailWidth: 160).frame(width: 48, height: 56)
+                        if !largeType {
+                            ReiseOrtsbild(place: place, root: root, width: 160)
+                                .frame(width: thumbWidth, height: 56)
+                                .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+                                .accessibilityHidden(true)
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: Stitch.Space.xs) {
-                                Text(place.title).font(Stitch.Face.place(21, relativeTo: .headline)).foregroundStyle(Stitch.ink)
-                                    .multilineTextAlignment(.leading).lineLimit(2)
+                                Text(place.title).font(Stitch.Face.place(22, relativeTo: .title3)).foregroundStyle(Stitch.ink)
+                                    .multilineTextAlignment(.leading).lineLimit(largeType ? nil : 2)
                                 if place.visited {
                                     Image(systemName: "checkmark.seal.fill").foregroundStyle(Stitch.inkSoft).accessibilityLabel("Besucht")
                                 }
                             }
                             Text(meta).font(.footnote).foregroundStyle(stop.note == nil ? DrawerAccessibilityColors.secondary : DrawerAccessibilityColors.accent)
                         }
+                        .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
                     .contentShape(Rectangle())
@@ -706,19 +752,26 @@ private struct PlaceRow: View {
                 .accessibilityLabel("Details zu \(place.title)")
                 .accessibilityIdentifier("place-details-\(place.id)")
             }
-            HStack(spacing: Stitch.Space.l) {
+            actions {
                 if place.coordinate != nil {
                     Button { openWalkingRoute(to: place) } label: { Label("Route", systemImage: "figure.walk") }
                         .buttonStyle(TextActionButton(tint: DrawerAccessibilityColors.accent))
                 }
                 if place.category != "Unterkunft" { DayMenu(place: place) }
-                Spacer(minLength: 0)
+                if !largeType { Spacer(minLength: 0) }
             }
-            .padding(.leading, 56 + Stitch.Space.s)
+            .padding(.leading, largeType ? 0 : thumbWidth + Stitch.Space.s)
         }
         .padding(Stitch.Space.s)
-        .background(selected ? Stitch.selection : (onPaper ? Stitch.card : Stitch.paper),
+        .background(onPaper ? Stitch.card : Stitch.paper,
                     in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+        .overlay {
+            if selected {
+                RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous)
+                    .strokeBorder(Stitch.action, lineWidth: 2)
+                    .allowsHitTesting(false)
+            }
+        }
         .stitchElevation(onPaper && !selected ? .pinned : .flat)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(selected ? .isSelected : [])

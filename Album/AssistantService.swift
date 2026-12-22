@@ -20,6 +20,20 @@ enum AssistantServiceError: LocalizedError {
 @MainActor struct AssistantService {
     private let session: URLSession
 
+    static var isLocal: Bool {
+        #if ALBUM_ENABLE_PAID_ASSISTANT
+        let environment = ProcessInfo.processInfo.environment
+        return environment["ALBUM_TEST_STORE"] != nil || environment["XCTestConfigurationFilePath"] != nil
+        #else
+        return true
+        #endif
+    }
+
+    static var allowsLocation: Bool {
+        guard !isLocal, let reason = Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription") as? String else { return false }
+        return !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     init(session: URLSession = .shared) { self.session = session }
 
     func send(store: AlbumStore, message: String, history: [AssistantMessage], preferences: [String], location: CLLocationCoordinate2D?, webSearch: Bool) async throws -> AssistantReply {
@@ -31,9 +45,10 @@ enum AssistantServiceError: LocalizedError {
         }
         #endif
 
+        #if ALBUM_ENABLE_PAID_ASSISTANT
+        if Self.isLocal { return LocalTravelHelp.reply(to: message, store: store) }
         let client = try SupabaseConfiguration.client()
-        if (try? await client.auth.session) == nil { _ = try await client.auth.signInAnonymously() }
-        let authSession = try await client.auth.session
+        let authSession = try await SupabaseConfiguration.sessionOrSignIn(for: client)
         let endpointValue = Bundle.main.object(forInfoDictionaryKey: "SupabaseURL") as? String
         guard let endpointValue, let baseURL = URL(string: endpointValue), !endpointValue.contains("YOUR_PROJECT") else { throw AssistantServiceError.unavailable }
         let endpoint = baseURL.appendingPathComponent("functions/v1/assistant-chat")
@@ -60,7 +75,7 @@ enum AssistantServiceError: LocalizedError {
             if !(200..<300).contains(http.statusCode) {
                 if let apiError = try? JSONDecoder().decode(AssistantAPIError.self, from: data) {
                     if apiError.code == "billing_required" || apiError.code == "credit_balance_exhausted" {
-                        throw AssistantServiceError.server("Für den Assistenten fehlt noch OpenAI-Guthaben.")
+                        throw AssistantServiceError.server("Der Reise-Assistent ist vorübergehend nicht verfügbar.")
                     }
                     throw AssistantServiceError.server(apiError.error)
                 }
@@ -76,6 +91,9 @@ enum AssistantServiceError: LocalizedError {
         } catch {
             throw AssistantServiceError.server("Keine Verbindung zum Reise-Assistenten.")
         }
+        #else
+        return LocalTravelHelp.reply(to: message, store: store)
+        #endif
     }
 }
 
@@ -158,15 +176,18 @@ private struct AssistantAPIError: Decodable { let error: String; let code: Strin
     }
 }
 
-@MainActor final class AssistantLocationProvider: NSObject, CLLocationManagerDelegate {
-    private let manager = CLLocationManager()
+@MainActor final class AssistantLocationProvider: NSObject, @preconcurrency CLLocationManagerDelegate {
+    private lazy var manager: CLLocationManager = {
+        let manager = CLLocationManager()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        return manager
+    }()
     private var continuation: CheckedContinuation<CLLocationCoordinate2D?, Never>?
     private var timedOut = false
 
-    override init() { super.init(); manager.delegate = self; manager.desiredAccuracy = kCLLocationAccuracyHundredMeters }
-
     func request() async -> CLLocationCoordinate2D? {
-        guard continuation == nil else { return nil }
+        guard AssistantService.allowsLocation, continuation == nil else { return nil }
         if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted { return nil }
         return await withCheckedContinuation { continuation in
             self.continuation = continuation
@@ -181,6 +202,7 @@ private struct AssistantAPIError: Decodable { let error: String; let code: Strin
         }
     }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard continuation != nil else { return }
         if manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse { manager.startUpdatingLocation() }
         else if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted { continuation?.resume(returning: nil); continuation = nil }
     }

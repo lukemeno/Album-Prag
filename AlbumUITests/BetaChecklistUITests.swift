@@ -1,7 +1,6 @@
 import XCTest
 
 /// Beta-Checkliste (Soll laut PLAN-BETA-CHECKLISTE.md).
-/// Diese Tests definieren das Sollverhalten und sind heute teilweise rot.
 /// Jeder Test läuft gegen einen eigenen, isolierten Test-Store.
 final class BetaChecklistUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
@@ -11,10 +10,10 @@ final class BetaChecklistUITests: XCTestCase {
         app.launchEnvironment["ALBUM_TEST_STORE"] = "slot-beta-\(UUID().uuidString)"
         app.launchEnvironment["ALBUM_MY_NAME"] = "QA"
         app.launchEnvironment["ALBUM_TODAY"] = "2026-10-06"
-        // Fixture-Store mit Prag-Beispielorten (wie NativePrototypeUITests).
-        app.launchEnvironment["ALBUM_LEGACY_HOME_QA"] = "1"
+        app.launchEnvironment["ALBUM_START_TAB"] = "Heute"
         app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
+        XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 12), app.debugDescription)
         return app
     }
 
@@ -36,15 +35,7 @@ final class BetaChecklistUITests: XCTestCase {
         tap("native-ideas-list", in: app)
     }
 
-    private func reveal(_ id: String, in app: XCUIApplication) {
-        let element = app.buttons[id]
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "Fehlt: \(id)\n\(app.debugDescription)")
-        var tries = 0
-        while !element.isHittable && tries < 6 { app.swipeUp(); tries += 1 }
-    }
-
     private func openIdeas(_ app: XCUIApplication) {
-        tap("native-trip-prag", in: app)
         tap("native-tab-ideas", in: app)
         showIdeaList(app)
         XCTAssertTrue(app.buttons["native-new-place"].waitForExistence(timeout: 10), app.debugDescription)
@@ -68,7 +59,6 @@ final class BetaChecklistUITests: XCTestCase {
     func test1_PasteAmountsAndLinkAreAccepted() {
         continueAfterFailure = true // alle Varianten einzeln berichten
         let app = launch()
-        tap("native-trip-prag", in: app)
 
         // Neue Idee: Link ohne https. Soll laut PLAN-BETA-CHECKLISTE.md: Speichern aktiv.
         tap("native-tab-ideas", in: app)
@@ -82,13 +72,11 @@ final class BetaChecklistUITests: XCTestCase {
         capture("paste-link")
         XCTAssertTrue(app.buttons["PlaceEditor-Save"].isEnabled, "Speichern bei „www.prague.eu“ nicht aktiv")
         tap("PlaceEditor-Cancel", in: app)
-        if app.buttons["Verwerfen"].waitForExistence(timeout: 1) { app.buttons["Verwerfen"].tap() }
+        tap("Verwerfen", in: app)
         XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 8), app.debugDescription)
 
         // Ausgaben: Beträge in vier Schreibweisen.
-        tap("native-tab-plan", in: app)
-        reveal("native-group-expenses", in: app)
-        tap("native-group-expenses", in: app)
+        app.openTripRow("native-group-expenses")
         let amounts = ["1.250,50 ", "12,50 €", "€ 12,50", "12.50"]
         for (index, amount) in amounts.enumerated() {
             let title = "Betrag\(index + 1)"
@@ -103,7 +91,7 @@ final class BetaChecklistUITests: XCTestCase {
             save.tap()
             // Soll: Betrag wird erkannt, das Formular schließt und die Ausgabe steht in der Liste.
             let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
-            if !row.waitForExistence(timeout: 5) {
+            if !save.waitForNonExistence(timeout: 5) || !row.waitForExistence(timeout: 5) {
                 capture("paste-amount-\(index + 1)-failed")
                 XCTFail("Betrag „\(amount)“ wurde nicht erkannt (Ausgabe „\(title)“ fehlt in der Liste)")
                 if app.buttons["Abbrechen"].exists { app.buttons["Abbrechen"].tap() }
@@ -158,7 +146,8 @@ final class BetaChecklistUITests: XCTestCase {
         XCTAssertEqual(app.textFields["PlaceEditor-Title"].value as? String, "Beta Entwurf", "Text nach „Weiter bearbeiten“ verloren")
 
         // Nach unten wischen (Sheet-Geste).
-        let bar = app.navigationBars.firstMatch
+        let bar = app.navigationBars["Neue Idee"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
         let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 500)))
         let keepAfterSwipe = app.buttons["Weiter bearbeiten"]
@@ -208,10 +197,12 @@ final class BetaChecklistUITests: XCTestCase {
         XCTAssertTrue(hittable(same), "Nach Bearbeiten/Abbrechen ist „\(rowTitle)“ nicht mehr sichtbar\n\(app.debugDescription)")
         capture("after-editor")
 
-        tap("native-tab-map", in: app)
+        app.openMapFromDay()
+        XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["native-tab-ideas"].waitForExistence(timeout: 8))
         tap("native-tab-ideas", in: app)
-        if app.buttons["native-ideas-list"].waitForExistence(timeout: 3) { app.buttons["native-ideas-list"].tap() }
+        XCTAssertTrue(app.buttons["native-ideas-list"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["native-ideas-list"].isSelected, "Die Liste bleibt beim Tabwechsel ausgewählt")
         capture("after-tab-switch")
         XCTAssertTrue(hittable(app.buttons[rowID]), "Nach Tab-Wechsel ist „\(rowTitle)“ nicht mehr sichtbar (Liste springt zurück)")
     }
@@ -232,7 +223,7 @@ final class BetaChecklistUITests: XCTestCase {
         let editorGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["PlaceEditor-Save"])
         XCTAssertEqual(XCTWaiter.wait(for: [editorGone], timeout: 20), .completed, "Editor schließt nach Speichern nicht\n\(app.debugDescription)")
         XCTAssertTrue(app.buttons["native-new-place"].waitForExistence(timeout: 10), app.debugDescription)
-        if app.buttons["native-ideas-list"].exists { app.buttons["native-ideas-list"].tap() }
+        XCTAssertTrue(app.buttons["native-ideas-list"].isSelected, "Speichern führt zur Ideenliste zurück")
 
         let row = ideaRow(titled: "Beta Neu Test", in: app)
         capture("new-idea")

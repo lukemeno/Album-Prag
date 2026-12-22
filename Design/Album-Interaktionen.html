@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Album · 15 Richtungen für Prag</title>
+<style>
+@font-face{font-family:Inter;src:url("../Album/Fonts/Inter-Variable.ttf");font-weight:100 900}
+@font-face{font-family:SerifDisplay;src:url("../Album/Fonts/InstrumentSerif-Regular.ttf");font-weight:400}
+@font-face{font-family:Fraunces;src:url("../Album/Fonts/Fraunces-SemiBold.ttf");font-weight:600}
+*{box-sizing:border-box;margin:0;padding:0}
+body{color:var(--foreground,#17171d);font:14px/1.35 Inter,-apple-system,system-ui,sans-serif}
+main{max-width:1180px;margin:auto}
+button,select,input,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button,select{cursor:pointer;touch-action:manipulation}
+button{border:none;background:none;-webkit-tap-highlight-color:transparent}
+button:active{scale:.98}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid #6f8bff;outline-offset:-3px}
+svg{display:block;flex:none}
+button svg{pointer-events:none}
+[hidden]{display:none!important}
+.toolbar,.group,.info,.caption,.side,.bottom,.rowx{display:flex;align-items:center;gap:6px}
+.toolbar,.caption,.bottom,.info{justify-content:space-between}
+.toolbar{margin:0 0 15px;flex-wrap:wrap}
+.toolbar button,.bottom button,.side button,.toolbar select,.side select{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:575;padding:0 11px;min-height:37px;border:0;border-radius:11px;background:var(--secondary,#eeeff3);color:var(--secondary-foreground,#202127)}
+.toolbar button[aria-pressed=true],.toolbar button.selected{background:var(--foreground,#15151a);color:var(--background,#fff)}
+.toolbar .group{gap:4px}
+.toolbar select,.side select{max-width:156px}
+.gallery{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px 12px}
+.case{min-width:0}
+.shell{position:relative;width:100%;aspect-ratio:1/2;border-radius:10% / 5%;overflow:hidden;isolation:isolate;box-shadow:0 0 0 1px #8080803d,0 6px 12px -10px #0005}
+.device{position:absolute;width:360px;height:720px;overflow:hidden;inset:0 auto auto 0;transform-origin:top left;isolation:isolate;color:#18181b;background:#fffcf6;font:15px/1.35 Inter,sans-serif;letter-spacing:0}
+.device [data-swipe]{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.device [data-swipe]:active{cursor:grabbing}
+.openhit{position:absolute;inset:0;z-index:10;display:block;width:100%;height:100%;border-radius:inherit}
+.gallery .device{pointer-events:none}
+.caption{margin-top:5px;gap:2px;min-height:38px}
+.caption .name{display:flex;gap:5px;align-items:center;font-size:12px;letter-spacing:-.02em;font-weight:615;text-align:left;overflow-wrap:anywhere;line-height:1.13}
+.name span{opacity:.63;font:11px/1.1 ui-monospace,monospace}
+.star{width:30px;min-height:34px;display:grid;place-items:center;flex:none;opacity:.7}
+.star[aria-pressed=true]{color:#e74e72;opacity:1}.star[aria-pressed=true] svg{fill:currentColor}
+.shell:has(.openhit:hover){box-shadow:0 0 0 2px var(--foreground,#292939)}
+.detail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:790px;margin:auto}
+.detail.solo{grid-template-columns:minmax(0,380px);justify-content:center}
+.side{justify-content:space-between;margin:0 0 10px;font-weight:620;font-size:14px;min-height:39px}
+.info{font-size:13px;line-height:1.45;margin-top:12px;opacity:.88;align-items:flex-start}
+.bottom{margin:12px 0 0;gap:12px;flex-wrap:wrap;justify-content:center}
+.guide{font-size:12px;text-align:center;opacity:.78;line-height:1.5;margin:12px auto}
+.empty{grid-column:1/-1;text-align:center;margin:24px 6px 32px}
+.fx{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;z-index:999;background:#201e4a77;opacity:0}
+.fx b{border-radius:16px;background:#fff;color:#16161a;padding:14px 20px;font-size:22px;letter-spacing:-.04em}
+.alertx{display:flex;align-items:center;justify-content:space-between;gap:10px;position:absolute;bottom:94px;left:14px;right:14px;background:#171820;color:white;padding:10px 15px;border-radius:17px;font-size:14px;z-index:999;box-shadow:0 8px 25px #0002}
+.alertx button{min-height:36px;font-weight:620;text-decoration:underline;text-underline-offset:3px}
+.shadeX{position:absolute;inset:0;z-index:1000;background:#0c0b225e;display:flex;flex-direction:column;justify-content:flex-end}
+.panelX{padding:24px 22px 22px;border-radius:30px 30px 0 0;background:#fff;color:#18181b}
+.panelX h2{font-size:28px;letter-spacing:-.05em;line-height:1.1;margin:8px 0 20px}
+.panelX p{font-size:14px;color:#575761}.panelX .rowx{justify-content:space-between;font-size:17px;font-weight:650}
+.panelX button{min-height:46px;font-weight:580;font-size:15px;width:100%}
+.panelX .xprimary{background:#18181b;color:white;min-height:55px;border-radius:27px;margin:12px 0 4px}
+.panelX input{width:100%;accent-color:#15151a;height:40px}
+.panelX textarea{width:100%;padding:12px;border:1px solid #76768477;background:#fafafa;border-radius:14px;resize:none;font-size:16px;min-height:128px}
+@media(min-width:950px){.caption .name{font-size:14px}.gallery{gap:20px}}
+@media(max-width:650px){.gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.detail:not(.compare){grid-template-columns:minmax(0,380px);justify-content:center}.detail.compare{gap:10px}.side{font-size:13px}.side select{max-width:calc(100% - 35px);font-size:12px;padding:0 4px}.toolbar{justify-content:center;gap:8px}.toolbar button,.bottom button,.toolbar select{font-size:12px;padding:0 8px}.guide{font-size:12px}.caption .name{font-size:12px}}
+@media(max-width:480px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.caption .name{font-size:13px}.star{width:32px}.info{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+.device .anav{position:absolute;inset:auto 21px 17px;display:flex;align-items:center;justify-content:space-evenly;gap:4px;height:65px;border-top:1px solid currentColor}
+.device .anav button{display:flex;gap:4px;flex:1;align-items:center;justify-content:center;flex-direction:column;min-height:53px;font-size:12px;font-weight:570;opacity:.65}
+.device .anav button[aria-current]{opacity:1;font-weight:750}
+.device .alist>div{display:grid;grid-template-columns:56px 1fr 22px;align-items:center;min-height:59px;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent);gap:8px}
+.device .alist time{font:14px ui-monospace,monospace}.device .alist b{font-size:17px;line-height:1.15;letter-spacing:-.03em}.device .act{display:flex;justify-content:center;align-items:center;gap:12px;min-height:51px;width:100%;border-radius:27px;font-size:15px;font-weight:630;margin-top:20px;background:var(--ac,#15151b);color:var(--tx,#fff)}
+.device .eyeb{font:620 12px/1.3 Inter,sans-serif;text-transform:uppercase;letter-spacing:.12em}
+.device .spread{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.device[data-page=memory] p,.device[data-page=memory] .memo{overflow-wrap:anywhere}
+.device .xprimary:focus-visible{outline-offset:2px}
+.device .fx{border-radius:0}
+.device .fx b{box-shadow:0 10px 24px #15162e23}
+.device .fx b:empty{display:none}
+@media(min-width:1190px){main{padding-top:10px}}
+@media(max-width:480px){.bottom{gap:6px}.bottom .group{flex-wrap:wrap;justify-content:center}.caption .name{max-width:calc(100% - 32px)}.caption .name span{display:none}.caption .name{font-size:clamp(11px,3.4vw,14px)}}
+
+.device.v4 .o-page{position:absolute;inset:0}.device.v4 .o-ring{width:685px;height:760px;inset:-38px auto auto -163px}.device.v4 .o-core{top:0;background:radial-gradient(circle at 30% 16%,#c2fffb 0,#62e7ff 6%,#277084 22%,#103346 50%,#081621 76%)}
+.device.v4 .o-core b{text-shadow:0 2px 6px #000}.device.v4 .o-stops{top:120px}.device.v4 .o-stops .o-stop:nth-child(2){transform:translateY(38px)}
+.device.v4 .o-meta{bottom:111px}.device.v4 .o-meta p{font-size:15px;color:#bedce2}.device.v4 .o-nav{height:60px}.device.v4 .o-dayhead h2{font-size:29px;letter-spacing:-.045em}
+.device.v3 .chat-swipe{height:429px;padding:0}.device.v3 .chat-title{padding:1px 22px 10px}.device.v3 .conversation{padding:11px 15px;gap:8px}.device.v3 .place svg{height:76px}.device.v3 .bubble{padding:8px 11px}.device.v3 .stamp{color:#4d5978}
+.device.v5 [data-swipe] .p5art{inset:0;width:100%;height:100%}.device.v5 [data-swipe] .p5seal{top:215px;left:124px;background:#dfe5d6cc}.device.v5 .p5meta{bottom:84px;gap:8px 4px}.device.v5 .p5meta strong{font-size:26px}.device.v5 .p5quote{font-size:17px}
+.device.v8 .swipe-panel{height:191px;margin-top:12px;padding:14px}.device.v8 .flap{font-style:normal}.device.v8 .board-head strong{font:650 22px Inter;letter-spacing:-.045em}
+.device.v8 .flight-row{grid-template-columns:58px 1fr 54px}.device.v8 .flight-row .at{font-size:14px}.device.v8 .flight-row .dest{font-size:15px}.device.v8 .flight-row.focus .dest{font-size:17px}
+.device.v9 .k9act{bottom:210px}.device.v9 .k9buttons{top:576px}.device.v9 .k9screen{height:135px}.device.v9 .k9screen span{display:block;font:12px/1.26 Inter;margin-top:6px}.device.v9 .k9reel{height:83px;width:83px}.device.v9 .k9reels{padding:23px 21px}.device.v9 .k9body{height:355px;top:163px}.device.v9 .k9tape{margin:12px 0;height:35px}
+.detail .v9 .k9reel{animation:tape9 650ms ease-out}@keyframes tape9{from{transform:rotate(-80deg)}}
+.device.v10 .k-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:133px 334px 164px;gap:13px;height:auto}
+.device.v10 .k-grid .k-tile{position:relative;inset:auto;display:flex;width:auto;height:auto;grid-row:auto;grid-column:auto;padding:17px;justify-content:space-between}
+.device.v10 .k-grid .k-head,.device.v10 .k-grid+.k-nav{display:none}
+.device.v10 .k-grid .k-idea{grid-column:span 2;display:flex;justify-content:center;padding:26px 20px}
+.device.v10 .k-grid .k-idea b{font:600 43px/.99 Fraunces;letter-spacing:-.06em}.device.v10 .k-grid .k-idea p{font:490 18px/1.25 Inter;letter-spacing:-.025em}
+.device.v10 .k-grid .k-smile i{right:12px;top:13px;width:33px;height:33px}.device.v10 .k-grid .k-smile small:first-of-type{max-width:70px}
+.device.v10 .k-grid .k-smile em{inset:12px 8px auto}.device.v10 .k-grid .k-map svg{bottom:3px;height:66px}.device.v10 .k-grid .k-map{justify-content:flex-start}
+.device.v10 .k-grid .k-memory strong{font:690 22px/1.05 Inter;letter-spacing:-.04em}
+.device.v12 .cal-grid{height:245px;margin-top:9px}.device.v12 .idea-swipe{height:180px;padding:16px;margin-top:12px}.device.v12 .idea-swipe h2{font-size:25px}.device.v12 .idea-swipe p{font:14px/1.3 Inter}.device.v12 .dayfoot{padding:2px 20px}
+.device.v13 .s-page:has([data-swipe]) .s-glass{bottom:24px;min-height:145px}.device.v13 .s-page:has([data-swipe]) .s-nav{display:none}
+.device.v13 .s-glass p{font:15px/1.28 Inter}.device.v13 .s-one{top:143px}.device.v13 .s-two{top:269px;right:43px}.device.v13 .s-three{top:395px}.device.v13 .s-station small{font-size:12px}.device.v13 .s-page:has([data-swipe]) .s-head b{font-size:23px}.device.v13 .s-map:after{background:linear-gradient(#e9f2d5 1%,transparent 15%,transparent 78%,#e9f2d5 95%)}
+.device.v13 .s-page:not(:has([data-swipe])) .s-map{opacity:.26}
+.device.v15 .copy15 h2{hyphens:manual}
+.device [data-swipe]{touch-action:none!important}
+.device .panelX{letter-spacing:normal;text-align:left;font:400 15px/1.35 Inter}
+.device .panelX button{display:block;min-width:100%;color:#191921;letter-spacing:0;font:580 16px Inter}
+.device .panelX .xprimary{color:white}
+.device .panelX p{color:#575761;font:500 14px Inter}
+.device .panelX h2{color:#18181b;font:680 27px/1.14 Inter}
+.device .fx{font:500 22px Inter}
+.gallery .device *{animation:none!important}
+@media(prefers-reduced-motion:reduce){.device *{animation:none!important;transition:none!important}}
+.device.v2 .word em{display:block;width:max-content;transform:scaleX(.84);transform-origin:0 50%;font-style:normal}
+.device.v2 .event{font-size:23px}
+.device.v15 .copy15 h2{letter-spacing:-.05em}
+.device.v13 .s-page:has([data-swipe]) .s-glass{pointer-events:none}
+.device.v4 .o-core{pointer-events:none}
+
+.device.v3 .conversation h2{font-size:29px;letter-spacing:-.045em}.device.v3[data-page=day] .conversation{padding:10px 24px;gap:15px}.device.v3[data-page=day] .bubble{padding:14px 19px;font-size:16px}.device.v3[data-page=day] .bubble b{font-size:12px}
+.device.v4 .radar4{position:absolute;inset:30px -230px 60px -260px;transform:rotate(-30deg);background:repeating-radial-gradient(ellipse,#091b2b 0,#091b2b 34px,#1c4d5a 35px,#091b2b 36px);mask-image:radial-gradient(ellipse,black,transparent 71%)}
+.device.v4 .o-dayhead{top:95px;z-index:1}.device.v4 .o-list{top:197px}.device.v4 .o-row{min-height:91px;grid-template-columns:64px 1fr 30px}
+.device.v4 .o-row b{font-size:18px}.device.v4 .o-row span{border-radius:50%;background:#79edff;box-shadow:0 0 24px #4ba9d5;color:#092033;display:grid;place-items:center;height:30px}
+.device.v5 .visas{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:55px}.device.v5 .p5entry{border:3px double #376257;border-radius:20px;flex-direction:column;gap:10px;padding:20px 2px;color:#376257;font-size:17px;transform:rotate(5deg);text-align:center;justify-content:center;min-height:116px}.device.v5 .p5entry small{color:inherit}.device.v5 .stamped{border-color:#a73b4d;color:#a73b4d;transform:rotate(-9deg);border-radius:50%}.device.v5 .visas:after{content:'PRG 09 10';position:absolute;left:26px;right:26px;bottom:199px;letter-spacing:.32em;font:11px ui-monospace,monospace;text-align:center;padding-top:37px;background:repeating-linear-gradient(90deg,#374f42 0 2px,transparent 2px 6px,#374f42 6px 7px,transparent 7px 10px,#374f42 10px 14px,transparent 14px 18px) top /100% 30px no-repeat}
+.device.v9 .k9list{margin:21px 0 0;background:#c5d5ba;color:#1c3025;padding:7px 16px 12px;border-radius:10px;box-shadow:inset 1px 3px 6px #0006}.device.v9 .k9list .k9tape{color:#2e4035;border:0;margin:0;height:24px}.device.v9 .k9row{padding:10px 0}.device.v9 .k9row small{color:#314035}.device.v9 .k9list+.k9reels{padding:19px 48px}.device.v9 .k9list+.k9reels i{width:63px;height:63px}
+.device.v10 .k-day .k-title{font:670 31px Inter;letter-spacing:-.055em;margin:12px 0}
+.device.v10 .k-route{display:grid;grid-template-columns:1fr 1fr;gap:9px}.device.v10 .k-stop{display:flex;flex-direction:column;align-items:start;gap:7px;position:relative;background:#b9e3ce;padding:16px;border:0;border-radius:20px;min-height:106px}.device.v10 .k-stop:nth-child(2){background:#ffc097}.device.v10 .k-stop:last-child:nth-child(3){background:#f9dd87;grid-column:span 2}.device.v10 .k-stop b{font-size:17px;letter-spacing:-.05em}.device.v10 .k-stop i{position:absolute;top:15px;right:16px}
+.device.v10 .k-routeart{height:166px;bottom:150px;background:#d6d1ed}
+.device.v12 .agenda-row{margin-bottom:12px;border:0;padding:19px 13px;border-radius:14px;background:#f2e6d3}.device.v12 .agenda-row:nth-child(3){background:#dcebe1}.device.v12 .agenda-row.next{background:#dce7ff}.device.v12 .agenda-row strong{font-size:18px;letter-spacing:-.04em}.device.v12 .agenda-row small{color:#464e59;font-size:12px}.device.v12 .agenda-row time{font-size:14px}
+.device.v12 .memory-panel{border-radius:8px;border-left:4px solid #2655b9;padding:27px 19px}
+
+
+</style>
+</head>
+<body>
+<main><div class="toolbar" id="bar"></div><div id="board"></div><div class="bottom" id="bottom"></div><p class="guide" id="guide"></p></main>
+<script>
+(()=>{
+const models=[],register=(id,m)=>{models[id]=m}
+const shapes={idea:'M6 17 2 6l12-3 .8 3M7 8l13-1 1 13-13 1z',day:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15M15 6v15',memory:'M4 4h16v16H4zM4 16l5-6 6 6 3-3 2 2M15 8h.1',arrow:'M3 12h17m-6-6 6 6-6 6',back:'M21 12H4m6-6-6 6 6 6',undo:'M9 4l-6 6 6 6M3 10h11q7 0 7 8',check:'M4 12l5 5L20 6',clock:'M12 3a9 9 0 1 1-.01 0M12 7v5l3 2',pin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',edit:'M4 16 16 4l4 4L8 20H4zM13 7l4 4',plus:'M12 4v16M4 12h16',heart:'M12 20 4 12C-2 4 8 1 12 7 16 1 26 4 20 12Z',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'}
+const icon=(name,size=21)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${shapes[name]||shapes.idea}"/></svg>`
+const count=n=>String(n).padStart(2,'0')
+const nav=(s,extra='')=>`<div class="anav ${extra}">${Object.entries({idea:'Ideen',day:'Tag',memory:'Album'}).map(([k,v])=>`<button data-act="${k}" ${k===s.page?'aria-current="page"':''}>${icon(k,22)}${v}</button>`).join('')}</div>`
+const list=s=>`<div class="alist">${s.stops.map(x=>`<div><time>${x.time}</time><b>${x.title}</b><span>${x.done?icon('check',18):icon('clock',18)}</span></div>`).join('')}</div>`
+const arrive=s=>`<button data-act="${s.next?'visit':'memory'}" class="act">${s.next?'Angekommen':'Zum Rückblick'} ${icon('arrow',18)}</button>`
+const edit=()=>`<button data-act="edit" class="act">${icon('edit',18)} Notiz bearbeiten</button>`
+const palette=[
+ [480,'776ba8 b2b0e6 f7c7b1 fff1cf 9796b4 71799f 435777 252e52 172340'],
+ [600,'2787c1 7ac7ec fde1b8 fff4ca 86a7ad 527f94 345775 1b4058 142941'],
+ [885,'185999 72badd c1eafa fffff0 7fabbf 417e8c 305c78 1d4358 152b46'],
+ [1095,'5658a1 e3907e ffc582 ffe3ae de8064 ac5854 754055 352943 191b32'],
+ [1170,'1b2451 835492 fc9280 ffce95 b9647a 804774 4b315e 241f42 11182d'],
+ [1320,'0f1642 2b3268 5a4a99 a58eb9 494379 463676 2b2e5a 1c1e39 0e1028']
+].map(([m,c])=>[m,c.split(' ').map(v=>v.match(/../g).map(x=>parseInt(x,16)))])
+function lightAt(minute){
+ let i=Math.max(1,palette.findIndex(([m])=>m>=minute))
+ if(minute>1320)i=palette.length-1
+ const [t,a]=palette[i-1],[u,b]=palette[i],mix=Math.min(1,Math.max(0,(minute-t)/(u-t)))
+ return a.map((v,k)=>'rgb('+v.map((c,n)=>Math.round(c+(b[k][n]-c)*mix)).join(',')+')')
+}
+function updateLight(el,minute){
+ lightAt(minute).forEach((v,i)=>el.style.setProperty('--tone'+i,v))
+ const offset=(minute-480)/840
+ el.querySelector('.sunlight').setAttribute('transform','translate('+(offset*110-55)+' '+(-30*Math.sin(Math.PI*offset))+')')
+}
+
+let artID=0;
+  const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  function rng(seed) { let a = 0; for (const c of seed) a = (a * 31 + c.charCodeAt(0)) | 0;
+    return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+  // Symbolische Stadtsilhouetten, aus Ortskennung, Umgebung und Tageszeit gezeichnet.
+  function art(seed, time, { river=false, park=false, trace=false }={}) {
+    const serial=++artID;const key=seed.slice(0,2), r=rng(key), minute=mins(time);
+    const palette=lightAt(minute),tones=palette.map((v,i)=>'var(--tone'+i+','+v+')')
+    const sky=tones.slice(0,4), ink=tones.slice(4)
+    const grad=(id,colors)=>`<linearGradient id="${id}-${seed}-${serial}" x2="0" y2="1">${colors.map((c,i)=>`<stop offset="${i/(colors.length-1)}" stop-color="${c}"/>`).join("")}</linearGradient>`;
+    const path=(d,c,o=1)=>`<path d="${d}" fill="${c}" opacity="${o}"/>`;
+    const circle=(x,y,n,c,o=1)=>`<circle cx="${x}" cy="${y}" r="${n}" fill="${c}" opacity="${o}"/>`;
+    const sx=seed.endsWith("timed")?150:minute<600?97:park?105:188,sy=minute>=1140?109:121;
+    let scene='<g class="sunlight">'+circle(sx,sy,62,sky[3],.09)+circle(sx,sy,44,sky[3],.14)+circle(sx,sy,29,"#fff4c9")+'</g>';
+    for(let i=0;i<32;i++)scene+=circle(r()*300,r()*100,r()*.85,"#fff",.2+r()*.55);
+    for(let i=0;i<8;i++){
+      const x=r()*330-50, y=57+r()*76;
+      scene+=path(`M${x} ${y}q14 -3 32 -2l44 3h-83Z`,sky[3],.1+r()*.17);
+    }
+    for(let i=0;i<4;i++){
+      const x=88+i*9,y=95-r()*10;
+      scene+=`<path d="M${x} ${y}q2 -1 4 1q2 -3 4 -3" fill="none" stroke="${ink[3]}" stroke-width=".95"/>`;
+    }
+    const skyline=(base,fill,level)=>{
+      let s='';
+      for(let x=-6;x<300;){
+        const w=Math.round(5+r()*14),h=7+r()*16,y=base-h+Math.sin(x*.025)*6;
+        s+=path(`M${x} 236V${y}l${w/2} -${w*.45}l${w/2} ${w*.45}V236Z`,fill);
+        for(let j=0;j<3;j++)if(r()>.55)s+=`<rect x="${x+2+r()*(w-4)}" y="${y+2+r()*13}" width="1.45" height="2.4" fill="#ffce87" opacity="${level}"/>`;
+        x+=w-.5;
+      }
+      return s;
+    };
+    const tower=(x,y,h,w,col,dome=false)=>`<g transform="translate(${x} ${y}) scale(${w/20} ${h/80})">
+      ${path('M-8 1V-45H8V1Z M-10 -45H10V-48H-10Z',col)}
+      ${path(dome?'M-10 -47Q-12 -61 -2 -67V-71H2V-67Q12 -61 10 -47Z':'M-10 -47L-7 -56 -6 -52 0 -75 6 -52 7 -56 10 -47Z',col)}
+      <path d="M0 -80v13M-2 -77h4" stroke="${col}" stroke-width="1"/>
+      <path d="M-4 -41v6M0 -41v6M4 -41v6" stroke="#ffd99e" stroke-width="1.7" opacity=".8"/></g>`;
+    scene+=path('M0 128 Q58 152 116 149 T220 137 T300 123V224H0Z',ink[0])+skyline(170,ink[1],.3);
+    scene+=tower(244,178,61,14,ink[1])+tower(257,178,63,14,ink[1])+tower(137,175,41,12,ink[1],true);
+    scene+=skyline(189,ink[2],.55);
+    scene+=tower(55,185,85,32,ink[2],true)+tower(32,185,73,14,ink[2])+tower(85,188,57,14,ink[2])+tower(219,192,49,12,ink[2]);
+    if(river){
+      scene+=`<rect x="0" y="185" width="300" height="216" fill="url(#water-${seed}-${serial})"/>`;
+      for(let j=0;j<100;j++){
+        const x=j<55?sx+(r()-.5)*(25+j*1.6):r()*300,y=188+r()*82;
+        scene+=path(`M${x} ${y}h${r()*19+1}l-4 1.3h-18Z`,j<55?"#ffe69c":ink[2],r()*.65);
+      }
+      let bridge='M-10 176H320V209';
+      for(let x=320;x>0;x-=55)bridge+='h-5c0 -28 -50 -28 -50 0';
+      scene+=path(bridge+'Z',ink[3])+tower(108,182,54,23,ink[3]);
+      for(let j=2;j<300;j+=23)scene+=path(`M${j} 178v-6h1v-5h1v5h1v6Z`,ink[3])+circle(j+1.5,167,1.3,"#ffe195");
+      scene+=path("M0 199Q47 205 87 243L300 308V400H0Z",ink[3]);
+    }else if(park){
+      scene+=path("M0 215Q93 222 162 169T300 168V400H0Z",ink[3]);
+      for(let j=0;j<70;j++){const x=r()*300;scene+=circle(x,219-63*Math.sin(x/155-0.1)**3,4+r()*8,ink[3])}
+      scene+=`<path d="M195 161Q211 141 212 80Q214 142 230 161M202 140h21M207 116h11M209 92h6" fill="none" stroke="${ink[4]}" stroke-width="3"/>`;
+    }else scene+=skyline(215,ink[3],.72)+tower(191,205,107,24,ink[3])+tower(169,207,104,24,ink[3])+skyline(245,ink[4],.65);
+    const crop=trace?'0 26 300 345':'0 0 300 400';
+    return `<svg class="art" viewBox="${crop}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>${grad('sky',[...sky,ink[1],ink[4]])}${grad('water',[sky[2],ink[2],ink[3],ink[4]])}</defs>
+      <rect width="300" height="400" fill="${ink[4]}"/><rect width="300" height="257" fill="url(#sky-${seed}-${serial})"/>${scene}</svg>`;
+  }
+
+const times=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+const linkTo=(page,html,attr='')=>`<button data-act="${page}" ${attr}>${html}</button>`
+const places=(s,f)=>s.stops.map(f).join('')
+const go=s=>linkTo(s.next?'visit':'memory',s.next?'Angekommen':'Zum Rückblick','class="go"')
+const nameOf=s=>s.page==='idea'?s.title:s.page==='day'?'Samstag':s.moment
+const when=s=>s.page==='idea'?s.time:s.page==='day'?'09.10':s.momentTime
+const mapArt=seed=>{
+const r=rng(seed)
+return `<svg width="360" height="720" viewBox="0 0 360 720" aria-hidden="true">
+<rect width="360" height="720" fill="#ece6df"/>
+<g transform="rotate(-23 170 260)">${times(19,i=>times(14,j=>`<rect x="${j*47-130}" y="${i*40-125}" rx="3" width="${25+r()*16}" height="${21+r()*12}" fill="${r()>.9?'#c5dfb6':'#dfd9d3'}"/>`))}
+<path d="${times(19,i=>'M-190 '+(i*40-128)+'h790')+times(14,i=>'M'+(i*47-133)+' -190v1000')}" stroke="#fffdf8" stroke-width="6" fill="none"/></g>
+<path d="M0 70L82 140L108 249L0 213M218 452L360 370V610L210 507" fill="#a8d19b"/>
+<path d="M-50 248L115 206L237 79L371 63M47 -30L92 144L350 360M-20 447L163 332L320 181L399 136M385 300L195 255L107 90L109 -20M0 110L300 165L402 331M-10 349L119 319L309 509" stroke="#fffdf7" stroke-width="10" fill="none"/>
+<path d="M266 -31C294 124 120 167 193 307S315 497 171 605" stroke="#8acbe8" fill="none" stroke-width="65"/>
+<path d="M123 221L239 235M278 81L170 49M170 378L294 321" stroke="#fffdf7" stroke-width="10"/>
+<g font-family="Inter" fill="#757575" font-size="10" letter-spacing="2" font-weight="600"><text x="16" y="188">MALÁ STRANA</text><text x="253" y="211">STARÉ MĚSTO</text><text x="157" y="283" transform="rotate(58 157 283)" fill="#326995">Moldau</text></g>
+<path d="M66 321L87 262L123 221L239 235L277 266L319 301" stroke="white" fill="none" stroke-width="10" stroke-linejoin="round"/>
+<path class="road" d="M66 321L87 262L123 221L239 235L277 266L319 301" stroke="#1565f4" fill="none" stroke-width="5" stroke-linejoin="round"/>
+<circle cx="66" cy="321" r="26" fill="#1d60f833"/><circle cx="66" cy="321" r="10" fill="#1565f4" stroke="white" stroke-width="4"/>
+</svg>`}
+register(1,{name:'Stadtplan',note:'Tippe auf die farbigen Pins, um Vorschläge zu wechseln. Die Route bleibt im Blick.',
+css:`.v1{background:#e8e4de;color:#172135;--ac:#1766f5}.v1 .map{position:absolute;inset:0}.v1 .tools{position:absolute;top:26px;left:15px;right:15px;display:flex;justify-content:space-between}
+.v1 .tools button,.v1 .pin{box-shadow:0 3px 14px #25354e29;display:flex;align-items:center;gap:7px;min-height:44px;background:white;padding:0 16px;border-radius:26px;font-weight:650;font-size:14px}
+.v1 .pin{position:absolute;display:grid;place-items:center;min-width:45px;padding:0;background:#235c37;color:white;border:3px solid white}
+.v1 .pin:nth-of-type(2){background:#884fa0}.v1 .pin.active{scale:1.24;background:#fe562f}.v1 .pin.active:after{content:'';position:absolute;top:37px;left:12px;border:7px solid transparent;border-top:11px solid #fe562f}
+.v1 .drawer{position:absolute;bottom:10px;left:10px;right:10px;padding:14px 21px 22px;background:#fff;box-shadow:0 5px 30px #23304c29;border-radius:31px}
+.v1 .drawer h2{font:740 33px/1.1 Inter;letter-spacing:-.05em;margin:8px 0}
+.v1 .drawer p{font-size:17px;line-height:1.43;letter-spacing:-.02em;overflow-wrap:anywhere}
+.v1 .drawer b{display:flex;align-items:center;gap:7px;color:#51627a;font-size:14px;min-height:36px}
+.v1 .drawer footer{border-top:1px solid #0002;padding-top:13px;font-size:13px;color:#47516a;margin-top:18px}
+.v1 .drawer time{color:#1766ec;font-size:17px}.v1 .drawer .act{margin-top:13px}
+.detail .v1 .road{stroke-dasharray:400;animation:drawRoad .65s ease-out}@keyframes drawRoad{from{stroke-dashoffset:400}to{stroke-dashoffset:0}}`,
+render(s){
+ const a=s.page==='idea',d=s.page==='day'
+ return `<div class="map" ${a?'data-swipe':''}>${mapArt('Prag')}<section class="drawer">${a?`<div class="spread"><b>${icon('pin',17)} Von ${s.by}</b><time>${s.time}</time></div><h2>${s.title}</h2><p>${s.quote}</p><footer class="spread">Prag · Idee ${s.index+1} von 3<span>Zum Abstimmen wischen</span></footer>`:d?`<h2>Samstag</h2>${list(s)}${arrive(s)}`:`<b>Prag · ${s.momentTime} Uhr</b><h2>${s.moment}</h2><p>${s.memoryText}</p>${edit()}`}</section></div>
+ <div class="tools">${linkTo(a?'day':'idea',icon(a?'day':'idea',19)+(a?'Samstag':'Ideen'))}${linkTo(s.page==='memory'?'day':'memory',s.page==='memory'?'Route':'Album')}</div>
+ ${a?[[221,184],[52,95],[283,254]].map(([x,y],j)=>`<button data-focus="${j}" aria-label="${ideas[j].title}" class="pin ${s.index===j?'active':''}" style="top:${y}px;left:${x}px">${j+1}</button>`).join(''):''}`
+}})
+register(2,{name:'Anschlag',note:'Die Uhrzeit und der Ort füllen das Plakat. Die breite Fußzeile blättert zum nächsten Kapitel.',
+css:`.v2{background:#ff4624;color:#17100e;font:760 17px/1.06 Inter;letter-spacing:-.04em}
+.v2 .poster{height:628px;padding:31px 19px 0}
+.v2 .pTop{border-bottom:5px solid;padding-bottom:12px;font-size:18px;letter-spacing:-.04em;text-transform:uppercase}
+.v2 .word{font:795 96px/.93 Inter;letter-spacing:-.032em;margin:21px 0 19px;text-transform:uppercase;overflow-wrap:anywhere}
+.v2 .word span{display:block;color:#fffbeb;font-size:111px;letter-spacing:-.037em;margin-bottom:16px}
+.v2 .poster p{border-top:4px solid;padding-top:13px;font:615 22px/1.13 Inter;letter-spacing:-.035em;overflow-wrap:anywhere}
+.v2 .turn{position:absolute;bottom:0;left:0;right:0;height:92px;display:flex;background:#14120f;color:#fff4e3}
+.v2 .turn button{flex:1;display:flex;align-items:center;justify-content:space-between;font-size:25px;padding:0 20px;letter-spacing:-.06em}
+.v2 .turn button+button{flex:none;background:#fff4e3;color:#17100e}
+.v2 .event{padding:10px 0;border-top:4px solid;display:flex;align-items:baseline;gap:11px;font-size:25px;letter-spacing:-.055em}
+.v2 .event time{font-size:27px;color:#fffbeb}.v2 .go{margin-top:10px;background:#fffbeb;font:750 22px Inter;width:100%;height:64px}
+.detail .v2 .word{animation:impact .26s ease-out}@keyframes impact{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}`,
+ render(s){
+ const a=s.page==='idea',d=s.page==='day'
+ const lines={'An der Moldau':'An <br>der <br><em>Moldau</em>','Petřín':'Pet<br>řín','Altstadt':'Alt<br>stadt','Karlsbrücke':'Karls<br>brücke','St. Nikolaus':'St. <br>Niko<br>laus','Samstag':'Sams<br>tag'}
+ return `<div class="poster" ${a?'data-swipe':''}><div class="spread pTop">PRG / 09.10<span>${a?s.by+' · '+count(s.index+1)+'/03':d?'Route':'Album'}</span></div><div class="word" aria-label="${nameOf(s)}" style="font-size:${d?68:nameOf(s)==='Karlsbrücke'?69:83}px"><span style="font-size:${d?80:94}px">${when(s)}</span>${lines[nameOf(s)]}</div>${d?places(s,x=>`<div class="event"><time>${x.time}</time>${x.title} ${x.done?'✓':''}</div>`)+go(s):`<p>${a?s.quote:s.memoryText}</p>`}</div>
+ <div class="turn">${linkTo(d?'memory':'day',(d?'Album':'Samstag')+icon('arrow',50))}${linkTo(a?'memory':'idea',a?'Album':'Ideen')}</div>`
+ }})
+register(6,{name:'Panorama',note:'Eine Geschichte im Vollbild. Oben springst du zwischen Orten, unten wechselst du von der Idee zur Route.',
+css:`.v6{background:#131425;color:white}.v6 .art{position:absolute;inset:0;width:100%;height:100%}.v6 .film{position:absolute;inset:0;background:linear-gradient(#0b092969,transparent 23%,transparent 42%,#0b0929ab 64%,#08091bd9 100%)}
+.v6 .strip{display:flex;position:absolute;top:12px;left:19px;right:19px;gap:5px}.v6 .strip button{flex:1;height:44px;display:grid;align-items:center}.v6 .strip b{height:3px;border-radius:4px;background:#fff6}.v6 .strip .sel{background:#fff}
+.v6 .words{position:absolute;bottom:116px;left:24px;right:24px}
+.v6 .words h2{font:400 64px/.97 SerifDisplay;letter-spacing:-.02em;margin:12px 0}
+.v6 .words p{font-size:19px;line-height:1.31;letter-spacing:-.02em;overflow-wrap:anywhere}
+.v6 .film small{letter-spacing:.13em;text-transform:uppercase;font:620 12px Inter}
+.v6 .by{position:absolute;top:67px;left:23px;font:550 16px Inter;display:flex;gap:11px;align-items:center}.v6 .by strong{border-radius:50%;background:#ffddbb;color:#30223f;width:36px;height:36px;display:grid;place-items:center}
+.v6 .foot{position:absolute;left:23px;right:23px;bottom:27px}
+.v6 .foot button{border:1px solid #fff9;border-radius:32px;min-height:54px;padding:0 19px;display:flex;align-items:center;gap:10px;font-weight:550;backdrop-filter:blur(16px)}
+.v6 .foot button:first-child{background:white;color:#101124}.v6 .foot button:last-child{margin-left:auto}.v6 .reel{height:100%;display:flex;flex-direction:column}
+.v6 .shot{position:relative;overflow:hidden;flex:1}.v6 .shot div{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:end;padding:21px;font:400 41px/1 SerifDisplay;background:linear-gradient(transparent 25%,#101124ca)}
+.v6 .shot small{font:600 14px Inter;margin-bottom:6px}.v6 .reel .bottomline{display:flex;gap:14px;align-items:center;padding:18px 22px 24px}.v6 .bottomline button{min-height:54px}.v6 .go{flex:1;border-radius:36px;background:white;color:#101124}
+.detail .v6 .art{animation:pan 1.15s ease-out}@keyframes pan{from{transform:scale(1.055)}to{transform:scale(1)}}`,
+ render(s){
+ const a=s.page==='idea',d=s.page==='day'
+ const view=(name,t)=>art('pr'+s.uid,t,{trace:true,river:['Karlsbrücke','An der Moldau'].includes(name),park:name==='Petřín'})
+ if(d)return `<div class="reel">${places(s,x=>`<section class="shot">${view(x.title,x.time)}<div><small>${x.time} ${x.done?'· Besucht':''}</small>${x.title}</div></section>`)}<div class="bottomline">${linkTo('idea','Ideen')}${go(s)}${linkTo('memory','Album')}</div></div>`
+ return `<div style="position:absolute;inset:0" ${a?'data-swipe':''}>${view(nameOf(s),when(s))}<div class="film"><div class="by"><strong>${a?s.by[0]:'P'}</strong>${a?s.by:'Prag'} · ${when(s)} Uhr</div><div class="words"><small>Prag · 9. Oktober</small><h2>${nameOf(s)}</h2><p>„${a?s.quote:s.memoryText}“</p></div></div></div>${a?`<div class="strip">${times(3,i=>`<button data-focus="${i}" aria-label="${ideas[i].title}"><b class="${s.index===i?'sel':''}"></b></button>`)}</div>`:''}<div class="foot spread">${linkTo('day','Tagesroute '+icon('arrow'))}${a?linkTo('memory','Album'):linkTo('edit','Notiz')}</div>`
+ }})
+
+register(7,{name:'Schnittmenge',note:'Wähle einen Namen, um die Ideen dieser Person anzusehen. Die gemeinsame Mitte ist eure Wischfläche.',
+css:`.v7{background:#fffaed;color:#211832;text-align:center;--ac:#211832}
+.v7 .top7{padding:27px 19px 0}.v7 .top7 button{min-height:44px;font-weight:625;display:flex;align-items:center;gap:6px;letter-spacing:-.03em}
+.v7 .top7 strong{font:600 25px Fraunces;letter-spacing:-.055em}
+.v7 .venn{position:absolute;inset:85px 0 auto;height:448px}
+.v7 .tint{width:260px;height:260px;border-radius:50%;mix-blend-mode:multiply;position:absolute;top:19px;left:-42px;background:#ff92c4}
+.v7 .tint:nth-child(2){left:142px;background:#ffa741}.v7 .tint:nth-child(3){top:167px;left:50px;background:#ac9aff}
+.v7 .heart7{position:absolute;left:75px;top:111px;width:210px;height:210px;border-radius:50%;display:grid;align-content:center;justify-items:center;gap:7px;background:#241737;color:#fff4d8}
+.v7 .heart7 h2{font:600 30px/1.03 Fraunces;letter-spacing:-.057em;max-width:175px}
+.v7 .heart7 small{font-weight:550;font-size:13px}.v7 .who{position:absolute;left:27px;top:153px;min-width:65px;min-height:45px;padding:0 12px;border-radius:50px;font-weight:700}
+.v7 .who.m{left:auto;right:26px}.v7 .who.on{background:#fffaed}.v7 .me{position:absolute;top:448px;left:0;right:0;font-weight:650}
+.v7 .say{position:absolute;top:553px;left:28px;right:28px;font:600 24px/1.18 Fraunces;letter-spacing:-.045em;overflow-wrap:anywhere}
+.v7 .group7{padding:12px 23px}.v7 .meet{height:143px;border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#ff92c4;font:600 31px/1.1 Fraunces;letter-spacing:-.05em;margin:-5px 0}.v7 .meet:nth-child(2){background:#ffc05b}.v7 .meet:nth-child(3){background:#beabff}.v7 .meet small{letter-spacing:0;font:575 15px Inter;margin-bottom:4px}
+.v7 .group7 h2{font:600 31px Fraunces;margin-bottom:23px}
+.detail .v7 .tint{animation:meet7 .51s cubic-bezier(.15,.83,.3,1)}@keyframes meet7{from{transform:scale(.8);opacity:.2}}
+`,render(s){
+ const a=s.page==='idea',d=s.page==='day'
+ const top=`<div class="spread top7">${linkTo(a?'day':'idea',a?'Route':'Ideen')}<strong>Wir drei</strong>${linkTo(d?'memory':a?'memory':'day',d||a?'Album':'Route')}</div>`
+ if(d)return top+`<div class="group7"><h2>Samstag in Prag</h2>${places(s,x=>`<div class="meet"><small>${x.time} ${x.done?'· Besucht':''}</small>${x.title}</div>`)}${arrive(s)}</div>`
+ return top+`<div class="venn" ${a?'data-swipe':''}><div class="tint"></div><div class="tint"></div><div class="tint"></div><div class="heart7"><small>${a?'Von '+s.by:'Zusammen'}</small><h2>${nameOf(s)}</h2><small>${when(s)} Uhr</small></div></div>
+ ${a?`<button class="who ${s.by==='Lena'?'on':''}" data-focus="${s.index===0?2:0}">Lena</button><button class="who m ${s.by==='Marek'?'on':''}" data-focus="1">Marek</button><div class="me">Du · ${s.index+1}/3</div>`:`<div class="me">9. Oktober</div>`}
+ <div class="say">„${a?s.quote:s.memoryText}“</div>`
+}})
+const woodcut=(x)=>{
+ const river=['An der Moldau','Moldau','Karlsbrücke'].includes(x.title),city=['Altstadt','Prag','St. Nikolaus'].includes(x.title)
+ const colors=river?['#ffb649','#e45934','#2a427a','#123856']:city?['#ffcec1','#d15735','#9a382b','#462529']:['#fbebbf','#e3ad52','#3a8167','#174d3c']
+ const [sky,sun,mid,ink]=colors
+ const g=rng(x.title)
+ return `<svg class="art" viewBox="0 0 220 335" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+ <rect width="220" height="335" fill="${sky}"/><circle cx="151" cy="93" r="44" fill="${sun}"/>
+ ${times(5,i=>`<path d="M${20+i*15} ${37+g()*46}q4-3 7 0q1-5 5-6" stroke="${ink}" stroke-width="1.5" fill="none"/>`)}
+ ${river?`<path fill="${mid}" d="M0 145Q39 153 85 120T220 120V335H0"/>${times(37,i=>`<path d="M${g()*205} ${148+i*5}h${4+32*g()}" stroke="${i%2?sky:'#ffefe5'}" stroke-width="1.5" opacity=".53"/>`)}<path d="M0 126H220V183H0" fill="${ink}"/>${times(4,i=>`<circle cx="${20+i*60}" cy="167" r="26" fill="${mid}"/>`)}<path d="M0 162H220V188H0" fill="${mid}"/><path d="M47 198L132 211L115 220L60 213Z" fill="#faf7e2"/><path d="M82 141V201L48 196ZM88 157L121 203L88 201Z" fill="#f3eedc"/>`:city?times(4,i=>`<g transform="translate(${13+i*50} ${138+g()*30})"><path d="M0 190V0L24-61L48 0V190" fill="${i%2?ink:mid}"/>${times(7,j=>`<path d="M9 ${j*21}h9v12H9zM28 ${j*21}h9v12H28z" fill="#ffca8a"/>`)}</g>`):`<path d="M0 124Q120 129 220 102V335H0" fill="${mid}"/>${times(13,i=>`<ellipse cx="${g()*194+8}" cy="${132+g()*79}" rx="${4+g()*17}" ry="${27+g()*56}" fill="${i%4?ink:sun}"/>`)}<path d="M0 245L220 193V335H0" fill="${ink}"/>`}
+ </svg>`
+}
+
+register(11,{name:'Sammlung',note:'Die anderen Vorschläge bleiben neben deiner Auswahl sichtbar. Tippe auf ein kleines Bild, um es nach vorn zu holen.',
+css:`.v11{background:#fffaf6;color:#241e22;padding:25px 13px 0}
+.v11 .tabs11{display:flex;gap:14px;align-items:center;padding:0 5px 16px}
+.v11 .tabs11 button{font:610 14px Inter;min-height:44px;letter-spacing:-.03em}.v11 .tabs11 button:first-child{margin-right:auto;font-size:29px;letter-spacing:-.065em;font-weight:780}
+.v11 .print11{position:relative;overflow:hidden;border-radius:19px;isolation:isolate;text-align:left;color:white}
+.v11 .art{position:absolute;width:100%;height:100%;inset:0;z-index:-1}
+.v11 .title11{position:absolute;bottom:0;inset-inline:0;padding:49px 13px 15px;background:linear-gradient(transparent,#0b0c1dbb);font:400 33px/1 SerifDisplay;letter-spacing:-.02em}
+.v11 .title11 small{display:block;font:550 12px Inter;letter-spacing:.015em;margin-bottom:4px}
+.v11 .left11{position:absolute;inset:87px auto auto 13px;width:206px}
+.v11 .left11 .print11{height:349px}
+.v11 .left11 p{font:560 18px/1.24 Inter;letter-spacing:-.038em;padding:13px 5px}
+.v11 .mini{position:absolute;left:230px;width:117px;height:240px;top:87px}.v11 .mini+.mini{top:338px;height:290px}
+.v11 .mini .title11{padding:28px 11px 15px;font-size:26px}.v11 .tag11{padding:14px 5px;font:550 14px Inter;display:flex;align-items:center;gap:8px}.v11 .tag11 b{width:30px;height:30px;display:grid;place-items:center;background:#ebe0d9;border-radius:50%}
+.v11 .base11{position:absolute;inset:auto 18px 24px;padding-top:12px;border-top:1px solid #352f2d55;font-size:14px;font-weight:560}
+.v11 .cover11{display:flex;flex-direction:column;gap:10px;height:517px}.v11 .cover11 .print11{flex:1}
+.v11 .spread11{display:grid;grid-template-columns:1fr 1fr;gap:9px;grid-template-rows:245px 140px}.v11 .spread11 .print11:first-child{grid-column:span 2}
+.v11 .note11{font:400 26px/1.14 SerifDisplay;padding:18px 8px;overflow-wrap:anywhere}
+.detail .v11 .left11 .print11{animation:zoom11 .34s ease-out}@keyframes zoom11{from{clip-path:inset(5% 10% round 20px)}}`,
+ render(s){
+ const a=s.page==='idea',d=s.page==='day'
+ const photo=(x,i=-1)=>`<${i<0?'div':'button data-focus="'+i+'"'} class="print11 ${i<0?'':'mini'}">${woodcut(x)}<div class="title11"><small>${x.time} ${x.done?'· Besucht':''}</small>${x.title}</div></${i<0?'div':'button'}>`
+ const header=`<div class="tabs11">${linkTo('idea','Prag')+linkTo('day','Tagesplan')+linkTo('memory','Album')}</div>`
+ if(a)return header+`<div style="position:absolute;inset:85px 0 0" data-swipe><div class="left11" style="top:2px">${photo(s)}<p>${s.quote}</p><div class="tag11"><b>${s.by[0]}</b>Von ${s.by}</div></div><div class="spread base11">Idee ${s.index+1} von 3<span>Wische das große Bild</span></div></div>${ideas.map((v,i)=>i===s.index?'':photo(v,i)).join('')}`
+ if(d)return header+`<div class="cover11">${places(s,x=>photo(x))}</div>${arrive(s)}`
+ return header+`<div class="spread11">${photo({title:s.moment,time:s.momentTime})}${photo({title:'Prag',time:'09:00'})}${photo({title:'Moldau',time:'08:15'})}</div><div class="note11">${s.memoryText}</div>${edit()}`
+ }})
+register(15,{name:'Zeitwalze',note:'Wähle links eine Uhrzeit. Der Zeiger rastet beim Vorschlag ein. Die Mitte bleibt zum Abstimmen frei.',
+css:`.v15{background:#292c28;color:#f6f7e9;--ac:#ddff4a;--tx:#192120}
+.v15 .drum{position:absolute;top:0;bottom:0;left:0;width:133px;background:linear-gradient(#171914 0%,#8d9085 18%,#dbdcd1 41%,#c9cbbf 54%,#94988e 73%,#171916 100%);box-shadow:inset -12px 0 17px #1215126b,7px 0 12px #1115}
+.v15 .drum:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,#0001 0 1px,transparent 1px 3px);pointer-events:none}
+.v15 .drum span{position:absolute;left:0;right:0;height:2px;background:#0a090697;box-shadow:0 1px #fff4}
+.v15 .drum label{position:absolute;left:16px;transform:translateY(-50%);font:700 19px ui-monospace,monospace;color:#20241c}
+.v15 .measure{position:absolute;inset:0}
+.v15 .strip15{position:absolute;top:308px;left:0;right:0;height:98px;background:#deff55;display:flex;align-items:center;justify-content:space-between;color:#1c2112;box-shadow:0 13px 23px #06070638;padding:0 19px}
+.v15 .strip15 strong{font:650 84px/.98 Inter;letter-spacing:-.09em;font-variant-numeric:tabular-nums}
+.v15 .strip15 i{border:15px solid transparent;border-right:23px solid #25291c}
+.v15 .copy15{position:absolute;left:155px;right:17px;top:83px}
+.v15 .copy15 b{font:600 12px ui-monospace,monospace;color:#d9ff4b;text-transform:uppercase;letter-spacing:.05em}
+.v15 .copy15 h2{font:620 35px/1.03 Inter;letter-spacing:-.061em;overflow-wrap:anywhere;margin-top:24px}
+.v15 .aside15{position:absolute;left:155px;right:16px;top:439px;font:500 17px/1.27 Inter;letter-spacing:-.017em;overflow-wrap:anywhere}
+.v15 .slots{position:absolute;left:12px;top:424px;display:grid;gap:6px}
+.v15 .slots button{background:#292d27;border-radius:6px;box-shadow:0 3px 4px #0004;color:white;font:600 16px ui-monospace,monospace;height:46px;width:91px}
+.v15 .slots button[aria-current=true]{color:#e2ff4c}
+.v15 .keys{position:absolute;bottom:26px;left:153px;right:16px;display:flex;gap:6px}.v15 .keys button{background:#41463b;font-size:13px;flex:1;min-height:47px;border-radius:6px}
+.v15 .row15{display:flex;gap:12px;align-items:center;padding:9px 0;font:530 14px Inter;border-bottom:1px solid #fff3}.v15 .row15 time{color:#deff55}
+.v15 .go{position:absolute;inset:auto 16px 98px 155px;background:#deff55;color:#1c2112;font-weight:700;height:51px;border-radius:6px}
+.detail .v15 .drum{animation:roll15 .45s cubic-bezier(.25,.83,.32,1)}@keyframes roll15{from{transform:translateY(-26px)}}`,
+ render(s){
+ const a=s.page==='idea',d=s.page==='day',t=d?(s.next?.time||s.momentTime):when(s)
+ return `<div class="measure" ${a?'data-swipe':''}><div class="drum">${times(81,i=>`<span style="top:${i*9}px;left:${i%5===0?76:106}px"></span>`)}${times(7,i=>`<label style="top:${90+i*90}px">${count((parseInt(t)+i-3+24)%24)}</label>`)}</div>
+ <div class="copy15"><b>PRG / ${a?count(s.index+1)+' · 03':d?'09.10':'Album'}</b><h2 style="${s.moment==='Karlsbrücke'&&!a&&!d?'font-size:30px':''}">${nameOf(s)}</h2></div>
+ <div class="strip15"><strong>${t}</strong><i></i></div>
+ <section class="aside15">${a?`<b>${s.by}</b><p style="margin-top:12px">${s.quote}</p>`:d?places(s,x=>`<div class="row15"><time>${x.time}</time>${x.title}</div>`):s.memoryText}</section></div>
+ ${a?`<div class="slots">${ideas.map((x,i)=>`<button data-focus="${i}" aria-current="${i===s.index}">${x.time}</button>`).join('')}</div>`:d?go(s):''}
+ <div class="keys">${linkTo(d?'idea':'day',d?'Ideen':'Route')}${linkTo(a||d?'memory':'edit',a||d?'Album':'Notiz')}</div>`
+ }})
+
+
+register(5,{
+ name:"Reisepass",note:"Ein vollflächiger Reiseausweis erzählt gemeinsame Besuche als gestempelte Einträge.",palette:["#dfe5d6","#a73b4d","#f5f2e8"],
+ css:`.v5{background:#dfe5d6;color:#25382f;font-family:Georgia,serif}.v5 .p5{position:absolute;inset:0;padding:31px 24px 20px;background:radial-gradient(ellipse at 50% 42%,#edf0e5 0,#dfe5d6 68%,#d4ddce 100%)}.v5 .p5head{display:flex;justify-content:space-between;align-items:center;font:10px/1.2 Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#697a6d}.v5 .p5mark{font:11px Inter,sans-serif;letter-spacing:.12em;color:#a73b4d}.v5 .p5title{font:31px/1 Georgia,serif;letter-spacing:-.04em;margin-top:12px}.v5 .p5sub{font:11px Inter,sans-serif;color:#708074;margin-top:4px;letter-spacing:.08em}.v5 .p5art{position:absolute;inset:138px 9px 192px;width:342px;height:340px}.v5 .p5seal{position:absolute;left:132px;top:306px;width:72px;height:72px;border:1px solid #a73b4d;border-radius:50%;display:grid;place-items:center;color:#a73b4d;transform:rotate(-12deg);font:10px Inter,sans-serif;letter-spacing:.1em;box-shadow:inset 0 0 0 4px #dfe5d6,inset 0 0 0 5px #a73b4d}.v5 .p5meta{position:absolute;left:24px;right:24px;bottom:94px;border-top:1px solid #aeb9a8;padding-top:10px;display:grid;grid-template-columns:1fr auto;gap:4px 12px}.v5 .p5meta strong{font:20px/1 Georgia,serif}.v5 .p5meta small{font:10px/1.4 Inter,sans-serif;letter-spacing:.12em;color:#738174;text-transform:uppercase}.v5 .p5quote{grid-column:1/-1;font:14px/1.3 Georgia,serif;color:#526357}.v5 .p5nav{position:absolute;bottom:20px;left:23px;right:23px;display:flex;justify-content:space-between}.v5 .p5nav button{min-width:76px;height:48px;border-top:1px solid #879887;font:10px Inter,sans-serif;letter-spacing:.08em;color:#526357}.v5 .p5nav button[aria-current=true]{border-top:2px solid #a73b4d;color:#a73b4d}.v5 .p5stamp{font:11px Inter,sans-serif;color:#a73b4d;letter-spacing:.12em}.v5 .p5entry{display:flex;justify-content:space-between;align-items:center;padding:15px 0;border-bottom:1px solid #aeb9a8;font:19px Georgia,serif}.v5 .p5entry small{font:10px Inter,sans-serif;color:#778478}.v5 .p5action{position:absolute;bottom:94px;left:24px;right:24px;height:48px;border:1px solid #a73b4d!important;color:#a73b4d;font:11px Inter,sans-serif!important;letter-spacing:.12em}.detail .v5 .p5seal{animation:v5seal .7s ease-out}@keyframes v5seal{0%{transform:rotate(-12deg) scale(1.35);opacity:.2}100%{transform:rotate(-12deg) scale(1);opacity:1}}`,
+ render(s){const art=`<svg class="p5art" viewBox="0 0 342 340" aria-hidden="true"><defs><pattern id="${s.uid}-g" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 5 Q5 -2 10 5 Q5 12 0 5 M-5 5 Q0 -2 5 5 Q0 12 -5 5" fill="none" stroke="#9cae9d" stroke-width=".45"/></pattern><pattern id="${s.uid}-r" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0L8 8M8 0L0 8" stroke="#b65361" stroke-width=".35"/></pattern><radialGradient id="${s.uid}-med"><stop stop-color="#f3f0e2"/><stop offset=".74" stop-color="#d5dfd1"/><stop offset="1" stop-color="#a9b9a7"/></radialGradient></defs><rect x="3" y="4" width="336" height="332" rx="8" fill="url(#${s.uid}-g)" stroke="#9dac99"/><rect x="12" y="13" width="318" height="314" rx="6" fill="none" stroke="#b65361" stroke-width=".7"/><ellipse cx="171" cy="168" rx="136" ry="125" fill="url(#${s.uid}-r)" opacity=".55"/><ellipse cx="171" cy="168" rx="118" ry="108" fill="url(#${s.uid}-med)" stroke="#788f7e"/><path d="M53 168c48-80 188-80 236 0-48 80-188 80-236 0Z M62 168c48 66 170 66 218 0-48-66-170-66-218 0Z" fill="none" stroke="#839c88" stroke-width="1"/><circle cx="171" cy="168" r="81" fill="none" stroke="#a73b4d" stroke-width=".7"/><circle cx="171" cy="168" r="72" fill="none" stroke="#738d7d" stroke-width=".7" stroke-dasharray="1 2"/><path d="M171 96v144M99 168h144M120 117l102 102M222 117 120 219" stroke="#8ea18e" stroke-width=".5"/><path d="M171 117l13 39 40 12-40 13-13 39-13-39-40-13 40-12Z" fill="#dfe5d6" stroke="#a73b4d" stroke-width="1"/><text x="171" y="177" text-anchor="middle" fill="#a73b4d" font-family="Georgia" font-size="26">P</text><text x="171" y="278" text-anchor="middle" fill="#697c6e" font-family="Inter" font-size="8" letter-spacing="3">PRAG · GEMEINSAME REISEN</text></svg>`;
+ if(s.page==='idea')return `<section class="p5"><div class="p5head"><span>Republik der Erinnerungen</span><span class="p5mark">${s.index+1} / 3</span></div><div class="p5title">Reisepass</div><div class="p5sub">Gültig für spontane Besuche</div><div data-swipe style="position:absolute;left:12px;right:12px;top:124px;height:364px">${art}<div class="p5seal">PRAG<br>VISUM</div></div><div class="p5meta"><small>${s.time} · EINTRAG</small><small>VON ${s.by.toUpperCase()}</small><strong>${s.title}</strong><span class="p5stamp">VISUM 0${s.index+1}</span><div class="p5quote">„${s.quote}“</div></div>${nav()}</section>`;
+ if(s.page==='day')return `<section class="p5"><div class="p5head"><span>Reisepass · Tagesvisum</span><span class="p5mark">PRG</span></div><div class="p5title">Samstag, 9. Oktober</div><div class="p5sub">Prag · heute unterwegs</div><div class="visas">${s.stops.map(x=>`<div class="p5entry ${x.done?'stamped':''}"><span>${x.title}</span><small>${x.time} · ${x.done?'BESUCHT':'OFFEN'}</small></div>`).join('')}</div>${s.next?`<button class="p5action" data-act="visit">Angekommen</button>`:`<button class="p5action" data-act="memory">Zum Rückblick</button>`}<div class="p5stamp" style="position:absolute;bottom:158px;left:26px">${s.next?'NÄCHSTER STEMPEL':'TAGESVISUM VOLLSTÄNDIG'}</div>${nav()}</section>`;
+ return `<section class="p5"><div class="p5head"><span>Reisepass · Rückseite</span><span class="p5mark">ERINNERUNG</span></div><div class="p5title">Besuchsvermerk</div><div class="p5sub">${s.momentTime} · ${s.moment}</div>${art}<div class="p5seal" style="top:330px">BESUCHT</div><div class="p5meta"><small>IM ALBUM</small><strong>${s.moment}</strong><div class="p5quote">${s.memoryText}</div></div>${nav()}</section>`;
+ function nav(){return `<nav class="p5nav"><button data-act="idea" ${s.page==='idea'?'aria-current="true"':''}>IDEE</button><button data-act="day" ${s.page==='day'?'aria-current="true"':''}>TAGESPLAN</button><button data-act="memory" ${s.page==='memory'?'aria-current="true"':''}>RÜCKBLICK</button></nav>`}}
+});
+
+register(9,{
+ name:"Kassette",note:"Ein taktiles Reisegerät ordnet Vorschlag, Weg und Erinnerung wie ein persönlicher Audioplayer.",palette:["#232a30","#f2a33b","#59a9a0"],
+ css:`.v9{background:#242a30;color:#f5eee2;font-family:Inter,sans-serif}.v9 .k9{position:absolute;inset:0;padding:31px 21px 20px;background:radial-gradient(ellipse at 50% 15%,#4a5458,#242a30 68%)}.v9 .k9top{display:flex;justify-content:space-between;font:10px Inter,sans-serif;letter-spacing:.16em;color:#b8c5bb}.v9 .k9h{font:26px/1 Georgia,serif;margin-top:16px}.v9 .k9sub{font-size:11px;color:#b8c5bb;margin-top:3px}.v9 .k9body{position:absolute;top:148px;left:18px;right:18px;height:380px;border-radius:20px;background:linear-gradient(145deg,#717a78,#343d40 36%,#1d2226 72%,#616967);box-shadow:inset 1px 1px 2px #d7d7c955,inset -3px -4px 9px #111820,0 16px 27px #1118;padding:15px}.v9 .k9screen{height:110px;border:1px solid #8da49a;border-radius:8px;background:linear-gradient(135deg,#d2ddc7,#a9bdad);color:#25382f;padding:11px 12px;position:relative;overflow:hidden}.v9 .k9screen small{display:block;font:9px Inter,sans-serif;letter-spacing:.14em}.v9 .k9screen strong{display:block;font:22px/1 Georgia,serif;margin-top:8px}.v9 .k9screen span{font-size:10px}.v9 .k9wave{position:absolute;right:13px;bottom:12px;width:90px;height:22px;display:flex;align-items:center;gap:3px}.v9 .k9wave i{display:block;width:3px;background:#a73b4d;border-radius:2px}.v9 .k9reels{display:flex;justify-content:space-between;padding:18px 34px 14px}.v9 .k9reel{width:63px;height:63px;border:5px solid #252b2f;border-radius:50%;background:repeating-conic-gradient(#bec4b8 0 10deg,#75807b 10deg 22deg);box-shadow:0 2px 6px #101417,inset 0 0 0 8px #46504f;display:grid;place-items:center}.v9 .k9reel:after{content:"";width:14px;height:14px;background:#252b2f;border:3px solid #bac0b5;border-radius:50%}.v9 .k9tape{height:25px;border-top:1px solid #929c90;border-bottom:1px solid #929c90;display:flex;align-items:center;justify-content:center;color:#c5cabb;font:9px ui-monospace,monospace;letter-spacing:.2em}.v9 .k9buttons{position:absolute;top:555px;left:25px;right:25px;display:flex;justify-content:space-between;align-items:center}.v9 .k9buttons button{border-radius:50%;box-shadow:inset 1px 2px 3px #ffffff77,inset -3px -4px 7px #0007,0 5px 7px #0008;font:10px Inter,sans-serif;letter-spacing:.06em}.v9 .k9small{width:54px;height:54px;background:linear-gradient(145deg,#f5bd59,#d37628)!important;color:#31271f!important}.v9 .k9big{width:70px;height:70px;background:linear-gradient(145deg,#75c8bb,#267d78)!important;color:#102b2b!important}.v9 .k9aux{position:absolute;top:640px;left:20px;right:20px;display:flex;justify-content:space-between}.v9 .k9aux button{width:92px;height:48px;border-top:1px solid #66746f;font:10px Inter,sans-serif;letter-spacing:.08em;color:#d4ddd1}.v9 .k9aux button[aria-current=true]{color:#f2a33b;border-color:#f2a33b}.v9 .k9list{margin-top:42px}.v9 .k9row{padding:16px 2px;border-bottom:1px solid #67736d;display:flex;justify-content:space-between;align-items:center;font:18px Georgia,serif}.v9 .k9row small{font:10px Inter,sans-serif;color:#b9c3b9}.v9 .k9act{position:absolute;left:24px;right:24px;bottom:112px;height:48px;border-radius:8px!important;background:linear-gradient(145deg,#f5bd59,#d37628)!important;color:#30241c!important;font:11px Inter,sans-serif!important;letter-spacing:.1em}.detail .v9 .k9screen{animation:v9glow .65s ease-out}@keyframes v9glow{0%{filter:brightness(.65)}100%{filter:brightness(1)}}`,
+ render(s){const nav=`<nav class="k9aux"><button data-act="idea" ${s.page==='idea'?'aria-current="true"':''}>IDEE</button><button data-act="day" ${s.page==='day'?'aria-current="true"':''}>ROUTE</button><button data-act="memory" ${s.page==='memory'?'aria-current="true"':''}>RÜCKBLICK</button></nav>`;const wave=`<div class="k9wave">${[8,14,20,12,17,7,18,11,22,10,16,6].map(h=>`<i style="height:${h}px"></i>`).join('')}</div>`;
+ if(s.page==='idea')return `<section class="k9"><div class="k9top"><span>TONBAND · PRAG</span><span>0${s.index+1} / 03</span></div><div class="k9h">Kassette</div><div class="k9sub">Prag · Samstag, 9. Oktober</div><div data-swipe class="k9body"><div class="k9screen"><small>FREUNDESVORSCHLAG · ${s.by.toUpperCase()}</small><strong>${s.title}</strong><span>${s.time} · ${s.quote}</span>${wave}</div><div class="k9reels"><i class="k9reel"></i><i class="k9reel"></i></div><div class="k9tape">SIDE A　·　PRAG SESSIONS</div></div><div class="k9buttons"><button class="k9small" data-focus="${(s.index+2)%3}">ZURÜCK</button><button class="k9big" data-act="day">ROUTE</button><button class="k9small" data-act="memory">NOTIZ</button></div></section>`;
+ if(s.page==='day')return `<section class="k9"><div class="k9top"><span>TONBAND · SEITE A</span><span>09 OKT</span></div><div class="k9h">Samstag</div><div class="k9sub">Prag · deine gespeicherte Route</div><div class="k9list"><div class="k9tape">PRG　/　SPUREN 0${s.stops.length}</div>${s.stops.map((x,i)=>`<div class="k9row"><span>${x.title}</span><small>${x.time} · ${x.done?'BESUCHT':x===s.next?'ALS NÄCHSTES':'DANACH'}</small></div>`).join('')}</div><div class="k9reels"><i class="k9reel"></i><i class="k9reel"></i></div><button class="k9act" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}</button><div class="k9buttons"><button class="k9small" data-act="idea">IDEE</button><button class="k9big" data-act="day">ROUTE</button><button class="k9small" data-act="memory">NOTIZ</button></div></section>`;
+ return `<section class="k9"><div class="k9top"><span>TONBAND · SIDE B</span><span>MEMO</span></div><div class="k9h">Aufgenommen</div><div class="k9sub">${s.momentTime} · ${s.moment}</div><div class="k9body" style="top:153px;height:360px"><div class="k9screen"><small>SPUR ${s.visited?'02':'01'} · ${s.by.toUpperCase()}</small><strong>${s.moment}</strong><span>${s.memoryText}</span>${wave}</div><div class="k9reels"><i class="k9reel"></i><i class="k9reel"></i></div><div class="k9tape">PRAG · ERINNERUNG</div></div><div class="k9buttons"><button class="k9small" data-act="idea">IDEE</button><button class="k9big" data-act="day">ROUTE</button><button class="k9small" data-act="edit">NOTIZ</button></div></section>`}
+});
+
+register(14,{
+ name:"Marginalien",note:"Mit dem Finger am rechten Seitenrand wechselst du zwischen den Kapiteln.",palette:["#f2eee3","#191916","#a94738"],
+ css:`.v14{background:#f2eee3;color:#171714;font-family:Georgia,serif}.v14 .m14{position:absolute;inset:0;padding:32px 38px 20px 24px;background:linear-gradient(90deg,#f4f0e6,#eee9dd)}.v14 .m14top{font:9px Inter,sans-serif;letter-spacing:.19em;text-transform:uppercase;color:#77736a;border-bottom:1px solid #a7a093;padding-bottom:9px}.v14 .m14issue{margin-top:22px;font:10px Inter,sans-serif;letter-spacing:.14em;color:#a94738}.v14 .m14title{font:36px/.92 'SerifDisplay',Georgia,serif;letter-spacing:-.04em;margin-top:8px}.v14 .m14copy{font:14px/1.6 Georgia,serif;margin-top:18px;color:#3c3933}.v14 .m14drop:first-letter{float:left;font:64px/.78 'SerifDisplay',Georgia,serif;color:#a94738;padding:3px 7px 0 0}.v14 .m14rule{height:1px;background:#aaa395;margin:18px 0}.v14 .m14vignette{width:100%;height:100px;margin:16px 0}.v14 .m14data{display:grid;grid-template-columns:1fr auto;font:10px Inter,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:#797469}.v14 .m14quote{font:18px/1.35 'SerifDisplay',Georgia,serif;color:#a94738;margin-top:10px}.v14 .m14index{position:absolute;right:0;top:0;bottom:0;width:28px;border-left:1px solid #bcb5a7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;font:9px Inter,sans-serif;letter-spacing:.1em;color:#888174}.v14 .m14index button{writing-mode:vertical-rl;min-height:44px;width:27px;color:#777267;font:9px Inter,sans-serif;letter-spacing:.12em}.v14 .m14index button[aria-current=true]{color:#a94738;font-weight:700;border-left:2px solid #a94738}.v14 .m14entry{padding:14px 0 13px;border-bottom:1px solid #aaa395;display:grid;grid-template-columns:48px 1fr;gap:8px;align-items:baseline}.v14 .m14entry time{font:10px Inter,sans-serif;color:#a94738}.v14 .m14entry strong{font:20px 'SerifDisplay',Georgia,serif;font-weight:400}.v14 .m14entry small{grid-column:2;font:10px Inter,sans-serif;letter-spacing:.08em;color:#777267}.v14 .m14button{position:absolute;left:24px;right:40px;bottom:84px;height:48px;border-top:1px solid #a94738!important;border-bottom:1px solid #a94738!important;text-align:left;font:11px Inter,sans-serif!important;letter-spacing:.1em;color:#a94738}.detail .v14 .m14title{animation:v14ink .5s ease-out}@keyframes v14ink{0%{opacity:.3;transform:translateY(4px)}100%{opacity:1;transform:translateY(0)}}`,
+ render(s){const index=`<nav class="m14index"><button data-act="idea" ${s.page==='idea'?'aria-current="true"':''}>VORSCHLAG</button><button data-act="day" ${s.page==='day'?'aria-current="true"':''}>TAGESRAND</button><button data-act="memory" ${s.page==='memory'?'aria-current="true"':''}>NOTIZEN</button></nav>`;
+ if(s.page==='idea')return `<section class="m14"><div class="m14top">Album · Prag&nbsp;&nbsp; / &nbsp;&nbsp;Reisejournal 2027</div><div class="m14issue">VORSCHLAG ${String(s.index+1).padStart(2,'0')} · ${s.time}</div><div data-swipe style="position:absolute;left:24px;right:38px;top:111px;height:490px"><h1 class="m14title">${s.title}</h1><div class="m14rule"></div><p class="m14copy m14drop">${s.quote} Eine kleine Abweichung vom Weg wird zum eigenen Kapitel. ${s.by} hat diesen Ort für euren gemeinsamen Pragtag notiert.</p><svg class="m14vignette" viewBox="0 0 260 100" aria-hidden="true"><path d="M8 80H250M23 77V45l19-20 19 20v32m-31-1V50h24v27M74 77V33l18-18 18 18v44m-27-1V39h18v37M137 77V48l19-22 19 22v29m-27-1V52h17v24M190 77V39l22-22 22 22v38m-32-1V43h20v33" fill="none" stroke="#a94738" stroke-width="1"/><path d="M6 82Q120 74 254 82" fill="none" stroke="#777267" stroke-width=".6"/><circle cx="130" cy="30" r="10" fill="none" stroke="#a94738" stroke-width=".6"/><path d="M130 15v30M115 30h30" stroke="#a94738" stroke-width=".5"/></svg><div class="m14rule"></div><div class="m14data"><span>VON ${s.by.toUpperCase()}</span><span>PRAG · HEUTE</span></div><div class="m14quote">„Ein Ort, der bleibt.“</div></div>${index}</section>`;
+ if(s.page==='day')return `<section class="m14"><div class="m14top">Album · Prag&nbsp;&nbsp; / &nbsp;&nbsp;Samstag, 9. Oktober</div><div class="m14issue">UNTERWEGS · TAGESÜBERSICHT</div><h1 class="m14title" style="font-size:32px;margin-top:12px">Der Tag in ${s.stops.length===2?'zwei':'drei'}<br>Begegnungen</h1><div class="m14rule"></div><div>${s.stops.map(x=>`<div class="m14entry"><time>${x.time}</time><strong>${x.title}</strong><small>${x.done?'BESUCHT · IM TAGEBUCH':x===s.next?'NÄCHSTER HALT':'DANACH'}</small></div>`).join('')}</div><p class="m14copy" style="margin-top:21px">Prag lässt sich am besten zu Fuß lesen. Der nächste Eintrag wartet gleich um die Ecke.</p><button class="m14button" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}　↗</button>${index}</section>`;
+ return `<section class="m14"><div class="m14top">Album · Prag&nbsp;&nbsp; / &nbsp;&nbsp;Randnotiz</div><div class="m14issue">ERINNERUNG · ${s.momentTime}</div><h1 class="m14title" style="font-size:38px;margin-top:15px">${s.moment}</h1><div class="m14rule"></div><div class="m14data"><span>STELLE IM TAG</span><span>${s.by.toUpperCase()}</span></div><p class="m14copy m14drop" style="margin-top:24px">${s.memoryText}</p><div class="m14rule" style="margin-top:30px"></div><svg class="m14vignette" viewBox="0 0 260 100" aria-hidden="true"><path d="M17 76h225M38 75V34l27-19 27 19v41M51 74V39h29v35M117 75V26h46v49M127 74V34h26v40M187 75V43l23-21 23 21v32" fill="none" stroke="#a94738" stroke-width=".9"/><path d="M10 80Q125 72 250 80" fill="none" stroke="#777267" stroke-width=".6"/><circle cx="140" cy="19" r="6" fill="none" stroke="#a94738"/></svg><div class="m14quote">Die Reise wird im Erinnern zur Erzählung.</div>${index}</section>`}
+});
+
+register(3, {
+ name:"Gruppenchat", note:"Ein vertrauter Gruppenchat macht aus dem Vorschlag ein Gespräch.", palette:["#f4f6fb","#2458d3","#ffffff"],
+ css:`.v3{background:#f4f6fb;color:#172033}.v3 .s-head{padding:34px 22px 12px;display:flex;justify-content:space-between;align-items:center;color:#68738a;font-size:12px}.v3 .s-head strong{font-size:14px;color:#19233a}.v3 .chat-title{padding:8px 22px 16px;font-size:25px;letter-spacing:-.7px;font-weight:700}.v3 .chat-title small{display:block;color:#78849a;font-size:12px;font-weight:500;letter-spacing:0;margin-top:3px}.v3 .people{display:flex;gap:8px;padding:0 22px 14px;border-bottom:1px solid #e1e6ef}.v3 .person{display:flex;align-items:center;gap:5px;font-size:11px;color:#59657a}.v3 .avatar{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#e5bba5;color:#614638;font-weight:700}.v3 .avatar.m{background:#c9d6f4;color:#33508b}.v3 .avatar.y{background:#d7e8d4;color:#416044}.v3 .chat-swipe{height:356px;margin:0 12px;overflow:hidden;border-radius:20px;background:#eef1f7;padding:0 0 7px;touch-action:none}.v3 .conversation{padding:18px 18px 8px;display:flex;flex-direction:column;gap:13px}.v3 .stamp{text-align:center;color:#8b95a7;font-size:10px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 1px}.v3 .msg{max-width:276px;display:flex;align-items:flex-end;gap:7px}.v3 .msg .avatar{width:25px;height:25px;flex:none;font-size:11px}.v3 .bubble{border-radius:16px 16px 16px 5px;background:white;padding:10px 13px;color:#28334a;font-size:13px;box-shadow:0 2px 7px #26385d0a}.v3 .bubble b{display:block;color:#738098;font-size:10px;margin-bottom:3px}.v3 .msg.mine{align-self:flex-end}.v3 .msg.mine .bubble{background:#285bd4;color:white;border-radius:16px 16px 5px 16px}.v3 .msg.mine .bubble b{color:#d8e4ff}.v3 .time{font-size:9px;color:#8c97a9;white-space:nowrap;margin-bottom:3px}.v3 .place{margin:0 18px 0 50px;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 3px 14px #26385d12}.v3 .place svg{width:100%;height:92px}.v3 .place-info{padding:9px 12px 10px;display:flex;justify-content:space-between;align-items:center}.v3 .place-info strong{font-size:12px}.v3 .place-info small{display:block;color:#7a8497;font-size:10px}.v3 .place-info em{font-size:11px;color:#2458d3;font-style:normal;font-weight:700}.v3 .idea-swipe{height:316px;margin:12px 16px 0;border-radius:26px;background:#fff;box-shadow:0 7px 24px #17203312;padding:22px;display:flex;flex-direction:column;justify-content:space-between;touch-action:none}.v3 .idea-swipe .micro{font-size:11px;color:#8792a5}.v3 .idea-swipe h2{font-size:34px;line-height:1.04;letter-spacing:-1.3px}.v3 .idea-swipe .quote{font-size:15px;line-height:1.45;color:#515e75;max-width:260px}.v3 .idea-swipe .idea-foot{display:flex;justify-content:space-between;align-items:end;color:#79859a;font-size:11px}.v3 .idea-swipe .idea-foot strong{font-size:20px;color:#2458d3}.v3 .day-list{padding:18px 22px}.v3 .day-list h2{font-size:29px;letter-spacing:-.8px}.v3 .day-list>p{color:#78849a;font-size:12px;margin:4px 0 20px}.v3 .stop{display:grid;grid-template-columns:48px 1fr;gap:12px;padding:14px 0;border-top:1px solid #e1e6ef}.v3 .stop time{font:600 13px ui-monospace;color:#2458d3}.v3 .stop strong{font-size:14px}.v3 .stop small{display:block;color:#818da1;font-size:11px;margin-top:3px}.v3 .stop.next{border-left:2px solid #2458d3;padding-left:12px}.v3 .memory-card{margin:38px 20px 0;background:#fff;border-radius:24px;padding:22px;box-shadow:0 5px 20px #17203310}.v3 .memory-card .memory-mark{font-size:11px;color:#2458d3;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.v3 .memory-card h2{font-size:32px;line-height:1.06;margin:14px 0 9px;letter-spacing:-.8px}.v3 .memory-card p{color:#68758a;font-size:14px}.v3 .memory-card time{display:block;color:#2458d3;font:600 12px ui-monospace;margin-top:22px}.v3 .nav{position:absolute;bottom:0;left:0;right:0;height:74px;background:#fff;border-top:1px solid #e6e9f0;display:flex;justify-content:space-around;align-items:center}.v3 .nav button{height:52px;min-width:76px;color:#8893a6;font-size:10px;display:grid;justify-items:center;align-content:center;gap:3px}.v3 .nav button[aria-current=true]{color:#2458d3}.v3 .nav svg{width:21px;height:21px}`,
+ render(s){
+ const mini=`<svg viewBox="0 0 320 92" aria-label="Karte nahe der Moldau"><rect width="320" height="92" fill="#eaf0f8"/><path d="M0 64 Q70 38 135 57 T320 45" fill="none" stroke="#8fc3e5" stroke-width="19"/><path d="M0 25h320M0 83h320M62 0v92M127 0v92M247 0v92" stroke="#fff" stroke-width="6"/><path d="M146 68l24-27 20 9 23-25" fill="none" stroke="#285bd4" stroke-width="3" stroke-dasharray="4 4"/><circle cx="214" cy="25" r="5" fill="#285bd4"/></svg>`;
+ const nav=(active)=>`<nav class="nav"><button data-act="idea" aria-current="${active==='idea'}">${icon('idea',22)}<span>Idee</span></button><button data-act="day" aria-current="${active==='day'}">${icon('day',22)}<span>Tag</span></button><button data-act="memory" aria-current="${active==='memory'}">${icon('memory',22)}<span>Erinnerung</span></button></nav>`;
+ if(s.page==='idea')return `<section class="v3"><header class="s-head"><strong>Prag · Gruppe</strong><span>3 Personen</span></header><h1 class="chat-title">Prag, heute<small>mit Lena und Marek</small></h1><div class="people"><span class="person"><i class="avatar">L</i>Lena</span><span class="person"><i class="avatar m">M</i>Marek</span><span class="person"><i class="avatar y">D</i>Du</span></div><div class="chat-swipe" data-swipe><div class="conversation"><div class="stamp">Heute · 17:42</div><div class="msg"><i class="avatar">L</i><div class="bubble"><b>Lena</b>Noch Zeit für einen Ausflug?</div><span class="time">17:42</span></div><div class="msg mine"><span class="time">17:44</span><div class="bubble"><b>Du</b>Klar, bin dabei.</div></div><div class="msg"><i class="avatar m">M</i><div class="bubble"><b>Marek</b>Wohin wollen wir?</div><span class="time">17:46</span></div></div><div class="place">${mini}<div class="place-info"><div><strong>${s.title}</strong><small>Prag</small></div><em>${s.time}</em></div></div><div class="msg" style="margin:12px 18px"><i class="avatar">${s.by[0]}</i><div class="bubble"><b>${s.by}</b>${s.quote}</div><span class="time">17:48</span></div></div><div style="position:absolute;bottom:88px;left:22px;color:#8b95a7;font-size:10px">${s.by} · Vorschlag ${s.index+1} von 3</div>${nav('idea')}</section>`;
+ if(s.page==='day')return `<section class="v3"><header class="s-head"><strong>Album</strong><span>Sa, 9. Oktober</span></header><div class="conversation"><h2>Samstag in Prag</h2><div class="stamp">Unsere Route · 9. Oktober</div><div class="msg"><i class="avatar m">M</i><div class="bubble"><b>Marek</b>Was steht heute an?</div></div>${s.stops.map(x=>`<div class="msg mine"><div class="bubble"><b>${x.done?'Besucht':x===s.next?'Als Nächstes':'Danach'} · ${x.time} Uhr</b><strong>${x.title}</strong></div></div>`).join('')}<div class="msg"><i class="avatar">L</i><div class="bubble"><b>Lena</b>${s.next?'Ich warte am Eingang auf euch.':'Alle zusammen angekommen!'}</div></div></div><button data-act="${s.next?'visit':'memory'}" style="position:absolute;bottom:84px;left:20px;right:20px;height:50px;border-radius:15px;background:#2458d3;color:white;font-weight:650">${s.next?'Angekommen':'Zum Rückblick'}</button>${nav('day')}</section>`;
+ return `<section class="v3"><header class="s-head"><strong>Gemeinsam</strong><span>Prag · Rückblick</span></header><div class="conversation"><div class="stamp">Samstag · 9. Oktober</div><div class="msg"><i class="avatar">L</i><div class="bubble"><b>Lena</b>Was willst du von heute behalten?</div></div><div class="msg mine"><div class="bubble"><b>Du</b>${s.memoryText}</div></div></div><div class="memory-card" style="margin-top:12px"><div style="max-height:120px;overflow:hidden">${mini}</div><div class="memory-mark" style="margin-top:10px">Gespeichert</div><h2>${s.moment}</h2><time>${s.momentTime} · ${s.city}</time></div><div style="position:absolute;left:22px;right:22px;bottom:154px;border-top:1px solid #e1e6ef;padding-top:14px;color:#6e7a90;font-size:12px">Im gemeinsamen Album</div>${nav('memory')}</section>`;
+ }
+});
+
+register(8, {
+ name:"Abflug", note:"Eine Fallblattanzeige ordnet alle Vorschläge nach Uhrzeit. Der aktive Eintrag leuchtet gelb.", palette:["#090a0b","#ffb431","#343536"],
+ css:`.v8{background:#090a0b;color:#f5f0e5;font-family:ui-monospace,monospace}.v8 .board-head{padding:34px 19px 13px;border-bottom:1px solid #292a2a;display:flex;justify-content:space-between;align-items:end}.v8 .board-head small{color:#8f8d87;font:10px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase}.v8 .board-head strong{display:block;font:600 22px/1 Georgia,serif;color:#f4ead7;margin-top:6px}.v8 .clock{color:#ffb431;font-size:13px}.v8 .board-label{display:grid;grid-template-columns:47px 1fr 52px;padding:12px 18px 7px;color:#726f68;font-size:9px;letter-spacing:.12em}.v8 .flight-list{padding:0 13px}.v8 .flight-row{height:53px;display:grid;grid-template-columns:45px 1fr 50px;align-items:center;border-top:1px solid #292a2a;gap:5px}.v8 .flight-row .at{font-size:12px;color:#a6a197}.v8 .flight-row .dest{font-size:13px;letter-spacing:-.4px;color:#ded8cd;white-space:nowrap;overflow:hidden}.v8 .flight-row .state{text-align:right;font-size:9px;color:#ffb431;letter-spacing:.04em}.v8 .flap{display:inline-block;background:linear-gradient(#282929 0 49%,#080909 50%);padding:3px 1px 2px;color:#ffbb48;text-shadow:0 0 8px #f7a62265;box-shadow:inset 0 1px #40403e,inset 0 -1px #000;min-width:8px;text-align:center}.v8 .flight-row.focus{height:64px;border-top:1px solid #72501d}.v8 .flight-row.focus .dest{font-size:16px;color:#ffb431;font-weight:700}.v8 .flight-row.focus .at{color:#ffb431}.v8 .flight-row.focus .state{color:#f5ead7}.v8 .swipe-panel{margin:16px 17px 0;height:302px;border:1px solid #343331;border-radius:4px;padding:18px 16px;display:flex;flex-direction:column;justify-content:space-between;touch-action:none;background:linear-gradient(180deg,#121313,#0b0c0c)}.v8 .swipe-panel .over{font-size:9px;letter-spacing:.16em;color:#938d80}.v8 .swipe-panel h2{font:400 43px/.96 Georgia,serif;letter-spacing:-1.5px;color:#ffc04f}.v8 .swipe-panel p{font:14px/1.5 Inter,sans-serif;color:#d0c8b9;max-width:260px}.v8 .swipe-panel .foot{border-top:1px solid #343331;padding-top:10px;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#918b80}.v8 .swipe-panel .foot b{font-size:18px;color:#ffb431}.v8 .day-heading{padding:23px 20px 14px;border-bottom:1px solid #343331}.v8 .day-heading h2{font:400 34px/.95 Georgia,serif;color:#ffb431}.v8 .day-heading p{font:11px Inter,sans-serif;color:#908b82;margin-top:8px}.v8 .manifest{margin:15px 16px 0;border-top:2px solid #ffb431}.v8 .manifest .flight-row{padding:0 4px;grid-template-columns:55px 1fr 59px}.v8 .manifest .flight-row .dest{font-size:14px}.v8 .manifest .flight-row .state{font-size:9px}.v8 .manifest .flight-row.open .dest{color:#ffb431}.v8 .manifest .flight-row.open{height:62px;background:#17140f}.v8 .ticket{margin:22px 18px 0;padding:16px;border:1px solid #45413a;background:#111211}.v8 .ticket label{display:block;font-size:9px;color:#9c927f;letter-spacing:.15em;margin-bottom:11px}.v8 .ticket strong{font:400 25px/1.1 Georgia,serif;color:#f7d38e}.v8 .ticket small{display:block;font:11px Inter,sans-serif;color:#aaa395;margin-top:10px}.v8 .memory-board{margin:36px 18px 0;border-top:1px solid #4b3b20;border-bottom:1px solid #4b3b20;padding:23px 0}.v8 .memory-board small{font-size:9px;color:#a28b64;letter-spacing:.18em}.v8 .memory-board h2{font:400 39px/1.02 Georgia,serif;color:#ffb431;margin:14px 0}.v8 .memory-board p{font:13px/1.5 Inter,sans-serif;color:#d0c8ba}.v8 .memory-board time{display:block;margin-top:22px;font-size:11px;color:#9b9488}.v8 .nav{position:absolute;left:0;right:0;bottom:0;height:69px;border-top:1px solid #302f2c;background:#0d0e0e;display:flex;justify-content:space-around;align-items:center}.v8 .nav button{min-width:90px;height:54px;color:#8d8980;font-size:9px;letter-spacing:.09em;display:grid;justify-items:center;align-content:center;gap:4px}.v8 .nav button[aria-current=true]{color:#ffb431}.v8 .nav svg{width:20px;height:20px}`,
+ render(s){
+ const flap=(txt)=>[...txt].map(c=>`<i class="flap">${c===' '?' ':c}</i>`).join('');
+ const row=(t,d,state,focus=false)=>`<div class="flight-row ${focus?'focus':''}"><span class="at">${flap(t)}</span><span class="dest">${flap(d)}</span><span class="state">${state}</span></div>`;
+ const nav=(a)=>`<nav class="nav"><button data-act="idea" aria-current="${a==='idea'}">${icon('idea',22)}<span>IDEE</span></button><button data-act="day" aria-current="${a==='day'}">${icon('day',22)}<span>TAG</span></button><button data-act="memory" aria-current="${a==='memory'}">${icon('memory',22)}<span>MOMENT</span></button></nav>`;
+ if(s.page==='idea')return `<section class="v8"><header class="board-head"><div><small>PRAG · GEMEINSAME REISE</small><strong>Prag · Vorschläge</strong></div><span class="clock">${s.time}</span></header><div class="board-label"><span>ZEIT</span><span>ZIEL / IDEE</span><span>STATUS</span></div><div data-swipe><div class="flight-list">${[...s.stops.map(x=>({...x,stop:true})),...ideas].sort((a,b)=>a.time.localeCompare(b.time)).map(x=>row(x.time,x.title.toUpperCase(),x.stop?x.done?'BESUCHT':'GEPLANT':x.title===s.title?'IDEE':'OFFEN',!x.stop&&x.title===s.title)).join('')}</div><div class="swipe-panel"><div class="over">VORSCHLAG ${String(s.index+1).padStart(2,'0')} / 03 · ${s.by.toUpperCase()}</div><h2>${s.title}</h2><p>${s.quote}</p><div class="foot"><span>${s.city.toUpperCase()} · HEUTE</span><b>${s.time}</b></div></div></div>${nav('idea')}</section>`;
+ if(s.page==='day')return `<section class="v8"><header class="board-head"><div><small>REISEPLAN · 09 OCT</small><strong>Samstag in Prag</strong></div><span class="clock">09.10</span></header><div class="day-heading"><h2>Heute auf dem Plan</h2><p>ZEITEN LOKAL · ${s.stops.length} STATIONEN</p></div><div class="manifest">${s.stops.map(x=>`<div class="flight-row ${x===s.next?'open':''}"><span class="at">${flap(x.time)}</span><span class="dest">${flap(x.title.toUpperCase())}</span><span class="state">${x.done?'ERLEDIGT':x===s.next?'ALS NÄCHSTES':'DANACH'}</span></div>`).join('')}</div><div class="ticket"><label>NÄCHSTER HALT</label><strong>${s.next?s.next.title:'Der Tag ist komplett'}</strong><small>${s.next?`Ab ${s.next.time} · Prag`:'Alle Stationen erlebt'}</small></div><button data-act="${s.next?'visit':'memory'}" style="position:absolute;bottom:82px;left:18px;right:18px;height:48px;border:1px solid #a47730;color:#ffbf4a;background:#15120d;font:600 12px ui-monospace;letter-spacing:.08em">${s.next?'ANKOMMEN':'RÜCKBLICK ÖFFNEN'}</button>${nav('day')}</section>`;
+ return `<section class="v8"><header class="board-head"><div><small>LOGBUCH · PRAG</small><strong>Erinnerung eingetragen</strong></div><span class="clock">${s.momentTime}</span></header><div class="memory-board"><small>HALT 01 · ANGEKOMMEN</small><h2>${s.moment}</h2><p>${s.memoryText}</p><time>${s.momentTime}  /  ${s.city.toUpperCase()}  /  ${s.by.toUpperCase()}</time></div><div style="margin:21px 18px;color:#777165;font:10px ui-monospace;letter-spacing:.12em">EIN TAG, EIN MOMENT, FESTGEHALTEN.</div>${nav('memory')}</section>`;
+ }
+});
+
+register(12, {
+ name:"Wochenplan", note:"Ein freies Kalenderfenster macht den gemeinsamen Vorschlag sichtbar.", palette:["#f7f7f4","#385da8","#deebf8"],
+ css:`.v12{background:#f7f7f4;color:#20242a}.v12 .cal-head{padding:34px 21px 14px;display:flex;justify-content:space-between;align-items:end}.v12 .cal-head small{display:block;font-size:10px;color:#7a8089;letter-spacing:.1em;text-transform:uppercase}.v12 .cal-head h1{font-size:27px;line-height:1.05;letter-spacing:-.8px;margin-top:4px}.v12 .cal-head .month{font-size:13px;color:#385da8;font-weight:650}.v12 .week{display:grid;grid-template-columns:repeat(7,1fr);padding:8px 12px 11px;text-align:center;border-bottom:1px solid #e1e3e1}.v12 .week span{font-size:9px;color:#858b92}.v12 .week b{display:block;margin:5px auto 0;width:25px;height:25px;border-radius:50%;display:grid;place-items:center;font-size:11px;color:#343a43}.v12 .week .selected{background:#385da8;color:white}.v12 .cal-grid{position:relative;margin:0 13px;height:426px;display:grid;grid-template-columns:36px 1fr}.v12 .hours{position:relative;border-right:1px solid #dfe2e2}.v12 .hours span{position:absolute;left:0;transform:translateY(-7px);font:10px ui-monospace;color:#8a9097}.v12 .slots{position:relative;background:repeating-linear-gradient(to bottom,transparent 0,transparent 52px,#e6e8e7 53px)}.v12 .slotmark{position:absolute;left:0;right:0;border-top:1px solid #dfe2e2}.v12 .event{position:absolute;left:8px;right:9px;border-radius:8px;padding:7px 9px;font-size:11px;line-height:1.2;overflow:hidden}.v12 .event strong{display:block;font-size:11px;margin-bottom:3px}.v12 .event small{display:block;font-size:9px;opacity:.8}.v12 .event.blue{background:#dce7f7;color:#284d8e;border-left:3px solid #5277bb}.v12 .event.sand{background:#f0e7d8;color:#795c37;border-left:3px solid #ba9560}.v12 .event.green{background:#dcebe1;color:#37664a;border-left:3px solid #659579}.v12 .event.open{background:#fff;border:1px dashed #8298bc;color:#385da8;display:flex;flex-direction:column;justify-content:center}.v12 .event.open strong{font-size:12px}.v12 .dayfoot{padding:10px 20px;color:#7c838c;font-size:10px;display:flex;justify-content:space-between}.v12 .idea-swipe{height:309px;margin:21px 17px 0;background:#fff;border:1px solid #e4e6e4;border-radius:20px;padding:21px;display:flex;flex-direction:column;justify-content:space-between;touch-action:none;box-shadow:0 6px 20px #222a330b}.v12 .idea-swipe .eyebrow{font-size:10px;color:#647894;letter-spacing:.12em;text-transform:uppercase}.v12 .idea-swipe h2{font-size:35px;line-height:1.02;letter-spacing:-1.3px;max-width:270px}.v12 .idea-swipe p{font-size:14px;line-height:1.45;color:#606a76}.v12 .idea-swipe footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #eaebea;padding-top:12px;color:#78818a;font-size:11px}.v12 .idea-swipe footer b{font-size:20px;color:#385da8}.v12 .calendar-day{padding:18px 20px}.v12 .calendar-day h2{font-size:29px;letter-spacing:-.8px}.v12 .calendar-day p{font-size:12px;color:#7b8289;margin:4px 0 17px}.v12 .agenda{border-top:1px solid #e1e3e1}.v12 .agenda-row{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:14px 0;border-bottom:1px solid #e1e3e1}.v12 .agenda-row time{font:11px ui-monospace;color:#385da8}.v12 .agenda-row strong{font-size:13px}.v12 .agenda-row small{display:block;margin-top:3px;color:#858b92;font-size:10px}.v12 .agenda-row.next{padding-left:9px;border-left:2px solid #385da8;background:#eef2f8}.v12 .memory-panel{margin:42px 18px 0;padding:22px;border-radius:20px;background:#e5edf7}.v12 .memory-panel small{color:#49648f;text-transform:uppercase;letter-spacing:.12em;font-size:10px}.v12 .memory-panel h2{font-size:33px;line-height:1.05;letter-spacing:-.9px;margin:14px 0 10px}.v12 .memory-panel p{font-size:14px;line-height:1.45;color:#5a6675}.v12 .memory-panel time{display:block;margin-top:21px;font:11px ui-monospace;color:#49648f}.v12 .memory-line{margin:17px 22px;border-top:1px solid #dfe2e3;padding-top:12px;color:#828991;font-size:11px}.v12 .nav{position:absolute;bottom:0;left:0;right:0;height:72px;background:#fff;border-top:1px solid #e2e4e4;display:flex;justify-content:space-around;align-items:center}.v12 .nav button{height:52px;min-width:76px;color:#8a9098;font-size:10px;display:grid;justify-items:center;align-content:center;gap:3px}.v12 .nav button[aria-current=true]{color:#385da8}.v12 .nav svg{width:21px;height:21px}`,
+ render(s){
+ const nav=(active)=>`<nav class="nav"><button data-act="idea" aria-current="${active==='idea'}">${icon('idea',22)}<span>Idee</span></button><button data-act="day" aria-current="${active==='day'}">${icon('day',22)}<span>Tag</span></button><button data-act="memory" aria-current="${active==='memory'}">${icon('memory',22)}<span>Moment</span></button></nav>`;
+ if(s.page==='idea')return `<section class="v12"><header class="cal-head"><div><small>Gemeinsame Woche</small><h1>Oktober</h1></div><span class="month">Prag</span></header><div class="week"><span>MO<b>4</b></span><span>DI<b>5</b></span><span>MI<b>6</b></span><span>DO<b>7</b></span><span>FR<b>8</b></span><span>SA<b class="selected">9</b></span><span>SO<b>10</b></span></div><div data-swipe><div class="cal-grid"><div class="hours"><span style="top:16px">08</span><span style="top:94px">10</span><span style="top:171px">${s.time.slice(0,2)}</span></div><div class="slots"><div class="event blue" style="top:10px;height:60px"><strong>Karlsbrücke</strong><small>08:40 · Spaziergang</small></div><div class="event sand" style="top:87px;height:56px"><strong>St. Nikolaus</strong><small>10:45 · Kleinseite</small></div><div class="event open" style="top:164px;height:68px"><strong>${s.title}</strong><small>${s.time} · Vorschlag von ${s.by}</small></div></div></div><div class="dayfoot"><span>Samstag, 9. Oktober</span><span>1 freies Zeitfenster</span></div><div class="idea-swipe"><span class="eyebrow">Vorschlag ${s.index+1} von 3 · ${s.by}</span><h2>${s.title}</h2><p>${s.quote}</p><footer><span>Passt in das freie Fenster</span><b>${s.time}</b></footer></div></div>${nav('idea')}</section>`;
+ if(s.page==='day')return `<section class="v12"><header class="cal-head"><div><small>Samstag, 9. Oktober</small><h1>Samstag</h1></div><span class="month">Heute</span></header><div class="week"><span>MO<b>4</b></span><span>DI<b>5</b></span><span>MI<b>6</b></span><span>DO<b>7</b></span><span>FR<b>8</b></span><span>SA<b class="selected">9</b></span><span>SO<b>10</b></span></div><div class="calendar-day"><p>Samstag · Ortszeit in Prag</p><div class="agenda">${s.stops.map(x=>`<div class="agenda-row ${x===s.next?'next':''}"><time>${x.time}</time><div><strong>${x.title}</strong><small>${x.done?'Erlebt':'Geplant · zusammen'}</small></div></div>`).join('')}</div></div><div style="position:absolute;bottom:145px;left:20px;right:20px;padding:14px;border-radius:13px;background:#e9eef5;color:#5d6876;font-size:12px">${s.next?`Als Nächstes: ${s.next.title}`:'Euer Plan für heute ist komplett'}</div><button data-act="${s.next?'visit':'memory'}" style="position:absolute;bottom:84px;left:20px;right:20px;height:50px;border-radius:15px;background:#385da8;color:white;font-weight:650">${s.next?'Angekommen':'Zum Rückblick'}</button>${nav('day')}</section>`;
+ return `<section class="v12"><header class="cal-head"><div><small>Prag · mit Lena und Marek</small><h1>9. Oktober</h1></div><span class="month">Oktober</span></header><div class="week"><span>MO<b>4</b></span><span>DI<b>5</b></span><span>MI<b>6</b></span><span>DO<b>7</b></span><span>FR<b>8</b></span><span>SA<b class="selected">9</b></span><span>SO<b>10</b></span></div><div class="memory-panel"><small>Samstag · ${s.momentTime}</small><h2>${s.moment}</h2><p>${s.memoryText}</p><time>${s.city} · zusammen unterwegs</time></div><div class="memory-line">In eurem gemeinsamen Reisealbum</div>${nav('memory')}</section>`;
+ }
+});
+
+register(4,{
+ name:"Orbit", note:"Die Gruppe umgibt den Vorschlag. Zum Abstimmen ziehst du ihn aus seiner Umlaufbahn.", palette:["#050d16","#83f5ff","#f4fcff"],
+ css:`.v4{background:#050d16;color:#eafcff;font-family:Inter,sans-serif}.v4 .o-ring{position:absolute;inset:-170px -250px;pointer-events:none}.v4 .o-top{position:absolute;left:28px;right:28px;top:31px;display:flex;justify-content:space-between;align-items:center;color:#8daeb9;font-size:11px;letter-spacing:.16em;text-transform:uppercase}.v4 .o-main{position:absolute;inset:0;display:grid;place-items:center}.v4 .o-core{position:relative;width:210px;height:210px;border-radius:50%;display:grid;place-items:center;text-align:center;background:radial-gradient(circle at 34% 26%,#fff 0,#c6faff 7%,#76e8f3 15%,#27677a 41%,#102939 65%,#07131d 73%);box-shadow:0 0 36px #58dff455,inset -24px -24px 40px #02080c}.v4 .o-core:after{content:"";position:absolute;inset:17px;border-radius:50%;border:1px solid #d5fbff66;box-shadow:0 0 24px #97f9ff55}.v4 .o-core b{z-index:1;max-width:145px;font:30px/1.02 Fraunces,Georgia,serif;color:#f6ffff}.v4 .o-core small{display:block;margin-top:12px;font:10px Inter,sans-serif;letter-spacing:.2em;color:#a6f6ff;text-transform:uppercase}.v4 .o-meta{position:absolute;left:30px;right:30px;bottom:137px;text-align:center;color:#c7e4ea}.v4 .o-meta strong{display:block;font-size:15px;font-weight:600}.v4 .o-meta p{margin-top:7px;color:#8daeb9;font:12px/1.4 Inter,sans-serif}.v4 .o-nav{position:absolute;bottom:24px;left:18px;right:18px;height:70px;border:1px solid #b5fbff24;border-radius:24px;background:#0b1c28d9;display:flex;align-items:center;justify-content:space-around}.v4 button{min-width:76px;height:52px;color:#80a5b0;font-size:10px;display:grid;place-items:center;gap:3px}.v4 button[aria-current]{color:#a6f8ff}.v4 .o-nav svg{width:20px;height:20px}.v4 .o-stats{position:absolute;top:83px;left:30px;right:30px;display:flex;justify-content:space-between;color:#648693;font:10px ui-monospace,monospace;letter-spacing:.12em}.v4 .o-stops{position:absolute;top:135px;left:22px;right:22px;display:flex;justify-content:space-between}.v4 .o-stop{width:78px;text-align:center;color:#b1d5de;font-size:10px}.v4 .o-dot{width:44px;height:44px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#faffff,#8bf4ff 21%,#147a94 55%,#0a1d2b 75%);box-shadow:0 0 21px #57eaff88;color:#07212a;font-size:14px;font-weight:700}.v4 .o-stops .o-stop:nth-child(2){transform:translateY(63px)}.v4 .o-stops .o-stop:nth-child(3){transform:translateY(7px)}.v4 .o-dayhead{position:absolute;top:128px;left:28px}.v4 .o-dayhead small,.v4 .o-memory small{color:#75dce8;letter-spacing:.16em;text-transform:uppercase;font-size:10px}.v4 .o-dayhead h2,.v4 .o-memory h2{margin-top:6px;font:34px Fraunces,Georgia,serif}.v4 .o-list{position:absolute;top:246px;left:28px;right:28px}.v4 .o-row{min-height:74px;border-top:1px solid #b5fbff25;display:grid;grid-template-columns:58px 1fr 30px;align-items:center}.v4 .o-row time{color:#7de9f5;font:12px ui-monospace,monospace}.v4 .o-row b{font-size:14px;font-weight:500}.v4 .o-cta{position:absolute;left:28px;right:28px;bottom:112px;height:54px;border-radius:17px;background:#a5f8ff;color:#09202a;font-size:13px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:12px}.v4 .o-memory{position:absolute;left:30px;right:30px;top:145px}.v4 .o-memory-art{position:absolute;top:234px;left:37px;width:286px;height:240px;border-radius:48% 52% 43% 57%;background:radial-gradient(ellipse at 42% 34%,#efffff 0,#9af7ff 9%,#59b2bf 17%,#1d5867 33%,#102837 57%,#07121b 68%);box-shadow:0 0 50px #63e7f333}.v4 .o-memory-art:before,.v4 .o-memory-art:after{content:"";position:absolute;border:1px solid #b5fbff55;border-radius:50%;inset:28px -30px;transform:rotate(-18deg)}.v4 .o-memory-art:after{inset:56px -45px;transform:rotate(22deg)}.v4 .o-memory-copy{position:absolute;top:515px;left:30px;right:30px}.v4 .o-memory-copy b{font:24px Fraunces,Georgia,serif}.v4 .o-memory-copy p{margin-top:8px;color:#a8c9d1;font-size:13px}.detail .v4 .o-page{animation:v4-glow .8s ease-out}@keyframes v4-glow{from{filter:brightness(.7)}to{filter:brightness(1)}}`,
+ render(s){const id=s.uid;const nav=`<nav class="o-nav"><button data-act="idea" ${s.page==='idea'?'aria-current="page"':''}>${icon('idea',20)}Ideen</button><button data-act="day" ${s.page==='day'?'aria-current="page"':''}>${icon('day',20)}Route</button><button data-act="memory" ${s.page==='memory'?'aria-current="page"':''}>${icon('memory',20)}Album</button></nav>`;
+ if(s.page==='idea')return `<section class="o-page"><div class="o-top"><span>Prag · Samstag</span><span>${String(s.index+1).padStart(2,'0')} / 03</span></div><div class="o-stats"><span>IDEE ${String(s.index+1).padStart(2,'0')}</span><span>09.10.</span></div><div class="o-stops"><div class="o-stop"><i class="o-dot">L</i>Lena</div><div class="o-stop"><i class="o-dot">M</i>Marek</div><div class="o-stop"><i class="o-dot">D</i>Du</div></div><div data-swipe class="o-main"><svg class="o-ring" viewBox="0 0 760 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="${id}-neb"><stop stop-color="#71f3ff" stop-opacity=".12"/><stop offset="1" stop-color="#07131c" stop-opacity="0"/></radialGradient></defs><ellipse cx="380" cy="450" rx="285" ry="218" fill="none" stroke="#87f7ff" stroke-opacity=".35" stroke-width="1"/><ellipse cx="380" cy="450" rx="350" ry="270" fill="none" stroke="#87f7ff" stroke-opacity=".26" stroke-width="1"/><ellipse cx="380" cy="450" rx="430" ry="328" fill="none" stroke="#87f7ff" stroke-opacity=".18" stroke-width="1"/><ellipse cx="380" cy="450" rx="510" ry="390" fill="none" stroke="#87f7ff" stroke-opacity=".13" stroke-width="1"/><ellipse cx="380" cy="450" rx="590" ry="452" fill="url(#${id}-neb)"/></svg><div class="o-core"><b>${s.title}<small>Idee von ${s.by}</small></b></div></div><div class="o-meta"><strong>${s.time} · ${s.by}</strong><p>${s.quote}</p></div>${nav}</section>`;
+ if(s.page==='day')return `<section class="o-page"><div class="o-top"><span>Prag · Samstag, 9. Oktober</span><span>ROUTE 01</span></div><div class="o-dayhead"><small>Heute zusammen</small><h2>Samstag in Prag</h2></div><div class="radar4"></div><div class="o-list">${s.stops.map(x=>`<div class="o-row"><time>${x.time}</time><b>${x.title}</b><span>${x.done?'✓':'○'}</span></div>`).join('')}</div><button class="o-cta" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'} ${icon('arrow',18)}</button>${nav}</section>`;
+ return `<section class="o-page"><div class="o-top"><span>Prag · Ein gemeinsamer Moment</span><span>ALBUM</span></div><div class="o-memory"><small>Erinnerung · ${s.momentTime}</small><h2>Ein Licht bleibt.</h2></div><div class="o-memory-art"></div><div class="o-memory-copy"><b>${s.moment}</b><p>${s.memoryText}</p></div>${nav}</section>`}
+});
+
+register(10,{
+ name:"Kacheln", note:"Die Uhr öffnet den Tag, der Name das Album. Auf der gelben Fläche stimmst du ab.", palette:["#f4f0e7","#bfe2d0","#f29a78"],
+ css:`.v10{background:#f4f0e7;color:#202b27;font-family:Inter,sans-serif}.v10 .k-page{position:absolute;inset:0;padding:31px 17px 18px}.v10 .k-grid{height:100%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:80px 120px 112px 1fr;gap:10px}.v10 .k-head{grid-column:1/3;display:flex;align-items:flex-start;justify-content:space-between;padding:1px 5px}.v10 .k-head small{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#69736c}.v10 .k-head strong{font:24px Fraunces,Georgia,serif}.v10 .k-tile{border-radius:22px;padding:14px;position:relative;overflow:hidden;text-align:left;display:flex;flex-direction:column;justify-content:space-between}.v10 .k-salmon{background:#f3a18a}.v10 .k-mint{background:#c9e6d5}.v10 .k-yellow{background:#f4d781}.v10 .k-lilac{background:#d9d3ef}.v10 .k-blue{background:#b8dce2}.v10 .k-cream{background:#e8e4d8}.v10 .k-time{grid-column:1;grid-row:2}.v10 .k-smile{grid-column:2;grid-row:2}.v10 .k-idea{grid-column:1/3;grid-row:3;display:block;padding:15px 18px}.v10 .k-map{grid-column:1;grid-row:4;min-height:0}.v10 .k-memory{grid-column:2;grid-row:4;min-height:0}.v10 .k-time span{font-size:10px;text-transform:uppercase;letter-spacing:.12em}.v10 .k-time b{font:42px/1 ui-monospace,monospace;letter-spacing:-.08em}.v10 .k-smile strong{font:31px Fraunces,Georgia,serif}.v10 .k-smile small{font-size:10px}.v10 .k-smile i{position:absolute;right:14px;top:15px;width:42px;height:42px;border:2px solid #313d32;border-radius:50%}.v10 .k-smile i:before,.v10 .k-smile i:after{content:"";position:absolute;top:12px;width:4px;height:4px;background:#313d32;border-radius:50%}.v10 .k-smile i:before{left:10px}.v10 .k-smile i:after{right:10px}.v10 .k-smile em{position:absolute;left:12px;right:12px;top:12px;height:12px;border-bottom:1.5px solid #313d32;border-radius:0 0 50% 50%}.v10 .k-idea small,.v10 .k-map small,.v10 .k-memory small{font-size:10px;letter-spacing:.14em;text-transform:uppercase}.v10 .k-idea b{display:block;margin-top:9px;font:25px/1 Fraunces,Georgia,serif}.v10 .k-idea span{position:absolute;right:17px;top:18px;font:11px ui-monospace,monospace}.v10 .k-idea p{margin-top:8px;font-size:11px;line-height:1.3;max-width:245px}.v10 .k-map svg{position:absolute;right:8px;bottom:13px;width:85%;height:90px}.v10 .k-map strong,.v10 .k-memory strong{display:block;margin-top:8px;font-size:16px;line-height:1.1}.v10 .k-memory p{font-size:11px;line-height:1.35;margin-top:8px}.v10 .k-nav{position:absolute;left:17px;right:17px;bottom:18px;height:54px;border-radius:20px;background:#27352e;color:#edf2e8;display:flex;justify-content:space-around;align-items:center}.v10 .k-nav button{height:48px;min-width:85px;display:grid;place-items:center;gap:1px;font-size:9px;color:#c8d6ca}.v10 .k-nav button[aria-current]{color:#e9d889}.v10 .k-nav svg{width:17px;height:17px}.v10 .k-day{padding:31px 18px}.v10 .k-date{margin-top:29px;font-size:10px;letter-spacing:.16em;text-transform:uppercase}.v10 .k-title{margin-top:7px;font:35px/.98 Fraunces,Georgia,serif}.v10 .k-route{margin-top:26px}.v10 .k-stop{display:grid;grid-template-columns:50px 1fr 28px;align-items:center;min-height:83px;border-top:1px solid #28352a33}.v10 .k-stop time{font:12px ui-monospace,monospace}.v10 .k-stop b{font-size:14px;font-weight:550}.v10 .k-stop i{width:20px;height:20px;border:1px solid #34463a;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px}.v10 .k-routeart{position:absolute;left:20px;right:20px;bottom:142px;height:118px;background:#d9e8d6;border-radius:28px;overflow:hidden}.v10 .k-routeart svg{width:100%;height:100%}.v10 .k-action{position:absolute;left:18px;right:18px;bottom:87px;height:48px;border-radius:16px;background:#283830;color:white;font-size:12px}.v10 .k-memory{padding:31px 18px}.v10 .k-memory .k-title{font-size:37px}.v10 .k-memory-art{position:absolute;left:19px;right:19px;top:224px;height:229px;border-radius:90px 90px 36px 36px;background:#d5e8d6;overflow:hidden}.v10 .k-memory-art svg{width:100%;height:100%}.v10 .k-note{position:absolute;left:20px;right:20px;top:475px;padding:18px 17px;border-radius:20px;background:#f1d781}.v10 .k-note b{font:21px Fraunces,Georgia,serif}.v10 .k-note p{font-size:12px;margin-top:6px}.v10 .k-nav-bottom{position:absolute;left:17px;right:17px;bottom:18px;height:54px}.v10 .k-idea{position:absolute;left:17px;right:17px;top:129px;height:370px;display:block;padding:24px 22px;border-radius:30px;background:#f4d781}.v10 .k-idea b{font:42px/1 Fraunces,Georgia,serif;margin-top:25px}.v10 .k-idea p{font-size:14px;line-height:1.45;margin-top:16px;max-width:250px}.v10 .k-time,.v10 .k-smile{position:absolute;top:512px;height:93px;width:calc(50% - 22px)}.v10 .k-time{left:17px}.v10 .k-smile{right:17px}.v10 .k-map,.v10 .k-grid>.k-memory{display:none}.detail .v10 .k-page{animation:v10-arrive .45s ease-out}@keyframes v10-arrive{from{transform:translateY(8px);opacity:.7}to{transform:translateY(0);opacity:1}}`,
+ render(s){const nav=`<nav class="k-nav"><button data-act="idea" ${s.page==='idea'?'aria-current="page"':''}>${icon('idea',18)}Impuls</button><button data-act="day" ${s.page==='day'?'aria-current="page"':''}>${icon('day',18)}Plan</button><button data-act="memory" ${s.page==='memory'?'aria-current="page"':''}>${icon('memory',18)}Album</button></nav>`;const route=`<svg viewBox="0 0 280 120" aria-hidden="true"><path d="M26 104C50 73 70 88 91 62S136 67 151 37s42-3 53-18 29 1 43-9" fill="none" stroke="#668c74" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9"/><circle cx="28" cy="102" r="9" fill="#f19172"/><circle cx="152" cy="37" r="10" fill="#eccb65"/><circle cx="247" cy="10" r="9" fill="#8ebed0"/><path d="M45 52l12-20 12 20zM218 72l11-19 11 19z" fill="#70977c"/></svg>`;
+ if(s.page==='idea')return `<section class="v10 k-page"><div class="k-grid"><div class="k-head"><div><small>Reisegefühl · Prag</small><br><strong>Zusammen los.</strong></div><span>${String(s.index+1).padStart(2,'0')} / 03</span></div><button class="k-tile k-salmon k-time" data-act="day"><span>Der Moment</span><b>${s.time}</b></button><button class="k-tile k-mint k-smile" data-act="memory"><i><em></em></i><small>Wer schlägt vor?</small><strong>${s.by}</strong><small>Zum Album ↗</small></button><div class="k-tile k-yellow k-idea" data-swipe><small>Vorschlag ${s.index+1} · ${s.by}</small><span>WISCHEN</span><b>${s.title}</b><p>${s.quote}</p></div><button class="k-tile k-lilac k-map" data-act="day"><small>Auf dem Weg</small><strong>Prag<br>entdecken</strong>${route}</button><button class="k-tile k-blue k-memory" data-act="memory"><small>Später im Album</small><strong>Ein Tag,<br>euer Blick.</strong></button></div>${nav}</section>`;
+ if(s.page==='day')return `<section class="v10 k-page k-day"><div class="k-date">Samstag · 9. Oktober · Prag</div><h2 class="k-title">Unser Samstag</h2><div class="k-route">${s.stops.map((x,i)=>`<div class="k-stop"><time>${x.time}</time><b>${x.title}</b><i>${x.done?'✓':i===1?'·':'○'}</i></div>`).join('')}</div><div class="k-routeart">${route}</div><button class="k-action" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}</button>${nav}</section>`;
+ return `<section class="v10 k-page k-memory"><div class="k-date">Album · Prag · ${s.momentTime}</div><h2 class="k-title">Das bleibt<br>bei uns.</h2><div class="k-memory-art"><svg viewBox="0 0 300 230" aria-hidden="true"><path d="M0 174Q65 107 132 147t168-26v109H0Z" fill="#a8d0b4"/><circle cx="214" cy="66" r="34" fill="#f3c964"/><path d="M0 182l46-71 41 61 48-86 77 103" fill="none" stroke="#567d66" stroke-width="7" stroke-linecap="round"/><path d="M128 230q48-59 80-31t92-30" fill="none" stroke="#f7edcc" stroke-width="10"/></svg></div><div class="k-note"><b>${s.moment}</b><p>${s.memoryText}</p></div><div class="k-nav-bottom">${nav}</div></section>`}
+});
+
+register(13,{
+ name:"Serpentine", note:"Ein begehbarer Abenteuerpfad ordnet den Tag als bunte Stationen in einer kleinen Stadt.", palette:["#e9f2d5","#82b97e","#ee8e57"],
+ css:`.v13{background:#e9f2d5;color:#283c30;font-family:Inter,sans-serif}.v13 .s-page{position:absolute;inset:0;overflow:hidden}.v13 .s-map{position:absolute;inset:0;width:100%;height:100%}.v13 .s-head{position:absolute;top:31px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:flex-start}.v13 .s-head small{display:block;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#54735b}.v13 .s-head b{font:27px Fraunces,Georgia,serif}.v13 .s-counter{padding:8px 11px;background:#f8f6df;border-radius:14px;font:11px ui-monospace,monospace}.v13 .s-station{position:absolute;width:74px;height:74px;border-radius:28px;display:grid;place-items:center;box-shadow:0 8px 0 #31584133,0 13px 22px #31584120;color:white;font-size:24px;font-weight:700}.v13 .s-station small{position:absolute;top:79px;width:130px;text-align:center;font-size:10px;line-height:1.2;color:#304b39;font-weight:600}.v13 .s-one{left:38px;top:194px;background:#ef855b;transform:rotate(-7deg)}.v13 .s-two{right:34px;top:332px;background:#8586d2;transform:rotate(6deg)}.v13 .s-three{left:44px;top:481px;background:#e4b945;transform:rotate(-4deg)}.v13 .s-glass{position:absolute;left:16px;right:16px;bottom:93px;min-height:120px;padding:17px 20px;border-radius:26px;background:#f8f6e5ed;box-shadow:0 8px 28px #425d3720;backdrop-filter:blur(8px)}.v13 .s-glass small{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#668269}.v13 .s-glass b{display:block;margin-top:5px;font:24px/1.04 Fraunces,Georgia,serif}.v13 .s-glass p{font-size:11px;margin-top:6px;max-width:290px}.v13 .s-nav{position:absolute;bottom:17px;left:18px;right:18px;height:58px;border-radius:21px;background:#304b39;color:#edf1d9;display:flex;align-items:center;justify-content:space-around}.v13 .s-nav button{height:52px;min-width:87px;display:grid;place-items:center;gap:2px;font-size:9px;color:#cad8b8}.v13 .s-nav button[aria-current]{color:#f3d16b}.v13 .s-nav svg{width:18px;height:18px}.v13 .s-map{z-index:0}.v13 .s-head,.v13 .s-station,.v13 .s-glass,.v13 .s-nav{z-index:1}.v13 .s-station{z-index:2}.v13 .s-map:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#e9f2d5 2%,transparent 23%,transparent 70%,#e9f2d5 89%);pointer-events:none}.v13 .s-daytitle{position:absolute;top:119px;left:25px;font:30px/1 Fraunces,Georgia,serif}.v13 .s-daymeta{position:absolute;top:160px;left:27px;font-size:10px;color:#56735b}.v13 .s-daylist{position:absolute;left:23px;right:23px;top:206px}.v13 .s-dayrow{height:67px;display:grid;grid-template-columns:54px 1fr 27px;align-items:center;border-bottom:1px solid #47614829}.v13 .s-dayrow time{font:11px ui-monospace,monospace;color:#55715a}.v13 .s-dayrow b{font-size:13px}.v13 .s-dayrow i{width:19px;height:19px;border-radius:50%;border:1.5px solid #54725a;display:grid;place-items:center;font-size:11px;font-style:normal}.v13 .s-street{position:absolute;left:0;right:0;top:421px;height:119px}.v13 .s-act{position:absolute;left:22px;right:22px;bottom:89px;height:49px;border-radius:17px;background:#ed8e59;color:white;font-size:12px;font-weight:650}.v13 .s-memorytitle{position:absolute;top:107px;left:25px}.v13 .s-memorytitle small{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#56735b}.v13 .s-memorytitle h2{font:35px/1 Fraunces,Georgia,serif;margin-top:6px}.v13 .s-memoryart{position:absolute;left:22px;right:22px;top:212px;height:290px;border-radius:42% 45% 28px 28px;background:#c9dfa9;overflow:hidden}.v13 .s-memoryart svg{width:100%;height:100%}.v13 .s-memcopy{position:absolute;left:27px;right:27px;top:521px}.v13 .s-memcopy b{font:23px Fraunces,Georgia,serif}.v13 .s-memcopy p{font-size:12px;margin-top:6px}.detail .v13 .s-page{animation:v13-step .5s ease-out}@keyframes v13-step{from{opacity:.55;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}`,
+ render(s){const nav=`<nav class="s-nav"><button data-act="idea" ${s.page==='idea'?'aria-current="page"':''}>${icon('idea',18)}Ideen</button><button data-act="day" ${s.page==='day'?'aria-current="page"':''}>${icon('day',18)}Pfad</button><button data-act="memory" ${s.page==='memory'?'aria-current="page"':''}>${icon('memory',18)}Album</button></nav>`;const art=`<svg viewBox="0 0 360 720" preserveAspectRatio="none" aria-hidden="true"><path d="M-30 65Q86 99 173 148t20 105Q173 305 78 340t35 99q42 48 146 16t111 35q21 34-8 84" fill="none" stroke="#f6e8ae" stroke-width="40" stroke-linecap="round"/><path d="M-30 65Q86 99 173 148t20 105Q173 305 78 340t35 99q42 48 146 16t111 35q21 34-8 84" fill="none" stroke="#9abf7c" stroke-width="4" stroke-linecap="round" stroke-dasharray="3 12"/><g fill="#76a66e"><path d="M27 150l20-42 20 42zM35 164h24v7H35zM263 244l24-53 24 53zM272 259h28v8h-28zM240 430l18-38 18 38zM245 444h26v7h-26zM78 552l24-49 24 49zM86 565h29v8H86z"/><path d="M175 178h44v30h-44z" fill="#efb86d"/><path d="M169 178l28-22 28 22z" fill="#d77856"/><path d="M162 286h48v36h-48z" fill="#d88b64"/><path d="M157 286l29-21 29 21z" fill="#f1cc6d"/><path d="M126 430h44v32h-44z" fill="#a6a4df"/><path d="M120 430l28-22 28 22z" fill="#746cae"/><path d="M238 484h50v34h-50z" fill="#e98d62"/><path d="M231 484l32-23 32 23z" fill="#f4c769"/></g><g fill="#f5f0d7"><rect x="186" y="189" width="7" height="10"/><rect x="202" y="189" width="7" height="10"/><rect x="174" y="298" width="8" height="11"/><rect x="191" y="298" width="8" height="11"/><rect x="138" y="439" width="7" height="9"/><rect x="151" y="439" width="7" height="9"/></g></svg>`;
+ if(s.page==='idea')return `<section class="v13 s-page"><div class="s-map" data-swipe>${art}</div><div class="s-head"><div><small>Prag · unser Abenteuer</small><b>Euer Weg durch Prag</b></div><span class="s-counter">${s.index+1} / 3</span></div><button class="s-station s-one" data-act="day">01<small>Karlsbrücke</small></button><button class="s-station s-two" data-act="day">02<small>${s.title} · ${s.time}</small></button><button class="s-station s-three" data-act="memory">03<small>Album</small></button><div class="s-glass"><small>Vorschlag von ${s.by}</small><b>${s.title} · ${s.time}</b><p>${s.quote}</p></div>${nav}</section>`;
+ if(s.page==='day')return `<section class="v13 s-page"><div class="s-map">${art}</div><div class="s-daytitle">Unser Samstag</div><div class="s-daymeta">9. Oktober · Prag</div><div class="s-daylist">${s.stops.map(x=>`<div class="s-dayrow"><time>${x.time}</time><b>${x.title}</b><i>${x.done?'✓':'·'}</i></div>`).join('')}</div><svg class="s-street" viewBox="0 0 360 119" aria-hidden="true"><path d="M-10 94Q78 29 155 79t100-17q35-40 118-28" fill="none" stroke="#f2d89a" stroke-width="28" stroke-linecap="round"/><path d="M-10 94Q78 29 155 79t100-17q35-40 118-28" fill="none" stroke="#fff6d8" stroke-width="2" stroke-dasharray="3 9"/></svg><button class="s-act" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}</button>${nav}</section>`;
+ return `<section class="v13 s-page"><div class="s-memorytitle"><small>Fundstück · ${s.momentTime}</small><h2>Ein Tag zum<br>Wiederfinden</h2></div><div class="s-memoryart"><svg viewBox="0 0 320 290" aria-hidden="true"><rect width="320" height="290" fill="#cfe4b1"/><path d="M0 206q75-48 141 0t179-11v95H0Z" fill="#90bd80"/><path d="M-5 247q72-78 147-34t190-67" fill="none" stroke="#f4e3aa" stroke-width="23" stroke-linecap="round"/><circle cx="237" cy="71" r="34" fill="#f3c96c"/><path d="M54 171h55v47H54z" fill="#e7a36f"/><path d="M47 171l33-24 34 24z" fill="#d77b5c"/><path d="M67 184h10v14H67zM88 184h10v14H88z" fill="#fff1cb"/><path d="M175 218l25-58 25 58z" fill="#729e69"/><path d="M184 230h32v8h-32z" fill="#537952"/></svg></div><div class="s-memcopy"><b>${s.moment} · Prag</b><p>${s.memoryText}</p></div>${nav}</section>`}
+});
+const $=q=>document.querySelector(q), board=$('#board'), bar=$('#bar'), bottom=$('#bottom')
+const modes={idea:'Ideen',day:'Tag',memory:'Album'},ids=models.map((_,i)=>i).slice(1)
+ids.forEach(id=>{const style=document.createElement('style');style.textContent=models[id].css;document.head.append(style)})
+const ideas=[
+ {title:'An der Moldau',by:'Lena',time:'19:30',quote:'Hier sehen wir die letzten Boote vorbeiziehen.'},
+ {title:'Petřín',by:'Marek',time:'18:15',quote:'Oben im Park teilen wir uns ein Picknick.'},
+ {title:'Altstadt',by:'Lena',time:'11:30',quote:'Eine Runde durch die stillen Gassen am Markt?'}
+]
+const pages=Object.keys(modes),small=matchMedia('(max-width:650px)'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const liked=new Set()
+let mode='all',page='idea',left=1,right=3,uid=0,drag=null,feedback='',busy=false
+const initial=()=>({index:0,votes:[],plan:null,visits:1,notes:{}})
+let demo=initial()
+const esc=str=>str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+function data(p){
+ const stops=[{title:'Karlsbrücke',time:'08:40'},{title:'St. Nikolaus',time:'10:45'}]
+ if(demo.plan)stops.push({...demo.plan})
+ stops.forEach((v,i)=>v.done=i<demo.visits)
+ const x=stops[demo.visits-1]
+ return {...ideas[demo.index],index:demo.index,city:'Prag',page:p,uid:'u'+(++uid),planned:!!demo.plan,visited:demo.visits>=2,stops,next:stops[demo.visits]||null,moment:x.title,momentTime:x.time,memoryText:esc(demo.notes[x.title]||['Vor uns nur die Brücke und ein bisschen Nebel.','Wir waren genau zum Glockenspiel da.','Das war die beste Idee des Tages.'][demo.visits-1]),motion:!reduced.matches}
+}
+const star=i=>`<button class="star" data-like="${i}" aria-pressed="${liked.has(i)}" aria-label="${models[i].name} merken">${icon('heart',18)}</button>`
+const btn=(a,t,on=false)=>`<button data-ui="${a}" aria-pressed="${on}">${t}</button>`
+function frame(i,p,g=false){
+ const name=models[i].name
+ return `<div class="shell"><div class="device v${i}" data-id="${i}" data-page="${p}" ${g?'inert':''}>${models[i].render(data(p))}</div>${g?`<button class="openhit" data-open="${i}" aria-label="${name} ansehen"></button>`:''}</div>`
+}
+const select=(i,k)=>`<select aria-label="Entwurf ${k==='left'?'links':'rechts'}" data-pick="${k}">${ids.map(j=>`<option value="${j}" ${i===j?'selected':''}>${count(j)} ${models[j].name}</option>`).join('')}</select>`
+function scale(){
+ board.querySelectorAll('.shell').forEach(shell=>{shell.firstElementChild.style.transform='scale('+shell.getBoundingClientRect().width/360+')'})
+}
+new ResizeObserver(scale).observe(board)
+const choice=()=>`<div class="group">${pages.map(k=>btn(k,modes[k],page===k)).join('')}</div>`
+function paint(){
+ drag=null;busy=false;bar.inert=false;bottom.inert=false
+ const gallery=mode==='all'||mode==='saved',compare=mode==='compare',single=small.matches&&!compare
+ bar.innerHTML=`<div class="group">${btn('all',icon('grid',15)+'Alle 15',mode==='all')}${btn('saved',icon('heart',15)+'Merkliste <span>'+liked.size+'</span>',mode==='saved')}${btn('compare','Vergleichen',compare)}</div>${choice()}`
+ board.className=gallery?'gallery':'detail '+(single?'solo':compare?'compare':'')
+ if(gallery){
+ board.innerHTML=(mode==='saved'?[...liked]:ids).map(i=>`<div class="case">${frame(i,page,true)}<div class="caption"><button class="name" data-open="${i}"><span>${count(i)}</span>${models[i].name}</button>${star(i)}</div></div>`).join('')||'<p class="empty">Mit dem Herz unter einem Entwurf merkst du ihn für diese Sitzung.</p>'
+ bottom.innerHTML=''
+ }else{
+ const both=compare?[[left,page],[right,page]]:[[left,page],[left,pages[(pages.indexOf(page)+1)%3]]]
+ board.innerHTML=both.slice(0,single?1:2).map(([i,p],index)=>`<div class="case"><div class="side">${compare||!index?select(i,index?'right':'left')+star(i):modes[p]}</div>${frame(i,p)}<div class="info">${compare||!index?models[i].note:''}</div></div>`).join('')
+ board.querySelectorAll('[data-swipe]').forEach(x=>{x.tabIndex=0;x.setAttribute('role','group');x.setAttribute('aria-label','Idee mit Pfeiltasten bewerten. Links dagegen, oben später, rechts dafür.')})
+ bottom.innerHTML=`<div class="group">${compare?btn('single','Einzelansicht'):btn('prev',icon('back',15)+'Zurück')+btn('next','Weiter'+icon('arrow',15))}</div><div class="group">${demo.votes.length?btn('undo',icon('undo',14)+'Zurücknehmen'):''}${page==='memory'?btn('edit','Notiz'):''}${btn('reset','Neu starten')}</div>`
+ }
+ $('#guide').textContent=gallery?'Entwurf öffnen und ausprobieren. Herzen merken deine Auswahl bis zum Neuladen.':(feedback?feedback+'  ·  ':'')+(page==='idea'?'Wischen oder Pfeiltasten nutzen. Links dagegen, oben später, rechts dafür.':page==='day'?'Mit „Angekommen“ wandert ein Ort ins Album.':'Notizen bleiben für diese Sitzung erhalten.')
+ scale()
+
+}
+function sheet(device,editMode=false){
+ const item=ideas[demo.index],curr=data('memory'),name=editMode?curr.moment:item.title
+ const overlay=document.createElement('div')
+ overlay.className='shadeX'
+ overlay.innerHTML=`<div class="panelX" role="dialog" aria-label="${name}"><p>${editMode?'Erinnerung · '+curr.momentTime:'Dafür gestimmt · Samstag'}</p><h2>${name}</h2>${editMode?`<textarea maxlength="54" aria-label="Erinnerung">${curr.memoryText}</textarea>`:`<label class="rowx">Beginn <output>${item.time}</output></label><input aria-label="Beginn" type="range" min="660" max="1350" step="15" value="${mins(item.time)}">${demo.plan?`<p>Ersetzt „${demo.plan.title}“ im Tagesplan der Demo.</p>`:''}`}<button class="xprimary">${editMode?'Speichern':'In den Tag einplanen'}</button><button class="xclose">${editMode?'Abbrechen':'Nur abstimmen'}</button></div>`
+ device.append(overlay)
+ document.querySelectorAll('.device').forEach(d=>[...d.children].forEach(child=>{if(child!==overlay)child.inert=true}))
+ document.querySelectorAll('.toolbar,.side,.bottom').forEach(x=>x.inert=true)
+ const input=overlay.querySelector('input,textarea')
+ if(!editMode)input.oninput=()=>overlay.querySelector('output').textContent=count(Math.floor(input.value/60))+':'+count(input.value%60)
+ const finish=save=>{
+ if(editMode){
+ if(save)demo.notes[name]=input.value.trim().replace(/\s+/g,' ')
+ }else{
+ if(save){demo.plan={title:name,time:overlay.querySelector('output').textContent};demo.visits=Math.min(2,demo.visits);page='day';feedback=name+' eingeplant'}
+ advance()
+ }
+ paint()
+ }
+ overlay.querySelector('.xprimary').onclick=()=>finish(true)
+ overlay.querySelector('.xclose').onclick=()=>finish(false)
+ overlay.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();finish(false)}}
+ input.focus({preventScroll:true})
+ if(!reduced.matches)overlay.firstChild.animate([{transform:'translateY(50px)',opacity:.35},{transform:'none',opacity:1}],{duration:245,easing:'cubic-bezier(.15,.8,.25,1)'})
+}
+function advance(){demo.index=(demo.index+1)%3}
+function action(a,device){
+ feedback=''
+ if(pages.includes(a))page=a
+ else if(a==='all'||a==='saved'||a==='single')mode=a
+ else if(a==='compare'){
+ const picks=[...liked]
+ if(mode==='saved'||mode==='all')left=picks[0]||left
+ right=picks.find(i=>i!==left)||(right===left?left%15+1:right)
+ mode=a
+ }
+ else if(a==='next'||a==='prev')left=(left-1+(a==='next'?1:14))%15+1
+ else if(a==='undo'&&demo.votes.length){const v=demo.votes.pop();demo.index=v.index;demo.plan=v.plan;demo.visits=Math.min(demo.visits,demo.plan?3:2);page='idea';feedback='Stimme zurückgenommen'}
+ else if(a==='reset'){demo=initial();page='idea'}
+ else if(a==='edit'){sheet(device||$('.device'),true);return}
+ else if(a==='visit'){if(data('day').next)demo.visits++;page='memory'}
+ paint()
+}
+const labels={left:'Dagegen',right:'Dafür',up:'Später'}
+function vote(card,dir){
+ if(busy)return
+ busy=true
+ const device=card.closest('.device')
+ const complete=()=>{
+ demo.votes.push({index:demo.index,plan:demo.plan})
+ feedback=ideas[demo.index].title+' · '+labels[dir]
+ page='idea'
+ if(dir==='right'){
+ card.style.transform='';busy=false;sheet(device)
+ }else{advance();paint()}
+ }
+ if(reduced.matches)return complete()
+ card.animate([{transform:getComputedStyle(card).transform,opacity:1},{transform:dir==='up'?'translateY(-750px)':`translateX(${dir==='left'?-480:480}px) rotate(${dir==='left'?-13:13}deg)`,opacity:0}],{duration:210,easing:'cubic-bezier(.4,.1,.7,.5)'}).onfinish=complete
+}
+document.addEventListener('click',e=>{
+ if(busy||e.target.closest('.shadeX')||$('.shadeX'))return
+ const b=e.target.closest('button')
+ if(!b)return
+ if(b.dataset.focus!==undefined){demo.index=Number(b.dataset.focus);page='idea';feedback='';paint();return}
+ if(b.dataset.open){left=+b.dataset.open;mode='single';paint();bar.scrollIntoView({block:'start'});return}
+ if(b.dataset.like){
+ const y=+b.dataset.like;liked.has(y)?liked.delete(y):liked.add(y)
+ if(mode==='saved')paint()
+ else{b.setAttribute('aria-pressed',liked.has(y));$('#bar [data-ui=saved] span').textContent=liked.size}
+ return
+ }
+ const a=b.dataset.act||b.dataset.ui
+ if(a)action(a,b.closest('.device'))
+})
+document.addEventListener('change',e=>{
+ const k=e.target.dataset.pick
+ if(!k||busy)return
+ const i=+e.target.value
+ if(k==='left'){if(i===right)right=left;left=i}
+ else{if(i===left)left=right;right=i}
+ paint()
+})
+document.addEventListener('keydown',e=>{
+ if($('.shadeX')||busy||e.repeat)return
+ if(e.key==='Escape'){mode='all';paint();return}
+ const dir={ArrowUp:'up',ArrowLeft:'left',ArrowRight:'right'}[e.key]
+ const card=e.target.closest('[data-swipe]')||(e.target===document.body&&$('.detail [data-swipe]'))
+ if(card&&dir){e.preventDefault();vote(card,dir)}
+})
+board.addEventListener('pointerdown',e=>{
+ const card=e.target.closest('[data-swipe]')
+ if(!card||e.button!==0||busy||drag||$('.shadeX')||e.target.closest('button'))return
+ card.setPointerCapture(e.pointerId)
+ const device=card.closest('.device'),fx=document.createElement('div')
+ fx.className='fx';fx.innerHTML='<b></b>';device.append(fx)
+ drag={card,fx,x:e.clientX,y:e.clientY,id:e.pointerId,scale:device.getBoundingClientRect().width/360}
+})
+board.addEventListener('pointermove',e=>{
+ const d=drag
+ if(!d||d.id!==e.pointerId)return
+ const x=(e.clientX-d.x)/d.scale,y=(e.clientY-d.y)/d.scale,X=Math.abs(x),Y=Math.abs(y)
+ const dir=X>Y*1.35?(x>0?'right':'left'):-y>X*1.35?'up':null
+ const length=dir==='up'?Y:X
+ d.dir=dir&&length>=78?dir:null
+ d.fx.firstChild.textContent=labels[dir]||''
+ d.fx.style.opacity=dir?Math.min(1,length/78):0
+ if(!reduced.matches)d.card.style.transform=`translate(${x*.73}px,${Math.min(28,y*.66)}px) rotate(${x*.03}deg)`
+})
+function end(e){
+ const d=drag
+ if(!d||d.id!==e.pointerId)return
+ drag=null;d.fx.remove()
+ if(e.type==='pointerup'&&d.dir)vote(d.card,d.dir)
+ else{const last=d.card.style.transform;d.card.style.transform='';if(last&&!reduced.matches)d.card.animate([{transform:last},{transform:'none'}],{duration:235,easing:'cubic-bezier(.2,.8,.3,1.2)'})}
+}
+;['pointerup','pointercancel','lostpointercapture'].forEach(k=>board.addEventListener(k,end))
+small.addEventListener('change',paint)
+paint()
+})()
+</script>
+</body></html>

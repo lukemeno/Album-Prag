@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Album 2027 · Drei Reisen nach Prag</title>
+<style>
+@font-face{font-family:Instrument;src:url("../Album/Fonts/InstrumentSerif-Regular.ttf")}
+*{box-sizing:border-box}body{margin:0;color:var(--foreground, #18212b);font:15px/1.45 var(--font-sans,system-ui)}
+main{max-width:772px;margin:auto;display:grid;grid-template-columns:minmax(0,350px) minmax(0,1fr);gap:clamp(16px,4vw,36px);align-items:center}
+button{color:inherit;font:inherit;cursor:pointer;border:none;background:none;min-height:44px;padding:0 10px;transition:transform .15s,background .18s}
+button:active{transform:scale(.97)}button:focus-visible{outline:3px solid #ee8114;outline-offset:3px}button:hover{text-decoration:underline;text-underline-offset:4px}
+[hidden]{display:none!important}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+nav{display:flex;flex-direction:column;gap:6px;padding:14px 0}
+nav button{text-align:left;display:flex;gap:12px;padding:12px 10px;align-items:center;border-radius:13px;font-size:15px;font-weight:600}
+nav button[aria-pressed=true]{background:var(--secondary,#eeeff2);color:var(--secondary-foreground,#141d2a)}
+nav i{font:14px Georgia,serif;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#204de7;color:white;flex:none}
+nav button:nth-child(2) i{background:#ffdf57;color:#082f29}nav button:nth-child(3) i{background:#f8dfcf;color:#8f2d16}
+nav button[aria-pressed=true]:after{content:"✓";margin-left:auto}
+aside{min-width:0}aside h2{font:normal clamp(30px,5vw,39px)/1.07 Instrument,Georgia,serif;margin:3px 0 14px;letter-spacing:-.02em}
+aside p{margin:8px 0 14px}small,.over{font-size:11px;letter-spacing:.115em;text-transform:uppercase;font-weight:680}
+aside small,.hint{color:color-mix(in srgb,currentColor 74%,transparent)}
+.hint{font-size:13px}.reset{font-size:14px;padding:0;text-decoration:underline;text-underline-offset:4px}
+hr{border:none;border-top:1px solid var(--border,#d4d7de);margin:7px 0 19px}
+.phone{isolation:isolate;border-radius:32px;overflow:hidden;width:100%;margin:auto;box-shadow:0 0 0 1px #76819940;container-type:inline-size;background:#f5f6fb;color:#101933;position:relative;font:500 14px/1.35 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+.screen{display:flex;flex-direction:column;min-height:608px;padding:21px 20px 17px;gap:14px;position:relative}
+.bar{font-size:13px;font-weight:650;line-height:24px}.bar span:last-child{font-variant-numeric:tabular-nums}.num{font-variant-numeric:tabular-nums}
+.photo{position:relative;overflow:hidden;background:#d7e8f4}.photo img{width:100%;height:100%;object-fit:cover;display:block}.photo:after{content:"";position:absolute;inset:0;pointer-events:none}
+h1,h3,p{margin:0}.place{font:normal 48px/1 Instrument,Georgia,serif;letter-spacing:-.035em}.main{display:block;width:100%;background:#2049dc;color:white;min-height:49px;border-radius:17px;font-size:16px;font-weight:650}
+.minor{font-weight:600;font-size:14px;display:block;width:100%;min-height:44px}.bottom{margin-top:auto}.choice{display:flex;gap:6px}.choice button{border:1px solid #ccd1df;font-size:14px;font-weight:600;border-radius:18px;flex:1;min-width:0;padding:0 3px}
+.choice button:last-child{background:#2049dc;border-color:#2049dc;color:white}.choice button[aria-pressed=true]{box-shadow:0 0 0 3px #7bb2ff}
+.note{font-size:14px;color:#444f65;line-height:1.42}.names{display:flex;align-items:center;gap:10px;font-size:14px}
+.faces{display:flex;align-items:center;padding-left:6px}.faces b{border-radius:50%;display:grid;place-items:center;width:32px;height:32px;border:2px solid #fff;margin-left:-7px;background:#ffe2ae;color:#75421e}.faces b+b{background:#d9e3ff;color:#20388c}
+#a{background:linear-gradient(180deg,#c7e4ff 0,#eaf2fe 48%,#faf9f7 74%)}
+#a .photo{height:217px;border-radius:22px;box-shadow:0 10px 24px #1f438119}
+#a .photo:after{background:linear-gradient(transparent 46%,#101323d9)}
+#a .photo .place{position:absolute;bottom:15px;left:15px;color:white;z-index:1}
+#a h1{font-size:26px;letter-spacing:-.04em;font-weight:660;line-height:1.12}
+#a .minor{color:#26459b}.paper{border-top:1px solid #bccde4;padding-top:13px;min-height:63px}
+#b{background:#073f38;color:#f8fbec;gap:12px}
+#b .over{color:#fadd6e}#b .place{font:750 clamp(32px,12cqw,42px)/1.03 Arial,sans-serif;letter-spacing:-.055em}
+#b .clock{font-size:21px;font-weight:500;line-height:1.18}
+#b .main{background:#ffdf57;color:#122e24;border-radius:10px}#b .note{color:#d3e6dc;font-size:13px}
+#map{display:block;width:calc(100% + 40px);margin:0 -20px;height:211px;background:#eeeede}
+#b .minor{color:#f9fff1}
+#c{background:#f4efe3;color:#27221c;gap:12px}
+#c .bar{border-bottom:1px solid #aca38d;padding-bottom:8px;font-family:Georgia,serif;font-weight:500}
+#c .photo{height:255px;border:7px solid #fffdf7;box-shadow:0 3px 10px #352a1b29;transform:rotate(-1.6deg);margin:3px 3px}
+#c .photo img{display:none}#c .photo img.current{display:block}
+#c .place{font-size:46px}#c .note{color:#605443;font-family:Georgia,serif;font-size:15px}
+#c .main{background:#27221c;border-radius:6px}#c .over{color:#923411}
+#c .film{display:flex;align-items:center;gap:6px;background:#211e19;padding:6px;border-radius:6px}
+.film button{flex:1;font-family:ui-monospace,monospace;color:#f5e8ca;border-radius:4px;font-size:13px;padding:0 4px}
+.film button[aria-pressed=true]{background:#f7d893;color:#252018}.star{position:absolute;top:10px;right:10px;background:#ffe37d;color:#292212;padding:6px 10px;font-size:13px;font-weight:bold}
+svg text{font-family:Arial,sans-serif}.toast{font-size:15px;font-weight:650}
+@media(max-width:619px){main{grid-template-columns:1fr;gap:14px;max-width:390px}aside{display:contents}nav{order:-2;flex-direction:row;gap:3px;padding:0}nav button{flex:1;justify-content:center;flex-direction:column;gap:3px;padding:5px 0;font-size:13px}nav button[aria-pressed=true]:after,aside>small,hr{display:none}.screen{min-height:586px}.phone{max-width:355px}aside h2{font-size:30px;margin:0 0 6px}.detail p{margin:6px 0}.detail{padding:0 4px}}
+@media(max-width:330px){.screen{padding-inline:14px}.place,#c .place{font-size:40px}#map{width:calc(100% + 28px);margin:0 -14px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+</style>
+<main>
+<section class="phone" aria-label="Interaktive Konzeptansicht">
+ <article class="screen" id="a">
+  <div class="bar row"><span>Prag &nbsp; / &nbsp; Ideen</span><button id="party" aria-label="Zwischen zwei und vier Personen wechseln" style="border:1px solid #142b5440;border-radius:20px">Zu zweit ⇄</button></div>
+  <h1>Wollen wir da hin?</h1>
+  <div class="photo"><img alt="Karlsbrücke mit dem Altstädter Brückenturm" src="../expo/prague-album/assets/native-photos/imgPhotoCharlesBridge.png"><div class="place">Karlsbrücke</div></div>
+  <div class="names"><span class="faces" aria-hidden="true"><b>M</b><b>Du</b></span><span>Mia · „Am liebsten morgens.“</span></div>
+  <div class="paper" aria-live="polite"><div class="toast" id="voteTitle"></div><p class="note" id="voteText"></p></div>
+  <div class="bottom">
+   <div class="choice" id="choices"><button data-v="no">Nein</button><button data-v="later">Später</button><button data-v="yes">Ja</button></div>
+   <button id="plan" class="main" hidden>Für Samstag einplanen</button>
+   <button id="back" class="minor">Ohne Abstimmung planen</button>
+  </div>
+ </article>
+ <article class="screen" id="b" hidden>
+  <div class="row bar"><span>Prag &nbsp; / &nbsp; Sa. 5. Juni</span><span class="num">09:40</span></div>
+  <div class="over" id="wayHead">01 &nbsp; Als Nächstes</div>
+  <h1 class="place" id="wayPlace">Karlsbrücke</h1>
+  <div class="clock" id="wayTime">Gegen 10 Uhr</div>
+  <svg id="map" viewBox="0 0 350 211" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Schematische Karte der Moldau mit Brücke und zwei Orientierungsmarken">
+   <path fill="#9fcdda" d="M47 -15Q125 67 84 130T57 240H152Q139 220 171 146T142 -15"/>
+   <g stroke="#c3c6b7" fill="none" stroke-width="2">
+    <path d="M-5 75L72 92M-5 114L82 140M70 25L14 124L33 140L-4 196M108 0L42 61L4 25M170 11L206 66L216 104L194 220M202 57L350 13M233 50L266 135L359 144M284 40L309 93L367 76M306 22L344 96M267 135L236 220M222 182L350 212M290 140L340 163L314 216M188 72L203 71L248 164L356 188"/>
+   </g>
+   <path stroke="#fff" stroke-width="10" fill="none" d="M-5 79L182 111L231 97L294 113L350 84M176 -8Q223 83 178 215"/>
+   <path id="trail" stroke="#164f42" stroke-width="5" stroke-dasharray="3 8" stroke-linecap="round" fill="none" d="M107 99L182 111L231 97L294 113"/>
+   <text font-size="12" fill="#255269" x="93" y="193" transform="rotate(-70 93 193)">Moldau</text>
+   <g fill="#234439" font-size="11" font-weight="bold"><text x="215" y="40" letter-spacing="2">ALTSTADT</text><text x="12" y="192">Kleinseite</text></g>
+   <g stroke="#073f38" stroke-width="3"><circle cx="107" cy="99" r="18" id="dot1" fill="#ffdf57"/><circle cx="294" cy="113" r="18" id="dot2" fill="#fff"/></g>
+   <g text-anchor="middle" fill="#073f38" font-weight="bold" font-size="14"><text x="107" y="104">01</text><text x="294" y="118">02</text></g>
+   <text x="334" y="197" text-anchor="end" font-size="11" fill="#42574e">Skizze · kein Fußweg</text>
+  </svg>
+  <p class="note" id="wayInfo" aria-live="polite">Danach &nbsp; 02 &nbsp; Altstädter Ring</p>
+  <div class="bottom"><button class="main" id="wayButton">Reihenfolge ansehen</button><button class="minor" id="wayNext">Als besucht markieren</button></div>
+ </article>
+ <article class="screen" id="c" hidden>
+  <div class="row bar"><span>Album &nbsp; / &nbsp; Prag</span><span>5. Juni 2027</span></div>
+  <div class="photo">
+   <img src="../expo/prague-album/assets/native-photos/imgPhotoCharlesBridge.png" class="current" alt="Morgens auf der Karlsbrücke">
+   <img src="../expo/prague-album/assets/native-photos/imgPhotoOldTown.png" alt="Über den Dächern der Prager Altstadt">
+   <img src="../expo/prague-album/assets/native-photos/imgPhotoLetna.png" alt="Blick von oben auf Prag">
+   <span class="star" hidden>★ Titelfoto</span>
+  </div>
+  <div class="row over"><span>Unser Samstag</span><span id="counter">01 / 03</span></div>
+  <div aria-live="polite"><h1 class="place" id="memory">Karlsbrücke</h1><p class="note" id="caption">„Am liebsten morgens.“ · Mia</p></div>
+  <div class="film" aria-label="Beispielfotos auswählen"><button data-p="0" aria-pressed="true">10:08</button><button data-p="1" aria-pressed="false">11:17</button><button data-p="2" aria-pressed="false">18:41</button></div>
+  <button class="main bottom" id="cover">Als Titelfoto wählen</button>
+ </article>
+</section>
+<aside>
+ <small>Album &nbsp; / &nbsp; Designstudie 2027</small>
+ <nav aria-label="Richtung wählen">
+  <button data-tab="a" aria-pressed="true"><i>A</i>Entscheiden</button>
+  <button data-tab="b" aria-pressed="false"><i>B</i>Unterwegs</button>
+  <button data-tab="c" aria-pressed="false"><i>C</i>Erinnern</button>
+ </nav>
+ <div class="detail">
+ <hr>
+ <h2 id="thesis">Wann wird aus einer Idee ein Plan?</h2>
+ <p id="desc">Stimme ab und plane den Samstag. Wechsle oben von zwei auf vier Personen. Was ändert sich bei einem Nein?</p>
+ <p class="hint" id="ask">Erkennt ihr den Unterschied zwischen Zustimmung und einem festen Plan?</p>
+ <button class="reset" id="reset">Beispiel zurücksetzen</button>
+ <p class="hint">Drei unabhängige Szenen mit Beispieldaten. Alle Änderungen bleiben in dieser Ansicht.</p>
+ </div>
+</aside>
+</main>
+<script>
+const el=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)];
+const copy={
+ a:[el("thesis").textContent,el("desc").textContent,el("ask").textContent],
+ b:["Was kommt jetzt?","Es ist 09:40 Uhr. Schaut euch die Reihenfolge der beiden Stopps an und markiert die Brücke als besucht.","Findet ihr den nächsten Ort in einem Blick? Die Karte ist eine vereinfachte Skizze."],
+ c:["Welches Bild bleibt?","Drei Bilder vom selben Tag. Blättere über die Uhrzeiten und wähle euer Titelbild.","Erkennt ihr die Geschichte des Tages auch ohne Städtebeschreibung?"]
+};
+let group=false;let tab="a",vote="",planning=false,planned=false,visited=false,route=false,pic=0,cover=-1;
+function render(){
+ all("[data-tab]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.tab===tab);el(b.dataset.tab).hidden=b.dataset.tab!==tab});
+ ["thesis","desc","ask"].forEach((id,i)=>el(id).textContent=copy[tab][i]);
+ const state=planned?["Samstag, 5. Juni","Im Tagesplan · Uhrzeit noch offen"]:planning?[vote==="yes"?"Du und Mia seid dafür":"Samstag, 5. Juni","Noch nicht eingeplant."]:vote==="no"?["Du wärst lieber woanders.","Mias Idee bleibt in der Liste."]:vote==="later"?["Für später aufgehoben","Deine Stimme bleibt offen."]:["Mia ist dafür.","Deine Stimme ist noch offen."];
+ el("party").textContent=group?"Zu viert ⇄":"Zu zweit ⇄";
+ if(group){
+   const votes=vote==="yes"?"2 Ja · 1 Nein · 1 offen":vote==="no"?"1 Ja · 2 Nein · 1 offen":"1 Ja · 1 Nein · 2 offen";
+   state[0]=planned?"Samstag, 5. Juni · im Plan":votes;
+   state[1]=planned?votes:planning?"Ein Nein bleibt. Noch nicht eingeplant.":vote==="later"?"Für später aufgehoben." : (vote==="no"?"Du hast Nein gewählt.":"Deine Stimme ist offen.");
+ }
+ el("voteTitle").textContent=state[0];el("voteText").textContent=state[1];
+ el("choices").hidden=planning||planned||!!vote;el("plan").hidden=!planning;
+ el("back").textContent=planned?"Planung zurücknehmen":planning||vote?"Zurück zur Auswahl":"Ohne Abstimmung planen";
+ el("wayPlace").textContent=visited?"Altstädter Ring":"Karlsbrücke";el("wayHead").textContent=(visited?"02":"01")+"   Als Nächstes";
+ el("wayTime").textContent=visited?"Danach · ohne feste Zeit":"Gegen 10 Uhr";
+ el("dot1").setAttribute("fill",visited?"white":"#ffdf57");el("dot2").setAttribute("fill",visited?"#ffdf57":"white");
+ el("trail").setAttribute("stroke-dasharray",route?"none":"3 8");
+ el("trail").setAttribute("stroke",route?"#ca461a":"#164f42");
+ el("wayInfo").textContent=route?(visited?"Ziel 02 · Altstädter Ring. Die Skizze zeigt nur die Reihenfolge.":"01 Karlsbrücke → 02 Altstädter Ring. Die Skizze zeigt nur die Reihenfolge."):(visited?"01   Karlsbrücke besucht":"Danach    02   Altstädter Ring");
+ el("wayButton").textContent=route?"Zur Tagesansicht":"Reihenfolge ansehen";el("wayNext").textContent=visited?"Besuch zurücknehmen":"Als besucht markieren";
+ all("#c img").forEach((im,i)=>im.classList.toggle("current",pic===i)); all("[data-p]").forEach((b,i)=>b.setAttribute("aria-pressed",i===pic));
+ el("counter").textContent="0"+(pic+1)+" / 03"; el("memory").textContent=["Karlsbrücke","Altstadt","Letná"][pic];
+ el("caption").textContent=["„Am liebsten morgens.“ · Mia","„Nur noch diese eine Gasse.“ · Du","„Von hier sieht man alles.“ · Mia"][pic];
+ el("cover").textContent=cover===pic?"Titelfoto lösen":cover<0?"Als Titelfoto wählen":"Titelfoto wechseln"; document.querySelector(".star").hidden=cover!==pic;
+}
+all("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+all("[data-v]").forEach(b=>b.onclick=()=>{vote=b.dataset.v;planning=vote==="yes";render();el(planning?"plan":"back").focus({preventScroll:true})});
+el("party").onclick=()=>{group=!group;vote="";planned=planning=false;render()};
+el("plan").onclick=()=>{planned=true;planning=false;render();el("back").focus({preventScroll:true})};
+el("back").onclick=()=>{if(planned){planned=false;planning=true}else if(planning||vote){planning=false;vote=""}else{planning=true}render()};
+el("wayNext").onclick=()=>{visited=!visited;route=false;render()};el("wayButton").onclick=()=>{route=!route;render()};
+all("[data-p]").forEach(b=>b.onclick=()=>{pic=Number(b.dataset.p);render()});el("cover").onclick=()=>{cover=cover===pic?-1:pic;render()};
+el("reset").onclick=()=>{group=false;vote="";planning=planned=visited=route=false;pic=0;cover=-1;render()};render();
+</script>
+</html>

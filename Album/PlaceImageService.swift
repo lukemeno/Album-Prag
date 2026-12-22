@@ -80,7 +80,7 @@ struct PlaceImageSearchResult: Decodable {
     var isCurrent: Bool { (selectionVersion ?? 0) >= PlaceImageService.ranking }
     var deferredRetryAfter: TimeInterval? {
         guard status?.lowercased() == "deferred" else { return nil }
-        return TimeInterval(max(retryAfterSeconds ?? 60, 1))
+        return PlaceImageService.retryDelay(retryAfterSeconds) ?? 60
     }
     var choices: [PlaceImage] {
         var seen: Set<URL> = []
@@ -151,9 +151,9 @@ enum PlaceImageService {
             return fixture
         }
         #endif
-        let client = try SupabaseConfiguration.client(bundle: bundle)
-        if (try? await client.auth.session) == nil { _ = try await client.auth.signInAnonymously() }
-        do {
+        let client = try await SupabaseConfiguration.client(bundle: bundle)
+        return try await performRequest {
+            try await SupabaseConfiguration.sessionOrSignIn(for: client)
             return try await client.functions.invoke(
                 "place-photo",
                 options: FunctionInvokeOptions(body: Request(
@@ -171,14 +171,37 @@ enum PlaceImageService {
                     languageCode: languageCode
                 ))
             )
-        } catch let error as FunctionsError {
-            if case .httpError(let status, let data) = error, status == 429 || status == 503 {
-                let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-                let retry = payload?["retry_after_seconds"] as? Int
-                throw RequestError.retryable(retryAfter: retry.map(TimeInterval.init))
-            }
-            throw error
         }
+    }
+
+    static func performRequest(_ operation: () async throws -> PlaceImageSearchResult) async throws -> PlaceImageSearchResult {
+        do {
+            return try await operation()
+        } catch {
+            let status: Int
+            let data: Data
+            var header: String?
+            switch error {
+            case FunctionsError.httpError(let code, let body):
+                status = code
+                data = body
+            case AuthError.api(_, _, let body, let response):
+                status = response.statusCode
+                data = body
+                header = response.value(forHTTPHeaderField: "Retry-After")
+            default:
+                throw error
+            }
+            guard status == 429 || status == 503 else { throw error }
+            let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let seconds = payload?["retry_after_seconds"] as? Int ?? header.flatMap(Int.init)
+            throw RequestError.retryable(retryAfter: retryDelay(seconds))
+        }
+    }
+
+    // Die Oberfläche zeigt den Wert wieder als ganze Sekunden an.
+    fileprivate static func retryDelay(_ seconds: Int?) -> TimeInterval? {
+        seconds.flatMap { TimeInterval(exactly: max($0, 1)) }
     }
 
     /// Encodes the exact function body for deterministic request-contract tests.

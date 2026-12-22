@@ -9,6 +9,7 @@ struct HeaderIconLabel: View {
     var body: some View {
         Image(systemName: symbol)
             .font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
             .background(Stitch.card, in: Circle())
             .stitchElevation(.pinned)
@@ -17,24 +18,40 @@ struct HeaderIconLabel: View {
 
 /// Kopf jeder Registerkarte: links runder Zurück-Knopf zur Reisebibliothek, Titel, rechts optional Mehr, dann „+“.
 struct TabHeader<Trailing: View>: View {
+    @Environment(\.dynamicTypeSize) private var type
     let title: String
     let onBack: () -> Void
     /// Ohne Aktion entfällt das „+“ (Reise-Tab: Ideen legt man dort über „Idee einwerfen“ an).
     let onAdd: (() -> Void)?
     var addLabel = "Neue Idee"
+    var backLabel = "Deine Reisen"
     @ViewBuilder var trailing: Trailing
 
+    private var heading: some View {
+        Text(title)
+            .font(ReiseStil.titel).tracking(-1.9).foregroundStyle(Stitch.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+            headerRow
+            if type.isAccessibilitySize { heading }
+        }
+        .padding(.horizontal, Stitch.Space.page)
+        .padding(.vertical, Stitch.Space.xs)
+        .background(Stitch.paper)
+    }
+
+    private var headerRow: some View {
         HStack(spacing: Stitch.Space.s) {
             Button(action: onBack) { Image(systemName: "chevron.left") }
                 .buttonStyle(HeaderIconButton())
-                .accessibilityLabel("Deine Reisen")
+                .accessibilityLabel(backLabel)
                 .accessibilityIdentifier("trip-back-library")
-            Text(title)
-                .font(Stitch.Face.title()).foregroundStyle(Stitch.ink)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: Stitch.Space.xs)
+            if !type.isAccessibilitySize { heading }
+            Spacer(minLength: 0)
             trailing
             if let onAdd {
                 Button(action: onAdd) { Image(systemName: "plus") }
@@ -43,36 +60,57 @@ struct TabHeader<Trailing: View>: View {
                     .accessibilityIdentifier("native-new-place")
             }
         }
-        .padding(.horizontal, Stitch.Space.page)
-        .padding(.vertical, Stitch.Space.xs)
-        .background(Stitch.paper)
     }
 }
 
-/// Zwei gleich breite Pillen als Umschalter (Stapel | Liste). Die gewählte ist Tinte mit Kartenschrift.
+/// Bei großer Schrift wandern die drei Bereiche untereinander.
 struct SegmentPair: View {
     let titles: [String]
     let identifiers: [String]
     @Binding var selection: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.dynamicTypeSize) private var type
+
     var body: some View {
-        HStack(spacing: Stitch.Space.s) {
-            ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
-                Button {
-                    withAnimation(reduceMotion ? nil : Stitch.Motion.press) { selection = index }
-                } label: {
-                    Text(title)
-                        .font(Stitch.Face.headline)
-                        .foregroundStyle(selection == index ? Stitch.card : Stitch.ink)
-                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.button)
-                        .background(selection == index ? Stitch.ink : Stitch.card, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Stitch.line, lineWidth: selection == index ? 0 : 1))
+        Group {
+            if type.isAccessibilitySize {
+                VStack(spacing: 2) { options }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 2) { options }
+                    ScrollViewReader { reader in
+                        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 2) { options } }
+                            .onChange(of: selection, initial: true) { _, value in
+                                reader.scrollTo(value, anchor: .center)
+                            }
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier(identifiers[index])
-                .accessibilityAddTraits(selection == index ? .isSelected : [])
             }
+        }
+        .padding(Stitch.Space.xxs)
+        .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: type.isAccessibilitySize ? 28 : 100))
+    }
+
+    private var options: some View {
+        ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+            Button {
+                withAnimation(reduceMotion ? nil : Stitch.Motion.press) { selection = index }
+            } label: {
+                Text(title)
+                    .font(Stitch.Face.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: !type.isAccessibilitySize, vertical: true)
+                    .padding(.horizontal, Stitch.Space.s)
+                    .padding(.vertical, Stitch.Space.xs)
+                    .foregroundStyle(selection == index ? Stitch.ink : Stitch.inkSoft)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(selection == index ? Stitch.card : Color.clear, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(identifiers[index])
+            .id(index)
+            .accessibilityAddTraits(selection == index ? .isSelected : [])
         }
     }
 }
@@ -88,6 +126,7 @@ struct FilterChip: View {
                 .font(Stitch.Face.subheadline.weight(.semibold))
                 .foregroundStyle(selected ? Stitch.card : Stitch.ink)
                 .padding(.horizontal, Stitch.Space.m)
+                .padding(.vertical, Stitch.Space.xs)
                 .frame(minHeight: Stitch.Size.touch)
                 .background(selected ? Stitch.ink : Stitch.card, in: Capsule())
                 .overlay(Capsule().strokeBorder(Stitch.line, lineWidth: selected ? 0 : 1))
@@ -121,7 +160,7 @@ struct EmptyStateCard: View {
             Image(systemName: symbol).font(.title2).foregroundStyle(Stitch.inkSoft)
                 .padding(.bottom, Stitch.Space.xs)
             Text(title).font(Stitch.Face.section).foregroundStyle(Stitch.ink)
-            Text(message).font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
+            Text(message).font(.subheadline).foregroundStyle(Stitch.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -144,10 +183,15 @@ struct ActionRow: View {
                 Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(Stitch.Stamp.ink)
                     .frame(width: 40, height: 40).background(mat, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(Stitch.Face.headline).foregroundStyle(Stitch.ink)
-                    Text(subtitle).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+                    Text(title).font(.headline).foregroundStyle(Stitch.ink)
+                    Text(subtitle).font(.subheadline).foregroundStyle(Stitch.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.trailing, 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Spacer(minLength: 0)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, Stitch.Space.xs)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
             }
             .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
@@ -191,7 +235,7 @@ struct DeleteConfirmSheet<Preview: View>: View {
                     Text(title).font(Stitch.Face.section).foregroundStyle(Stitch.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(message).font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
+                    Text(message).font(.subheadline).foregroundStyle(Stitch.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Löschen", action: onDelete)
                         .buttonStyle(StitchButton(primary: true))
@@ -320,20 +364,13 @@ struct NewBadge: View {
 struct PlaceSheetHeader: View {
     let title: String
     var dark = false
-    var backLabel = "Zurück"
     var closeLabel = "Schließen"
-    var onBack: (() -> Void)?
     let onClose: () -> Void
 
     var body: some View {
         HStack(spacing: Stitch.Space.s) {
-            if let onBack {
-                Button(action: onBack) { Image(systemName: "chevron.left") }
-                    .buttonStyle(HeaderIconButton())
-                    .accessibilityLabel(backLabel)
-            }
             Text(title)
-                .font(Stitch.Face.place()).foregroundStyle(dark ? Stitch.onAction : Stitch.ink)
+                .font(Stitch.Face.title()).tracking(-1).foregroundStyle(dark ? Stitch.onAction : Stitch.ink)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Stitch.Space.xs)
@@ -376,20 +413,5 @@ struct TileFace: View {
         .frame(maxWidth: .infinity, minHeight: 64)
         .background(selected ? Stitch.Stamp.sky : Stitch.paper, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
-    }
-}
-
-/// Hauptknopf unten am Blatt: dunkle Pille (Tinte, Kartenschrift), 52 hoch. Bewusst Tinte, nicht Rot (Figma 13–18).
-struct InkPillButton: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Stitch.Face.headline).foregroundStyle(Stitch.card)
-            .frame(maxWidth: .infinity, minHeight: Stitch.Size.button)
-            .background(Stitch.ink, in: Capsule())
-            .opacity(enabled ? 1 : 0.45)
-            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.97 : 1)
-            .animation(reduceMotion ? nil : Stitch.Motion.press, value: configuration.isPressed)
     }
 }

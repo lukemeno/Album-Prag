@@ -1,4 +1,5 @@
 import XCTest
+import Supabase
 @testable import Album
 
 @MainActor final class DiscoveryTests: XCTestCase {
@@ -9,13 +10,22 @@ import XCTest
         func catalog(cityQID: String, languageCode: String) async throws -> DiscoveryCatalog { result }
     }
     @MainActor private final class RefreshTrackingService: DiscoveryServiceProtocol {
-        let city: DiscoveryCity
+        let result: DiscoveryCatalog
+        var failure: Error? = URLError(.notConnectedToInternet)
         private(set) var catalogCalls = 0
-        init(city: DiscoveryCity) { self.city = city }
-        func searchCities(query: String, languageCode: String) async throws -> [DiscoveryCity] { [city] }
+        init(result: DiscoveryCatalog) { self.result = result }
+        func searchCities(query: String, languageCode: String) async throws -> [DiscoveryCity] {
+            try await DiscoveryService.performRequest {
+                if let failure { throw failure }
+                return [result.city]
+            }
+        }
         func catalog(cityQID: String, languageCode: String) async throws -> DiscoveryCatalog {
             catalogCalls += 1
-            throw DiscoveryServiceError.offline
+            return try await DiscoveryService.performRequest {
+                if let failure { throw failure }
+                return result
+            }
         }
     }
     @MainActor private final class CitySearchService: DiscoveryServiceProtocol {
@@ -29,10 +39,11 @@ import XCTest
         let item = DiscoveryItem(qid: "Q123", name: "Prager Burg", description: "Burganlage", latitude: 50.09, longitude: 14.40,
                                  interests: [.history, .architecture], wikipediaLanguageCount: 24,
                                  sourceURL: URL(string: "https://www.wikidata.org/wiki/Q123")!, distanceMeters: 2400, image: nil)
+        let now = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
         let catalog = DiscoveryCatalog(protocolVersion: 1, catalogVersion: 1, rankingVersion: 1, city: city, languageCode: "de",
                                        coverage: .init(kind: .radius, radiusMeters: 25_000, label: "25 km"), items: [item],
-                                       fetchedAt: Date(timeIntervalSince1970: 1_800_000_000), expiresAt: Date(timeIntervalSince1970: 1_800_604_800),
-                                       staleUntil: Date(timeIntervalSince1970: 1_803_000_000), cacheStatus: .fresh)
+                                       fetchedAt: now, expiresAt: now.addingTimeInterval(604_800),
+                                       staleUntil: now.addingTimeInterval(3_000_000), cacheStatus: .fresh)
         return (city, catalog, item)
     }
     private func root() throws -> URL {
@@ -125,6 +136,75 @@ import XCTest
         XCTAssertEqual(DiscoveryService.classifyHTTP(status: 429, retryAfter: 60), .rateLimited(retryAfter: 60))
     }
 
+    private var serviceFailures: [(Error, DiscoveryServiceError)] {
+        let signIn = HTTPURLResponse(url: URL(string: "https://album.invalid/auth")!, statusCode: 429,
+                                     httpVersion: nil, headerFields: ["Retry-After": "42"])!
+        return [
+            (FunctionsError.httpError(code: 429, data: Data(#"{"code":"rate_limited","retry_after_seconds":17}"#.utf8)),
+             .rateLimited(retryAfter: 17)),
+            (FunctionsError.httpError(code: 503, data: Data(#"{"code":"disabled"}"#.utf8)), .disabled),
+            (FunctionsError.httpError(code: 503, data: Data(#"{"code":"source_unavailable","retry_after_seconds":30}"#.utf8)),
+             .sourceUnavailable(retryAfter: 30)),
+            (AuthError.api(message: "Limit", errorCode: .overRequestRateLimit, underlyingData: Data(),
+                           underlyingResponse: signIn), .rateLimited(retryAfter: 42)),
+            (URLError(.notConnectedToInternet), .offline)
+        ]
+    }
+
+    func testCitySearchReportsFailureInsteadOfNoResultsAndCanRetry() async throws {
+        let directory = try root()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (city, catalog, _) = fixture()
+        let service = RefreshTrackingService(result: catalog)
+        let session = DiscoverySession(store: AlbumStore(root: directory), service: service)
+        session.saveInterests([.history])
+        for (error, expected) in serviceFailures {
+            service.failure = error
+            await session.searchCities("Prag")
+            XCTAssertEqual(session.phase, .failed(expected))
+            XCTAssertFalse(session.citySearchHadNoResults)
+            XCTAssertTrue(session.cityCandidates.isEmpty)
+            service.failure = nil
+            await session.retry()
+            XCTAssertEqual(session.phase, .cityChoices)
+            XCTAssertEqual(session.cityCandidates, [city])
+        }
+    }
+
+    func testCatalogFailuresWithoutCacheAndDuringRefreshPreserveSavedPlaces() async throws {
+        let directory = try root()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (city, catalog, item) = fixture()
+        let service = RefreshTrackingService(result: catalog)
+        let store = AlbumStore(root: directory)
+        let original = store.data.places
+        let session = DiscoverySession(store: store, service: service)
+        session.saveInterests([.history])
+        for (error, expected) in serviceFailures {
+            service.failure = error
+            await session.selectCity(city)
+            XCTAssertEqual(session.phase, .failed(expected))
+            XCTAssertNil(session.catalog)
+            XCTAssertEqual(session.selectedCity, city)
+
+            service.failure = nil
+            await session.retry()
+            XCTAssertEqual(session.catalog, catalog)
+            service.failure = error
+            await session.refresh()
+            XCTAssertEqual(session.phase, .ready)
+            XCTAssertEqual(session.lastRefreshError, expected)
+            XCTAssertEqual(session.filteredItems, [item])
+            XCTAssertEqual(session.catalog, catalog)
+            XCTAssertEqual(store.data.places, original)
+
+            service.failure = nil
+            await session.retry()
+            XCTAssertNil(session.lastRefreshError)
+            XCTAssertEqual(session.phase, .ready)
+        }
+    }
+
     func testExpiredSuccessfulCatalogResponseIsRejected() async throws {
         let (city, catalog, _) = fixture()
         let expired = DiscoveryCatalog(protocolVersion: 1, catalogVersion: 1, rankingVersion: 1, city: city,
@@ -174,7 +254,7 @@ import XCTest
 
         let reopenedStore = AlbumStore(root: directory); reopenedStore.data.places = []
         reopenedStore.collectionParticipantIDOverride = firstStore.participantID
-        let tracking = RefreshTrackingService(city: city)
+        let tracking = RefreshTrackingService(result: stale)
         let reopened = DiscoverySession(store: reopenedStore, service: tracking)
         await reopened.reloadIfNeeded()
         XCTAssertEqual(tracking.catalogCalls, 1)

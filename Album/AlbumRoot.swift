@@ -175,28 +175,35 @@ struct NamePrompt: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var stampTick = 0
     @FocusState private var focused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.m) {
-            Postmark(bottom: "Album", size: 84)
-                // Beim ersten Buchstaben drückt der Stempel einmal nach.
-                .phaseAnimator([1.0, reduceMotion ? 1.0 : 1.08, 1.0], trigger: stampTick) { content, scale in
-                    content.scaleEffect(scale)
-                } animation: { _ in .spring(response: 0.22, dampingFraction: 0.6) }
-                .padding(.bottom, Stitch.Space.xs)
-            Text("Wie heißt du?").font(Stitch.Face.display()).foregroundStyle(Stitch.ink)
-            Text("Dein Name steht an den Ideen, die du einwirfst.")
-                .font(.body).foregroundStyle(Stitch.inkSoft)
-            StitchTextField(placeholder: "Vorname", text: $name, focused: $focused, onSubmit: save)
-                .textContentType(.givenName)
-                .onChange(of: name) { old, new in if old.isEmpty && !new.isEmpty { stampTick += 1 } }
-            Button("Los geht’s", action: save).buttonStyle(StitchButton(primary: true))
-                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-            Spacer()
+        ScrollView {
+            VStack(alignment: .leading, spacing: Stitch.Space.l) {
+                ReiseKontext()
+                VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                    Text("Wie heißt du?").font(ReiseStil.titel).tracking(-1.5)
+                        .foregroundStyle(Stitch.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Mit diesem Namen sehen die anderen deine Ideen und Stimmen.")
+                        .font(Stitch.Face.body).foregroundStyle(Stitch.inkSoft)
+                }
+                StitchTextField(placeholder: "Vorname", text: $name, focused: $focused, onSubmit: save)
+                    .textContentType(.givenName)
+            }
+            .padding(Stitch.Space.page).padding(.top, Stitch.Space.m)
         }
-        .padding(Stitch.Space.page).padding(.top, Stitch.Space.xl)
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+        // Speichern bleibt über der Tastatur sichtbar, auch bei großer Schrift.
+        .safeAreaInset(edge: .bottom) {
+            Button("Los geht’s", action: save).buttonStyle(StitchButton(primary: true))
+                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .padding(.horizontal, Stitch.Space.page)
+                .padding(.top, Stitch.Space.s)
+                .padding(.bottom, Stitch.Space.m)
+                .frame(maxWidth: .infinity)
+                .background(Stitch.paper)
+        }
         .background(PaperBackground())
         .interactiveDismissDisabled()
         .presentationDragIndicator(.hidden)
