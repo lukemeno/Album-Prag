@@ -1,0 +1,1284 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Album: Der Koffer</title>
+<style>
+@font-face{font-family:Figtree;src:url(@@FONT:Figtree@@) format('woff2');font-weight:300 900}
+@property --k1{syntax:'<color>';inherits:true;initial-value:#b3bcab}
+@property --k2{syntax:'<color>';inherits:true;initial-value:#a3ac9b}
+@property --k3{syntax:'<color>';inherits:true;initial-value:#929b8a}
+:root{--leinen:#e8e4dc;--salbei:#a3ac9b;--futter:#dcd5c7;--papier:#f9f7f2;--tinte:#2f322b;--grau:#585b51;--akzent:#a8462e;--funke:#c2593a}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+#app{width:min(390px,100%);height:800px;margin:0 auto;border-radius:44px;overflow:hidden;position:relative;font:400 15px/1.4 Figtree,system-ui,sans-serif;color:var(--tinte);touch-action:none;user-select:none;-webkit-user-select:none;background:var(--leinen);isolation:isolate;-webkit-font-smoothing:antialiased;transition:--k1 .9s,--k2 .9s,--k3 .9s}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:2px solid var(--tinte);outline-offset:3px;box-shadow:0 0 0 5px rgba(249,247,242,.9);border-radius:12px}
+h1,h2,h3{font-weight:300;letter-spacing:-.015em}
+.abs{position:absolute}
+#bett{position:absolute;left:0;top:-200px;width:100%;height:1200px}
+
+#laub{position:absolute;left:-35px;top:-40px;width:460px;height:880px;z-index:7;pointer-events:none;mix-blend-mode:multiply;transform-origin:100% 0;animation:wind 22s steps(660) infinite alternate}
+@keyframes wind{0%{transform:translate(0,0) rotate(0)}45%{transform:translate(-9px,5px) rotate(1.2deg)}100%{transform:translate(5px,-3px) rotate(-.9deg)}}
+.ruht #laub{animation-play-state:paused}
+
+/* Koffer */
+.halb{position:absolute;left:30px;right:30px;height:280px;border-radius:30px;background:var(--korn),linear-gradient(152deg,var(--k1) 0%,var(--k2) 48%,var(--k3) 100%);box-shadow:22px 30px 44px -14px rgba(66,54,36,.34),5px 8px 14px -3px rgba(66,54,36,.2),inset 1px 1.5px 0 rgba(255,255,250,.55),inset -1.5px -2px 1px rgba(46,54,38,.22)}
+#unten{top:346px;height:300px}
+#innen{top:56px;transform-origin:50% calc(100% + 5px)}
+#aussen{top:346px;transform-origin:50% -5px;visibility:hidden}
+.futter{position:absolute;inset:9px;border-radius:22px;overflow:hidden;background:var(--gewebe),var(--futter);box-shadow:inset 5px 7px 16px rgba(70,58,40,.22),inset -2px -2px 5px rgba(255,252,240,.5),0 0 0 1px rgba(60,66,50,.18)}
+#scharnier{position:absolute;left:78px;right:78px;top:333px;height:16px;display:flex;justify-content:space-between}
+#scharnier i{display:block;width:40px;border-radius:5px;background:linear-gradient(180deg,var(--k3),var(--k1) 40%,color-mix(in srgb,var(--k3) 76%,#000));box-shadow:2px 3px 5px rgba(60,50,35,.25)}
+#griff{position:absolute;left:50%;width:92px;margin-left:-46px;top:295px;height:17px;border-radius:0 0 14px 14px;border:6px solid #aa8b6b;border-top:0;box-shadow:3px 5px 8px rgba(66,54,36,.28),inset 0 -1px 0 rgba(255,235,210,.6)}
+
+/* Deckel innen */
+.anhaenger{position:absolute;left:50%;top:32px;width:200px;height:80px;margin-left:-100px;background:var(--korn),linear-gradient(150deg,#c4a887,#ad8f6e 60%,#9d8061);border-radius:40px 14px 14px 40px;box-shadow:7px 11px 16px -5px rgba(66,54,36,.45),inset 1px 1px 0 rgba(255,240,220,.6)}
+.anhaenger:before{content:'';position:absolute;inset:4px;border:1px dashed rgba(255,244,228,.75);border-radius:36px 11px 11px 36px}
+.anhaenger .oese{position:absolute;left:12px;top:34px;width:12px;height:12px;border-radius:50%;background:#6e5a43;box-shadow:0 0 0 2.5px #d5c59c}
+.anhaenger .schild{position:absolute;left:36px;top:9px;right:9px;bottom:9px;background:var(--papier);border-radius:7px;text-align:center;box-shadow:inset 1px 2px 3px rgba(90,65,35,.18)}
+.anhaenger h1{font-size:33px;line-height:40px;padding:2px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.anhaenger p{font-size:13px;line-height:16px;color:var(--grau)}
+.zettel{position:absolute;top:150px;height:92px;border-radius:5px;background:var(--papier);box-shadow:4px 6px 10px -3px rgba(66,54,36,.3);padding-top:10px;text-align:center;font-size:14px;font-weight:500;line-height:18px;display:flex;flex-direction:column;align-items:center}
+.zettel span{font-size:13px;font-weight:400;color:var(--grau)}
+.zettel.jetzt:after{content:'';position:absolute;right:7px;top:7px;width:6px;height:6px;border-radius:50%;background:var(--funke)}
+.tasche{position:absolute;left:18px;right:18px;top:198px;bottom:20px;border-radius:5px 5px 18px 18px;background:var(--gewebe),#d3cbbb;box-shadow:0 -3px 7px -2px rgba(66,54,36,.25),inset 0 1px 0 rgba(255,252,240,.8),6px 8px 12px -6px rgba(66,54,36,.3);pointer-events:none}
+.tasche:before{content:'';position:absolute;inset:6px;border:1px dashed rgba(110,98,74,.4);border-radius:2px 2px 13px 13px}
+
+/* Packtaschen */
+.wuerfel{position:absolute;left:18px;height:80px;width:calc(100% - 36px);border-radius:15px;background:var(--gewebe),linear-gradient(165deg,#f1ede4,#e3ddd0);box-shadow:7px 10px 15px -6px rgba(66,54,36,.34),1px 2px 3px rgba(66,54,36,.16),inset 1px 1px 0 rgba(255,255,252,.9),inset -1px -2px 2px rgba(110,96,70,.16);display:block}
+.wuerfel .lasche{position:absolute;left:0;top:6px;bottom:0;width:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding-left:4px}
+.wuerfel .lasche b{font-weight:300;font-size:20px}
+.wuerfel .lasche span{font-size:13px;color:var(--grau)}
+.wuerfel .lasche span.heute{color:var(--akzent);font-weight:700}
+.wuerfel .rv{position:absolute;left:12px;top:1px;overflow:visible;pointer-events:none}
+.wuerfel.plumps{animation:plumps 1s cubic-bezier(.33,0,.2,1)}
+@keyframes plumps{35%{transform:translateY(3px) scale(.995,.975)}100%{transform:none}}
+.wuerfel.hin{box-shadow:0 0 0 1.5px var(--funke),7px 10px 15px -6px rgba(66,54,36,.34)}
+.wuerfel.ziel{box-shadow:0 0 0 2.5px var(--funke),0 14px 30px -6px rgba(66,54,36,.45);translate:0 -3px}
+.zug{position:absolute;width:48px;height:44px;left:-12px;top:-14px;border-radius:50%}
+.zug svg{position:absolute;left:14px;top:9px;width:20px;height:30px;overflow:visible;pointer-events:none}
+#abdunkeln{position:absolute;inset:9px;border-radius:22px;background:#2a2318;opacity:0;pointer-events:none}
+
+/* Dinge */
+#dinge{position:absolute;inset:0;pointer-events:none;z-index:2}
+#app[data-a=tag] #dinge,#app.hochz #dinge{z-index:6}
+.ding{position:absolute;left:-100px;top:-100px;width:200px;height:200px;border-radius:50%}
+.o{display:block;width:100%;height:100%;pointer-events:none}
+.ding.fass{pointer-events:auto}
+.ding.still>.o{filter:saturate(.3);opacity:.5}
+.ding.setzt>.o{animation:setzt .9s cubic-bezier(.33,0,.2,1)}
+@keyframes setzt{35%{transform:scale(.93)}100%{transform:none}}
+
+#innen,#aussen{z-index:3}
+.ui{position:absolute;inset:0;pointer-events:none;z-index:4;visibility:hidden;opacity:0;transition:opacity .35s,visibility 0s .35s}
+.ui.an{visibility:visible;opacity:1;transition:opacity .5s .15s}
+#app[data-a=merken] .ui.an{transition:opacity .7s .75s,visibility 0s}
+.ui button,.ui .fest{pointer-events:auto}
+
+.leise{height:46px;min-width:46px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:15px;font-weight:500;white-space:nowrap;border-radius:23px}
+.leise svg{width:20px;height:20px;flex:none}
+.leise.rand{box-shadow:inset 0 0 0 1px rgba(47,50,43,.4)}
+.leise:active{background:rgba(47,50,43,.08)}
+.leiste{position:absolute;left:20px;right:20px;top:742px;display:flex;justify-content:space-between;align-items:center}
+.still-text{position:absolute;left:0;right:0;text-align:center;font-size:13px;color:var(--grau);line-height:16px;pointer-events:none}
+
+/* Entscheiden */
+#frage{position:absolute;left:34px;right:34px;top:344px;display:flex;justify-content:space-between;font-size:14px;color:var(--grau)}
+#karte{position:absolute;left:24px;right:24px;top:612px;text-align:center;border-radius:16px;padding:0 0 4px}
+#karte h2{font-size:32px;line-height:38px}
+#karte p{font-size:15px;line-height:21px}
+#karte p+p{color:var(--grau)}
+#baender{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:4}
+.band{display:inline-block;font-size:13px;font-weight:500;line-height:16px;padding:5px 10px 5px 18px;background:var(--papier);border-radius:3px;position:relative;box-shadow:3px 5px 9px -3px rgba(66,54,36,.4);white-space:nowrap}
+.band:before{content:'';position:absolute;left:6px;top:50%;margin-top:-3px;width:6px;height:6px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #a58a63}
+#baender .haelt{position:absolute;display:flex;gap:6px;transform:translate(-50%,0)}
+#baender .haelt .band:nth-child(1){transform:rotate(-3deg)}
+#baender .haelt .band:nth-child(2){transform:rotate(1.500deg) translateY(2px)}
+#baender .haelt .band:nth-child(3){transform:rotate(4deg)}
+#vorschau{position:absolute;left:0;top:0;z-index:7;pointer-events:none;opacity:0}
+#vorschau span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:16px;font-weight:500;padding:9px 18px;border-radius:22px;background:var(--tinte);color:var(--papier);box-shadow:4px 10px 18px -6px rgba(40,32,20,.5)}
+
+/* Tag */
+#tag{position:absolute;inset:0;z-index:5;display:none;background:var(--korn),linear-gradient(152deg,var(--k1),var(--k2) 48%,var(--k3))}
+#tag .boden{position:absolute;inset:12px;border-radius:34px;background:var(--gewebe),#e6e1d6;box-shadow:inset 8px 12px 22px rgba(70,58,40,.2),inset -2px -2px 6px rgba(255,252,240,.6),0 0 0 1px rgba(60,66,50,.2)}
+#taginhalt{position:absolute;inset:0}
+.kopf{position:absolute;left:36px;top:40px}
+.kopf h2{font-size:40px;line-height:46px}
+.kopf p{font-size:14px;color:var(--grau)}
+.zu{position:absolute;right:26px;top:42px}
+.platz{position:absolute;text-align:center;border-radius:14px;font-size:13px;line-height:16px;color:var(--grau);display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.platz.leer:before{content:'';position:absolute;left:50%;top:8px;width:36px;height:44px;margin-left:-18px;border:1px dashed rgba(47,50,43,.45);border-radius:8px}
+.platz.leer{color:var(--akzent);font-weight:700}
+#naechst{position:absolute;left:30px;right:30px;top:450px;text-align:center;border-radius:16px}
+#naechst h3{font-size:35px;line-height:40px;margin:2px 0 2px}
+#naechst p{font-size:15px;line-height:21px}
+#naechst p+p{color:var(--grau)}
+.gleich{display:inline-flex;align-items:center;gap:7px;color:var(--akzent);font-weight:700;font-size:14px}
+.gleich i{width:7px;height:7px;border-radius:50%;background:var(--funke)}
+.stueck{position:absolute;top:590px;height:86px;border-radius:8px;background:var(--papier);box-shadow:8px 12px 18px -9px rgba(66,54,36,.5),1px 1px 3px rgba(66,54,36,.14)}
+#stub{text-align:left;padding:14px 16px;transition:translate .35s cubic-bezier(.25,.8,.25,1)}
+#stub:active{transition:none}
+#stub b{display:block;font-weight:500;font-size:16px}
+#stub span{display:block;font-size:13px;color:var(--grau)}
+#stub i{position:absolute;right:14px;top:14px;bottom:14px;width:30px;border-left:1px dashed #b7ae9a;background:repeating-linear-gradient(180deg,var(--tinte) 0 2px,transparent 2px 4px,var(--tinte) 4px 5px,transparent 5px 8px) right/20px 100% no-repeat}
+.wegweiser{display:flex;align-items:center;gap:8px;padding:0 10px;text-align:left}
+.wegweiser .kompass{width:52px;height:52px}
+.wegweiser b{display:block;font-weight:500;font-size:16px}
+.wegweiser span{display:block;font-size:13px;line-height:16px;color:var(--grau)}
+.leertag{position:absolute;left:40px;right:40px;top:340px;text-align:center;font-size:20px;font-weight:300}
+.fachtext{position:absolute;left:40px;right:40px;top:158px;text-align:center;font-size:14px;color:var(--grau)}
+.wuerfel .leer{position:absolute;left:46px;right:0;top:30px;text-align:center;font-size:14px;color:var(--grau)}
+.wuerfel .leer[hidden]{display:none}
+/* Wohin */
+h2.wohin{position:absolute;left:0;right:0;top:54px;text-align:center;font-size:58px;line-height:66px}
+.anhaenger.gross{top:246px;width:272px;height:96px;margin-left:-136px;border-radius:48px 16px 16px 48px}
+.anhaenger.gross:before{border-radius:44px 13px 13px 44px}
+.anhaenger.gross .oese{top:42px;left:15px}
+.anhaenger.gross .schild{left:40px;top:11px;right:11px;bottom:11px}
+.anhaenger input{width:100%;height:100%;border:0;background:none;text-align:center;font:300 28px Figtree,system-ui,sans-serif;color:var(--tinte);user-select:text;-webkit-user-select:text;outline:0;border-radius:7px;padding:0 6px}
+.anhaenger input::placeholder{color:var(--grau);font-size:21px}
+.anhaenger .schild:focus-within{box-shadow:0 0 0 2px var(--tinte)}
+.ziele{position:absolute;left:46px;right:46px;top:452px;list-style:none}
+.ziele li+li{border-top:1px solid rgba(47,50,43,.16)}
+.ziele button{display:flex;justify-content:space-between;align-items:baseline;width:100%;height:52px;line-height:52px;text-align:left;border-radius:8px}
+.ziele b{font-weight:300;font-size:22px}
+.ziele span{font-size:14px;color:var(--grau)}
+
+.reihe{position:absolute;left:36px;right:36px;display:block;text-align:left;border-radius:12px;border-bottom:1px solid rgba(47,50,43,.16)}
+.reihe:last-of-type{border-bottom:0}
+.reihe div{position:absolute;left:108px;right:0;top:50%;transform:translateY(-50%)}
+.reihe b{display:block;font-weight:300;font-size:23px;line-height:27px}
+.reihe span{display:block;font-size:14px;line-height:19px;color:var(--grau)}
+.tage{position:absolute;left:34px;right:34px;top:724px;display:flex;justify-content:space-between}
+.tage button{height:46px;min-width:86px;font-size:15px;color:var(--grau);border-radius:23px}
+.tage button[aria-pressed=true]{color:var(--tinte);font-weight:600;box-shadow:inset 0 0 0 1px rgba(47,50,43,.5)}
+
+/* Blätter */
+#schleier{position:absolute;inset:0;background:rgba(58,50,36,.42);z-index:8;display:none}
+#blatt{position:absolute;left:0;right:0;top:0;height:800px;z-index:9;display:none;pointer-events:none}
+#blatt>*{pointer-events:auto}
+.etikett{position:absolute;left:10px;right:10px;top:88px;bottom:-30px;border-radius:34px 34px 0 0;background:var(--papier);box-shadow:0 -12px 40px rgba(50,42,28,.24);text-align:center;padding:132px 26px 0}
+.etikett h2{font-size:34px;line-height:40px}
+.etikett .wann{font-size:15px;font-weight:500}
+.etikett .sub{font-size:15px;color:var(--grau)}
+.etikett .bild{display:block;width:100%;height:178px;object-fit:cover;border-radius:14px;margin-top:16px;filter:saturate(.82)}
+.weg{display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;margin-top:14px}
+.weg .kompass{width:64px;height:64px}
+.weg b{display:block;font-weight:500;font-size:16px;line-height:20px}
+.weg span{display:block;font-size:13px;color:var(--grau)}
+.ohnefoto .weg{flex-direction:column;text-align:center;gap:6px;margin-top:44px}
+.ohnefoto .weg .kompass{width:132px;height:132px}
+.ohnefoto .her{margin-top:40px}
+.kompass{position:relative;display:block;flex:none}
+.kompass svg{position:absolute;left:22%;top:22%;width:56%;height:56%}
+.etikett .her{font-size:14px;margin-top:14px;color:var(--grau)}
+.etikett .dabei{display:flex;gap:7px;justify-content:center;margin-top:10px}
+.etikett .dabei .band{box-shadow:inset 0 0 0 1px rgba(47,50,43,.25)}
+.etikett .tun{margin-top:12px}
+.schliessen{position:absolute;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;z-index:3}
+.schliessen svg{width:19px;height:19px}
+.gross{position:absolute;pointer-events:none!important;z-index:2}
+
+.ticket{position:absolute;left:34px;right:34px;top:96px;border-radius:14px;background:#fff;box-shadow:0 30px 60px -12px rgba(36,28,14,.55);color:#1d1f1a;padding:24px 26px 18px}
+.ticket h2{font-size:31px;line-height:36px}
+.ticket>p{font-size:15px;color:var(--grau)}
+.ticket .daten{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ticket dt{font-size:13px;color:var(--grau)}
+.ticket dd{font-size:18px;font-weight:600;line-height:23px}
+.ticket .riss{border-top:1.5px dashed #b7ae9a;margin:18px -26px 16px}
+.ticket .code{display:flex;flex-direction:column;align-items:center;position:relative}
+.ticket .code svg{width:208px;height:208px}
+.ticket .stempel{position:absolute;left:50%;top:104px;transform:translate(-50%,-50%);background:#fff;border:1.5px solid var(--akzent);color:var(--akzent);font-weight:700;font-size:21px;padding:4px 16px;border-radius:6px;white-space:nowrap}
+.ticket .code p{font-size:14px;font-weight:600;margin-top:10px;letter-spacing:.04em}
+#blatt .zurueck{position:absolute;left:50%;translate:-50% 0;top:612px;background:var(--papier);box-shadow:0 8px 18px -8px rgba(20,16,8,.5)}
+#blatt .zurueck:active{background:#eae6dc}
+
+/* Erinnern */
+.titel{position:absolute;left:0;right:0;top:36px;text-align:center}
+.titel h2{font-size:52px;line-height:56px;margin:0 18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.titel p{font-size:15px;color:var(--grau)}
+.rippe{position:absolute;top:18px;bottom:18px;width:12px;border-radius:6px;background:linear-gradient(90deg,rgba(50,58,42,.14),rgba(255,255,248,.3) 55%,rgba(50,58,42,.1))}
+.schloss{position:absolute;bottom:-4px;width:28px;height:14px;border-radius:4px;background:linear-gradient(170deg,#ded3b4,#b5a67f 60%,#93845f);box-shadow:1px 3px 4px rgba(50,42,28,.4);z-index:2}
+.kleber{position:absolute;background:var(--papier);border-radius:5px;padding:3px;box-shadow:1.5px 2.5px 4px rgba(46,52,34,.34);display:flex;align-items:center;justify-content:center;min-width:44px}
+.kleber img{width:100%;height:100%;object-fit:cover;border-radius:3px;filter:saturate(.72) contrast(.96);display:block}
+.kleber span{font-size:13px;font-weight:500;line-height:1.15;text-align:center;letter-spacing:.01em;text-wrap:balance}
+.kleber.rundx{border-radius:50%}.kleber.rundx img{border-radius:50%}
+.andere{position:absolute;top:490px;height:118px;border-radius:19px;background:var(--korn),linear-gradient(152deg,var(--k1),var(--k2) 55%,var(--k3));box-shadow:12px 18px 24px -12px rgba(66,54,36,.42),inset 1px 1.500px 0 rgba(255,255,250,.55),inset -1.500px -2px 1px rgba(30,34,30,.18)}
+.andere:before{content:'';position:absolute;left:50%;top:-11px;width:42px;height:12px;margin-left:-21px;border-radius:10px 10px 0 0;border:5px solid #aa8b6b;border-bottom:0}
+.andere i{position:absolute;top:12px;bottom:12px;width:7px;border-radius:4px;background:linear-gradient(90deg,rgba(30,34,30,.13),rgba(255,255,248,.3) 55%,rgba(30,34,30,.08))}
+.andere.neu{background:rgba(249,247,242,.45);box-shadow:none;border:1.500px dashed rgba(47,50,43,.55);display:grid;place-items:center}
+.andere.neu:before{border-style:dashed;border-width:1.500px;border-color:rgba(47,50,43,.55);border-bottom:0;top:-12px}
+.andere.neu svg{width:34px;height:34px}
+.anderer-name{position:absolute;top:622px;text-align:center;pointer-events:none}
+.anderer-name b{display:block;font-size:19px;font-weight:300;line-height:23px}
+.anderer-name span{display:block;font-size:13px;color:var(--grau)}
+.andere.huepf{animation:plumps .9s}
+
+.fotokarte{position:absolute;left:24px;right:24px;top:96px;border-radius:12px;background:var(--papier);padding:12px 12px 20px;box-shadow:0 30px 60px -14px rgba(36,28,14,.55);text-align:center}
+.fotokarte .bild{height:370px;border-radius:5px;overflow:hidden;position:relative;background:var(--gewebe),var(--futter)}
+.fotokarte img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.85)}
+.fotokarte .bild .o{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px}
+.fotokarte q{display:block;font-size:26px;font-weight:300;line-height:32px;letter-spacing:-.01em;margin:18px 8px 8px;quotes:none;text-wrap:balance}
+.fotokarte p{font-size:14px;color:var(--grau)}
+.halbe{position:absolute;top:108px;height:370px;width:50%;border-radius:10px}
+.stand{position:absolute;left:0;right:0;top:690px;text-align:center;color:#fff;font-size:14px;pointer-events:none!important}
+#meldung{position:absolute;left:50%;top:6px;transform:translate(-50%,-70px);z-index:10;background:var(--tinte);color:var(--papier);font-size:14px;font-weight:500;border-radius:18px;padding:7px 16px;white-space:nowrap;box-shadow:0 10px 24px -8px rgba(40,32,20,.45);transition:transform .7s cubic-bezier(.25,.8,.25,1),opacity .5s;opacity:0;pointer-events:none}
+#meldung.an{transform:translate(-50%,0);opacity:1}
+#app[data-a=heim] #meldung{top:324px;transform:translate(-50%,10px)}
+#app[data-a=heim] #meldung.an{transform:translate(-50%,0)}
+.welle{position:absolute;width:90px;height:54px;margin:-27px 0 0 -45px;border-radius:50%;background:radial-gradient(closest-side,rgba(66,54,36,.18),rgba(66,54,36,0));pointer-events:none;animation:welle 1.4s ease-out forwards;z-index:1}
+@keyframes welle{from{transform:scale(.5);opacity:1}to{transform:scale(3);opacity:0}}
+.blende{animation:blende .35s}
+@keyframes blende{from{opacity:.2}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (prefers-reduced-motion:reduce){#laub{animation:none!important}*,*:before,*:after{animation-duration:.01ms!important;animation-delay:0s!important}.blende{animation:blende .35s!important}#meldung{transition:opacity .3s}.ui,.ui.an,#app[data-a=merken] .ui.an{transition-delay:0s}}
+</style>
+</head>
+<body>
+<div id="app" role="main" aria-label="Reisekoffer"></div>
+<script>
+@@DATEN@@
+const ZIELE=[{titel:'Kyoto',land:'Japan',ort:[35.0050,135.7650]},{titel:'Lofoten',land:'Norwegen',ort:[68.15,13.75]},{titel:'Lissabon',land:'Portugal',ort:[38.72,-9.14]},{titel:'Marrakesch',land:'Marokko',ort:[31.63,-7.99]},{titel:'Mexiko-Stadt',land:'Mexiko',ort:[19.43,-99.13]},{titel:'Bali',land:'Indonesien',ort:[-8.45,115.2]},{titel:'Südtirol',land:'Italien',ort:[46.5,11.35]},{titel:'Prag',land:'Tschechien',ort:[50.0866,14.4130]}];
+const REISE2={titel:'Kyoto',von:'Berlin',datum:'3. bis 5. April 2028',tage:['Montag','Dienstag','Mittwoch'],kurz:['Mo, 3. April','Di, 4. April','Mi, 5. April'],leute:['Du','Mila'],ort:[35.0050,135.7650],start:[52.52,13.405]};
+const ORTE2=[
+{id:'ryokan',n:'Unser Ryokan',art:'unterkunft',tag:0,t:'15:00',s:'Higashiyama',g:[34.9990,135.7780],von:'Du',quelle:'gebucht',dafuer:['Du','Mila'],ticket:'Buchungsbestätigung'},
+{id:'nishiki',n:'Nishiki-Markt',art:'essen',tag:0,t:'17:00',s:'einmal quer probieren',g:[35.0050,135.7649],von:'Mila',quelle:'TikTok',dafuer:['Du','Mila']},
+{id:'fushimi',n:'Fushimi Inari',art:'sehen',tag:1,t:'07:30',s:'früh, bevor es voll wird',g:[34.9671,135.7727],von:'Mila',quelle:'Instagram',dafuer:['Du','Mila']},
+{id:'kiyomizu',n:'Kiyomizu-dera',art:'aussicht',tag:1,t:'16:30',s:'Terrasse über der Stadt',g:[34.9949,135.7850],von:'Du',quelle:'Link',dafuer:['Du','Mila']},
+{id:'arashiyama',n:'Arashiyama',art:'sehen',tag:-1,vorschlag:2,t:'09:00',s:'Bambuswald',g:[35.0170,135.6713],von:'Mila',quelle:'TikTok',dafuer:['Mila']},
+{id:'philosophenweg',n:'Philosophenweg',art:'aussicht',tag:-1,vorschlag:2,t:'14:00',s:'am Kanal entlang',g:[35.0270,135.7945],von:'Du',quelle:'Link',dafuer:['Du']}];
+
+</script>
+<script>
+/* Reisegegenstände als Flatlay: matt, senkrecht von oben, Tageslicht von links oben.
+   Jeder wird einmal auf Canvas gerendert (200×200 Einheiten). */
+const PX=2.4,RAND=36,WEG=3000*PX;                                   /* 480 px je Gegenstand */
+const rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(19);
+const neu=()=>{const c=document.createElement('canvas');c.width=c.height=(200+2*RAND)*PX;const x=c.getContext('2d');x.scale(PX,PX);x.translate(RAND,RAND);return[c,x]};
+/* Zeichnung weit nach links schieben (im Gerätemaß), damit nur ihr Schatten ins Bild fällt, auch bei gedrehtem Kontext */
+const beiseite=x=>{const m=x.getTransform();x.setTransform(m.a,m.b,m.c,m.d,m.e-WEG,m.f)};
+const P=d=>new Path2D(d);
+const kreis=(cx,cy,rx,ry=rx,dreh=0)=>{const p=new Path2D();p.ellipse(cx,cy,rx,ry,dreh,0,Math.PI*2);return p};
+const rund=(x,y,w,h,r)=>{const p=new Path2D();p.roundRect(x,y,w,h,r);return p};
+const lin=(x,x0,y0,x1,y1,...s)=>{const g=x.createLinearGradient(x0,y0,x1,y1);s.forEach((c,i)=>g.addColorStop(i/(s.length-1),c));return g};
+const rad=(x,cx,cy,r,s)=>{const g=x.createRadialGradient(cx-r*.35,cy-r*.35,0,cx,cy,r);s.forEach((c,i)=>g.addColorStop(i/(s.length-1),c));return g};
+const fuell=(x,p,f)=>{x.fillStyle=f;x.fill(p)};
+const strich=(x,p,f,w=1,dash)=>{x.save();x.strokeStyle=f;x.lineWidth=w;x.lineCap='round';x.lineJoin='round';if(dash)x.setLineDash(dash);x.stroke(p);x.restore()};
+/* weicher Fleck: nur der unscharfe Schatten eines Pfads wird sichtbar */
+const weich=(x,p,farbe,blur,dx=0,dy=0,breite=0)=>{x.save();x.shadowColor=farbe;x.shadowBlur=blur*PX;x.shadowOffsetX=WEG+dx*PX;x.shadowOffsetY=dy*PX;beiseite(x);if(breite){x.strokeStyle='#000';x.lineWidth=breite;x.lineCap='round';x.stroke(p)}else{x.fillStyle='#000';x.fill(p)}x.restore()};
+/* Schatten im Inneren der Form, entlang der Kante, die (dx,dy) abgewandt ist */
+const hohl=(x,p,farbe,blur,dx,dy)=>{x.save();x.clip(p);const q=new Path2D('M-60-60H260V260H-60Z');q.addPath(p);x.shadowColor=farbe;x.shadowBlur=blur*PX;x.shadowOffsetX=WEG+dx*PX;x.shadowOffsetY=dy*PX;beiseite(x);x.fillStyle='#000';x.fill(q,'evenodd');x.restore()};
+/* matter Körper: Grundfarbe, weiche Lichtkante, weiche Schattenkante */
+const koerper=(x,p,f,o={})=>{fuell(x,p,f);hohl(x,p,o.dunkel||'rgba(48,36,24,.34)',o.blur||9,-(o.d||5),-(o.d||6));hohl(x,p,o.hell||'rgba(255,252,244,.55)',(o.blur||9)*.6,(o.d||5)*.6,(o.d||6)*.6)};
+/* Wurf eines Teils auf darunterliegende Teile */
+const wurf=(x,p,a=.24,d=5,blur=7)=>weich(x,p,`rgba(44,34,22,${a})`,blur,d,d*1.2);
+const koernung=(x,p,n,hell='rgba(255,255,255,.2)',dunkel='rgba(30,20,10,.14)',g=1)=>{x.save();x.clip(p);for(let i=0;i<n;i++){x.fillStyle=i%2?hell:dunkel;x.fillRect(rnd()*200,rnd()*200,g*(.5+rnd()),g*(.5+rnd()))}x.restore()};
+const gewebe=(x,p,a=.14,abstand=2.2)=>{x.save();x.clip(p);x.lineWidth=.7;for(let i=0;i<200;i+=abstand){x.strokeStyle=`rgba(255,255,255,${a*(.5+rnd())})`;x.beginPath();x.moveTo(0,i);x.lineTo(200,i+rnd()-.5);x.stroke();x.strokeStyle=`rgba(40,30,20,${a*(.3+rnd()*.7)})`;x.beginPath();x.moveTo(i,0);x.lineTo(i+rnd()-.5,200);x.stroke()}x.restore()};
+const drehen=(x,w,cx=100,cy=100)=>{x.translate(cx,cy);x.rotate(w*Math.PI/180);x.translate(-cx,-cy)};
+const MESSING=(x,x0,y0,x1,y1)=>lin(x,x0,y0,x1,y1,'#e2cc97','#bd9c5c','#d5ba7c','#8f733f');
+
+const OBJ={};
+
+/* Schlüssel mit Lederanhänger (unterkunft) */
+OBJ.schluessel=x=>{
+ x.save();drehen(x,14,90,148);
+ const t=rund(70,120,74,48,[24,8,8,24]);wurf(x,t,.3,7,9);koerper(x,t,lin(x,70,120,144,168,'#cfa983','#a57c57'),{d:3,blur:5});koernung(x,t,900);
+ strich(x,rund(75,125,64,38,[19,5,5,19]),'rgba(255,240,220,.7)',.9,[3,2.6]);
+ fuell(x,kreis(86,144,5),'#5b4532');strich(x,kreis(86,144,6.8),'#c7a764',2.6);x.restore();
+ const k=P('M84 140C62 160 36 150 46 124');wurfStrich(x,k,3);strich(x,k,'#b9573c',2.8);
+ /* Schlüssel */
+ x.save();x.translate(8,-16);drehen(x,-40);
+ const bogen=new Path2D();bogen.ellipse(46,100,30,27,0,0,Math.PI*2);bogen.ellipse(47,100,17,15,0,0,Math.PI*2,true);
+ const rest=new Path2D();rest.roundRect(72,93,112,13,6);rest.roundRect(76,89,8,21,3);rest.roundRect(88,91,4,17,2);rest.roundRect(153,100,11,30,[0,0,2,2]);rest.roundRect(170,100,11,36,[0,0,2,2]);rest.roundRect(160,118,8,8,1);
+ const alles=new Path2D(bogen);alles.addPath(rest);
+ wurf(x,alles,.3,6,7);
+ koerper(x,rest,MESSING(x,72,88,120,140),{d:2.6,blur:3.5});koerper(x,bogen,MESSING(x,18,72,76,130),{d:3.4,blur:5});
+ koernung(x,alles,500,'rgba(255,248,220,.3)','rgba(80,55,20,.18)',.8);
+ strich(x,P('M84 96H178'),'rgba(255,250,230,.55)',1.6);x.restore();
+};
+function wurfStrich(x,p,w){weich(x,p,'rgba(44,34,22,.26)',4,4,6,w)}
+
+/* Kleinbildkamera (sehen) */
+OBJ.kamera=x=>{
+ const band=P('M30 78C0 40 58 8 100 28S196 30 178 82');weich(x,band,'rgba(44,34,22,.22)',6,9,12,8);strich(x,band,'#a98560',7.5);strich(x,band,'rgba(255,235,205,.55)',.8,[3,3]);
+ const k=rund(20,58,160,102,14);
+ koerper(x,k,'#ded8cc',{d:4,blur:7});
+ const leder=rund(20,86,160,60,0);x.save();x.clip(k);fuell(x,leder,lin(x,20,86,20,146,'#48463f','#34332e'));koernung(x,leder,2600,'rgba(255,255,255,.1)','rgba(0,0,0,.25)',.9);x.restore();
+ hohl(x,k,'rgba(30,22,12,.3)',8,-4,-5);strich(x,P('M20 86H180M20 146H180'),'rgba(40,30,20,.35)',.8);
+ for(const[px,r]of[[46,11],[164,8]]){const d=kreis(px,58,r,r*.42);wurf(x,d,.25,2,3);koerper(x,rund(px-r,50,r*2,10,3),lin(x,px-r,0,px+r,0,'#eee9de','#a7a095','#d6d0c4'),{d:2,blur:3})}
+ const sucher=rund(36,66,28,15,3);fuell(x,sucher,lin(x,36,66,64,81,'#64706c','#242a28'));hohl(x,sucher,'rgba(0,0,0,.6)',3,2,2);
+ fuell(x,rund(138,69,28,9,3),'#cfc8ba');fuell(x,kreis(150,73.500,2.6),'#c8553a');
+ const l1=kreis(100,112,42);wurf(x,l1,.42,7,9);koerper(x,l1,lin(x,62,74,140,152,'#f1ede4','#9d968a'),{d:3,blur:5});
+ koerper(x,kreis(100,112,34),'#2f302c',{d:4,blur:6,hell:'rgba(255,255,255,.18)'});
+ for(let r=33;r>27;r-=2)strich(x,kreis(100,112,r),'rgba(255,255,255,.13)',.6);
+ strich(x,kreis(100,112,24),'#8d877c',1.6);
+ const g=kreis(100,112,20);fuell(x,g,rad(x,100,112,22,['#6f8894','#2a363d','#10171a']));
+ weich(x,P('M87 108Q90 98 101 97'),'rgba(220,235,240,.85)',3,0,0,4);weich(x,kreis(108,122,3.5),'rgba(190,170,215,.7)',4);
+};
+
+/* Tasse auf Unterteller (essen) */
+OBJ.tasse=x=>{
+ const u=kreis(92,86,74);wurf(x,u,.2,6,12);koerper(x,u,'#f6f2ea',{d:5,blur:10,dunkel:'rgba(70,55,35,.24)'});
+ strich(x,kreis(92,86,70),'#c9ab6b',1.2);hohl(x,kreis(92,86,52),'rgba(70,55,35,.2)',8,4,5);
+ const h=rund(136,76,42,18,9);x.save();drehen(x,-12,136,86);wurf(x,h,.3,5,6);koerper(x,h,'#faf7f0',{d:4,blur:5});x.restore();
+ const t=kreis(92,86,48);wurf(x,t,.36,9,12);koerper(x,t,'#fbf9f4',{d:4,blur:7});
+ strich(x,kreis(92,86,46.500),'#c9ab6b',1.1);
+ const i=kreis(92,86,40);fuell(x,i,'#e8e1d4');hohl(x,i,'rgba(70,45,20,.45)',7,5,6);
+ const k=kreis(93,88,35);fuell(x,k,rad(x,93,88,38,['#c79a6c','#9a6a42','#5e3d24']));
+ weich(x,P('M80 92C76 78 96 72 104 84S96 104 90 96S92 84 98 88'),'rgba(238,215,182,.8)',5,0,0,7);
+ weich(x,P('M67 78Q75 62 94 61'),'rgba(255,248,235,.55)',3,0,0,2.4);
+ /* Löffel und Keks */
+ x.save();drehen(x,52,150,146);
+ const l=new Path2D();l.roundRect(146,132,7,58,3.5);l.addPath(kreis(149.500,128,11,16));wurf(x,l,.32,5,6);koerper(x,l,MESSING(x,138,112,160,190),{d:2.5,blur:4});hohl(x,kreis(149.500,128,7,11.500),'rgba(90,65,20,.55)',4,3,3);x.restore();
+ const kk=kreis(58,158,21);wurf(x,kk,.34,6,8);koerper(x,kk,rad(x,58,158,24,['#e8c690','#cf9f62','#b07f45']),{d:3,blur:6,hell:'rgba(255,235,195,.7)'});koernung(x,kk,420,'rgba(255,238,200,.35)','rgba(120,70,20,.25)',1.1);
+ strich(x,kreis(58,158,13),'rgba(130,80,30,.4)',1.2,[2,3.4]);
+};
+
+/* Fernglas (aussicht) */
+OBJ.fernglas=x=>{
+ const riemen=P('M46 66C10 40 14 6 60 12C104 18 74 60 154 54C180 56 176 70 160 70');weich(x,riemen,'rgba(44,34,22,.2)',5,7,9,4);strich(x,riemen,'#96734f',3.6);
+ const rohr=m=>{
+  const auge=rund(m-19,36,38,30,8);const haupt=P(`M${m-24} 62h48l11 92c2 10-4 16-12 16h-46c-8 0-14-6-12-16z`);const ring=rund(m-37,150,74,30,11);
+  const alles=new Path2D(haupt);alles.addPath(auge);alles.addPath(ring);wurf(x,alles,.3,9,12);
+  koerper(x,auge,lin(x,m-19,0,m+19,0,'#53514a','#6a675e','#2e2d29'),{d:3,blur:5});strich(x,P(`M${m-18} 46h36`),'rgba(255,255,255,.2)',.8);
+  koerper(x,haupt,lin(x,m-36,0,m+36,0,'#a98763','#c7a67f','#94704f','#7a5a3e'),{d:8,blur:12});koernung(x,haupt,1100,'rgba(255,240,220,.18)','rgba(60,35,10,.2)',.9);
+  koerper(x,rund(m-25,58,50,11,3),MESSING(x,m-25,0,m+25,0),{d:2,blur:3});
+  koerper(x,ring,lin(x,m-37,0,m+37,0,'#4b4942','#77736a','#33322d','#23221f'),{d:4,blur:6});
+  for(let i=m-30;i<m+34;i+=3.4)strich(x,P(`M${i} 156v18`),'rgba(255,255,255,.1)',.9);
+ };
+ koerper(x,rund(78,78,44,18,6),MESSING(x,78,78,122,96),{d:3,blur:4});koerper(x,rund(82,116,36,14,5),'#4b4942',{d:3,blur:4});
+ rohr(58);rohr(142);
+ const rad_=rund(88,60,24,66,9);wurf(x,rad_,.3,4,5);koerper(x,rad_,lin(x,88,0,112,0,'#d9c08a','#e8d5a6','#a88950'),{d:3,blur:5});
+ for(let i=80;i<108;i+=4)strich(x,P(`M90 ${i}h20`),'rgba(90,65,25,.45)',1.4);
+};
+
+/* Buch in Leinen (sehen) */
+OBJ.buch=x=>{
+ x.save();drehen(x,-6);
+ const unterdeckel=rund(42,22,124,166,[3,7,7,3]);wurf(x,unterdeckel,.34,10,14);koerper(x,unterdeckel,'#4d5747',{d:2,blur:3});
+ const schnitt=rund(46,26,116,157,2);fuell(x,schnitt,lin(x,150,26,166,190,'#e9d7a6','#b89a5c','#ddc488'));
+ for(let i=0;i<6;i++){strich(x,P(`M${154+i*1.4} 28V181`),'rgba(120,92,40,.5)',.5);strich(x,P(`M46 ${172+i*1.9}H160`),'rgba(120,92,40,.45)',.5)}
+ const d=rund(34,14,120,162,[4,6,6,4]);wurf(x,d,.3,3,5);koerper(x,d,lin(x,34,14,154,176,'#77836d','#616d58'),{d:2.5,blur:5,hell:'rgba(240,245,225,.45)'});gewebe(x,d,.17,1.7);
+ strich(x,P('M49 15V175'),'rgba(30,38,22,.45)',1.8);strich(x,P('M51.500 15V175'),'rgba(230,240,210,.3)',.8);
+ strich(x,rund(62,28,80,134,2),'#d3bc85',1.3);strich(x,rund(66,32,72,126,1),'rgba(211,188,133,.6)',.6);
+ x.save();x.translate(102,78);x.strokeStyle='#dcc68f';x.lineWidth=1.3;x.stroke(P('M0-24C8-14 20-12 20 0S8 14 0 24C-8 14-20 12-20 0S-8-14 0-24Z'));x.stroke(P('M0-13L3.500-3.500L13 0L3.500 3.500L0 13L-3.500 3.500L-13 0L-3.500-3.500Z'));x.restore();
+ strich(x,P('M84 122H120M90 130H114'),'#d3bc85',1.3);
+ const b=P('M118 182c3 8-4 12 2 20l8-5 7 5c-6-9 2-13-2-21z');wurf(x,b,.25,3,4);koerper(x,b,'#b9573c',{d:2,blur:3});
+ x.restore();
+};
+
+/* Sonnenbrille (aussicht) */
+OBJ.brille=x=>{
+ x.save();drehen(x,-7);
+ const buegel=[P('M24 86C14 52 40 46 70 52L150 68'),P('M176 86C186 48 156 42 128 50L58 68')];
+ for(const b of buegel){weich(x,b,'rgba(44,34,22,.2)',5,9,14,7);strich(x,b,'#5d4332',7.5);strich(x,b,'rgba(230,190,150,.3)',1.4)}
+ const rahmen=P('M16 88C16 74 34 70 54 70S92 74 92 86C92 116 78 140 53 140S16 118 16 88ZM108 86C108 74 126 70 146 70S184 74 184 88C184 118 172 140 147 140S108 116 108 86Z');
+ const steg=P('M88 88Q100 76 112 88');
+ const glas=P('M25 90C25 80 40 78 54 78S83 80 83 89C83 112 71 131 53 131S25 112 25 90ZM117 89C117 80 132 78 146 78S175 80 175 90C175 112 165 131 147 131S117 112 117 89Z');
+ wurf(x,rahmen,.34,10,14);weich(x,steg,'rgba(44,34,22,.3)',8,10,14,6);
+ strich(x,steg,'#6a4c38',6.500);
+ koerper(x,rahmen,lin(x,16,70,184,140,'#7a5941','#4f3828','#8a6446'),{d:2.6,blur:4,hell:'rgba(255,225,190,.5)'});
+ x.save();x.clip(rahmen);for(let i=0;i<46;i++)weich(x,kreis(16+rnd()*168,68+rnd()*74,2+rnd()*5,1.5+rnd()*3,rnd()*3),rnd()<.6?'rgba(30,15,5,.6)':'rgba(214,160,100,.5)',4);x.restore();
+ fuell(x,glas,lin(x,0,78,0,132,'#424a44','#6f776b','#aab09c'));hohl(x,glas,'rgba(10,15,10,.55)',5,3,4);
+ x.save();x.clip(glas);weich(x,P('M20 128L70 70M112 128L162 70'),'rgba(255,255,255,.3)',6,0,0,12);x.restore();
+ for(const px of[20,180])fuell(x,kreis(px,88,2.6),'#cdb377');
+ x.restore();
+};
+
+/* Schlafmaske (flug) */
+OBJ.maske=x=>{
+ const band=P('M28 92C-6 34 58 14 100 30S204 32 172 94');weich(x,band,'rgba(44,34,22,.2)',6,8,12,7);strich(x,band,'#8b947f',7);for(let i=0;i<3;i++)strich(x,band,'rgba(255,255,255,.18)',.7,[1.6,4+i]);
+ const m=P('M18 100C18 72 44 68 68 72C86 75 90 84 100 84S114 75 132 72C156 68 182 72 182 100C182 132 162 148 138 148C116 148 112 126 100 126S84 148 62 148C38 148 18 132 18 100Z');
+ wurf(x,m,.32,9,13);koerper(x,m,lin(x,30,70,160,150,'#b9c1af','#99a28d'),{d:9,blur:16,dunkel:'rgba(40,50,30,.36)',hell:'rgba(250,255,240,.55)'});gewebe(x,m,.12,1.6);
+ x.save();x.translate(100,108);x.scale(.89,.84);x.translate(-100,-108);strich(x,m,'rgba(255,255,250,.75)',1,[3.4,3]);x.restore();
+ weich(x,P('M44 94q14 9 28 0M128 94q14 9 28 0'),'rgba(60,70,50,.35)',3,0,0,1.8);
+};
+
+/* Strohhut (aussicht) */
+OBJ.hut=x=>{
+ const krempe=kreis(100,100,92);wurf(x,krempe,.3,11,16);koerper(x,krempe,rad(x,100,100,110,['#ead9b2','#dcc596','#c4a972']),{d:4,blur:8});
+ const flecht=(cx,cy,r0,r1)=>{for(let r=r0;r<r1;r+=4.4){strich(x,kreis(cx,cy,r),'rgba(125,95,45,.34)',1,[4.5,2.4]);strich(x,kreis(cx,cy,r+1.800),'rgba(255,245,215,.5)',1,[3,3.6])}};
+ flecht(100,100,52,90);koernung(x,krempe,1800,'rgba(255,245,215,.3)','rgba(110,80,30,.2)',.9);
+ const kopf=kreis(100,98,50);wurf(x,kopf,.46,11,15);koerper(x,kopf,rad(x,100,98,60,['#efe0bc','#dfc797','#bfa26c']),{d:6,blur:14});
+ flecht(100,96,3,36);
+ const band=new Path2D();band.addPath(kreis(100,98,50));const loch=kreis(100,97,39.500);band.addPath(loch);
+ x.save();x.clip(band,'evenodd');fuell(x,kreis(100,98,50),lin(x,50,48,150,148,'#57594e','#383a31'));for(let r=41;r<50;r+=2)strich(x,kreis(100,98,r),'rgba(255,255,255,.1)',.6);hohl(x,kopf,'rgba(20,20,10,.5)',9,-5,-6);x.restore();
+ for(const b of[P('M138 126l22 30-9-2-5 8-18-28z'),P('M142 122l32 14-9 4 1 9-32-18z')]){wurf(x,b,.3,4,6);koerper(x,b,'#46483e',{d:2,blur:4,hell:'rgba(255,255,255,.2)'})}
+ const kn=rund(128,115,18,16,6);wurf(x,kn,.3,3,4);koerper(x,kn,'#505247',{d:2,blur:4,hell:'rgba(255,255,255,.25)'});
+};
+
+/* Besteck in Leinenserviette (essen) */
+OBJ.besteck=x=>{
+ x.save();drehen(x,13);
+ const tuch=rund(52,30,92,142,6);wurf(x,tuch,.3,8,11);koerper(x,tuch,lin(x,52,30,144,172,'#b4bca9','#98a18d'),{d:3,blur:7,hell:'rgba(250,255,240,.5)'});gewebe(x,tuch,.16,1.6);
+ strich(x,rund(58,36,80,130,3),'rgba(255,255,248,.6)',.9,[3,3]);
+ const stahl=(p,x0,x1)=>{wurf(x,p,.36,5,6);koerper(x,p,lin(x,x0,0,x1,0,'#d9cfb6','#f3ecd9','#b2a380','#8f8264'),{d:2,blur:3})};
+ const gabel=P('M68 46h3v24h3V46h3.500v24h3V46h3.500v24h3V46h3v30q0 12-8 14l3 84a5 5 0 0 1-10 0l3-84q-8-2-8-14z');stahl(gabel,66,92);
+ const messer=P('M100 46q14 14 9 56l-2 6 3 66a5 5 0 0 1-11 0l1-68z');stahl(messer,96,114);
+ const loeffel=new Path2D();loeffel.addPath(kreis(128,64,12,19));loeffel.addPath(P('M125 80h6l3 94a6 6 0 0 1-12 0z'));stahl(loeffel,114,142);hohl(x,kreis(128,63,8,14),'rgba(90,75,40,.5)',5,3,4);
+ const band=rund(46,112,104,34,3);wurf(x,band,.34,3,5);koerper(x,band,lin(x,46,112,150,146,'#efe9da','#ddd4bf'),{d:2,blur:4});gewebe(x,band,.2,1.6);
+ strich(x,P('M50 118H146M50 140H146'),'rgba(120,104,70,.45)',.9,[3,3]);x.restore();
+};
+
+/* Trinkflasche (essen) */
+OBJ.flasche=x=>{
+ x.save();drehen(x,34);
+ const schlaufe=P('M88 34C62 -4 138 -4 112 34');weich(x,schlaufe,'rgba(44,34,22,.3)',5,7,10,8);strich(x,schlaufe,'#a57e59',7.500);strich(x,schlaufe,'rgba(255,235,205,.55)',.9,[3,3]);
+ const rumpf=P('M88 44H112C112 56 134 58 134 76V174C134 184 126 190 116 190H84C74 190 66 184 66 174V76C66 58 88 56 88 44Z');
+ const deckel=rund(84,22,32,26,5);
+ const alles=new Path2D(rumpf);alles.addPath(deckel);wurf(x,alles,.36,11,14);
+ koerper(x,rumpf,lin(x,66,0,134,0,'#d3cbb8','#f4efe2','#e2dac7','#b7ad97'),{d:4,blur:9});koernung(x,rumpf,700,'rgba(255,255,250,.3)','rgba(110,95,65,.14)',.8);
+ weich(x,P('M80 76V172'),'rgba(255,255,252,.85)',5,0,0,5);
+ koerper(x,deckel,lin(x,84,0,116,0,'#ad8a64','#d3b48c','#94714f'),{d:2,blur:4});for(let i=89;i<114;i+=5)strich(x,P(`M${i} 25v20`),'rgba(80,55,30,.35)',.9);
+ const bd=rund(66,112,68,30,0);x.save();x.clip(rumpf);fuell(x,bd,lin(x,66,0,134,0,'#8f9984','#aab39f','#6f7964'));x.restore();
+ x.restore();
+};
+
+/* Notizheft mit Stift (sehen) */
+OBJ.heft=x=>{
+ x.save();drehen(x,-7,90,100);
+ const seiten=rund(40,30,108,146,[4,10,10,4]);wurf(x,seiten,.34,9,12);koerper(x,seiten,'#efe8d8',{d:2,blur:3});
+ for(let i=0;i<5;i++)strich(x,P(`M46 ${169+i*1.5}H142M${141+i*1.5} 34V170`),'rgba(130,110,70,.4)',.5);
+ const d=rund(36,24,106,144,[5,11,11,5]);wurf(x,d,.3,2,4);koerper(x,d,lin(x,36,24,142,168,'#c6a37c','#a8845f'),{d:3,blur:6,hell:'rgba(255,235,205,.5)'});koernung(x,d,2000,'rgba(255,238,214,.2)','rgba(80,50,20,.18)',.9);
+ strich(x,P('M48 26V166'),'rgba(80,52,26,.35)',1.4);
+ const b=rund(112,22,11,149,2);wurf(x,b,.3,3,3);koerper(x,b,'#5d6553',{d:2,blur:3});
+ strich(x,rund(60,58,40,20,3),'rgba(255,240,215,.65)',.9);strich(x,P('M67 68h26'),'rgba(255,240,215,.65)',.9);x.restore();
+ x.save();drehen(x,24,160,110);
+ const s=P('M154 44h12v118l-6 20-6-20z');wurf(x,s,.36,6,7);koerper(x,s,lin(x,154,0,166,0,'#e7d6ae','#f7ebc8','#c7ae78'),{d:2,blur:3});
+ fuell(x,P('M154 162h12l-6 20z'),'#e3c7a0');fuell(x,P('M157.500 173h5l-2.500 9z'),'#3b3b34');fuell(x,rund(154,44,12,14,1),'#b9573c');strich(x,P('M154 61h12M154 65h12'),'#9a8450',1.6);x.restore();
+};
+
+/* Stofftasche (shopping) */
+OBJ.tasche=x=>{
+ x.save();drehen(x,9);
+ for(const[p,a]of[['M70 82C56 12 112 6 112 80',.3],['M92 84C92 20 156 24 134 86',.36]]){const q=P(p);weich(x,q,`rgba(44,34,22,${a})`,5,7,10,9);strich(x,q,'#c9b994',9);strich(x,q,'rgba(255,250,232,.7)',.9,[3,3])}
+ const t=P('M46 68L156 70L162 180Q104 188 40 180Z');wurf(x,t,.34,10,14);koerper(x,t,lin(x,40,68,162,184,'#e9dfc6','#d2c5a6'),{d:6,blur:12,hell:'rgba(255,252,238,.7)'});gewebe(x,t,.22,1.8);
+ strich(x,P('M47 78L155 80'),'rgba(120,102,64,.5)',.9,[3,3]);
+ weich(x,P('M62 92Q70 130 56 172M142 98Q134 138 148 168'),'rgba(110,92,56,.3)',7,0,0,4);weich(x,P('M68 92Q76 130 62 172'),'rgba(255,252,238,.8)',5,0,0,3);
+ const e=rund(86,118,30,20,3);wurf(x,e,.2,2,3);koerper(x,e,'#8f9984',{d:1.5,blur:3});strich(x,P('M92 128h18'),'rgba(255,255,248,.8)',1.2);x.restore();
+};
+
+/* Lederbörse mit Reißverschluss (shopping) */
+OBJ.boerse=x=>{
+ x.save();drehen(x,-12);
+ const t=P('M38 76Q40 62 56 62H144Q160 62 162 76L170 140Q170 156 150 156H50Q30 156 30 140Z');wurf(x,t,.34,9,12);koerper(x,t,lin(x,30,62,170,156,'#c49d75','#9d7954'),{d:8,blur:14,hell:'rgba(255,232,200,.55)'});koernung(x,t,2200,'rgba(255,238,214,.22)','rgba(80,48,18,.2)',.9);
+ const rv=P('M42 79Q100 71 158 79');strich(x,rv,'rgba(70,44,20,.55)',7);strich(x,rv,'#d8c28a',3.4,[2,1.6]);
+ strich(x,P('M40 90Q100 82 160 90'),'rgba(255,238,212,.65)',.9,[3,3]);
+ const z=P('M140 80l20 30a7 7 0 0 1-11 8l-14-35z');wurf(x,z,.36,4,6);koerper(x,z,'#8a6646',{d:2,blur:3});const r=kreis(139,80,6);strich(x,r,MESSING(x,132,72,146,88),3);
+ const k=kreis(64,128,9);wurf(x,k,.3,2,3);koerper(x,k,MESSING(x,55,119,73,137),{d:2,blur:3});x.restore();
+};
+
+/* Kulturbeutel (unterkunft) */
+OBJ.kultur=x=>{
+ x.save();drehen(x,-8);
+ const griff=P('M76 64C74 26 126 26 124 64');weich(x,griff,'rgba(44,34,22,.3)',5,7,10,8);strich(x,griff,'#a57e59',8);strich(x,griff,'rgba(255,238,212,.6)',.8,[3,3]);
+ const t=P('M26 84C26 68 38 58 56 58H144C162 58 174 68 174 84L180 144C180 160 170 166 156 166H44C30 166 20 160 20 144Z');wurf(x,t,.36,10,14);koerper(x,t,lin(x,20,58,180,166,'#a6ae99','#848e78'),{d:10,blur:18,hell:'rgba(248,255,235,.5)',dunkel:'rgba(34,42,24,.42)'});gewebe(x,t,.17,1.6);
+ const boden=P('M23 130H177L180 144C180 160 170 166 156 166H44C30 166 20 160 20 144Z');x.save();x.clip(t);wurf(x,boden,.3,0,4);koerper(x,boden,lin(x,20,130,180,166,'#bd976f','#9a764f'),{d:4,blur:8});koernung(x,boden,700,'rgba(255,238,214,.2)','rgba(80,48,18,.2)',.9);x.restore();
+ const rv=P('M34 80Q100 64 166 80');strich(x,rv,'rgba(30,36,22,.55)',7);strich(x,rv,'#d8c28a',3.4,[2,1.6]);
+ strich(x,P('M26 137H176'),'rgba(255,238,212,.65)',.9,[3,3]);
+ const z=P('M48 76l-14 30a6 6 0 0 0 10 6l12-34z');wurf(x,z,.36,4,6);koerper(x,z,'#a57e59',{d:2,blur:3});strich(x,kreis(52,75,5.500),MESSING(x,46,69,58,81),2.8);
+ x.restore();
+};
+
+/* gefalteter Zettel (idee) */
+OBJ.zettel=x=>{
+ x.save();drehen(x,-9);
+ const b=P('M46 42L154 36L162 160L52 168Z');wurf(x,b,.3,8,11);koerper(x,b,'#f7f3e8',{d:2,blur:4});
+ fuell(x,P('M46 42L100 39L107 164L52 168Z'),'rgba(150,132,96,.1)');weich(x,P('M100 39L107 164'),'rgba(100,82,50,.4)',4,0,0,2);weich(x,P('M104 40L111 163'),'rgba(255,255,252,.9)',3,0,0,2.4);weich(x,P('M49 104L158 97'),'rgba(100,82,50,.34)',4,0,0,2);weich(x,P('M50 108L159 101'),'rgba(255,255,252,.9)',3,0,0,2.4);
+ for(const p of['M62 62q8-9 13 0t13-2 11 1','M64 80q10-5 20 0t24-3','M65 122q9-7 16 0t18-2 14 1t16-2','M67 140q12-6 24-1t20-1'])strich(x,P(p),'#5c604f',1.8);
+ koernung(x,b,700,'rgba(255,255,255,.5)','rgba(120,100,60,.16)');
+ const k=rund(84,26,44,22,2);x.save();drehen(x,7,106,37);wurf(x,k,.18,2,3);fuell(x,k,'rgba(194,89,58,.72)');x.restore();x.restore();
+};
+
+/* Karteikarte mit Büroklammer (idee) */
+OBJ.klammer=x=>{
+ x.save();drehen(x,8);
+ x.save();drehen(x,-9);const u=rund(34,52,134,108,4);wurf(x,u,.26,6,9);koerper(x,u,'#cfd4c4',{d:2,blur:3});x.restore();
+ const k=rund(32,48,134,104,4);wurf(x,k,.3,7,10);koerper(x,k,'#f8f4ea',{d:2,blur:4});
+ strich(x,P('M32 74H166'),'rgba(194,89,58,.6)',1.2);for(let y=90;y<150;y+=15)strich(x,P(`M40 ${y}H158`),'rgba(110,125,110,.35)',.8);
+ for(const p of['M46 66q9-9 15 0t14-2 12 1','M46 87q10-6 18 0t22-2 16 0','M46 102q8-5 15 0t17-2'])strich(x,P(p),'#55594a',1.8);
+ koernung(x,k,600,'rgba(255,255,255,.5)','rgba(120,100,60,.14)');
+ const kl=P('M128 62V34a11 11 0 0 1 22 0V78a8 8 0 0 1-16 0V40a3.500 3.500 0 0 1 7 0V70');wurfStrich(x,kl,4);strich(x,kl,MESSING(x,128,22,154,86),4);x.restore();
+};
+
+/* Kopfhörer (flug) */
+OBJ.hoerer=x=>{
+ x.save();drehen(x,-14);
+ const buegel=P('M46 120C28 8 172 8 154 120');weich(x,buegel,'rgba(44,34,22,.34)',6,9,13,16);strich(x,buegel,'#a98761',17);strich(x,buegel,'rgba(255,236,208,.6)',1,[3,3]);
+ weich(x,P('M50 76C60 42 82 32 100 32'),'rgba(255,238,210,.5)',4,0,0,4);
+ for(const[px,m]of[[46,1],[154,-1]]){
+  const st=rund(px-6,96,12,34,5);wurf(x,st,.3,4,5);koerper(x,st,MESSING(x,px-6,0,px+6,0),{d:2,blur:3});
+  const polster=rund(px+m*6-18,112,36,66,17);wurf(x,polster,.36,9,12);koerper(x,polster,'#8f9984',{d:6,blur:10,hell:'rgba(250,255,240,.4)'});
+  const s=rund(px-m*5-23,108,46,74,22);wurf(x,s,.3,5,8);koerper(x,s,lin(x,px-24,108,px+24,182,'#f6f1e4','#d8cfba'),{d:7,blur:13});
+  strich(x,rund(px-m*5-14,119,28,52,13),'rgba(150,132,96,.5)',1.2);fuell(x,kreis(px-m*5,145,4),'#b39455');
+ }
+ x.restore();
+};
+
+/* Kompassgehäuse, die Nadel dreht die Oberfläche */
+OBJ.kompass=x=>{
+ const oese=kreis(100,17,13);wurfStrich(x,oese,6);strich(x,oese,MESSING(x,87,4,113,30),6);
+ const g=kreis(100,108,82);wurf(x,g,.36,10,14);koerper(x,g,MESSING(x,30,40,170,180),{d:5,blur:9});
+ const z=kreis(100,108,68);fuell(x,z,'#f6f2e6');hohl(x,z,'rgba(80,60,25,.45)',10,6,8);
+ x.save();x.translate(100,108);for(let i=0;i<60;i++){x.rotate(Math.PI/30);strich(x,P(`M0 -62V${i%15===14?-48:-56}`),i%15===14?'#4a4d40':'rgba(74,77,64,.45)',i%15===14?2.2:1)}x.restore();
+ fuell(x,P('M100 49l6 11h-12z'),'#c2593a');strich(x,kreis(100,108,30),'rgba(150,132,96,.35)',1);
+};
+
+/* ---------- Fertigbilder mit langem, zartem Schatten ---------- */
+const BILD={};
+function bildVon(id){
+ if(BILD[id])return BILD[id];
+ const[c,x]=neu();OBJ[id](x);
+ const o=document.createElement('canvas');o.width=o.height=200*PX;const y=o.getContext('2d');
+ const k=.84,s=c.width*k,v=(o.width-200*PX*k)/2-6*PX-RAND*PX*k;   /* etwas Luft für den Schatten */
+ const schatten=(dx,dy,blur,a)=>{y.save();y.shadowColor=`rgba(52,42,28,${a})`;y.shadowBlur=blur*PX;y.shadowOffsetX=WEG+dx*PX;y.shadowOffsetY=dy*PX;y.drawImage(c,v-WEG,v,s,s);y.restore()};
+ schatten(10,15,14,.24);schatten(3,4,5,.24);
+ y.drawImage(c,v,v,s,s);
+ return BILD[id]=o;
+}
+/* Bildsprache je Art: zwei bis drei Ausführungen, fest aus dem Namen gewählt */
+const VARIANTEN={essen:['tasse','besteck','flasche'],sehen:['buch','kamera','heft'],aussicht:['fernglas','brille','hut'],shopping:['tasche','boerse'],unterkunft:['schluessel','kultur'],idee:['zettel','klammer'],flug:['maske','hoerer']};
+const streu=t=>{let h=2166136261^129;for(const c of t){h^=c.codePointAt(0);h=Math.imul(h,16777619)}h^=h>>>13;return h>>>0};
+const zeichen=o=>{const v=VARIANTEN[o.art]||VARIANTEN.idee;return v[streu(o.n)%v.length]};
+const ding=(id,cls='')=>`<canvas class="o ${cls}" data-o="${id}" width="${200*PX}" height="${200*PX}" aria-hidden="true"></canvas>`;
+function fuellen(wurzel){for(const c of wurzel.querySelectorAll('canvas[data-o]:not([data-fertig])')){c.getContext('2d').drawImage(bildVon(c.dataset.o),0,0);c.dataset.fertig=1}}
+const FOTOS={karlsbruecke:'@@FOTO:karlsbruecke:360q@@',lokal:'@@FOTO:lokal:360q@@',petrin:'@@FOTO:petrin:320q@@',strahov:'@@FOTO:strahov:360q@@',burg:'@@FOTO:burg:320q@@',letna:'@@FOTO:letna:320q@@',vysehrad:'@@FOTO:vysehrad:320q@@'};
+/* ===== Der Koffer ===== */
+const app=document.getElementById('app');
+let W=app.clientWidth||390;
+const H=800;
+const RUHIG=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=(s,r=app)=>r.querySelector(s), $$=(s,r=app)=>[...r.querySelectorAll(s)];
+const el=(tag,cls,html,eltern)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;if(eltern)eltern.appendChild(e);return e};
+const klemm=(v,a,b)=>Math.max(a,Math.min(b,v));
+const mix=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- Reisen: die Oberfläche rendert immer aus dem Reiseobjekt R ---------- */
+const reise=(id,q,orte,link)=>({id,titel:q.titel,datum:q.datum||'',tage:q.tage||['Tag 1','Tag 2','Tag 3'],kurz:q.kurz||null,leute:q.leute||['Du'],ort:q.ort||null,jetzt:q.jetzt||null,
+ orte:Object.fromEntries(orte.map(o=>[o.id,{...o}])),offen:orte.filter(o=>o.tag===-1).map(o=>o.id),nein:new Set(),verlauf:[],link,neuDa:false});
+const REISEN=new Map([['prag',reise('prag',REISE,ORTE,NEU)]]);
+const reiseVon=name=>[...REISEN.values()].find(t=>t.titel.toLowerCase()===name.toLowerCase());
+function neueReise(name){
+ const z=ZIELE.find(z=>z.titel.toLowerCase()===name.toLowerCase()),titel=z?z.titel:name[0].toUpperCase()+name.slice(1);
+ const da=reiseVon(titel);if(da)return da;
+ const t=titel===REISE2.titel?reise('kyoto',REISE2,ORTE2,null):reise('r'+REISEN.size,{titel,ort:z?.ort},[],null);
+ REISEN.set(t.id,t);return t;
+}
+let R=REISEN.get('prag'),O=R.orte;
+const S={ansicht:'heim',tag:R.jetzt?.tag??0,blatt:null};
+const HEUTE=()=>R.jetzt?R.jetzt.tag:-1;
+const minuten=t=>{if(!t)return 9999;const[h,m]=t.split(':');return h*60+ +m};
+const imTag=d=>Object.values(O).filter(o=>o.tag===d).sort((a,b)=>minuten(a.t)-minuten(b.t));
+const herkunft=o=>{const wer=o.von==='Du'?'dir':o.von;
+  return o.quelle==='gebucht'?`Von ${wer} gebucht`:o.quelle==='notiert'?`Von ${wer} notiert`:o.quelle==='Link'?`Von ${wer} als Link`:`Von ${wer} aus ${o.quelle}`};
+const namen=l=>{const a=l.map(n=>n==='Du'?'du':n);const s=a.length>1?a.slice(0,-1).join(', ')+' und '+a.at(-1):a[0];return s[0].toUpperCase()+s.slice(1)};
+const dafuerSatz=o=>{const n=R.leute.length;
+ if(o.dafuer.length===n)return n===1?'Du bist dafür':n===2?'Ihr seid beide dafür':n===3?'Alle drei sind dafür':'Alle sind dafür';
+ return o.dafuer.length===1?(o.dafuer[0]==='Du'?'Bisher nur du':`Bisher nur ${o.dafuer[0]}`):`${namen(o.dafuer)} sind dafür`};
+const baender=l=>l.map(n=>`<span class="band">${n}</span>`).join('');
+/* Luftlinie und Himmelsrichtung allein aus den Koordinaten */
+const HIMMEL=['Norden','Nordosten','Osten','Südosten','Süden','Südwesten','Westen','Nordwesten'];
+const strecke=(a,b)=>{const dy=(b[0]-a[0])*111320,dx=(b[1]-a[1])*111320*Math.cos(a[0]*Math.PI/180),m=Math.hypot(dx,dy),grad=(Math.atan2(dx,dy)*180/Math.PI+360)%360;
+ return{grad,nach:HIMMEL[Math.round(grad/45)%8],weit:m<950?`${Math.round(m/10)*10} m`:`${(m/1000).toFixed(1).replace('.',',')} km`}};
+const kompass=grad=>`<span class="kompass" aria-hidden="true">${ding('kompass')}<svg viewBox="-20 -20 40 40" style="rotate:${Math.round(grad)}deg"><path d="M0-13L3.4 0H-3.4Z" fill="#c2593a"/><path d="M0 13L3.4 0H-3.4Z" fill="#6c6f64"/><circle r="2.4" fill="#c4a864"/></svg></span>`;
+/* Farbklima des Koffers aus dem Breitengrad des Ziels */
+const klima=ort=>{if(!ort)return['#bfb8ab','#aea799','#9b9486'];const b=Math.abs(ort[0]);
+ return b>=60?['#b4c0c6','#a0adb4','#8d9aa1']:b>=45?['#b3bcab','#a3ac9b','#929b8a']:b>=25?['#d4c4a8','#c5b398','#b2a085']:['#c9ae9d','#b99d8c','#a58a79']};
+const farbe=(e,ort)=>klima(ort).forEach((c,i)=>e.style.setProperty('--k'+(i+1),c));
+
+/* ---------- Zeichen ---------- */
+const ICON={
+ link:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.600l-1 1M14 10a4.500 4.500 0 0 0-6.400 0l-3 3A4.500 4.500 0 0 0 11 19.400l1-1"/></svg>',
+ schloss:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V8a4 4 0 0 1 8 0v2M12 14v3"/></svg>',
+ auf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h16v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10l3-7 13 4"/></svg>',
+ zurueck:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg>',
+ koffer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V4.500h6V7M8 7v13M16 7v13"/></svg>',
+ x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+ plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+ zettel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v2a4 4 0 0 0 0 8v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a4 4 0 0 0 0-8z"/></svg>'
+};
+
+/* ---------- Federn ---------- */
+const aktiv=new Set();let lauf=0,zuletzt=0;
+class Ding{
+ constructor(start,mal,k=100,d=20){this.p={};for(const n in start)this.p[n]={x:start[n],z:start[n],v:0,k,d};this.mal=mal;this.wart=0;mal(this.werte())}
+ werte(){const o={};for(const n in this.p)o[n]=this.p[n].x;return o}
+ zu(ziel,o={}){
+  clearTimeout(this.wart);
+  if(o.verz&&!RUHIG){this.wart=setTimeout(()=>this.zu(ziel,{...o,verz:0}),o.verz);return}
+  for(const n in ziel){const f=this.p[n];f.z=ziel[n];f.k=o.k||100;f.d=o.d||2*Math.sqrt(f.k);if(o.v&&o.v[n]!=null)f.v=o.v[n];if(o.sofort||RUHIG){f.x=f.z;f.v=0}}
+  this.fertig=o.fertig||null;
+  if(o.sofort||RUHIG){this.mal(this.werte());const g=this.fertig;this.fertig=null;g&&g();return}
+  aktiv.add(this);if(!lauf){zuletzt=performance.now();lauf=requestAnimationFrame(tick)}
+ }
+ setz(w){for(const n in w){const f=this.p[n];f.x=f.z=w[n];f.v=0}this.mal(this.werte())}
+}
+function tick(t){
+ let dt=Math.min(.05,(t-zuletzt)/1000);zuletzt=t;
+ const n=Math.max(1,Math.ceil(dt*240)),h=dt/n;
+ for(const th of[...aktiv]){
+  let ruht=true;
+  for(const k in th.p){const f=th.p[k];for(let i=0;i<n;i++){f.v+=(-f.k*(f.x-f.z)-f.d*f.v)*h;f.x+=f.v*h}
+   const eps=(k==='o'||k==='p')?.004:k==='s'?.3:.25;
+   if(Math.abs(f.x-f.z)<eps&&Math.abs(f.v)<eps*12){f.x=f.z;f.v=0}else ruht=false}
+  th.mal(th.werte());
+  if(ruht){aktiv.delete(th);const g=th.fertig;th.fertig=null;g&&g()}
+ }
+ lauf=aktiv.size?requestAnimationFrame(tick):0;
+}
+
+/* ---------- Stoffe ---------- */
+function zufall(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+function korn(){const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d'),r=zufall(11);
+ for(let i=0;i<1300;i++){x.fillStyle=r()<.5?`rgba(255,255,250,${r()*.09})`:`rgba(40,36,24,${r()*.08})`;x.fillRect(r()*96|0,r()*96|0,1,1)}
+ return `url(${c.toDataURL()})`}
+function leinenKachel(){const c=document.createElement('canvas');c.width=c.height=90;const x=c.getContext('2d'),r=zufall(23);
+ for(let i=0;i<90;i+=2){x.fillStyle=`rgba(255,253,244,${.08+r()*.22})`;x.fillRect(0,i,90,1);x.fillStyle=`rgba(94,78,50,${r()*.09})`;x.fillRect(i,0,1,90)}
+ for(let i=0;i<260;i++){x.fillStyle=r()<.5?'rgba(255,253,244,.3)':'rgba(94,78,50,.12)';x.fillRect(r()*90,r()*90,r()*7+1,1)}
+ return `url(${c.toDataURL()})`}
+/* gewaschenes Leintuch mit Tageslicht von links oben */
+function bettMalen(c){
+ const d=Math.min(2,devicePixelRatio||1),h=1200;c.width=W*d;c.height=h*d;const x=c.getContext('2d');x.scale(d,d);
+ x.fillStyle='#e8e4dc';x.fillRect(0,0,W,h);
+ const weich=(pfad,farbe,blur,breite)=>{x.save();x.shadowColor=farbe;x.shadowBlur=blur*d;x.shadowOffsetX=4000*d;x.translate(-4000,0);x.lineCap='round';if(breite){x.lineWidth=breite;x.stroke(new Path2D(pfad))}else x.fill(new Path2D(pfad));x.restore()};
+ const falte=(p,b)=>{weich(p,'rgba(255,253,246,.75)',34,b);x.save();x.translate(10,13);weich(p,'rgba(128,112,82,.17)',30,b*.6);x.restore()};
+ falte('M-40 250C50 290 90 210 150 230',22);
+ falte('M300 180C350 260 420 250 440 330',30);
+ falte('M-30 830C70 800 130 900 240 868S360 830 440 866',34);
+ falte('M250 1000C310 940 370 990 440 940',24);
+ falte('M-40 640C10 700 -6 760 40 810',26);
+ falte('M340 720C390 770 370 850 430 900',18);
+ /* Fensterlicht */
+ weich('M-60 330L250 150L312 214L-60 450Z','rgba(255,250,236,.55)',26);
+ weich('M-60 500L360 250L420 312L-60 620Z','rgba(255,250,236,.45)',30);
+ weich('M230 1010L450 880V960L290 1070Z','rgba(255,250,236,.55)',26);
+ const r=zufall(5);
+ for(let i=0;i<h;i+=2){x.fillStyle=`rgba(255,253,246,${r()*.2})`;x.fillRect(0,i,W,1)}
+ for(let i=0;i<W;i+=2){x.fillStyle=`rgba(110,94,66,${r()*.05})`;x.fillRect(i,0,1,h)}
+ for(let i=0;i<5000;i++){x.fillStyle=r()<.5?'rgba(255,253,246,.35)':'rgba(110,94,66,.08)';x.fillRect(r()*W,r()*h,r()*5+1,1)}
+}
+
+/* ---------- Aufbau ---------- */
+const wurzel=document.documentElement.style;
+wurzel.setProperty('--korn',korn());wurzel.setProperty('--gewebe',leinenKachel());
+const bett=el('canvas','',null,app);bett.id='bett';bett.setAttribute('aria-hidden','true');bettMalen(bett);
+
+const unten=el('div','halb',null,app);unten.id='unten';
+unten.innerHTML=`<div id="griff"></div><div class="futter"></div>
+${[0,1,2].map(d=>`<button class="wuerfel" data-tag="${d}" style="top:${24+d*90}px"><span class="lasche"></span><span class="leer">noch leer</span><svg class="rv" aria-hidden="true"></svg></button>`).join('')}<div id="abdunkeln"></div>`;
+const dingeEbene=el('div','',null,app);dingeEbene.id='dinge';
+
+const scharnier=el('div','abs','<i></i><i></i>',app);scharnier.id='scharnier';
+
+const innen=el('div','halb',null,app);innen.id='innen';
+const PW=Math.floor((W-60-36-28-20)/3);          /* Breite eines Zettels */
+
+/* Deckel außen */
+const aussen=el('div','halb',null,app);aussen.id='aussen';
+const AW=W-60;
+aussen.innerHTML=`${[.1,.3,.5,.7,.9].map(f=>`<i class="rippe" style="left:${f*AW-6}px"></i>`).join('')}<i class="schloss" style="left:${AW*.24}px"></i><i class="schloss" style="right:${AW*.24}px"></i>`;
+
+/* Schatten eines Zweigs am Fenster, wandert ganz langsam */
+function laub(){
+ const c=el('canvas','',null,app);c.id='laub';c.setAttribute('aria-hidden','true');c.width=460;c.height=880;
+ const x=c.getContext('2d'),r=zufall(41);
+ const nur=(blur,a,zeichne)=>{x.save();x.shadowColor=`rgba(74,66,42,${a})`;x.shadowBlur=blur;x.shadowOffsetX=2000;x.translate(-2000,0);x.fillStyle=x.strokeStyle='#000';zeichne();x.restore()};
+ const zweig=(x0,y0,cx,cy,x1,y1,n,gr,blur,a)=>nur(blur,a,()=>{
+  x.lineWidth=3;x.beginPath();x.moveTo(x0,y0);x.quadraticCurveTo(cx,cy,x1,y1);x.stroke();
+  for(let i=1;i<=n;i++){const t=i/n,u=1-t,px=u*u*x0+2*u*t*cx+t*t*x1,py=u*u*y0+2*u*t*cy+t*t*y1,w=Math.atan2(y1-y0,x1-x0)+(i%2?1:-1)*(.7+r()*.6),l=gr*(1-t*.35)*(.7+r()*.6);
+   x.save();x.translate(px,py);x.rotate(w);x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(l*.5,-l*.3,l,0);x.quadraticCurveTo(l*.5,l*.3,0,0);x.fill();x.restore()}});
+ zweig(490,30,390,70,280,190,13,58,9,.2);zweig(470,-10,330,20,200,30,9,46,15,.15);zweig(490,190,440,240,400,360,8,50,12,.15);
+ zweig(-30,760,50,720,120,600,8,56,16,.13);
+}
+
+/* ---------- Koffer bewegen ---------- */
+const kam=new Ding({x:0,y:0},({x,y})=>{
+ for(const e of[unten,innen,scharnier,aussen])e.style.translate=`${x}px ${y}px`;
+ bett.style.translate=`0 ${y*.55}px`;
+},90,19);
+const klappe=new Ding({a:0},({a})=>{
+ const zuk=klemm(-a/180,0,1);
+ if(a>-90){innen.style.visibility='';innen.style.transform=`perspective(1500px) rotateX(${Math.min(a,2)}deg)`;innen.style.filter=a<-1?`brightness(${1+a/700})`:'';aussen.style.visibility='hidden'}
+ else{innen.style.visibility='hidden';aussen.style.visibility='visible';const r=180+Math.max(a,-180);aussen.style.transform=r<.05?'none':`perspective(1500px) rotateX(${r}deg)`;aussen.style.filter=r>1?`brightness(${1-r/600})`:''}
+ $('#abdunkeln').style.opacity=zuk>0&&zuk<1?Math.sin(zuk*Math.PI/2)*.2:0;
+},60,15.5);
+
+/* ---------- Dinge: ein Gegenstand je Ort, gewählt aus seiner Art ---------- */
+const D={};
+const LOSE_ROT=[-6,5,-3,7,-5,4,-7];
+function neuesDing(id){
+ const b=el('button','ding',ding(zeichen(O[id])),dingeEbene);b.dataset.id=id;b.setAttribute('aria-label',O[id].n);fuellen(b);
+ const d=new Ding({x:-160,y:400,s:60,r:0,o:0},w=>{b.style.transform=`translate3d(${w.x}px,${w.y}px,0) rotate(${w.r}deg) scale(${Math.max(.01,w.s)/200})`;b.style.opacity=klemm(w.o,0,1);b.style.visibility=w.o<.02?'hidden':''});
+ d.el=b;D[id]=d;return d;
+}
+
+const WY=d=>370+d*90;            /* Oberkante der Packtasche bei Kamera 0 */
+/* ein gemeinsames Raster für alle drei Taschen */
+function fach(id){
+ const o=O[id],l=imTag(o.tag),i=l.indexOf(o),x0=94,x1=W-52,sl=(x1-x0)/Math.max(l.length,5);
+ return{x:x0+sl*(i+.5),y:WY(o.tag)+47,s:klemm(sl*1.28,46,64),r:0};
+}
+function losePlatz(id){
+ const n=R.offen.length,i=R.offen.indexOf(id),sl=(W-76)/Math.max(n,5);
+ const x0=38+((W-76)-sl*n)/2;
+ return{x:x0+sl*(i+.5),y:693,s:klemm(sl*1.3,48,76),r:LOSE_ROT[i%7]};
+}
+const MITTE=()=>({x:W/2,y:462,s:262,r:-3});
+
+function ziel(id){
+ const o=O[id],cam=CAM[S.ansicht]??0;
+ if(R.nein.has(id))return{x:-200,y:480,s:150,r:-40,o:0};
+ if(S.ansicht==='tag'){const p=TL.pos[id];if(p)return{o:1,r:0,...p};if(o.tag>=0){return{...fach(id),o:0}}return{...losePlatz(id),o:0}}
+ if(S.ansicht==='wohin')return{x:W/2,y:300,s:60,r:0,o:0};
+ if(o.tag>=0){const f=fach(id);return{...f,y:f.y+cam,o:1}}
+ const i=R.offen.indexOf(id);if(i<0)return{x:-200,y:600,s:60,r:0,o:0};
+ if(S.ansicht==='packen'){if(i===0)return{...MITTE(),o:1};return{x:W/2,y:480,s:150,r:8,o:0}}
+ if(S.ansicht==='merken'){const p=losePlatz(id);return{...p,y:p.y+90,o:0}}
+ return{...losePlatz(id),o:1};
+}
+const CAM={heim:0,packen:-330,tag:0,merken:-230,wohin:-196};
+const naechstes=()=>R.jetzt?imTag(HEUTE()).find(o=>minuten(o.t)>=minuten(R.jetzt.zeit)):undefined;
+const erlebt=()=>Object.values(O).some(o=>o.wort);
+
+/* ---------- Oberflächen ---------- */
+const uiHeim=el('div','ui',null,app),uiPack=el('div','ui',null,app),uiMerk=el('div','ui',null,app),uiWohin=el('div','ui',null,app);
+const baendBox=el('div','',null,app);baendBox.id='baender';
+const vorschau=el('div','','<span></span>',app);vorschau.id='vorschau';vorschau.setAttribute('aria-hidden','true');
+const tagFeld=el('div','',null,app);tagFeld.id='tag';
+const schleier=el('div','',null,app);schleier.id='schleier';
+const blatt=el('div','',null,app);blatt.id='blatt';
+const meldung=el('div','',null,app);meldung.id='meldung';meldung.setAttribute('role','status');
+let meldT=0;function melde(t){meldung.textContent=t;meldung.classList.add('an');clearTimeout(meldT);meldT=setTimeout(()=>meldung.classList.remove('an'),2300)}
+
+/* Bänder der aufgenommenen Sache */
+let bandId=null;
+function bandFolgen(){
+ const id=S.ansicht==='packen'&&!S.blatt?R.offen[0]:null;
+ if(!id){baendBox.style.display='none';return}
+ baendBox.style.display='';const w=D[id].werte();
+ if(bandId!==id){bandId=id;baendBox.innerHTML=`<div class="haelt" role="group" aria-label="Dafür: ${O[id].dafuer.join(', ')}">${baender(O[id].dafuer)}</div>`}
+ const h=baendBox.firstChild;h.style.left=w.x+'px';h.style.top=(w.y+w.s*.34)+'px';h.style.rotate=`${(w.r+3)*.5}deg`;
+ h.style.opacity=klemm((w.s-170)/60,0,1)*w.o;
+}
+
+const amTag=t=>/^Tag /.test(t)?`In ${t}`:`In den ${t}`;
+function uiMalen(){
+ const n=R.offen.length,leer=!Object.keys(O).length;
+ const link=(cls='rand')=>`<button class="leise ${cls}" data-akt="einwerfen">${ICON.link}Link einwerfen</button>`;
+ uiHeim.innerHTML=`<button class="leise" id="zuklappen" data-akt="zuklappen" aria-label="Koffer zuklappen" style="position:absolute;right:26px;top:7px">${ICON.schloss}Zuklappen</button>
+  <p class="still-text" style="top:724px">${leer?'Wirf den ersten Link ein':n===0?'Alles gepackt':n===1?'Eine Idee noch offen':n+' Ideen noch offen'}</p>
+  <div class="leiste" style="justify-content:center;top:748px">${link()}</div>`;
+ const o=n?O[R.offen[0]]:null;
+ uiPack.innerHTML=(o?`<p id="frage"><span>Kommt das mit?</span><span>noch ${n}</span></p>
+  <button id="karte" data-akt="lesen" aria-label="${o.n} lesen"><h2>${o.n}</h2><p>${o.t?o.t+' Uhr, ':''}${o.s}</p><p>${herkunft(o)}, passt auf ${R.tage[o.vorschlag]}</p></button>
+  <span class="sr" aria-live="polite">${o.n}. Pfeil rechts: dabei. Pfeil links: nicht. Pfeil hoch: später.</span>`
+  :`<div id="karte" class="fest" style="top:450px"><h2>Alles entschieden</h2><p>Nichts liegt mehr auf dem Bett.</p></div>`)
+  +`<div class="leiste"><button class="leise" data-akt="heim">${ICON.koffer}Koffer</button>${R.verlauf.length?`<button class="leise" data-akt="rueck">${ICON.zurueck}Zurückholen</button>`:link('')}</div>`;
+ $$('.wuerfel',unten).forEach((b,d)=>{const l=imTag(d);b.setAttribute('aria-label',`${R.tage[d]} aufmachen, ${l.length?l.map(o=>o.n).join(', '):'noch leer'}`);b.classList.toggle('hin',S.ansicht==='packen'&&!!o&&o.vorschlag===d);$('.leer',b).hidden=!!l.length});
+}
+
+function stickerListe(){return imTag(0).concat(imTag(1),imTag(2))}
+
+/* lange Reisenamen auf Anhänger und Titel passend verkleinern */
+function einpassen(e,von){let g=von,klein=Math.round(von*.6);e.style.cssText='';e.style.fontSize=g+'px';while(g>klein&&e.scrollWidth>e.clientWidth)e.style.fontSize=--g+'px';
+ if(e.scrollWidth>e.clientWidth)Object.assign(e.style,{whiteSpace:'normal',fontSize:Math.max(17,klein-2)+'px',lineHeight:'1.1'})}
+
+/* Deckel, Taschen und Titel zur gewählten Reise */
+function reiseBauen(){
+ O=R.orte;S.tag=R.jetzt?.tag??0;TL.pos={};
+ for(const id in D){D[id].el.remove();aktiv.delete(D[id]);delete D[id]}
+ Object.keys(O).forEach(neuesDing);
+ farbe(app,R.ort);
+ app.setAttribute('aria-label',`Reise: ${R.titel}`);
+ const nx=naechstes(),papiere=stickerListe().filter(o=>o.ticket).slice(0,3),x0=(AW-36-(papiere.length*(PW+10)-10))/2+18;
+ innen.innerHTML=`<div class="futter"></div>
+ <div class="anhaenger"><span class="oese"></span><div class="schild"><h1>${R.titel}</h1><p>${R.datum||'Noch ohne Datum'}</p></div></div>
+ ${papiere.map((o,i)=>{const art=/Buchung/.test(o.ticket)?'Buchung':o.ticket.split(' ').at(-1);return `<button class="zettel ${o===nx?'jetzt':''}" data-ticket="${o.id}" aria-label="${o.ticket} für ${o.n} ansehen" style="left:${x0+i*(PW+10)}px;width:${PW}px">${o.n.split(' ').at(-1)}<span>${art}</span></button>`}).join('')}
+ ${papiere.length?'':'<p class="fachtext">Hier liegen später eure Unterlagen.</p>'}<div class="tasche"></div>`;
+ $$('.wuerfel',unten).forEach((b,d)=>{
+  const k=R.kurz?.[d],wtag=k?k.slice(0,2):'Tag',zahl=k?k.match(/\d+\./)[0]:d+1;
+  $('.lasche',b).innerHTML=`<b>${wtag}</b>${d===HEUTE()&&nx?`<span class="heute">${nx.t}</span>`:`<span>${zahl}</span>`}`;
+  $('.zug path',b)?.setAttribute('fill',d===HEUTE()?'#c2593a':'#a98b6a');
+ });
+ kleberMalen();merkMalen();uiMalen();
+ einpassen($('h1',innen),33);einpassen($('.titel h2'),52);
+}
+
+/* ---------- Ansicht wechseln ---------- */
+function malen(o={}){
+ const a=S.ansicht;app.dataset.a=a;
+ if(a!=='tag')kam.zu({y:CAM[a]},{sofort:o.sofort});
+ for(const id in D){
+  const d=D[id],z=ziel(id),offenIdx=R.offen.indexOf(id);
+  const b=d.el;
+  const fass=!R.nein.has(id)&&((a==='heim'&&O[id].tag<0)||(a==='packen'&&offenIdx===0)||(a==='tag'&&TL.pos[id]));
+  b.classList.toggle('fass',!!fass);b.tabIndex=fass?0:-1;b.setAttribute('aria-hidden',fass?'false':'true');
+  b.classList.toggle('still',a==='tag'&&S.tag===HEUTE()&&!!TL.pos[id]&&minuten(O[id].t)<minuten(R.jetzt?.zeit));
+  b.style.zIndex=a==='packen'&&offenIdx===0?5:'';
+  if(o.ohne===id)continue;
+  d.zu(z,{sofort:o.sofort,verz:o.sofort?0:(o.verz?.(id)??0),k:o.k,d:o.d});
+ }
+ inertSetzen();
+ uiHeim.classList.toggle('an',a==='heim');uiPack.classList.toggle('an',a==='packen');uiMerk.classList.toggle('an',a==='merken');uiWohin.classList.toggle('an',a==='wohin');
+ scharnier.style.visibility=a==='merken'||a==='wohin'?'hidden':'';
+ if(RUHIG&&!o.sofort){app.classList.remove('blende');void app.offsetWidth;app.classList.add('blende')}
+ bandLoop();
+}
+function inertSetzen(){
+ const a=S.ansicht;
+ unten.inert=a!=='heim'&&a!=='packen';innen.inert=a!=='heim';aussen.inert=a!=='merken';dingeEbene.inert=false;tagFeld.inert=a!=='tag';
+ uiHeim.inert=a!=='heim';uiPack.inert=a!=='packen';uiMerk.inert=a!=='merken';uiWohin.inert=a!=='wohin';
+}
+let bandL=0;function bandLoop(){cancelAnimationFrame(bandL);const f=()=>{bandFolgen();if(aktiv.size||zug)bandL=requestAnimationFrame(f)};f()}
+
+/* Vor dem Aufklappen liegen die Sachen schon unter dem Deckel */
+function unterDenDeckel(vorher){
+ for(const id in D){const o=O[id];if(o.tag>=0){const f=fach(id);D[id].setz({...f,y:f.y+CAM[vorher],o:1})}else{const p=losePlatz(id);D[id].setz({...p,y:p.y+90,o:0})}}
+}
+function geheZu(a,o={}){
+ const vorher=S.ansicht;S.ansicht=a;uiMalen();
+ const zuVorher=vorher==='merken'||vorher==='wohin';
+ if(zuVorher&&a!=='merken'&&a!=='wohin'){klappe.zu({a:0},{k:o.einraeumen?34:70});if(!o.einraeumen)unterDenDeckel(vorher)}
+ if(a==='merken'&&!zuVorher){kleberMalen();klappe.zu({a:-180},{k:48,d:13})}
+ if(o.einraeumen){
+  const reihe=stickerListe().map(x=>x.id).concat(R.offen);
+  reihe.forEach(id=>{const z=ziel(id);D[id].setz({x:z.x,y:z.y-150,s:z.s*1.7,r:-18,o:0})});
+  malen({verz:id=>900+reihe.indexOf(id)*150,k:44});
+ }else malen(o);
+}
+
+/* ---------- Packtaschen und Reißverschluss ---------- */
+function zipSvg(w,p){
+ p=klemm(p,0,w);
+ const y=8,auf=p>2?Math.min(6,2+p*.04):0;
+ const oben=`M0 ${y-auf}C${p*.45} ${y-auf} ${p*.7} ${y-1} ${p} ${y-1}`,unt=`M0 ${y+auf}C${p*.45} ${y+auf} ${p*.7} ${y+1} ${p} ${y+1}`;
+ return `<rect x="-2" y="4" width="${w+4}" height="8" rx="4" fill="#6e6248" opacity=".12"/>
+ ${p>2?`<path d="${oben}L${p} ${y+1}C${p*.7} ${y+1} ${p*.45} ${y+auf} 0 ${y+auf}Z" fill="#7d735c"/><path d="${oben}" fill="none" stroke="#aba084" stroke-width="2.2" stroke-dasharray="1.4 1.6"/><path d="${unt}" fill="none" stroke="#aba084" stroke-width="2.2" stroke-dasharray="1.4 1.6"/>`:''}
+ <path d="M${p} ${y}H${w}" stroke="#b2a78c" stroke-width="2.2" stroke-dasharray="1.4 1.6"/>`;
+}
+const zugSvg=farbe=>`<svg viewBox="0 0 20 30" aria-hidden="true"><rect x="5" y="3" width="10" height="11" rx="3.5" fill="#c4b487" stroke="#8d7d55" stroke-width=".8"/><path d="M7.500 12h5l2 12a3 3 0 0 1-3 4h-3a3 3 0 0 1-3-4z" fill="${farbe}"/><circle cx="10" cy="12.500" r="2.2" fill="none" stroke="#e3d6ae" stroke-width="1.4"/></svg>`;
+const RVW=W-60-36-24;
+const zips=$$('.wuerfel').map((b,d)=>{
+ const svg=$('.rv',b);svg.setAttribute('width',RVW);svg.setAttribute('height',16);
+ const zug_=el('span','zug',zugSvg('#a98b6a'),b);zug_.dataset.zip=d;zug_.setAttribute('aria-hidden','true');
+ return new Ding({p:0},({p})=>{svg.innerHTML=zipSvg(RVW,p*RVW);zug_.style.translate=`${p*RVW}px 0`},150);
+});
+
+/* ---------- Tag ---------- */
+const TL={pos:{},rect:null};
+function tagBauen(d){
+ const l=imTag(d),pos={},heute=HEUTE();let html='';
+ const datum=R.kurz?R.kurz[d].replace(/^\S+ /,''):'';
+ const sub=heute<0?(R.kurz?datum:'Noch ohne Datum'):d===heute?`${datum}, jetzt ${R.jetzt.zeit}`:d===heute-1?`${datum}, war gestern`:d===heute+1?`${datum}, ist morgen`:datum;
+ html+=`<div class="kopf"><h2>${R.tage[d]}</h2><p>${sub}</p></div><button class="leise zu" data-akt="heim">${ICON.koffer}Koffer</button>`;
+ const nx=d===heute?naechstes():null;
+ if(nx){
+  const vor=l.slice(0,l.indexOf(nx)),min=minuten(nx.t)-minuten(R.jetzt.zeit),letzt=vor.at(-1);
+  const cw=(W-48)/l.length;
+  l.forEach((o,i)=>{const x=24+i*cw,war=vor.includes(o);
+   if(o===nx){html+=`<span class="platz leer" style="left:${x}px;width:${cw}px;top:124px;height:82px">${o.t}</span>`;return}
+   pos[o.id]={x:x+cw/2,y:154,s:klemm(cw*1.06,48,72)};
+   html+=`<button class="platz" data-ort="${o.id}" aria-label="${o.n}, ${o.t}${war?', schon gewesen':''}" style="left:${x}px;width:${cw}px;top:124px;height:82px">${o.t}</button>`});
+  pos[nx.id]={x:W/2,y:328,s:262,r:-4};
+  html+=`<button id="naechst" data-ort="${nx.id}"><span class="gleich"><i></i>In ${min} Minuten</span><h3>${nx.n}</h3><p>${nx.t} Uhr, ${nx.s}</p></button>`;
+  const ganz=W-68,schmal=Math.round(ganz*.37);
+  if(nx.ticket)html+=`<button id="stub" class="stueck" data-ticket="${nx.id}" style="left:34px;width:${schmal}px"><b>${/Buchung/.test(nx.ticket)?'Buchung':nx.ticket.split(' ').at(-1)}</b><span>öffnen</span><i aria-hidden="true"></i></button>`;
+  if(letzt&&letzt.g&&nx.g){const s=strecke(letzt.g,nx.g);
+   html+=`<div class="stueck wegweiser" style="${nx.ticket?`right:34px;width:${ganz-schmal-12}px`:`left:${34+ganz*.16}px;width:${ganz*.68}px`}">${kompass(s.grad)}<p><b>${s.weit}</b><span>Luftlinie nach<br>${s.nach}</span></p></div>`}
+ }else{
+  const n=l.length,rh=Math.min(112,530/Math.max(n,1));
+  l.forEach((o,i)=>{const y=140+i*rh;pos[o.id]={x:84,y:y+rh/2,s:Math.min(116,rh+10),r:0};
+   html+=`<button class="reihe" data-ort="${o.id}" style="top:${y}px;height:${rh}px"><div><b>${o.n}</b><span>${o.t?o.t+' Uhr, ':''}${o.s}</span></div></button>`});
+  if(!n)html+=`<p class="leertag">Diese Tasche ist noch leer.</p>`;
+ }
+ html+=`<div class="tage" role="group" aria-label="Tag wählen">${R.tage.map((t,i)=>`<button data-wechsel="${i}" aria-pressed="${i===d}">${t}</button>`).join('')}</div>`;
+ TL.pos=pos;return html;
+}
+const tuer=new Ding({p:0},({p})=>{
+ const r=TL.rect||{x:48,y:460,w:W-96,h:80};
+ if(p<.003&&S.ansicht!=='tag'){tagFeld.style.display='none';return}
+ tagFeld.style.display='block';
+ const q=Math.min(p,1),t=mix(r.y,0,q),l=mix(r.x,0,q),re=mix(W-r.x-r.w,0,q),b=mix(H-r.y-r.h,0,q);
+ tagFeld.style.clipPath=q>=.999?'none':`inset(${t}px ${re}px ${b}px ${l}px round ${mix(15,44,q)}px)`;
+ $('#taginhalt')&&($('#taginhalt').style.opacity=klemm((p-.45)*2.2,0,1));
+},75);
+
+function tagInhalt(d){
+ tagFeld.innerHTML=`<div class="boden"></div><div id="taginhalt">${tagBauen(d)}</div>`;fuellen(tagFeld);
+}
+let hochT=0;
+function tagAuf(d){
+ S.tag=d;const cam=CAM[S.ansicht]??0;TL.rect={x:48,y:WY(d)+cam,w:W-96,h:80};
+ tagInhalt(d);clearTimeout(hochT);
+ S.ansicht='tag';tagFeld.style.display='block';tagFeld.inert=false;
+ $('#taginhalt').style.opacity=RUHIG?1:0;
+ tuer.zu({p:1});malen({verz:id=>TL.pos[id]?Object.keys(TL.pos).indexOf(id)*40:0});
+}
+function tagWechseln(d,richtung){
+ if(d===S.tag||d<0||d>2)return;
+ const sinn=richtung??Math.sign(d-S.tag),alt=new Set(Object.keys(TL.pos));
+ S.tag=d;TL.rect={x:48,y:WY(d),w:W-96,h:80};tagInhalt(d);$('#taginhalt').style.opacity=1;
+ if(!RUHIG)$('#taginhalt').animate([{transform:`translateX(${sinn*40}px)`,opacity:0},{transform:'none',opacity:1}],{duration:600,easing:'cubic-bezier(.2,.9,.25,1)'});
+ for(const id in D){if(TL.pos[id]){const p=TL.pos[id];D[id].setz({x:p.x+(RUHIG?0:sinn*48),y:p.y,s:p.s,r:p.r||0,o:RUHIG?1:0})}else if(alt.has(id))D[id].setz({o:0})}
+ malen({verz:id=>TL.pos[id]?Object.keys(TL.pos).indexOf(id)*30:0});
+ $(`[data-wechsel="${d}"]`)?.focus({preventScroll:true});
+}
+function tagZu(){
+ app.classList.add('hochz');S.ansicht='heim';uiMalen();tagFeld.inert=true;
+ $('#taginhalt').style.opacity=0;TL.rect={x:48,y:WY(S.tag),w:W-96,h:80};
+ kam.setz({y:0});tuer.zu({p:0});TL.pos={};malen();
+ zips[S.tag].setz({p:1});zips[S.tag].zu({p:0},{verz:420,k:80});
+ clearTimeout(hochT);hochT=setTimeout(()=>app.classList.remove('hochz'),RUHIG?0:760);
+}
+function oeffneWuerfel(d){
+ if(S.ansicht==='tag')return;
+ zips[d].zu({p:1},{k:150});
+ setTimeout(()=>{tagAuf(d);zips[d].zu({p:0},{verz:800})},RUHIG?0:240);
+}
+
+/* ---------- Blätter (Ort, Ticket, Foto) ---------- */
+let zurueckFokus=null,gross=null;
+const blattD=new Ding({p:0},({p})=>{
+ schleier.style.opacity=klemm(p,0,1);
+ const t=$('.etikett,.ticket,.fotokarte',blatt);
+ if(t){const q=1-p;if(t.classList.contains('etikett'))t.style.translate=`0 ${q*730}px`;
+  else{const v=S.blattVon||{x:W/2,y:H};const zx=W/2,zy=360;t.style.transform=`translate(${(v.x-zx)*q}px,${(v.y-zy)*q}px) scale(${mix(.3,1,klemm(p,0,1))}) rotate(${q*-5}deg)`;t.style.opacity=klemm(p*2.2,0,1)}}
+ for(const e of $$('.schliessen,.zurueck,.stand',blatt))e.style.opacity=klemm(p*2-1,0,1);
+},95);
+function blattAuf(typ,html,von){
+ if(!S.blatt)zurueckFokus=document.activeElement;
+ S.blatt=typ;S.blattVon=von;blatt.innerHTML=html;blatt.inert=false;schleier.style.pointerEvents='';blatt.style.display='block';schleier.style.display='block';blatt.setAttribute('role','dialog');blatt.setAttribute('aria-modal','true');
+ for(const e of[unten,innen,aussen,dingeEbene,uiHeim,uiPack,uiMerk,uiWohin,tagFeld])e.inert=true;
+ bandFolgen();
+}
+function blattZu(){
+ if(!S.blatt)return;
+ const id=S.blattOrt,war=S.blatt;S.blatt=null;S.blattOrt=null;
+ blatt.inert=true;schleier.style.pointerEvents='none';   /* schon beim Ausblenden wieder bedienbar */
+ const weg=()=>{if(S.blatt)return;blatt.style.display='none';schleier.style.display='none';blatt.innerHTML=''};
+ if(war==='ort'&&gross){const g=gross;gross=null;const d=D[id];
+  if(d&&+d.werte().o>.5){const w=d.werte();g.d.zu({x:w.x,y:w.y,s:w.s,r:w.r},{k:150,fertig:()=>{d.el.style.visibility='';g.el.remove()}})}else{g.el.remove()}}
+ blattD.zu({p:0},{k:150,fertig:weg});
+ inertSetzen();
+ bandLoop();zurueckFokus?.isConnected&&zurueckFokus.focus({preventScroll:true});
+}
+
+function ortAuf(id){
+ const o=O[id],d=D[id],w=d.werte(),sicht=w.o>.5;
+ const wann=o.tag>=0?`${R.tage[o.tag]}${o.t?', '+o.t+' Uhr':''}`:o.t?`${o.t} Uhr, noch offen`:'noch offen';
+ /* Wegweiser nur aus Koordinaten: von der Unterkunft, sonst vom Stadtkern */
+ const heim=Object.values(O).find(x=>x.art==='unterkunft'&&x!==o&&x.g),von=heim?.g||R.ort;
+ let weg='';
+ if(o.g&&von){const s=strecke(von,o.g);weg=`<div class="weg">${kompass(s.grad)}<p><b>${s.weit} nach ${s.nach}</b><span>Luftlinie ${heim?'von eurer Unterkunft':'aus der Innenstadt'}</span></p></div>`}
+ /* wenig zu erzählen: das Blatt kommt nur so weit hoch wie nötig */
+ const tiefer=o.foto?0:weg?48:240;S.grossY=150+tiefer;
+ gross?.el.remove();gross=null;
+ blattAuf('ort',`<div class="etikett ${o.foto?'':'ohnefoto'}" style="top:${88+tiefer}px"><h2>${o.n}</h2><p class="wann">${wann}</p><p class="sub">${o.s}</p>${o.foto?`<img class="bild" src="${FOTOS[o.foto]}" alt="Foto: ${o.n}">`:''}${weg}
+ <p class="her">${herkunft(o)}. ${dafuerSatz(o)}.</p><div class="dabei">${baender(o.dafuer)}</div>
+ <div class="tun">${o.ticket?`<button class="leise rand" data-ticket="${id}">${ICON.zettel}${o.ticket} ansehen</button>`:''}</div></div>
+ <button class="schliessen" data-akt="blattzu" aria-label="Zurücklegen" style="right:22px;top:${104+tiefer}px">${ICON.x}</button>`);
+ fuellen(blatt);S.blattOrt=id;
+ const g=el('div','ding gross',ding(zeichen(o)),blatt);fuellen(g);
+ const gd=new Ding({x:w.x,y:w.y,s:w.s,r:w.r},v=>{g.style.transform=`translate3d(${v.x}px,${v.y}px,0) rotate(${v.r}deg) scale(${v.s/200})`});
+ gross={el:g,d:gd};
+ if(!sicht)gd.setz({x:W/2,y:500,s:80,r:0});
+ d.el.style.visibility='hidden';
+ gd.zu({x:W/2,y:S.grossY,s:196,r:-3},{k:85});
+ blattD.zu({p:1});$('.schliessen',blatt).focus({preventScroll:true});
+}
+
+/* Unterlagen: nur, was die Reise über den Ort weiß. Der Code ist ein Platzhalter. */
+const ascii=t=>t.normalize('NFD').replace(/[^A-Za-z]/g,'').toUpperCase();
+function ticketDaten(o){
+ const bett_=o.art==='unterkunft';
+ return{kopf:o.n,unter:o.s,f:[[bett_?'Ankunft':'Tag',R.kurz?.[o.tag]||R.tage[o.tag]],[bett_?'Ab':o.art==='flug'?'Abflug':'Uhrzeit',o.t],['Für',o.dafuer.join(', ')],['Unterlage',o.ticket]],code:'BEISPIEL-'+ascii(o.n.split(' ').at(-1))};
+}
+function codeSvg(text){
+ let s=[...text].reduce((a,c)=>(a*31+c.charCodeAt(0))%2147483647,7),p='';
+ for(let y=0;y<23;y++)for(let x=0;x<23;x++){s=(s*16807)%2147483647;if(s%100<48)p+=`M${x} ${y}h1v1h-1z`}
+ return `<svg viewBox="-1 -1 25 25" role="img" aria-label="Beispiel-Code, nicht gültig" shape-rendering="crispEdges"><rect x="-1" y="-1" width="25" height="25" fill="#fff"/><path d="${p}" fill="#1d1f1a"/></svg>`;
+}
+function ticketAuf(id,quelle){
+ if(!O[id]?.ticket)return;const t=ticketDaten(O[id]);
+ const a=app.getBoundingClientRect(),b=quelle?.getBoundingClientRect();
+ const von=b?{x:b.x+b.width/2-a.x,y:b.y+b.height/2-a.y}:{x:W/2,y:H};
+ if(S.blatt==='ort'){gross?.el.remove();gross=null;D[S.blattOrt].el.style.visibility='';S.blattOrt=null;blattD.setz({p:0})}
+ else blattD.setz({p:0});
+ blattAuf('ticket',`<div class="ticket"><h2>${t.kopf}</h2><p>${t.unter}</p><dl class="daten">${t.f.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl><div class="riss"></div><div class="code">${codeSvg(t.code)}<span class="stempel">Nur Beispiel</span><p>${t.code}</p></div></div>
+ <button class="leise zurueck" data-akt="blattzu">Zurückstecken</button>`,von);
+ blattD.zu({p:1});$('.zurueck',blatt).focus({preventScroll:true});
+}
+
+/* ---------- Erinnern: Reiseaufkleber auf dem geschlossenen Deckel ---------- */
+function kleberMalen(){
+ $$('.kleber',aussen).forEach(e=>e.remove());
+ if(!erlebt())return;
+ const l=stickerListe(),sp=l.length<=12?3:4,ze=Math.max(4,Math.ceil(l.length/sp)),zw=(AW-24)/sp,zh=250/ze;
+ /* gestreut statt der Reihe nach, damit der Deckel gewachsen aussieht */
+ const plaetze=[...Array(sp*ze).keys()].sort((a,b)=>streu('p'+a)-streu('p'+b));
+ l.forEach((o,i)=>{
+  const p=plaetze[i],h=streu(o.n),x=12+zw*(p%sp+.5)+(h%9-4),y=18+zh*(Math.floor(p/sp)+.5)+((h>>4)%9-4)+((p%sp)%2?5:-4);
+  const s=el('button','kleber',o.foto?`<img src="${FOTOS[o.foto]}" alt="">`:`<span>${o.n}</span>`,aussen);
+  s.dataset.kleber=o.id;s.setAttribute('aria-label',`Erinnerung an ${o.n}`);
+  const rund_=o.foto&&h%4===0,bb=o.foto?(rund_?zh-9:zw-18+(h>>8)%12):Math.min(zw-12,92),hh=o.foto?zh+(rund_?-9:(h>>12)%8-5):44;
+  if(rund_)s.classList.add('rundx');
+  Object.assign(s.style,{left:x-bb/2+'px',top:y-hh/2+'px',width:bb+'px',height:hh+'px',rotate:((h>>16)%13-6)+'deg'});
+ });
+}
+/* Die anderen Koffer und der leere für die nächste Reise */
+const CW=Math.floor((W-60-28)/3);
+function andereReisen(){
+ const l=[];
+ if(R.id!=='prag')l.push(REISEN.get('prag'));
+ l.push(...[...REISEN.values()].reverse().filter(t=>t!==R&&t.id!=='prag'));
+ ANDERE.forEach((a,i)=>{if(!reiseVon(a.titel))l.push({...a,nr:i})});
+ return l.slice(0,2);
+}
+function merkMalen(){
+ const fach_=(t,i)=>{const x=30+i*(CW+14),wann=t.nr!=null?t.datum:t.datum?t.datum.split(' ').slice(-2).join(' '):'noch offen';
+  return `<button class="andere fest" ${t.nr!=null?`data-andere="${t.nr}" aria-label="${t.titel}, ${t.datum}, ${t.orte} Orte"`:`data-reise="${t.id}" aria-label="Koffer ${t.titel} holen"`} style="left:${x}px;width:${CW}px"><i style="left:24%"></i><i style="right:24%"></i></button><p class="anderer-name" style="left:${x-7}px;width:${CW+14}px"><b>${t.titel}</b><span>${wann}</span></p>`};
+ const l=andereReisen(),xn=30+l.length*(CW+14);
+ uiMerk.innerHTML=`<div class="titel"><h2>${R.titel}</h2><p>${R.datum||'Noch ohne Datum'}</p></div>
+ ${l.map(fach_).join('')}
+ <button class="andere neu fest" data-akt="wohin" aria-label="Neue Reise beginnen" style="left:${xn}px;width:${CW}px">${ICON.plus}</button><p class="anderer-name" style="left:${xn-7}px;width:${CW+14}px"><b>Neue Reise</b><span>Wohin?</span></p>
+ <div class="leiste" style="top:728px;${erlebt()?'':'justify-content:center'}"><button class="leise" data-akt="heim">${ICON.auf}Koffer öffnen</button>${erlebt()?'<button class="leise rand" data-akt="blaettern">Durchblättern</button>':''}</div>`;
+ $$('.andere[data-reise],.andere[data-andere]',uiMerk).forEach(e=>farbe(e,e.dataset.reise?REISEN.get(e.dataset.reise).ort:ANDERE[e.dataset.andere].ort));
+}
+
+/* Koffer wegschieben, umpacken, von der anderen Seite hereinholen */
+let schiebt=false;
+function schub(sinn,um){
+ if(schiebt)return;schiebt=true;
+ for(const id in D)D[id].setz({o:0});
+ kam.zu({x:-sinn*(W+40)},{k:150,fertig:()=>{um();kam.setz({x:sinn*(W+40)});kam.zu({x:0},{k:75});schiebt=false}});
+}
+/* beim Hereinschieben bleiben die Sachen im Koffer */
+const verstecken=()=>{for(const id in D)D[id].setz({...ziel(id),o:0})};
+function holeReise(t){
+ if(!t||t===R)return;
+ schub(1,()=>{R=t;reiseBauen();geheZu('merken');verstecken();kam.setz({y:CAM.merken})});
+}
+
+/* ---------- Wohin? Eine neue Reise beginnt mit einem leeren Koffer ---------- */
+function wohinMalen(){
+ const vor=ZIELE.filter(z=>!reiseVon(z.titel)&&!ANDERE.some(a=>a.titel===z.titel)&&z.titel!=='Prag').slice(0,5);
+ uiWohin.innerHTML=`<h2 class="wohin">Wohin?</h2>
+ <form id="zielform" class="anhaenger gross fest"><span class="oese"></span><div class="schild"><label class="sr" for="zielfeld">Wohin geht die Reise?</label><input id="zielfeld" autocomplete="off" spellcheck="false" maxlength="24" placeholder="Ort eintippen" enterkeyhint="go"></div></form>
+ <ul class="ziele">${vor.map(z=>`<li><button data-ziel="${z.titel}"><b>${z.titel}</b><span>${z.land}</span></button></li>`).join('')}</ul>
+ <div class="leiste" style="top:734px"><button class="leise" data-akt="zurueck">${ICON.zurueck}Zurück</button><button class="leise rand" type="submit" form="zielform">${ICON.auf}Aufklappen</button></div>`;
+ $('#zielform').addEventListener('submit',e=>{e.preventDefault();const n=$('#zielfeld').value.trim().replace(/[<>&"]/g,'').replace(/\s+/g,' ');if(n)aufbrechen(n);else{melde('Tipp erst ein Ziel ein');$('#zielfeld').focus()}});
+}
+function wohinAuf(tastatur){
+ schub(1,()=>{
+  farbe(app,null);$$('.kleber',aussen).forEach(e=>e.remove());
+  wohinMalen();geheZu('wohin');kam.setz({y:CAM.wohin});
+  /* nur mit Tastatur sofort ins Feld, sonst verdeckt die Tastatur die Vorschläge */
+  if(tastatur)setTimeout(()=>$('#zielfeld')?.focus({preventScroll:true}),RUHIG?0:500);
+ });
+}
+function wohinZu(){schub(-1,()=>{farbe(app,R.ort);kleberMalen();geheZu('merken');verstecken();kam.setz({y:CAM.merken})})}
+let bricht=false;
+function aufbrechen(name){
+ if(bricht||S.ansicht!=='wohin')return;bricht=true;
+ const t=neueReise(name),feld=$('#zielfeld');
+ feld.value=t.titel;feld.blur();farbe(app,t.ort);
+ setTimeout(()=>{
+  bricht=false;R=t;reiseBauen();
+  geheZu('heim',{einraeumen:true});
+  const h=$('.anhaenger h1',innen);
+  if(!RUHIG)h.animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 -6% 0 0)'}],{duration:1200,delay:900,fill:'backwards',easing:'cubic-bezier(.45,0,.35,1)'});
+  melde(Object.keys(O).length?`Dein Koffer für ${t.titel}`:`Ein leerer Koffer für ${t.titel}`);
+ },RUHIG?0:950);
+}
+
+let seite=0;
+function fotoAuf(i,von,dir=0){
+ const l=stickerListe();seite=(i+l.length)%l.length;const o=l[seite];
+ const inhalt=`<div class="fotokarte"><div class="bild">${o.foto?`<img src="${FOTOS[o.foto]}" alt="Foto: ${o.n}">`:ding(zeichen(o))}</div><q>${o.wort||'Kam noch dazu.'}</q><p>${o.n}, ${R.tage[o.tag]} um ${o.t}</p></div>
+ <button class="halbe" data-blatt="-1" aria-label="Vorige Erinnerung" style="left:0"></button><button class="halbe" data-blatt="1" aria-label="Nächste Erinnerung" style="right:0"></button>
+ <p class="stand">${seite+1} von ${l.length}</p>
+ <button class="schliessen" data-akt="blattzu" aria-label="Zurück zum Koffer" style="right:18px;top:36px;color:#fff">${ICON.x}</button>`;
+ if(dir){blatt.innerHTML=inhalt;fuellen(blatt);const k=$('.fotokarte',blatt);if(!RUHIG)k.animate([{transform:`translateX(${dir*W*.7}px) rotate(${dir*4}deg)`,opacity:0},{transform:'none',opacity:1}],{duration:700,easing:'cubic-bezier(.25,.8,.25,1)'});$('.schliessen',blatt).focus({preventScroll:true})}
+ else{blattD.setz({p:0});blattAuf('foto',inhalt,von);fuellen(blatt);blattD.zu({p:1});$('.schliessen',blatt).focus({preventScroll:true})}
+}
+
+/* ---------- Entscheiden ---------- */
+function entscheide(art,v){
+ const id=R.offen[0];if(!id||S.ansicht!=='packen'||S.blatt)return;
+ const o=O[id],d=D[id],imFokus=document.activeElement===d.el||document.activeElement?.id==='karte';
+ R.verlauf.push({id,art,tag:o.tag,offen:[...R.offen]});
+ vorschau.style.opacity=0;
+ if(art==='ja'){
+  o.tag=o.vorschlag;R.offen.shift();const t=o.tag;
+  uiMalen();malen({ohne:id});
+  const f=fach(id);
+  d.el.classList.remove('fass');d.el.style.zIndex=6;
+  d.zu({x:f.x,y:f.y+CAM.packen,s:f.s,r:f.r,o:1},{k:70,v:{x:klemm(v?.x||260,-500,500),y:-160},fertig:()=>{d.el.style.zIndex=''}});
+  zips[t].zu({p:.7},{k:120});
+  setTimeout(()=>{const w=$$('.wuerfel')[t];w.classList.remove('plumps','ziel');void w.offsetWidth;w.classList.add('plumps');d.el.classList.add('setzt');setTimeout(()=>d.el.classList.remove('setzt'),950);zips[t].zu({p:0},{verz:250,k:90})},RUHIG?0:560);
+  melde(`${o.n} liegt ${/^Tag /.test(R.tage[t])?'bei':'beim'} ${R.tage[t]}`);
+ }else if(art==='nein'){
+  R.nein.add(id);R.offen.shift();uiMalen();malen({ohne:id});
+  const w=d.werte();
+  d.zu({x:-200,y:w.y+80,s:w.s*.85,r:w.r-50,o:0},{k:55,v:{x:klemm(v?.x||-500,-1200,0)}});
+  melde(`${o.n} kommt nicht mit`);
+ }else{
+  R.offen.push(R.offen.shift());uiMalen();
+  if(R.offen.length>1&&!RUHIG){malen({ohne:id});d.zu({y:300,s:150,r:8,o:0},{k:80,v:{y:klemm(v?.y||-500,-900,0)},fertig:()=>{if(R.offen[0]!==id)d.setz(ziel(id))}})}else malen();
+  melde(`${o.n} bleibt auf dem Bett`);
+ }
+ bandId=null;
+ const neu_=R.offen[0];
+ if(neu_&&neu_!==id&&!RUHIG)D[neu_].setz({x:W/2,y:488,s:225,r:2,o:0}),D[neu_].zu(ziel(neu_),{verz:220,k:80});
+ bandLoop();
+ $('#karte')?.animate?.([{opacity:0},{opacity:1}],{duration:RUHIG?200:700,delay:RUHIG?0:200,fill:'backwards'});
+ /* der Fokus bleibt nicht auf der weggelegten Sache hängen */
+ if(imFokus)(neu_?D[neu_].el:$('.leiste button',uiPack))?.focus({preventScroll:true});
+}
+function rueck(){
+ const h=R.verlauf.pop();if(!h)return;
+ const o=O[h.id];o.tag=h.tag;R.nein.delete(h.id);R.offen=h.offen;bandId=null;
+ if(S.ansicht!=='packen')return geheZu('packen');
+ D[h.id].el.classList.remove('setzt');uiMalen();malen({k:75});melde(`${o.n} liegt wieder vorn`);
+}
+/* Im Prototyp steht der eingeworfene Link fest; bei neuen Reisen ist es ein Platzhalter-Fund */
+function einwerfen(){
+ if(R.neuDa){melde('Dein Link ist schon drin');return}
+ R.neuDa=true;
+ const o={...(R.link||{id:'fund',n:Object.keys(O).length?'Neuer Fund':'Erster Fund',art:'idee',s:'aus einem Link',tag:-1,vorschlag:0,t:'',von:'Du',quelle:'Link',dafuer:['Du']})},id=o.id;
+ O[id]=o;const d=neuesDing(id);
+ if(S.ansicht==='packen')R.offen.unshift(id);else R.offen.push(id);
+ bandId=null;uiMalen();
+ const z=ziel(id);
+ d.setz({x:z.x+26,y:z.y-300,s:z.s*1.9,r:-34,o:0});
+ d.el.style.zIndex=6;malen({ohne:id,k:70});
+ d.el.classList.add('fass');d.el.setAttribute('aria-hidden','false');d.el.tabIndex=0;
+ d.zu(z,{k:38});
+ setTimeout(()=>{d.el.classList.add('setzt');const w=el('div','welle',null,app);w.style.left=z.x+'px';w.style.top=(z.y+z.s*.28)+'px';if(S.ansicht!=='packen')d.el.style.zIndex='';setTimeout(()=>{w.remove();d.el.classList.remove('setzt')},1450)},RUHIG?0:800);
+ melde(o.quelle==='Link'?`${o.n} liegt auf dem Bett`:`${o.n} kam aus deinem ${o.quelle}-Link`);bandLoop();
+}
+
+/* ---------- Tippen ---------- */
+let geschluckt=0;
+app.addEventListener('click',e=>{
+ if(performance.now()-geschluckt<350)return;
+ const t=e.target.closest('[data-akt],[data-ticket],[data-ort],[data-wechsel],[data-kleber],[data-andere],[data-reise],[data-ziel],[data-blatt],.wuerfel,.ding.fass');
+ if(!t){if(e.target===blatt&&S.blatt)blattZu();return}
+ const a=t.dataset.akt;
+ if(a==='packen')geheZu('packen');
+ else if(a==='heim'){if(S.ansicht==='tag')tagZu();else geheZu('heim')}
+ else if(a==='einwerfen')einwerfen();
+ else if(a==='zuklappen')geheZu('merken');
+ else if(a==='rueck')rueck();
+ else if(a==='lesen')ortAuf(R.offen[0]);
+ else if(a==='wohin')wohinAuf(e.detail===0);
+ else if(a==='zurueck')wohinZu();
+ else if(t.dataset.reise)holeReise(REISEN.get(t.dataset.reise));
+ else if(t.dataset.ziel)aufbrechen(t.dataset.ziel);
+ else if(a==='blattzu')blattZu();
+ else if(a==='blaettern')fotoAuf(0,{x:W/2,y:440});
+ else if(t.dataset.ticket)ticketAuf(t.dataset.ticket,t);
+ else if(t.dataset.ort)ortAuf(t.dataset.ort);
+ else if(t.dataset.wechsel!=null)tagWechseln(+t.dataset.wechsel);
+ else if(t.dataset.kleber){const r=t.getBoundingClientRect(),ar=app.getBoundingClientRect();fotoAuf(stickerListe().findIndex(o=>o.id===t.dataset.kleber),{x:r.x+r.width/2-ar.x,y:r.y+r.height/2-ar.y})}
+ else if(t.dataset.blatt)fotoAuf(seite+ +t.dataset.blatt,null,+t.dataset.blatt);
+ else if(t.dataset.andere!=null){t.classList.remove('huepf');void t.offsetWidth;t.classList.add('huepf');melde(`${ANDERE[t.dataset.andere].titel} bleibt im Beispiel zu`)}
+ else if(t.classList.contains('wuerfel')){oeffneWuerfel(+t.dataset.tag)}
+ else if(t.classList.contains('ding')){
+  const id=t.dataset.id;
+  if(S.ansicht==='tag'||(S.ansicht==='packen'&&id===R.offen[0]))ortAuf(id);
+  else if(R.offen.includes(id)){const i=R.offen.indexOf(id);R.offen=[...R.offen.slice(i),...R.offen.slice(0,i)];bandId=null;geheZu('packen')}
+ }
+});
+
+/* ---------- Ziehen ---------- */
+let zug=null;
+const ort_=e=>{const r=app.getBoundingClientRect();return{x:e.clientX-r.x,y:e.clientY-r.y,t:e.timeStamp}};
+app.addEventListener('pointerdown',e=>{
+ if(zug||e.button>0)return;
+ const p=ort_(e),t=e.target;let art=null,info={};
+ if(S.blatt){if(S.blatt==='foto'&&t.closest('.fotokarte'))art='foto';else if(S.blatt==='ort'&&t.closest('.etikett'))art='etikett'}
+ else if(t.closest('.zug')){art='zip';info.d=+t.closest('.zug').dataset.zip}
+ else if(S.ansicht==='heim'&&t.closest('.wuerfel')){art='zip';info.d=+t.closest('.wuerfel').dataset.tag;info.ganz=true}
+ else if(S.ansicht==='heim'&&p.y<340)art='klappe';
+ else if(S.ansicht==='packen'&&R.offen.length&&p.y>330&&p.y<735&&(!t.closest('button')||t.closest('.ding')?.dataset.id===R.offen[0]||t.closest('#karte')))art='wisch';
+ else if(S.ansicht==='tag')art=t.closest('#stub')?'stub':'blaettertag';
+ else if(S.ansicht==='merken'&&p.y<440)art='aufklappen';
+ if(!art)return;
+ zug={art,...info,id:e.pointerId,x0:p.x,y0:p.y,x:p.x,y:p.y,t:p.t,vx:0,vy:0,weit:false};
+});
+app.addEventListener('pointermove',e=>{
+ if(!zug||e.pointerId!==zug.id)return;
+ const p=ort_(e),dt=Math.max(8,p.t-zug.t)/1000;
+ zug.vx=mix(zug.vx,(p.x-zug.x)/dt,.6);zug.vy=mix(zug.vy,(p.y-zug.y)/dt,.6);
+ zug.x=p.x;zug.y=p.y;zug.t=p.t;
+ const dx=p.x-zug.x0,dy=p.y-zug.y0;
+ if(!zug.weit){if(Math.hypot(dx,dy)<9)return;zug.weit=true;try{app.setPointerCapture(e.pointerId)}catch{}}
+ if(zug.art==='zip'){zips[zug.d].zu({p:klemm(dx/(RVW*.8),0,1)},{sofort:true})}
+ else if(zug.art==='klappe'){if(dy>0)klappe.setz({a:-klemm(dy/300,0,1)*170})}
+ else if(zug.art==='aufklappen'){if(dy<0)klappe.setz({a:-180+klemm(-dy/300,0,1)*170})}
+ else if(zug.art==='wisch')wischen(dx,dy);
+ else if(zug.art==='stub')$('#stub').style.translate=`0 ${klemm(dy,-90,8)}px`;
+ else if(zug.art==='etikett'){const t=$('.etikett',blatt);if(dy>0&&t){t.style.translate=`0 ${dy}px`;if(gross)gross.d.setz({y:S.grossY+dy})}}
+ else if(zug.art==='foto'){const k=$('.fotokarte',blatt);k.style.transform=`translate(${dx}px,0) rotate(${dx*.025}deg)`}
+});
+function richtung(dx,dy){return Math.abs(dx)>Math.abs(dy)*.9?(dx>0?'ja':'nein'):dy<0?'spaeter':null}
+function wischen(dx,dy){
+ const id=R.offen[0],d=D[id],m=MITTE(),r=richtung(dx,dy);
+ d.setz({x:m.x+dx,y:m.y+(dy<0?dy:dy*.35),r:m.r+dx*.05,s:m.s*(1-Math.min(.12,Math.hypot(dx,dy)/1500))});bandFolgen();
+ const st=r?klemm((r==='spaeter'?-dy:Math.abs(dx))/95,0,1):0,o=O[id];
+ const sp=vorschau.firstChild;
+ if(r){sp.textContent={ja:amTag(R.tage[o.vorschlag]),nein:'Nicht mit',spaeter:'Später'}[r];
+  const pos={ja:[W-112,352],nein:[98,352],spaeter:[W/2,590]}[r];
+  vorschau.style.transform=`translate(${pos[0]}px,${pos[1]+(1-st)*8}px)`}
+ vorschau.style.opacity=st;$('#frage')&&($('#frage').style.opacity=1-st);
+ $$('.wuerfel').forEach((w,i)=>w.classList.toggle('ziel',r==='ja'&&st>=1&&i===o.vorschlag));
+ zips[o.vorschlag].zu({p:r==='ja'?st*.7:0},{sofort:true});
+}
+function loslassen(e,abbruch){
+ if(!zug||e.pointerId!==zug.id)return;
+ const z=zug;zug=null;const dx=z.x-z.x0,dy=z.y-z.y0;
+ if(z.weit)geschluckt=performance.now();
+ if(e.timeStamp-z.t>90){z.vx=0;z.vy=0}
+ if(z.art==='zip'){
+  if(!z.weit){if(!z.ganz&&!abbruch){geschluckt=performance.now();oeffneWuerfel(z.d)}return}
+  if(!abbruch&&(zips[z.d].p.p.x>.45||z.vx>600))oeffneWuerfel(z.d);else zips[z.d].zu({p:0});
+ }else if(!z.weit)return;
+ else if(z.art==='klappe'){if(!abbruch&&(dy>130||z.vy>700))geheZu('merken');else klappe.zu({a:0})}
+ else if(z.art==='aufklappen'){if(!abbruch&&(dy<-120||z.vy<-700))geheZu('heim');else klappe.zu({a:-180})}
+ else if(z.art==='wisch'){
+  const r=richtung(dx,dy),stark=r==='spaeter'?(-dy>90||z.vy<-650):r&&(Math.abs(dx)>90||Math.abs(z.vx)>650&&Math.abs(dx)>30);
+  vorschau.style.opacity=0;$('#frage')&&($('#frage').style.opacity=1);$$('.wuerfel').forEach(w=>w.classList.remove('ziel'));
+  if(stark&&!abbruch)entscheide(r,{x:z.vx,y:z.vy});else{const o=O[R.offen[0]];zips[o.vorschlag].zu({p:0});D[o.id].zu({...MITTE()},{k:130,v:{x:z.vx*.4,y:z.vy*.4}});bandLoop()}
+ }else if(z.art==='stub'){const k=$('#stub');k.style.translate='';if(!abbruch&&(dy<-36||z.vy<-500))ticketAuf(k.dataset.ticket,k)
+ }else if(z.art==='blaettertag'){if(!abbruch&&Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.4)tagWechseln(S.tag+(dx<0?1:-1));else if(!abbruch&&dy>140&&z.y0<130)tagZu()}
+ else if(z.art==='etikett'){if(!abbruch&&(dy>110||z.vy>700)){blattD.setz({p:1-dy/730});$('.etikett',blatt).style.translate=`0 ${dy}px`;blattZu()}else{blattD.setz({p:1});gross?.d.zu({y:S.grossY})}}
+ else if(z.art==='foto'){if(!abbruch&&(Math.abs(dx)>70||Math.abs(z.vx)>600))fotoAuf(seite+(dx<0?1:-1),null,dx<0?1:-1);else $('.fotokarte',blatt).style.transform='none'}
+}
+app.addEventListener('pointerup',e=>loslassen(e));
+app.addEventListener('pointercancel',e=>loslassen(e,true));
+
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ const k=e.key;
+ if(S.blatt){if(k==='Escape')blattZu();else if(S.blatt==='foto'&&(k==='ArrowRight'||k==='ArrowLeft')){e.preventDefault();const d=k==='ArrowRight'?1:-1;fotoAuf(seite+d,null,d)}return}
+ if(S.ansicht==='packen'){
+  const art={ArrowRight:'ja',ArrowLeft:'nein',ArrowUp:'spaeter'}[k];
+  if(art){e.preventDefault();entscheide(art)}
+  else if(k==='Backspace'||k==='z'){e.preventDefault();rueck()}
+  else if(k==='Escape')geheZu('heim');
+ }else if(S.ansicht==='tag'){
+  if(k==='Escape')tagZu();else if(k==='ArrowRight')tagWechseln(S.tag+1);else if(k==='ArrowLeft')tagWechseln(S.tag-1);
+ }else if(S.ansicht==='merken'&&k==='Escape')geheZu('heim');
+ else if(S.ansicht==='wohin'&&k==='Escape')wohinZu();
+});
+
+/* ---------- Start ---------- */
+addEventListener('resize',()=>{if(app.clientWidth!==W)location.reload()});
+zips.forEach(z=>z.setz({p:0}));
+laub();reiseBauen();malen({sofort:true});
+document.addEventListener('visibilitychange',()=>app.classList.toggle('ruht',document.hidden));
+</script>
+</body>
+</html>

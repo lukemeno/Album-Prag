@@ -763,3 +763,11 @@ Mac entsperrt. Root hat Stadtsuche Prag/Q1085, 13 reale Katalogorte, sichtbar ge
 ## 22.12.2026 · Erste Reise · Codex
 
 * AlbumExperienceViews.swift und StudioTag.swift stellen die Aktionen bei offenem Datum unten bereit. In der Reise bleibt die erste Idee vorrangig, im Tagesplan die Datumswahl. Bei Reisen mit Datum ohne Orte entfällt der zusätzliche Aktionsstapel. TripLibraryUITests.testTripDatesCanBeSetAfterCreation erfolgreich auf dem iPhone SE mit Paris, einschließlich Positionsprüfung und Neustart. Aufnahmen unter .qa-results/reise-offen.lNUGfG/paris-shots. Kein Geräteupdate.
+
+
+## 22.12.2026 – Zehn Designrichtungen zur Auswahl (Branch `t3/app-visual-redesign`)
+- Ziel: neues Aussehen für die App. Vorgaben des Nutzers: passt wirklich zu Reisen, clean, vor allem für Frauen, funktioniert für jedes Reiseziel (Prag ist nur Beispiel). Das Perlen-Konzept in `Design/Band/` ist verworfen.
+- Ergebnis: `Design/Varianten/` mit zehn bedienbaren HTML-Prototypen, `uebersicht.html` (alle nebeneinander) und `QUELLEN.md` (Bildnachweise). Globus und Fenster zur Stadt nutzen dort Systemschriften, weil Apple-Schriften nicht ins Repo gehören.
+- Geprüft im Headless-Chrome: Entscheiden bei 360 px und freies Reiseziel „Oma in Husum“. Nicht auf einem iPhone. `design-gates` lief nur für die Postkarten.
+- Am Swift-Code wurde nichts geändert, nichts committet.
+- Nächster Schritt: Der Nutzer wählt eine Richtung, danach Umsetzungsplan für SwiftUI zur Freigabe.
