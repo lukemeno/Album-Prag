@@ -1,0 +1,388 @@
+import XCTest
+
+/// Läuft die App ab und legt nummerierte Screenshots ab, damit dieselben Seiten vor und nach
+/// Design-Änderungen verglichen werden können. Mit `TEST_RUNNER_ALBUM_SHOT_DIR=<Ordner>` landen
+/// die PNGs zusätzlich als `<name>.png` in diesem Ordner.
+/// Datum und Uhrzeit sind fest, damit zwei Läufe dieselben Seiten zeigen.
+final class ScreenKatalogUITests: XCTestCase {
+    private var app = XCUIApplication()
+
+    private enum Variant {
+        case normal, dunkel, ax3
+        var suffix: String {
+            switch self {
+            case .normal: ""
+            case .dunkel: "-dunkel"
+            case .ax3: "-ax3"
+            }
+        }
+    }
+
+    private enum Fixture {
+        /// Die drei Beispielreisen über einer leeren Übersicht (immer hell).
+        case beispiele
+        case erinnerungen, unterwegs, eingang, leereReise, leereUebersicht
+    }
+
+    private var variant = Variant.normal
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        XCUIDevice.shared.appearance = .light
+        app.terminate()
+    }
+
+    // MARK: Start und Helfer
+
+    private func launch(_ fixture: Fixture, _ variant: Variant = .normal) {
+        self.variant = variant
+        XCUIDevice.shared.appearance = variant == .dunkel ? .dark : .light
+        app = XCUIApplication()
+        var env = [
+            "ALBUM_TEST_STORE": "katalog-" + UUID().uuidString, "ALBUM_MY_NAME": "Luke",
+            "ALBUM_TODAY": "2026-10-01", "ALBUM_TAGESLICHT_TIME": "13:00"
+        ]
+        var args = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        switch fixture {
+        case .beispiele:
+            env["ALBUM_LIBRARY_QA"] = "1"
+            env["ALBUM_EMPTY_TEST_STORE"] = "1"
+            args.append("-AlbumBeispielreisen")
+        case .erinnerungen:
+            env["ALBUM_DEMO_MEMORIES"] = "1"
+            env["ALBUM_TODAY"] = "2026-10-10"
+        case .unterwegs:
+            env["ALBUM_DEMO_TRAVEL"] = "1"
+            env["ALBUM_TODAY"] = "2026-10-04"
+            env["ALBUM_TAGESLICHT_TIME"] = "10:00"
+        case .eingang:
+            env["ALBUM_DEMO_INBOX"] = "1"
+        case .leereReise:
+            env["ALBUM_EMPTY_TEST_STORE"] = "1"
+        case .leereUebersicht:
+            env["ALBUM_LIBRARY_QA"] = "1"
+            env["ALBUM_EMPTY_TEST_STORE"] = "1"
+        }
+        if variant == .dunkel { args += ["-tageslicht.appearance", "dark"] }
+        if variant == .ax3 {
+            args += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        }
+        app.launchEnvironment = env
+        app.launchArguments = args
+        app.launch()
+    }
+
+    private func button(_ id: String) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", id, id))
+    }
+
+    private func buttonStarting(_ label: String) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label))
+    }
+
+    /// Erstes bedienbares Element; hinter Vollbildern liegende Treffer zählen nicht.
+    private func hittable(_ query: XCUIElementQuery, timeout: TimeInterval = 20) -> XCUIElement? {
+        let end = Date().addingTimeInterval(timeout)
+        repeat {
+            if query.firstMatch.waitForExistence(timeout: 1),
+               let match = query.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) {
+                return match
+            }
+        } while Date() < end
+        return nil
+    }
+
+    private func tap(_ query: XCUIElementQuery, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        guard let element = hittable(query) else {
+            shot("fehler-" + what)
+            return XCTFail("Fehlt: \(what)\n\(app.debugDescription)", file: file, line: line)
+        }
+        element.tap()
+    }
+
+    private func tap(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap(button(id), id, file: file, line: line)
+    }
+
+    /// Bei großer Schrift liegt ein Ziel oft unter dem Rand.
+    private func scrollTap(_ query: XCUIElementQuery, _ what: String) {
+        XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 20), "Fehlt: \(what)")
+        for _ in 0..<8 where hittable(query, timeout: 1) == nil { app.swipeUp() }
+        tap(query, what)
+    }
+
+    private func expect(_ element: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        if !element.waitForExistence(timeout: 20) {
+            shot("fehler-" + what)
+            XCTFail("Fehlt: \(what)\n\(app.debugDescription)", file: file, line: line)
+        }
+    }
+
+    /// Wartet, bis zwei Aufnahmen nacheinander gleich sind (Bewegungen und Bilder fertig), höchstens 8 s.
+    private func settledScreenshot() -> XCUIScreenshot {
+        var last = XCUIScreen.main.screenshot()
+        let end = Date().addingTimeInterval(8)
+        var same = 0
+        while Date() < end && same < 2 {
+            _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Bild ruht")], timeout: 0.6)
+            let next = XCUIScreen.main.screenshot()
+            same = next.pngRepresentation == last.pngRepresentation ? same + 1 : 0
+            last = next
+        }
+        return last
+    }
+
+    private func shot(_ name: String) {
+        let full = name + variant.suffix
+        let screenshot = settledScreenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = full
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        guard let dir = ProcessInfo.processInfo.environment["ALBUM_SHOT_DIR"], !dir.isEmpty else { return }
+        let url = URL(fileURLWithPath: dir, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            try screenshot.pngRepresentation.write(to: url.appendingPathComponent(full + ".png"))
+        } catch { XCTFail("Screenshot nicht gespeichert: \(error)") }
+    }
+
+    // MARK: Wege
+
+    private func openPrague() {
+        let prague = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library-trip-' AND label BEGINSWITH 'Prag'"))
+        scrollTap(prague, "Reise Prag")
+        expect(app.buttons["native-tab-plan"].firstMatch, "Dock")
+    }
+
+    private func openTab(_ tab: String) {
+        tap("native-tab-" + tab)
+    }
+
+    private func openPragueTab(_ tab: String, _ variant: Variant = .normal) {
+        launch(.beispiele, variant)
+        openPrague()
+        openTab(tab)
+    }
+
+    private func openMap() {
+        openPragueTab("day")
+        tap("studio-day-map")
+        expect(app.descendants(matching: .any)["map-search"].firstMatch, "Karte")
+    }
+
+    /// Große Ortsliste auf der Karte; die Zeilen dort heißen „Details zu …“.
+    private func expandMapList() {
+        if hittable(button("Vergrößern"), timeout: 5) == nil {
+            tap(button("map-day-list").firstMatch.exists ? button("map-day-list") : button("Liste ausklappen"), "Ortsliste")
+        }
+        if let expand = hittable(button("Vergrößern"), timeout: 5) { expand.tap() }
+        else { tap("Liste ausklappen") }
+    }
+
+    // MARK: Start, Übersicht, Reise
+
+    func test01_ErsterStart() {
+        launch(.leereUebersicht)
+        expect(app.buttons["library-create-trip-empty"], "Leere Übersicht")
+        shot("01-erster-start")
+    }
+
+    private func reisePrag(_ variant: Variant) {
+        if variant == .dunkel {
+            // Beispielreisen sind immer hell, dunkel deshalb mit der Unterwegs-Reise.
+            launch(.unterwegs, .dunkel)
+            expect(app.buttons["native-tab-plan"], "Dock")
+            openTab("plan")
+        } else {
+            launch(.beispiele, variant)
+            openPrague()
+        }
+        shot("03-reise-prag")
+    }
+
+    func test03_ReisePrag() { reisePrag(.normal) }
+    func test03_ReisePragDunkel() { reisePrag(.dunkel) }
+    func test03_ReisePragAX3() { reisePrag(.ax3) }
+
+    func test05_ReiseBearbeiten() {
+        launch(.beispiele)
+        openPrague()
+        tap("trip-more-menu")
+        tap("trip-edit")
+        expect(app.buttons["trip-create-cancel"], "Reise bearbeiten")
+        shot("05-reise-bearbeiten")
+    }
+
+    func test11_Ausgaben() {
+        launch(.beispiele)
+        openPrague()
+        tap("native-fab")
+        tap("native-fan-exp")
+        expect(app.textFields["expense-title"], "Neue Ausgabe")
+        tap("Abbrechen")
+        expect(app.buttons["Ausgaben schließen"], "Ausgabenliste")
+        shot("11-ausgaben")
+    }
+
+    func test14_HinweisBeispielreise() {
+        launch(.beispiele)
+        openPrague()
+        tap("Reisegruppe und Einladungen")
+        expect(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Beispiel'")).firstMatch, "Hinweis")
+        shot("14-hinweis-beispielreise")
+    }
+
+    // MARK: Ideen
+
+    private func ideen(_ variant: Variant) {
+        if variant == .dunkel {
+            launch(.eingang, .dunkel)
+            expect(app.buttons["native-tab-ideas"], "Dock")
+            openTab("ideas")
+        } else {
+            openPragueTab("ideas", variant)
+        }
+        expect(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'native-idea-'")).firstMatch, "Ideenstapel")
+        shot("15-ideen")
+    }
+
+    func test15_Ideen() { ideen(.normal) }
+    func test15_IdeenDunkel() { ideen(.dunkel) }
+    func test15_IdeenAX3() { ideen(.ax3) }
+
+    func test16_IdeenListeUndEinplanen() {
+        openPragueTab("ideas")
+        tap("native-ideas-list")
+        expect(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mehr für'")).firstMatch, "Ideenliste")
+        shot("16-ideen-liste")
+        tap(buttonStarting("Mehr für"), "Kartenmenü")
+        tap("Auf Tag legen")
+        expect(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'native-day-2'")).firstMatch, "Tagesauswahl")
+        shot("21-idee-einplanen")
+    }
+
+    // MARK: Tag und Karte
+
+    private func tagesplan(_ variant: Variant) {
+        if variant == .dunkel {
+            launch(.unterwegs, .dunkel)
+            expect(app.buttons["native-tab-day"], "Dock")
+            openTab("day")
+        } else {
+            openPragueTab("day", variant)
+        }
+        expect(app.buttons["studio-day-map"].firstMatch, "Tagesplan")
+        shot("26-tagesplan")
+    }
+
+    func test26_Tagesplan() {
+        tagesplan(.normal)
+        // Zweite Aufnahme, um eine laufende Bewegung oben am Bildschirm auszuschließen.
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Abstand")], timeout: 2)
+        shot("26-tagesplan-zweite-aufnahme")
+        app.swipeUp()
+        shot("32-tagesplan-unten")
+    }
+
+    func test26_TagesplanDunkel() { tagesplan(.dunkel) }
+    func test26_TagesplanAX3() { tagesplan(.ax3) }
+
+    func test27_Karte() {
+        openMap()
+        shot("27-karte")
+        expandMapList()
+        expect(app.buttons["Details zu Karlsbrücke"].firstMatch, "Ortsliste")
+        shot("28-karte-liste")
+    }
+
+    func test29_Ort() {
+        openMap()
+        if hittable(button("Details zu Karlsbrücke"), timeout: 5) == nil { expandMapList() }
+        tap("Details zu Karlsbrücke")
+        expect(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bearbeiten' OR label == 'Schließen'")).firstMatch, "Ortsdetails")
+        shot("29-ort")
+        scrollTap(button("Bearbeiten"), "Ort bearbeiten")
+        expect(app.textFields["PlaceEditor-Title"], "Ort bearbeiten")
+        shot("31-ort-bearbeiten")
+    }
+
+    // MARK: Album und Gruppe
+
+    private func album(_ variant: Variant) {
+        if variant == .dunkel {
+            launch(.erinnerungen, .dunkel)
+            expect(app.buttons["native-tab-album"], "Dock")
+            openTab("album")
+        } else {
+            openPragueTab("album", variant)
+        }
+        expect(app.descendants(matching: .any)["Reiseerinnerungen"].firstMatch, "Album")
+        shot("34-album")
+    }
+
+    func test34_Album() { album(.normal) }
+    func test34_AlbumDunkel() { album(.dunkel) }
+    func test34_AlbumAX3() { album(.ax3) }
+
+    func test37_AlbumMitFotos() {
+        launch(.erinnerungen)
+        tap(buttonStarting("Album ansehen"), "Album ansehen")
+        expect(app.staticTexts["Sonntag, 4. Oktober"], "Album mit Fotos")
+        shot("37-album-mit-fotos")
+        scrollTap(buttonStarting("Foto von Letná"), "Foto")
+        expect(app.buttons["Foto schließen"], "Fotobetrachter")
+        shot("38-foto")
+    }
+
+    func test42_Gruppe() {
+        launch(.erinnerungen)
+        tap("Reisegruppe und Einladungen")
+        expect(app.buttons["Schließen"].firstMatch, "Reisegruppe")
+        shot("42-gruppe")
+    }
+
+    // MARK: Neu, leer, unterwegs
+
+    func test45_NeueReise() {
+        launch(.leereUebersicht)
+        tap("library-create-trip-empty")
+        expect(app.textFields["trip-create-destination"], "Neue Reise")
+        shot("45-neue-reise")
+    }
+
+    func test51_KarteLeer() {
+        launch(.leereReise)
+        expect(app.buttons["native-tab-album"], "Dock")
+        openTab("album")
+        tap("Karte öffnen")
+        expect(app.descendants(matching: .any)["map-search"].firstMatch, "Karte")
+        shot("51-karte-leer")
+    }
+
+    func test53_IdeeEingeworfen() {
+        launch(.leereReise)
+        tap("Idee hinzufügen")
+        let title = app.textFields["PlaceEditor-Title"]
+        expect(title, "Neue Idee")
+        title.tap()
+        title.typeText("Café Savoy")
+        tap("PlaceEditor-Save")
+        tap("Nach oben einwerfen")
+        expect(app.staticTexts["Liegt bei Ideen"], "Eingeworfen")
+        shot("53-idee-eingeworfen")
+        expect(app.buttons["trip-add-idea"], "Reise nach dem Einwurf")
+        XCTAssertTrue(app.staticTexts["Idee hinzugefügt"].waitForNonExistence(timeout: 20), "Meldung bleibt stehen")
+        shot("53-nach-dem-einwurf")
+    }
+
+    func test55_UnterwegsAnreise() {
+        launch(.unterwegs)
+        expect(app.buttons["native-tab-plan"], "Dock")
+        openTab("plan")
+        shot("55-unterwegs-anreise")
+    }
+}
