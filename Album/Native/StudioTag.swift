@@ -64,7 +64,7 @@ struct StudioTag: View {
                 Button(action: onHome) {
                     HStack(spacing: 6) {
                         Image(systemName: "chevron.left").font(.footnote.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        Text(city).font(Stitch.Face.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                        Text(city).schrift(.neben.semibold).multilineTextAlignment(.leading)
                     }
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
@@ -76,7 +76,7 @@ struct StudioTag: View {
                     .accessibilityLabel("Reisegruppe und Einladungen")
             }
             Text(day.map { calendar.weekday($0, style: .wide) } ?? "Tagesplan")
-                .font(ReiseStil.titel).tracking(-1.9).minimumScaleFactor(0.82)
+                .schrift(.seitentitel).minimumScaleFactor(0.82)
                 .accessibilityAddTraits(.isHeader)
         }
         .buttonStyle(.plain)
@@ -107,8 +107,8 @@ struct StudioTag: View {
     private func dayButton(_ day: TripDay, selected: TripDay) -> some View {
         Button { selection.select(day) } label: {
             VStack(spacing: 2) {
-                Text(calendar.weekday(day)).font(.custom("Inter", size: 13, relativeTo: .footnote))
-                Text("\(day.dayOfMonth)").font(.custom("Inter", size: 20, relativeTo: .title3).weight(.bold))
+                Text(calendar.weekday(day)).schrift(.klein)
+                Text("\(day.dayOfMonth)").schrift(.abschnitt)
             }
             .padding(.vertical, Stitch.Space.xs)
             .padding(.horizontal, Stitch.Space.xs)
@@ -156,7 +156,7 @@ struct StudioTag: View {
                 HStack(alignment: .top) {
                     if !coordinates.isEmpty && !type.isAccessibilitySize {
                         Text(coordinates.count == 1 ? "1 Stopp" : "\(coordinates.count) Stopps")
-                            .font(.custom("Inter", size: 13, relativeTo: .caption).weight(.medium))
+                            .schrift(.klein)
                             .padding(.horizontal, Stitch.Space.s).padding(.vertical, 6)
                             .background(ReiseStil.papier.opacity(0.94), in: RoundedRectangle(cornerRadius: 18))
                     }
@@ -202,7 +202,7 @@ struct StudioTag: View {
                 }
             }
         }
-        .font(.custom("Inter", size: 16, relativeTo: .body).weight(.semibold))
+        .schrift(.text.semibold)
         .foregroundStyle(ReiseStil.link)
         .tint(ReiseStil.link)
         .frame(minHeight: 44)
@@ -215,14 +215,14 @@ struct StudioTag: View {
         let layout = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs)) : AnyLayout(HStackLayout())
         return VStack(alignment: .leading, spacing: 0) {
             layout {
-                Text("Eure Route").font(.custom("Inter", size: 24, relativeTo: .title2).weight(.bold)).tracking(-0.6)
+                Text("Eure Route").schrift(.titel)
                     .accessibilityAddTraits(.isHeader)
                 if !compact { Spacer() }
                 addPlace(on: day)
             }
             if stops.isEmpty {
                 Text("Dieser Tag ist noch frei. Fügt einen Ort hinzu oder lasst euch eine Route vorschlagen.")
-                    .font(.custom("Inter", size: 16, relativeTo: .body))
+                    .schrift(.text)
                     .foregroundStyle(ReiseStil.sekundaer).padding(.vertical, 10)
             }
             ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
@@ -236,7 +236,7 @@ struct StudioTag: View {
                 Button { sheet = .detail(stop.id) } label: {
                     HStack(alignment: .top, spacing: Stitch.Space.xs) {
                         if !compact {
-                            Text(time).font(Stitch.Face.subheadline.weight(.medium)).monospacedDigit()
+                            Text(time).schrift(.neben).monospacedDigit()
                                 .frame(width: timeWidth, alignment: .leading)
                                 .frame(minHeight: 25, alignment: .leading)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -254,16 +254,16 @@ struct StudioTag: View {
                         .frame(width: 25)
                         VStack(alignment: .leading, spacing: 4) {
                             if compact {
-                                Text(time).font(.custom("Inter", size: 15, relativeTo: .subheadline)).monospacedDigit()
+                                Text(time).schrift(.neben).monospacedDigit()
                                     .foregroundStyle(ReiseStil.sekundaer)
                             }
                             Text(place.title)
-                                .font(.custom("TimesNewRomanPSMT", size: 22, relativeTo: .title3))
+                                .schrift(.ort)
                                 .foregroundStyle(ReiseStil.tinte)
                                 .fixedSize(horizontal: false, vertical: true)
                             if !state.isEmpty {
                                 Text(state)
-                                    .font(Stitch.Face.subheadline.weight(isNext ? .semibold : .regular))
+                                    .schrift(isNext ? .neben.semibold : .neben)
                                     .foregroundStyle(isNext ? ReiseStil.link : ReiseStil.sekundaer)
                             }
                         }

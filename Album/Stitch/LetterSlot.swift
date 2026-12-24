@@ -77,7 +77,7 @@ struct SlotScene<Card: View, Receipt: View>: View {
                         }
                         if let failure {
                             Label(failure, systemImage: "exclamationmark.circle")
-                                .font(.footnote).foregroundStyle(Stitch.action)
+                                .schrift(.klein).foregroundStyle(Stitch.action)
                                 .accessibilityIdentifier("Einlass-Fehler")
                         }
                     }
@@ -118,7 +118,7 @@ struct SlotScene<Card: View, Receipt: View>: View {
                         // Klappe
                         RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous).fill(Stitch.actionFill)
                             .frame(width: 236, height: 30)
-                            .overlay(Text(labels.flap).font(.footnote.weight(.bold)).foregroundStyle(Stitch.onAction))
+                            .overlay(Text(labels.flap).schrift(.klein.semibold).foregroundStyle(Stitch.onAction))
                             .rotation3DEffect(.degrees(flapClosed ? 0 : -70 * min(progress / 0.3, 1)), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.6)
                             .offset(y: -10)
                     }
@@ -311,7 +311,7 @@ struct LetterSlotDrop: View {
                 }
                 .frame(width: 220, height: 190)
                 .accessibilityHidden(true)
-                Text(place.title.isEmpty ? "Neue Idee" : place.title).font(Stitch.Face.place(24, relativeTo: .title3))
+                Text(place.title.isEmpty ? "Neue Idee" : place.title).schrift(.ort)
                     .foregroundStyle(Stitch.ink).lineLimit(2)
                     .frame(width: 220, alignment: .leading)
                     .padding(.horizontal, Stitch.Space.xxs).padding(.bottom, Stitch.Space.xxs)
@@ -323,10 +323,10 @@ struct LetterSlotDrop: View {
     /// Kleiner Zettel, der nach dem Einwurf aus dem Schlitz kommt.
     private var receipt: some View {
         VStack(spacing: Stitch.Space.xxs) {
-            Text("Liegt bei Ideen").font(Stitch.Face.place(22, relativeTo: .headline)).foregroundStyle(Stitch.ink)
+            Text("Liegt bei Ideen").schrift(.abschnitt).foregroundStyle(Stitch.ink)
             if let partner {
                 Text("\(partner) sieht sie beim nächsten Abgleich")
-                    .font(.footnote).foregroundStyle(Stitch.inkSoft).multilineTextAlignment(.center)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft).multilineTextAlignment(.center)
             }
         }
         .padding(.horizontal, Stitch.Space.l)

@@ -108,7 +108,7 @@ struct TripMemoriesView: View {
                             if !recap.otherPhotos.isEmpty {
                                 VStack(alignment: .leading, spacing: Stitch.Space.s) {
                                     SectionTitle(title: "Weitere Fotos") {
-                                        Text(photoCount(recap.otherPhotos.count)).font(.footnote).foregroundStyle(ReiseStil.sekundaer)
+                                        Text(photoCount(recap.otherPhotos.count)).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                                     }
                                     photoGrid(recap.otherPhotos)
                                 }
@@ -163,10 +163,9 @@ struct TripMemoriesView: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(store.tripName)
-                    .font(verticalSizeClass == .compact ? Stitch.Face.title(24) : ReiseStil.ort)
-                    .tracking(-0.8)
+                    .schrift(verticalSizeClass == .compact ? .ort : .ortGross)
                     .accessibilityAddTraits(.isHeader)
-                if let subtitle { Text(subtitle).font(Stitch.Face.subheadline.weight(.semibold)) }
+                if let subtitle { Text(subtitle).schrift(.neben.semibold) }
             }
             .foregroundStyle(.white)
             .fixedSize(horizontal: false, vertical: true)
@@ -249,7 +248,7 @@ struct TripMemoriesView: View {
                 Text([entry.places.isEmpty ? nil : (entry.places.count == 1 ? "1 Ort" : "\(entry.places.count) Orte"),
                       entry.photos.isEmpty ? nil : (entry.photos.count == 1 ? "1 Foto" : "\(entry.photos.count) Fotos")]
                         .compactMap { $0 }.joined(separator: " · "))
-                    .font(.footnote).foregroundStyle(ReiseStil.sekundaer)
+                    .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
             }
             ForEach(entry.places) { place in placeMemory(place, day: entry.day) }
             if !entry.photos.isEmpty { photoGrid(entry.photos) }
@@ -304,17 +303,17 @@ struct TripMemoriesView: View {
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         if place.photoAssets.isEmpty {
-                            Text(place.title).font(Stitch.Face.place(26))
+                            Text(place.title).schrift(.ort)
                                 .foregroundStyle(ReiseStil.tinte)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if !place.category.isEmpty {
-                            Text(place.category).font(.footnote).foregroundStyle(ReiseStil.sekundaer)
+                            Text(place.category).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                         }
                     }
                     Spacer(minLength: 0)
                     if !place.photoAssets.isEmpty {
-                        Text("Ort ansehen").font(.subheadline.weight(.semibold)).foregroundStyle(ReiseStil.link)
+                        Text("Ort ansehen").schrift(.neben.semibold).foregroundStyle(ReiseStil.link)
                     }
                     Image(systemName: place.photoAssets.isEmpty ? "chevron.right" : "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(ReiseStil.link)
                         .accessibilityHidden(true)

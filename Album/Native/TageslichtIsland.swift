@@ -129,7 +129,7 @@ struct TageslichtIsland: View {
 
     private func capsule<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(spacing: 0, content: content)
-            .font(.footnote.weight(.semibold))
+            .schrift(.klein.semibold)
             .foregroundStyle(.white)
             .buttonStyle(.plain)
             .background(.black, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -190,7 +190,7 @@ struct TageslichtIsland: View {
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                 }
                 if expanded || type.isAccessibilitySize {
-                    Text(stop.title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    Text(stop.title).schrift(.text.semibold).fixedSize(horizontal: false, vertical: true)
                 }
                 if expanded {
                     Text(stop.detail)

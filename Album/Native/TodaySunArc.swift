@@ -101,7 +101,7 @@ struct TodaySunArc: View {
             timeControls(palette: palette)
             if appearance != .automatic {
                 Text("Darstellung fest: \(appearance.title)")
-                    .font(.footnote.weight(.medium))
+                    .schrift(.klein)
                     .foregroundStyle(palette.secondaryInk)
                     .padding(.bottom, 12)
             }
@@ -147,7 +147,7 @@ struct TodaySunArc: View {
         let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         return layout {
             Text(SunArcScale.label(time))
-                .font(.largeTitle.weight(.semibold))
+                .schrift(.seitentitel)
                 .monospacedDigit()
                 .minimumScaleFactor(0.75)
                 .lineLimit(1)
@@ -155,13 +155,13 @@ struct TodaySunArc: View {
             if !type.isAccessibilitySize { Spacer(minLength: 4) }
             VStack(alignment: type.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                 if let focus {
-                    Text(focus.place.title).font(.subheadline.weight(.semibold))
+                    Text(focus.place.title).schrift(.neben.semibold)
                         .lineLimit(type.isAccessibilitySize ? nil : 2)
                 } else if !stops.isEmpty {
-                    Text("Tagesende").font(.subheadline.weight(.semibold))
+                    Text("Tagesende").schrift(.neben.semibold)
                 }
                 Text(isPreview || drag.minute != nil ? "Vorschau" : "Ortszeit")
-                    .font(.footnote.weight(.medium))
+                    .schrift(.klein)
                     .foregroundStyle(palette.secondaryInk)
             }
         }
@@ -177,7 +177,7 @@ struct TodaySunArc: View {
                     Image(systemName: "clock").accessibilityHidden(true)
                     Text("Zeit wählen").fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.subheadline.weight(.semibold))
+                .schrift(.neben.semibold)
                 .foregroundStyle(palette.ink)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
@@ -198,7 +198,7 @@ struct TodaySunArc: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(palette.ink)
-        .font(.footnote.weight(.semibold))
+        .schrift(.klein.semibold)
         .monospacedDigit()
         .padding(.horizontal, 16)
     }
@@ -307,7 +307,7 @@ private struct SunArcTimePicker: View {
                     Picker("Stunde", selection: $hour) {
                         ForEach(6...23, id: \.self) { Text(String(format: "%02d", $0)) }
                     }
-                    Text(":").font(.title2.bold())
+                    Text(":").schrift(.titel)
                     Picker("Minute", selection: $minute) {
                         ForEach(0..<(hour == 23 ? 1 : 60), id: \.self) { Text(String(format: "%02d", $0)) }
                     }

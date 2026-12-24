@@ -173,7 +173,7 @@ struct PlaceEditor: View {
     private var editorFormContent: some View {
         if dynamicTypeSize.isAccessibilitySize {
             Text(editorTitle)
-                .font(Stitch.Face.title(30, relativeTo: .largeTitle))
+                .schrift(.seitentitel)
                 .foregroundStyle(Stitch.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -211,16 +211,16 @@ struct PlaceEditor: View {
                 VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                     if suggestingIdeas {
                         Label("Orte werden gesucht …", systemImage: "magnifyingglass")
-                            .font(.caption).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     } else if !ideaSuggestions.isEmpty {
                         Text("Meinst du diesen Ort?")
-                            .font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
                         ForEach(Array(ideaSuggestions.enumerated()), id: \.offset) { _, item in
                             ideaSuggestionRow(item)
                         }
                     } else {
                         Text(searchingEverywhere ? "Keine passenden Orte gefunden." : "Kein Treffer im Reiseziel gefunden.")
-                            .font(.caption).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     }
                     if !searchingEverywhere, store.tripRegionContext(for: place).name != nil {
                         Button("Auch andere Städte durchsuchen") { searchIdeaSuggestions(for: place.title, everywhere: true) }
@@ -238,11 +238,11 @@ struct PlaceEditor: View {
             }
             if !place.sourceURL.isEmpty && LinkValidation.url(place.sourceURL) == nil {
                 Text("Das ist noch kein gültiger Link, zum Beispiel www.prague.eu.")
-                    .font(.footnote).foregroundStyle(Stitch.action)
+                    .schrift(.klein).foregroundStyle(Stitch.action)
             }
             if enriching {
                 Label { Text("Vorschau wird geladen …") } icon: { ProgressView() }
-                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             LabeledFieldBox(label: "Kategorie") {
                 // Eigenes Label: der Picker im Menüstil rückt sonst weiter ein als die Felder darüber.
@@ -291,9 +291,9 @@ struct PlaceEditor: View {
             beginImageSearch(force: false)
         } label: {
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                Text(item.name ?? "Ort").font(.body.weight(.medium)).foregroundStyle(Stitch.ink)
+                Text(item.name ?? "Ort").schrift(.text).foregroundStyle(Stitch.ink)
                 if let detail = item.placemark.title, !detail.isEmpty {
-                    Text(detail).font(.caption).foregroundStyle(Stitch.inkSoft)
+                    Text(detail).schrift(.klein).foregroundStyle(Stitch.inkSoft)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -380,9 +380,9 @@ struct PlaceEditor: View {
     @ViewBuilder
     private var locationSearchAndImageControls: some View {
         locationSearchField
-        if let searchError { Text(searchError).font(.footnote).foregroundStyle(Stitch.action) }
+        if let searchError { Text(searchError).schrift(.klein).foregroundStyle(Stitch.action) }
         if !results.isEmpty {
-            Text("Treffer").font(Stitch.Face.section).foregroundStyle(Stitch.ink).padding(.top, Stitch.Space.xxs)
+            Text("Treffer").schrift(.abschnitt).foregroundStyle(Stitch.ink).padding(.top, Stitch.Space.xxs)
             ForEach(Array(results.enumerated()), id: \.offset) { _, item in locationResultRow(item) }
         }
         if place.coordinate != nil { selectedLocationControls }
@@ -413,9 +413,9 @@ struct PlaceEditor: View {
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(place.title).font(Stitch.Face.place(24, relativeTo: .title2)).foregroundStyle(Stitch.ink).lineLimit(2)
+                Text(place.title).schrift(.ort).foregroundStyle(Stitch.ink).lineLimit(2)
                 Label(place.address.isEmpty ? "Ort gefunden" : place.address, systemImage: "checkmark.circle.fill")
-                    .font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             Spacer(minLength: 0)
         }
@@ -446,7 +446,7 @@ struct PlaceEditor: View {
         if let credit = place.image?.credit {
             let license: String? = if case .external(let image) = place.image { image.licenseName } else { nil }
             Text("Foto: \(credit)\(license.map { " · \($0)" } ?? "")")
-                .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                .schrift(.klein).foregroundStyle(Stitch.inkSoft)
         }
         Button("Bild entfernen", role: .destructive) {
             place.image = nil
@@ -458,13 +458,13 @@ struct PlaceEditor: View {
 
     private var planningSection: some View {
         editorCard {
-            Text("Planung").font(Stitch.Face.section).foregroundStyle(Stitch.ink)
+            Text("Planung").schrift(.abschnitt).foregroundStyle(Stitch.ink)
             Toggle("Schon besucht", isOn: $place.visited).tint(Stitch.ink)
                 .frame(minHeight: Stitch.Size.touch)
             let calendar = store.tripCalendar
             if place.plannedDate == nil, let legacyDay = place.day {
                 Text("Alter Reisetag \(legacyDay) ließ sich keinem Datum zuordnen. Bitte neu wählen.")
-                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             LabeledFieldBox(label: "Tag") {
                 Picker("Tag", selection: plannedDateBinding) {
@@ -504,7 +504,7 @@ struct PlaceEditor: View {
                 }
                 .buttonStyle(StitchButton())
                 Text("Zurück zu den Ideen nimmt den Ort aus dem Plan; eure bisherigen Stimmen bleiben erhalten.")
-                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Button("Ort löschen", role: .destructive) { confirmDelete = true }
@@ -535,8 +535,8 @@ struct PlaceEditor: View {
         } label: {
             HStack(spacing: Stitch.Space.s) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name ?? "Ort").font(Stitch.Face.headline).foregroundStyle(selected ? Stitch.Stamp.ink : Stitch.ink)
-                    Text(item.placemark.title ?? "").font(Stitch.Face.footnote).foregroundStyle(selected ? Stitch.Stamp.inkSoft : Stitch.inkSoft)
+                    Text(item.name ?? "Ort").schrift(.text.semibold).foregroundStyle(selected ? Stitch.Stamp.ink : Stitch.ink)
+                    Text(item.placemark.title ?? "").schrift(.klein).foregroundStyle(selected ? Stitch.Stamp.inkSoft : Stitch.inkSoft)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(selected ? Stitch.Stamp.ink : Stitch.ink)
@@ -1308,9 +1308,9 @@ private struct PlaceImagePicker: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
                     Text("Prüfe, ob das Foto wirklich \(choices.place.title) zeigt.")
-                        .font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
+                        .schrift(.neben).foregroundStyle(Stitch.inkSoft)
                     if choices.images.isEmpty {
-                        Text("Kein Ortsfoto gefunden").font(Stitch.Face.headline).foregroundStyle(Stitch.ink)
+                        Text("Kein Ortsfoto gefunden").schrift(.text.semibold).foregroundStyle(Stitch.ink)
                     }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: Stitch.Space.s, alignment: .top),
                                         GridItem(.flexible(), spacing: Stitch.Space.s, alignment: .top)],
@@ -1327,19 +1327,19 @@ private struct PlaceImagePicker: View {
                                 .accessibilityLabel(image.caption ?? "Ortsfoto")
                                 .accessibilityIdentifier("place-image-choice-\(index)")
                                 if image.confidence != .verified {
-                                    Text("Ortszuordnung bitte prüfen").font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+                                    Text("Ortszuordnung bitte prüfen").schrift(.klein).foregroundStyle(Stitch.inkSoft)
                                 }
-                                Text(image.credit).font(.caption2).foregroundStyle(Stitch.inkSoft).lineLimit(2)
+                                Text(image.credit).schrift(.klein).foregroundStyle(Stitch.inkSoft).lineLimit(2)
                                 ViewThatFits(in: .horizontal) {
                                     HStack(spacing: Stitch.Space.xs) { imageLinks(image) }
                                     VStack(alignment: .leading, spacing: 0) { imageLinks(image) }
                                 }
-                                .font(.caption2).frame(minHeight: Stitch.Size.touch, alignment: .leading)
+                                .schrift(.klein).frame(minHeight: Stitch.Size.touch, alignment: .leading)
                             }
                         }
                     }
                     Text("Fotoquelle und Lizenz bleiben am Bild erhalten.")
-                        .font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+                        .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     Button(action: streetView) { Label("Apple-Karten-Vorschau", systemImage: "binoculars") }
                         .buttonStyle(StitchButton())
                 }

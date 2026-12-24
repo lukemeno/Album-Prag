@@ -236,7 +236,7 @@ struct TageslichtIdeaDeck: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, Stitch.Space.s)
                 }
-                .font(.custom("Inter", size: 13, relativeTo: .footnote).weight(.medium))
+                .schrift(.klein)
                 .frame(minHeight: 52)
                 .foregroundStyle(ReiseStil.sekundaer)
                 .padding(.horizontal, 4)
@@ -290,7 +290,7 @@ struct TageslichtIdeaDeck: View {
 
     private func stamp(_ choice: IdeaChoice) -> some View {
         Text(choice.rawValue.uppercased())
-            .font(.title2.bold())
+            .schrift(.titel)
             .foregroundStyle(.white)
             .padding(.horizontal, 18).padding(.vertical, 10)
             .background(.black.opacity(0.75), in: Capsule())
@@ -354,7 +354,7 @@ struct TageslichtIdeaDeck: View {
 private struct IdeaPill: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .font(.custom("Inter", size: 13, relativeTo: .footnote).weight(.medium))
+            .schrift(.klein)
             .foregroundStyle(.white)
             .frame(minHeight: 33)
             .background(Color(red: 0.094, green: 0.082, blue: 0.2).opacity(0.69), in: RoundedRectangle(cornerRadius: 18))
@@ -434,17 +434,17 @@ struct IdeaPoster: View {
         return VStack(alignment: .leading, spacing: 0) {
             if !metadata.isEmpty {
                 Text(metadata)
-                    .font(Stitch.Face.footnote.weight(.medium))
+                    .schrift(.klein)
                     .foregroundStyle(.white.opacity(0.9)).lineLimit(2)
             }
             Text(place.title)
-                .font(.custom("TimesNewRomanPSMT", size: height < 300 ? 33 : 41, relativeTo: .largeTitle))
-                .tracking(-0.9).lineLimit(type.isAccessibilitySize ? nil : 2)
+                .schrift(height < 300 ? .ort : .ortGross)
+                .lineLimit(type.isAccessibilitySize ? nil : 2)
                 .minimumScaleFactor(0.78)
                 .padding(.top, 6)
             if let note {
                 Text("„\(note)“")
-                    .font(.custom("Inter", size: 15, relativeTo: .subheadline))
+                    .schrift(.neben)
                     .lineSpacing(3).lineLimit(type.isAccessibilitySize ? nil : 3)
                     .padding(.top, 9)
             }
@@ -463,7 +463,7 @@ struct IdeaPoster: View {
                     .frame(width: min(112, CGFloat(status.members * 31 - 7)))
                 }
                 Text(status.text)
-                    .font(.custom("Inter", size: 14, relativeTo: .footnote).weight(.regular))
+                    .schrift(.neben)
                     .foregroundStyle(Color(red: 0.89, green: 0.87, blue: 0.91))
                     .lineLimit(type.isAccessibilitySize ? nil : 2)
             }
@@ -476,7 +476,7 @@ struct IdeaPoster: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
-                    Text(initial).font(.system(size: 12, weight: .semibold))
+                    Text(initial).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xLarge)
                         .foregroundStyle(Color(white: 0.09))
                         .frame(width: 24, height: 24)
                         .background(Color(red: 0.90, green: 0.85, blue: 0.80), in: Circle())
@@ -565,10 +565,10 @@ struct IdeaMatchView: View {
                                 .font(.system(size: 56))
                                 .scaleEffect(appeared || reduceMotion ? 1 : 0.6)
                                 .accessibilityHidden(true)
-                            Text(result.title).font(.headline)
+                            Text(result.title).schrift(.text.semibold)
                                 .accessibilityIdentifier("native-idea-match-title")
                             Text(place.title)
-                                .font(.custom("TimesNewRomanPSMT", size: 44, relativeTo: .largeTitle))
+                                .schrift(.ortGross)
                                 .lineLimit(3).minimumScaleFactor(0.6)
                                 .accessibilityAddTraits(.isHeader)
                             if !store.tripCalendar.days.isEmpty && place.plannedDate == nil {
@@ -578,7 +578,7 @@ struct IdeaMatchView: View {
                             }
                         } else { Text("Die Idee ist nicht mehr verfügbar.") }
                         Button("Weiter") { dismiss() }
-                            .font(.headline)
+                            .schrift(.text.semibold)
                             .frame(minWidth: 100, minHeight: 48)
                             .accessibilityIdentifier("native-match-close")
                     }

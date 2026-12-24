@@ -676,7 +676,7 @@ struct PhotoViewer: View {
                 Spacer()
                 if case .external(let image) = asset {
                     Text("Foto: \(image.credit)\(image.licenseName.map { " · \($0)" } ?? "")")
-                        .font(.caption).foregroundStyle(Stitch.onAction.opacity(0.85)).multilineTextAlignment(.center)
+                        .schrift(.klein).foregroundStyle(Stitch.onAction.opacity(0.85)).multilineTextAlignment(.center)
                 }
             }
             .padding(Stitch.Space.page)

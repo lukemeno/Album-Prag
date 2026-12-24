@@ -296,11 +296,11 @@ struct PlacesDrawer: View {
     private var headerIdentity: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
             Text(title)
-                .font(Stitch.Face.section)
+                .schrift(.abschnitt)
                 .foregroundStyle(Stitch.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .matchedGeometryEffect(id: "places-drawer-title", in: namespace, isSource: detent != .hidden)
-            Text(subtitle).font(.footnote).foregroundStyle(Stitch.inkSoft)
+            Text(subtitle).schrift(.klein).foregroundStyle(Stitch.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -607,9 +607,9 @@ struct PlacesDrawer: View {
         if section.stops.isEmpty {
             let date = Text(section.title)
             let title = section.isToday ? Text("\(Text("Heute").foregroundStyle(palette.link)) \(date)") : date
-            let status = Text("Noch frei").font(.subheadline)
+            let status = Text("Noch frei").font(AlbumSchrift.neben.font)  // bleibt Text für die Einbettung
             Text("\(title)\n\(status)")
-                .font(.title3.weight(.semibold))
+                .schrift(.abschnitt)
                 .foregroundStyle(palette.ink)
                 .lineSpacing(Stitch.Space.xxs)
                 .fixedSize(horizontal: false, vertical: true)
@@ -634,10 +634,10 @@ struct PlacesDrawer: View {
                 if section.isToday { Text("Heute").foregroundStyle(palette.link) }
                 Text(section.title).foregroundStyle(palette.ink)
             }
-            .font(Stitch.Face.section)
+            .schrift(.abschnitt)
             if !stacked { Spacer(minLength: 0) }
             Text(status)
-                .font(.footnote.weight(.medium))
+                .schrift(.klein)
                 .foregroundStyle(palette.ink)
                 .fixedSize(horizontal: !stacked, vertical: true)
         }
@@ -686,7 +686,7 @@ struct PlacesDrawer: View {
             ReiseOrtsbild(place: place, root: store.root, width: 120).frame(width: Stitch.Size.thumb, height: Stitch.Size.thumb)
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous))
                 .accessibilityHidden(true)
-            Text(place.title).font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
+            Text(place.title).schrift(.text.semibold).foregroundStyle(Stitch.ink)
             Spacer(minLength: 0)
             DayMenu(place: place)
         }
@@ -726,13 +726,13 @@ private struct PlaceRow: View {
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: Stitch.Space.xs) {
-                                Text(place.title).font(Stitch.Face.place(22, relativeTo: .title3)).foregroundStyle(Stitch.ink)
+                                Text(place.title).schrift(.ort).foregroundStyle(Stitch.ink)
                                     .multilineTextAlignment(.leading).lineLimit(largeType ? nil : 2)
                                 if place.visited {
                                     Image(systemName: "checkmark.seal.fill").foregroundStyle(Stitch.inkSoft).accessibilityLabel("Besucht")
                                 }
                             }
-                            Text(meta).font(.footnote).foregroundStyle(stop.note == nil ? DrawerAccessibilityColors.secondary : DrawerAccessibilityColors.accent)
+                            Text(meta).schrift(.klein).foregroundStyle(stop.note == nil ? DrawerAccessibilityColors.secondary : DrawerAccessibilityColors.accent)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
@@ -812,7 +812,7 @@ struct DayMenu: View {
             }
         } label: {
             Label(label, systemImage: "calendar")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(DrawerAccessibilityColors.accent)
+                .schrift(.neben.semibold).foregroundStyle(DrawerAccessibilityColors.accent)
                 .frame(minHeight: Stitch.Size.touch)
         }
         .accessibilityLabel(place.plannedDate.map { "Tag ändern, jetzt \(calendar.dayTitle($0))" }

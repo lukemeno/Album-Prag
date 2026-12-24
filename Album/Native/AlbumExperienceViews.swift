@@ -48,7 +48,7 @@ struct NativeHomeView: View {
                     .padding(.top, Stitch.Space.s)
 
                     VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                        Text("Deine Reise").font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft).textCase(.uppercase)
+                        Text("Deine Reise").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft).textCase(.uppercase)
                         Button(action: openTrip) {
                             ZStack(alignment: .bottomLeading) {
                                 AlbumPhoto(asset: heroAsset, root: store.root)
@@ -56,16 +56,16 @@ struct NativeHomeView: View {
                                 VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                                     HStack(alignment: .top) {
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(store.tripName).font(Stitch.Face.display(38, relativeTo: .largeTitle)).foregroundStyle(.white)
+                                            Text(store.tripName).schrift(.seitentitel).foregroundStyle(.white)
                                                 .matchedGeometryEffect(id: "trip-title", in: namespace)
-                                            Text(tripDateLabel).font(.subheadline).foregroundStyle(.white.opacity(0.9))
+                                            Text(tripDateLabel).schrift(.neben).foregroundStyle(.white.opacity(0.9))
                                         }
                                         Spacer()
                                         Image(systemName: "arrow.up.right").font(.headline.weight(.semibold)).foregroundStyle(.white)
                                     }
                                     if !store.data.trip.hotel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                         Label(store.data.trip.hotel, systemImage: "bed.double")
-                                            .font(.footnote).foregroundStyle(.white.opacity(0.9))
+                                            .schrift(.klein).foregroundStyle(.white.opacity(0.9))
                                     }
                                 }
                                 .padding(Stitch.Space.l)
@@ -82,7 +82,7 @@ struct NativeHomeView: View {
                     }
 
                     Text("Ein Album, das euch durch die Reise begleitet.")
-                        .font(.body).foregroundStyle(Stitch.inkSoft)
+                        .schrift(.text).foregroundStyle(Stitch.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, Stitch.Space.page)
@@ -423,8 +423,8 @@ struct NativeTripView: View {
                 Image(systemName: "photo.stack").font(.body.weight(.semibold)).foregroundStyle(Stitch.Stamp.ink)
                     .frame(width: 40, height: 40).background(Stitch.Stamp.rose, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Album ansehen").font(Stitch.Face.headline).foregroundStyle(Stitch.ink)
-                    Text(summary).font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
+                    Text("Album ansehen").schrift(.text.semibold).foregroundStyle(Stitch.ink)
+                    Text(summary).schrift(.neben).foregroundStyle(Stitch.inkSoft)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -455,7 +455,7 @@ struct NativeTripView: View {
             HStack(spacing: Stitch.Space.s) {
                 StudioPeople()
                 Label("Einladen", systemImage: "plus")
-                    .font(Stitch.Face.headline).foregroundStyle(Stitch.ink)
+                    .schrift(.text.semibold).foregroundStyle(Stitch.ink)
                     .padding(.vertical, Stitch.Space.xs)
                     .padding(.horizontal, Stitch.Space.s)
                     .frame(maxWidth: .infinity, minHeight: Stitch.Size.button)
@@ -500,8 +500,8 @@ struct NativeTripView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(store.inbox.count == 1 ? "Eine Idee ist offen" : "\(store.inbox.count) Ideen sind offen")
-                            .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
-                        Text(place.title).font(Stitch.Face.place(26)).multilineTextAlignment(.leading)
+                            .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+                        Text(place.title).schrift(.ort).multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
@@ -529,11 +529,11 @@ struct NativeTripView: View {
         return VStack(alignment: .leading, spacing: Stitch.Space.s) {
             Button { sheet = .dayPlan(plan.day) } label: {
                 HStack {
-                    Text(showsFollowing ? "Danach" : "Reiseplan").font(Stitch.Face.section)
+                    Text(showsFollowing ? "Danach" : "Reiseplan").schrift(.abschnitt)
                     Spacer()
                     if !stops.isEmpty {
                         let count = showsFollowing ? remaining.count : stops.count
-                        Text(count == 1 ? "1 Ort" : "\(count) Orte").font(.subheadline)
+                        Text(count == 1 ? "1 Ort" : "\(count) Orte").schrift(.neben)
                     }
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
                 }
@@ -545,7 +545,7 @@ struct NativeTripView: View {
             .accessibilityLabel(showsFollowing ? "Danach, Tagesplan öffnen" : "Reiseplan, Tagesplan öffnen")
             .accessibilityIdentifier("native-open-dayplan")
             if stops.isEmpty {
-                Text("Noch nichts geplant").font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                Text("Noch nichts geplant").schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                 nextIdea
             } else {
                 ForEach(remaining, id: \.element.id) { index, stop in
@@ -594,7 +594,7 @@ struct NativeTripView: View {
     private var syncLine: some View {
         HStack(spacing: Stitch.Space.xs) {
             Circle().fill(store.syncing ? Stitch.action : Stitch.inkSoft).frame(width: 8, height: 8)
-            Text(store.syncStatus).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+            Text(store.syncStatus).schrift(.klein).foregroundStyle(Stitch.inkSoft)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Synchronisierung: \(store.syncStatus)")
@@ -641,9 +641,9 @@ struct NativeDayPlanView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("\(store.tripName) · Tag \(index + 1) von \(calendar.days.count)")
-                        .font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+                        .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     HStack {
-                        Text(calendar.dayTitle(day)).font(Stitch.Face.title(25)).tracking(-0.7)
+                        Text(calendar.dayTitle(day)).schrift(.titel)
                             .fixedSize(horizontal: false, vertical: true)
                         Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
                     }
@@ -657,7 +657,7 @@ struct NativeDayPlanView: View {
             .accessibilityHint("Reisetag wechseln")
             .accessibilityIdentifier("dayplan-date")
         } else {
-            Text("Noch kein Reisezeitraum").font(Stitch.Face.headline)
+            Text("Noch kein Reisezeitraum").schrift(.text.semibold)
         }
     }
 
@@ -743,14 +743,14 @@ struct NativeTimelineRow: View {
                         .background(stop.place.mat)
                         .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(stop.place.title).font(Stitch.Face.place(25)).foregroundStyle(ReiseStil.tinte)
+                        Text(stop.place.title).schrift(.ort).foregroundStyle(ReiseStil.tinte)
                             .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                         Text([stop.arrivalMinute.map(SunArcScale.label) ?? stop.slot.capitalized, stop.place.category].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(Stitch.Face.footnote).foregroundStyle(palette.secondaryInk).monospacedDigit()
+                            .schrift(.klein).foregroundStyle(palette.secondaryInk).monospacedDigit()
                         if let walkingMinutes {
-                            Text("ca. \(walkingMinutes) Min. zu Fuß").font(Stitch.Face.caption).foregroundStyle(palette.secondaryInk)
+                            Text("ca. \(walkingMinutes) Min. zu Fuß").schrift(.klein).foregroundStyle(palette.secondaryInk)
                         }
-                        if let note = stop.note { Text(note).font(Stitch.Face.caption).foregroundStyle(palette.link) }
+                        if let note = stop.note { Text(note).schrift(.klein).foregroundStyle(palette.link) }
                     }
                     if !type.isAccessibilitySize { Spacer(minLength: 0) }
                     if stop.place.visited { Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.success).accessibilityLabel("Besucht") }
@@ -817,8 +817,8 @@ struct DayChoiceSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
                     VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                        Text(place.title).font(Stitch.Face.place(30)).foregroundStyle(Stitch.ink)
-                        Text("Wann möchtet ihr hier vorbeischauen?").font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
+                        Text(place.title).schrift(.ort).foregroundStyle(Stitch.ink)
+                        Text("Wann möchtet ihr hier vorbeischauen?").schrift(.neben).foregroundStyle(Stitch.inkSoft)
                     }
                     VStack(spacing: 0) {
                         ForEach(store.tripCalendar.days) { day in
@@ -830,7 +830,7 @@ struct DayChoiceSheet: View {
                                     Image(systemName: place.plannedDate == day ? "checkmark" : "calendar")
                                         .font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
                                         .frame(width: 24)
-                                    Text(store.tripCalendar.dayTitle(day)).font(Stitch.Face.body).foregroundStyle(Stitch.ink)
+                                    Text(store.tripCalendar.dayTitle(day)).schrift(.text).foregroundStyle(Stitch.ink)
                                     Spacer(minLength: 0)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)

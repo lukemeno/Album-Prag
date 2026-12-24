@@ -7,9 +7,9 @@ struct FlightCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
             HStack {
-                Text(flight.direction == .outbound ? "Hinflug" : "Rückflug").font(.footnote.weight(.bold)).foregroundStyle(Stitch.action)
+                Text(flight.direction == .outbound ? "Hinflug" : "Rückflug").schrift(.klein.semibold).foregroundStyle(Stitch.action)
                 Spacer()
-                Text(flight.date).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Stitch.inkSoft)
+                Text(flight.date).schrift(.klein.semibold).monospacedDigit().foregroundStyle(Stitch.inkSoft)
             }
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
@@ -44,14 +44,14 @@ struct FlightCard: View {
 
     private func airport(_ time: String, _ place: String, alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: Stitch.Space.xxs) {
-            Text(time).font(Stitch.Face.display(34, relativeTo: .largeTitle)).monospacedDigit()
+            Text(time).schrift(.seitentitel).monospacedDigit()
             Text(place).font(Stitch.Face.code(.subheadline))
         }
     }
 
     private func fact(_ label: String, _ value: String, copyable: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-            Text(label).font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
+            Text(label).schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
             Text(value).font(Stitch.Face.code(.subheadline)).foregroundStyle(Stitch.ink)
                 .textSelection(.enabled)
         }
@@ -66,13 +66,13 @@ struct HotelCard: View {
     let details: HotelDetails
     var body: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text(name).font(Stitch.Face.place(26, relativeTo: .title2)).foregroundStyle(Stitch.ink)
+            Text(name).schrift(.ort).foregroundStyle(Stitch.ink)
             if let address = details.address {
                 Button {
                     let query = address.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
                     if let url = URL(string: "maps://?q=\(query)") { UIApplication.shared.open(url) }
                 } label: {
-                    Label(address, systemImage: "mappin.and.ellipse").font(.subheadline).multilineTextAlignment(.leading)
+                    Label(address, systemImage: "mappin.and.ellipse").schrift(.neben).multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit, alignment: .leading)
                         .contentShape(Rectangle())
                 }
@@ -86,9 +86,9 @@ struct HotelCard: View {
             }
             if !details.included.isEmpty {
                 VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                    Text("Inklusive").font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
+                    Text("Inklusive").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
                     ForEach(details.included, id: \.self) { item in
-                        Label(item, systemImage: "checkmark").font(.subheadline).foregroundStyle(Stitch.ink)
+                        Label(item, systemImage: "checkmark").schrift(.neben).foregroundStyle(Stitch.ink)
                     }
                 }
             }
@@ -103,8 +103,8 @@ struct HotelCard: View {
 
     private func fact(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-            Text(label).font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
-            Text(value).font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(Stitch.ink)
+            Text(label).schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
+            Text(value).schrift(.neben.semibold).monospacedDigit().foregroundStyle(Stitch.ink)
         }
     }
 }
@@ -122,7 +122,7 @@ struct ExtractedTripSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.s) {
                     Text("Das steht in deinen Unterlagen. Mit „Übernehmen“ kommt alles in die Reisedaten und das Hotel auf die Karte.")
-                        .font(.subheadline).foregroundStyle(Stitch.inkSoft)
+                        .schrift(.neben).foregroundStyle(Stitch.inkSoft)
                     ForEach(extracted.flights) { FlightCard(flight: $0) }
                     if let name = extracted.hotel.name {
                         HotelCard(name: name, details: extracted.hotel)
@@ -136,14 +136,14 @@ struct ExtractedTripSheet: View {
                                 Label("Buchungsnummer \(number)", systemImage: "number").textSelection(.enabled)
                             }
                         }
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Stitch.ink)
+                        .schrift(.neben.semibold).foregroundStyle(Stitch.ink)
                     }
                     ForEach(extracted.notes, id: \.self) { note in
-                        Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(Stitch.inkSoft)
+                        Label(note, systemImage: "info.circle").schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     }
                     if extracted.isEmpty {
                         Text("In diesem PDF haben wir keine Flüge oder Hoteldaten erkannt. Das Dokument bleibt trotzdem gespeichert.")
-                            .font(.body).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.text).foregroundStyle(Stitch.inkSoft)
                     }
                 }
                 .padding(Stitch.Space.page)

@@ -24,9 +24,9 @@ struct TripDocumentsView: View {
                                 Image(systemName: "airplane").font(.title3).foregroundStyle(Stitch.action)
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                                    Text("Noch kein Flug").font(.headline).foregroundStyle(Stitch.ink)
+                                    Text("Noch kein Flug").schrift(.text.semibold).foregroundStyle(Stitch.ink)
                                     Text("Füge deine Buchungsbestätigung als PDF hinzu, um Flugdaten zu übernehmen.")
-                                        .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                                        .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -40,9 +40,9 @@ struct TripDocumentsView: View {
                             HotelCard(name: details.name ?? trip.hotel, details: details)
                         } else if trip.hotel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                                Text("Noch keine Unterkunft").font(.headline).foregroundStyle(Stitch.ink)
+                                Text("Noch keine Unterkunft").schrift(.text.semibold).foregroundStyle(Stitch.ink)
                                 Text("Hinterlege den Namen und die Adresse eurer Unterkunft.")
-                                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                                 Button("Unterkunft ergänzen", systemImage: "bed.double.fill") { editing = true }
                                     .buttonStyle(StitchButton())
                                     .accessibilityIdentifier("documents-add-hotel")
@@ -50,7 +50,7 @@ struct TripDocumentsView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .stitchCard()
                         } else {
-                            Label(trip.hotel, systemImage: "bed.double.fill").font(.headline).foregroundStyle(Stitch.ink)
+                            Label(trip.hotel, systemImage: "bed.double.fill").schrift(.text.semibold).foregroundStyle(Stitch.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .stitchCard()
@@ -67,7 +67,7 @@ struct TripDocumentsView: View {
                                     Label(trip.notes, systemImage: "note.text")
                                 }
                             }
-                            .font(.subheadline).foregroundStyle(Stitch.ink)
+                            .schrift(.neben).foregroundStyle(Stitch.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .stitchCard()
                         }
@@ -80,7 +80,7 @@ struct TripDocumentsView: View {
                                     HStack(spacing: Stitch.Space.s) {
                                         Image(systemName: "doc.text").foregroundStyle(Stitch.ink)
                                             .frame(width: 36, height: 36).background(Stitch.paper, in: Circle())
-                                        Text(doc.name).font(.body).foregroundStyle(Stitch.ink).multilineTextAlignment(.leading)
+                                        Text(doc.name).schrift(.text).foregroundStyle(Stitch.ink).multilineTextAlignment(.leading)
                                             .lineLimit(2).truncationMode(.middle)
                                         Spacer(minLength: 0)
                                         Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Stitch.inkSoft)
@@ -98,12 +98,12 @@ struct TripDocumentsView: View {
                             .buttonStyle(StitchButton(primary: true))
                             .accessibilityIdentifier("documents-add-pdf")
                         Text("Das PDF bleibt erhalten. Du prüfst die erkannten Daten, bevor du sie übernimmst.")
-                            .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     }
 
                     section("Album sichern") {
                         Text("Exportiere eine Kopie deiner Reise als Backup.")
-                            .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                         ShareLink(item: store.root.appendingPathComponent("album.json")) {
                             Label("Album-Backup exportieren", systemImage: "square.and.arrow.up")
                         }

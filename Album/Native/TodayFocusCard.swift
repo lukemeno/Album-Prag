@@ -49,7 +49,7 @@ struct TodayFocusCard: View {
         VStack(alignment: .leading, spacing: 8) {
             if confirmed == nil {
                 Text(live ? (stop.isRunning(at: plan.defaultMinute) ? "Jetzt" : "Als Nächstes") : previewingTime ? "Zeitvorschau" : "Erster Halt")
-                    .font(Stitch.Face.footnote.weight(.semibold))
+                    .schrift(.klein.semibold)
                     .padding(.horizontal, Stitch.Space.s)
                     .padding(.vertical, Stitch.Space.xs)
                     .background(.black.opacity(0.52), in: Capsule())
@@ -58,13 +58,13 @@ struct TodayFocusCard: View {
             Button { open(stop.place) } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(stop.place.title)
-                        .font(TageslichtMetrics.title(40, relativeTo: .title))
+                        .schrift(.ortGross)
                         .multilineTextAlignment(.leading)
                     Text([stop.arrivalMinute.map { SunArcScale.label($0) + " Uhr" } ?? stop.slot.capitalized,
                           stop.durationMinutes.map { "ca. \($0) Min." },
                           stop.walkingMinutes.map { "\($0) Min. zu Fuß" }, stop.note]
                         .compactMap { $0 }.joined(separator: " · "))
-                        .font(.subheadline.weight(.medium))
+                        .schrift(.neben)
                         .multilineTextAlignment(.leading)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -75,7 +75,7 @@ struct TodayFocusCard: View {
             if stop.place.coordinate != nil {
                 Button { openWalkingRoute(to: stop.place) } label: {
                     Label("Route starten", systemImage: "location.fill")
-                        .font(.subheadline.weight(.semibold)).padding(.horizontal, 16)
+                        .schrift(.neben.semibold).padding(.horizontal, 16)
                         .padding(.vertical, Stitch.Space.s)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .background(.white, in: Capsule())

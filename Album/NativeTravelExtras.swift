@@ -99,12 +99,12 @@ public struct NativeExpensesView: View {
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
             ReiseKontext()
             Text(expenses.isEmpty ? "Noch keine Ausgabe eingetragen" : "Eure Reisekosten")
-                .font(Stitch.Face.title(24)).tracking(-0.8).padding(.top, 12)
+                .schrift(.titel).padding(.top, 12)
                 .foregroundStyle(Stitch.ink)
                 .accessibilityAddTraits(.isHeader)
             if expenses.isEmpty {
                 Text("Trag ein, wer bezahlt hat und wer sich beteiligt. Album berechnet, wer wem noch Geld schuldet.")
-                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Erste Ausgabe eintragen", systemImage: "plus") { editorRoute = .add }
                     .buttonStyle(StitchButton(primary: true))
@@ -112,9 +112,9 @@ public struct NativeExpensesView: View {
             } else {
                 let mine = balances[store.me, default: 0]
                 Text(balanceText(mine))
-                    .font(.title3.weight(.semibold)).foregroundStyle(mine == 0 ? Stitch.ink : Stitch.action)
+                    .schrift(.abschnitt).foregroundStyle(mine == 0 ? Stitch.ink : Stitch.action)
                 Text("Gesamt \(money(expenses.reduce(0) { $0 + $1.amountCents })) · \(expenses.count) \(expenses.count == 1 ? "Ausgabe" : "Ausgaben")")
-                    .font(.subheadline).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.neben).foregroundStyle(Stitch.inkSoft)
             }
             if !transfers.isEmpty {
                 Button("Ausgleichen") { showingSettlement = true }
@@ -137,14 +137,14 @@ public struct NativeExpensesView: View {
                         .background(Stitch.paper, in: Circle())
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                        Text(expense.title).font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
+                        Text(expense.title).schrift(.text.semibold).foregroundStyle(Stitch.ink)
                         Text("\(expense.payer) · für \(expense.participants.count)")
-                            .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                             .accessibilityLabel("\(expense.payer) bezahlt · \(expense.participants.count) Beteiligte")
                     }
                     Spacer(minLength: 0)
                     Text(money(expense.amountCents))
-                        .font(.body.monospacedDigit().weight(.semibold)).foregroundStyle(Stitch.ink)
+                        .schrift(.text.semibold).monospacedDigit().foregroundStyle(Stitch.ink)
                         .fixedSize()
                     Menu {
                         Button("Ausgabe bearbeiten", systemImage: "pencil") { editorRoute = .edit(expense) }
@@ -277,7 +277,7 @@ private struct NativeExpenseEditor: View {
                         TextField("Manueller Kurs (CZK für 1 EUR)", text: $rate)
                             .keyboardType(.decimalPad)
                         Text("Manueller Kurs · \(rate.isEmpty ? "25" : rate) CZK = 1,00 EUR (Näherung)")
-                            .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     }
                 }
                 Section("Bezahlt von") {
@@ -310,7 +310,7 @@ private struct NativeExpenseEditor: View {
                         .accessibilityIdentifier("expense-add-person")
                     }
                 }
-                if let error { Text(error).font(.footnote).foregroundStyle(Stitch.action) }
+                if let error { Text(error).schrift(.klein).foregroundStyle(Stitch.action) }
             }
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
@@ -358,19 +358,19 @@ private struct NativeSettlementView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
                     Text("Diese Ausgleiche werden nur im Album vermerkt.")
-                        .font(.subheadline).foregroundStyle(Stitch.inkSoft)
+                        .schrift(.neben).foregroundStyle(Stitch.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(transfers) { transfer in
                         HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.s) {
                             Text("\(transfer.from) → \(transfer.to)")
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(money(transfer.amountCents)).font(.body.monospacedDigit().weight(.semibold))
+                            Text(money(transfer.amountCents)).schrift(.text.semibold).monospacedDigit()
                                 .fixedSize()
                         }
                         .frame(minHeight: Stitch.Size.touch)
                         .stitchCard(padding: Stitch.Space.s)
                     }
-                    if let error { Text(error).font(.footnote).foregroundStyle(Stitch.action) }
+                    if let error { Text(error).schrift(.klein).foregroundStyle(Stitch.action) }
                 }
                 .padding(Stitch.Space.page)
             }
@@ -536,9 +536,9 @@ public struct NativeMemoriesView: View {
             ReiseMotiv(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName)
                 .aspectRatio(2, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 24))
-            Text("Euer erstes Foto").font(Stitch.Face.title()).tracking(-1).foregroundStyle(Stitch.ink)
+            Text("Euer erstes Foto").schrift(.titel).foregroundStyle(Stitch.ink)
             Text("Füge ein Foto für eure Gruppe hinzu. Den Ort kannst du auch später zuordnen.")
-                .font(.subheadline).foregroundStyle(Stitch.inkSoft).fixedSize(horizontal: false, vertical: true)
+                .schrift(.neben).foregroundStyle(Stitch.inkSoft).fixedSize(horizontal: false, vertical: true)
             cameraButton
             Button("Aus Mediathek wählen", systemImage: "photo.on.rectangle") { photoPickerPresented = true }
                 .buttonStyle(StitchButton())
@@ -585,9 +585,9 @@ public struct NativeMemoriesView: View {
                 .frame(height: 150).frame(maxWidth: .infinity).clipped()
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                 Text(photo.placeID.flatMap { id in store.places.first(where: { $0.id == id })?.title } ?? "Ohne Ortszuordnung")
-                    .font(Stitch.Face.place(20, relativeTo: .title3)).foregroundStyle(Stitch.ink).lineLimit(2)
+                    .schrift(.ort).foregroundStyle(Stitch.ink).lineLimit(2)
                 Text(photo.authorName.isEmpty ? photo.createdAt.formatted(date: .abbreviated, time: .omitted) : "Von \(photo.authorName)")
-                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading).stitchCard(padding: Stitch.Space.s)
         }
@@ -611,8 +611,8 @@ public struct NativeMemoriesView: View {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 500)
                     .frame(height: 150).clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-                Text(place.title).font(Stitch.Face.place(20, relativeTo: .title3)).foregroundStyle(Stitch.ink).lineLimit(2)
-                Text(place.category).font(.footnote).foregroundStyle(Stitch.inkSoft)
+                Text(place.title).schrift(.ort).foregroundStyle(Stitch.ink).lineLimit(2)
+                Text(place.category).schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading).stitchCard(padding: Stitch.Space.s)
         }

@@ -43,15 +43,15 @@ struct AccountDeletionView: View {
                         reloadButton
                     case .deleted(let sessionCleared, let invitationsCleared):
                         Label("Anonymes Konto gelöscht", systemImage: "checkmark.circle.fill")
-                            .font(.title2.bold())
+                            .schrift(.titel)
                             .accessibilityIdentifier("account-deletion-success")
                         if !sessionCleared {
                             Text("Die Sitzung auf diesem iPhone konnte nicht beendet werden.")
-                                .font(.body.bold())
+                                .schrift(.text.semibold)
                         }
                         if !invitationsCleared {
                             Text("Einige lokale Reisekopien konnten nicht aktualisiert werden. Bisherige Einladungslinks können ungültig sein.")
-                                .font(.body.bold())
+                                .schrift(.text.semibold)
                         }
                         localNotice
                         Button("Fertig") { dismiss() }.buttonStyle(StitchButton(primary: true))
@@ -59,7 +59,7 @@ struct AccountDeletionView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(Stitch.Space.page)
-                .font(Stitch.Face.body)
+                .schrift(.text)
                 .foregroundStyle(ReiseStil.tinte)
             }
             .background(ReiseStil.papier.ignoresSafeArea())
@@ -104,7 +104,7 @@ struct AccountDeletionView: View {
             trips(owned, heading: "Für alle löschen", duplicates: duplicates)
             trips(joined, heading: "Nur verlassen", duplicates: duplicates)
         case .pending:
-            Text("Löschung noch offen").font(.title2.bold())
+            Text("Löschung noch offen").schrift(.titel)
             Text("Du hast die Löschung bereits bestätigt. Beim Fortsetzen werden deine eigenen Gruppenreisen für alle gelöscht. Andere Gruppenreisen verlässt du.")
         }
         Text("In Reisen, die du verlässt, können geteilte Beiträge für andere erhalten bleiben.")
@@ -121,14 +121,14 @@ struct AccountDeletionView: View {
 
     private func trips(_ items: [AccountDeletionTrip], heading: String, duplicates: Set<String>) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text("\(heading) (\(items.count))").font(Stitch.Face.headline).accessibilityAddTraits(.isHeader)
+            Text("\(heading) (\(items.count))").schrift(.text.semibold).accessibilityAddTraits(.isHeader)
             if items.isEmpty { Text("Keine Reisen").foregroundStyle(ReiseStil.sekundaer) }
             ForEach(items) { item in
                 Divider()
                 VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                     Text(item.displayTitle)
                     if duplicates.contains(item.displayTitle.lowercased()) {
-                        Text(item.id.uuidString).font(.footnote.monospaced()).foregroundStyle(ReiseStil.sekundaer)
+                        Text(item.id.uuidString).schrift(.klein).monospaced().foregroundStyle(ReiseStil.sekundaer)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                     }

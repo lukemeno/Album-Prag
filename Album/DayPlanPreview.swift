@@ -15,11 +15,11 @@ struct DayPlanPreview: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Vorschlag · Änderungen werden erst nach Übernahme gespeichert. Nahe Orte landen am selben Tag, jeder Tag ist eine Runde ab dem Hotel. Öffnungszeiten stammen aus OpenStreetMap.")
-                        .font(.custom("Inter", size: 15, relativeTo: .subheadline))
+                        .schrift(.neben)
                         .foregroundStyle(ReiseStil.sekundaer)
                         .fixedSize(horizontal: false, vertical: true)
                     Toggle("Schon geplante Orte behalten", isOn: $keepAssigned)
-                        .font(.custom("Inter", size: 16, relativeTo: .body).weight(.semibold))
+                        .schrift(.text.semibold)
                         .foregroundStyle(ReiseStil.tinte)
                         .tint(ReiseStil.link)
                         .padding(.horizontal, 16).frame(minHeight: 55)
@@ -29,12 +29,12 @@ struct DayPlanPreview: View {
                             let stops = proposal.days[day] ?? []
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(store.tripCalendar.dayTitle(day))
-                                    .font(.custom("Inter", size: 20, relativeTo: .title3).weight(.bold))
+                                    .schrift(.abschnitt)
                                     .foregroundStyle(ReiseStil.tinte)
                                     .accessibilityAddTraits(.isHeader)
                                 if stops.isEmpty {
                                     Text("Frei")
-                                        .font(.custom("Inter", size: 15, relativeTo: .subheadline))
+                                        .schrift(.neben)
                                         .foregroundStyle(ReiseStil.sekundaer)
                                 }
                                 ForEach(stops) { stop in
@@ -45,11 +45,11 @@ struct DayPlanPreview: View {
                                             .accessibilityHidden(true)
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(stop.place.title)
-                                                .font(.custom("TimesNewRomanPSMT", size: 21, relativeTo: .title3))
+                                                .schrift(.ort)
                                                 .foregroundStyle(ReiseStil.tinte)
                                                 .fixedSize(horizontal: false, vertical: true)
                                             Text(stop.note.map { "\(stop.slot) · \($0)" } ?? stop.slot)
-                                                .font(.custom("Inter", size: 13, relativeTo: .footnote).weight(stop.note == nil ? .regular : .semibold))
+                                                .schrift(stop.note == nil ? .klein : .klein.semibold)
                                                 .foregroundStyle(stop.note == nil ? ReiseStil.sekundaer : ReiseStil.link)
                                                 .monospacedDigit()
                                         }
@@ -66,18 +66,18 @@ struct DayPlanPreview: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(store.unresolvedLegacyPlaces.isEmpty && store.outOfRangePlannedPlaces.isEmpty
                                      ? "Passt nicht mehr rein" : "Nicht eingeplant")
-                                    .font(.custom("Inter", size: 20, relativeTo: .title3).weight(.bold))
+                                    .schrift(.abschnitt)
                                     .foregroundStyle(ReiseStil.tinte)
                                 ForEach(proposal.leftOver) {
                                     Text($0.title)
-                                        .font(.custom("TimesNewRomanPSMT", size: 19, relativeTo: .body))
+                                        .schrift(.ort)
                                         .foregroundStyle(ReiseStil.tinte)
                                 }
                             }
                         }
                     } else {
                         Label { Text("Öffnungszeiten werden geprüft …") } icon: { ProgressView() }
-                            .font(.custom("Inter", size: 16, relativeTo: .body))
+                            .schrift(.text)
                             .foregroundStyle(ReiseStil.sekundaer)
                     }
                 }

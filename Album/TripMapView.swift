@@ -135,7 +135,7 @@ struct TripMapView: View {
                             Image(systemName: "list.bullet")
                                 .font(.subheadline.weight(.semibold))
                             Text(drawerTitle)
-                                .font(.subheadline.weight(.semibold))
+                                .schrift(.neben.semibold)
                                 .matchedGeometryEffect(id: "places-drawer-title", in: drawerMorph, isSource: true)
                         }
                         .foregroundStyle(Stitch.ink)
@@ -206,7 +206,7 @@ struct TripMapView: View {
                 .accessibilityHidden(true)
             TextField("Orte durchsuchen", text: $query,
                       prompt: Text(dynamicTypeSize.isAccessibilitySize ? "Suche" : "Orte durchsuchen").foregroundColor(palette.secondaryInk))
-                .font(Stitch.Face.body).foregroundStyle(palette.ink)
+                .schrift(.text).foregroundStyle(palette.ink)
                 .frame(minHeight: Stitch.Size.touch)
                 .submitLabel(.search)
                 .accessibilityLabel("Orte durchsuchen")
@@ -671,7 +671,7 @@ private struct MapNumberBadge: View {
 
     var body: some View {
         Text(text)
-            .font(.system(.caption, design: .rounded, weight: .bold))
+            .schrift(.klein.semibold)
             .foregroundStyle(palette.actionText)
             .padding(.horizontal, 5)
             .frame(minWidth: minimum, minHeight: minimum)
@@ -712,10 +712,10 @@ private struct ClusterMemberPicker: View {
                 } label: {
                     VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                         Text(place.title)
-                            .font(.body.weight(.semibold))
+                            .schrift(.text.semibold)
                         if !place.address.isEmpty {
                             Text(place.address)
-                                .font(.caption)
+                                .schrift(.klein)
                                 .foregroundStyle(Stitch.inkSoft)
                         }
                     }
@@ -875,11 +875,11 @@ struct PlaceDetail: View {
     /// Karte mit Name, Kategorie und Ort, Herkunft und den vier Kacheln Route, Plan, Teilen, Website.
     private func summaryCard(_ place: Place) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text(place.title).font(ReiseStil.ort).tracking(-0.9).foregroundStyle(Stitch.ink)
+            Text(place.title).schrift(.ortGross).foregroundStyle(Stitch.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Text(([place.category] + facts(place).prefix(1)).filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
-            if let from = authorLine(place) { Text(from).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft) }
+                .schrift(.neben).foregroundStyle(Stitch.inkSoft)
+            if let from = authorLine(place) { Text(from).schrift(.klein).foregroundStyle(Stitch.inkSoft) }
             let count = LinkValidation.url(place.sourceURL) == nil ? 3 : 4
             let columns = type.isAccessibilitySize ? 1 : (type >= .xLarge ? 2 : count)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
@@ -943,9 +943,9 @@ struct PlaceDetail: View {
 
     private func addressCard(_ place: Place) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text("Ort & Adresse").font(Stitch.Face.section).foregroundStyle(Stitch.ink)
+            Text("Ort & Adresse").schrift(.abschnitt).foregroundStyle(Stitch.ink)
             if !place.address.isEmpty {
-                Text(place.address).font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
+                Text(place.address).schrift(.neben).foregroundStyle(Stitch.inkSoft)
             }
             if place.coordinate != nil {
                 Button("In Karten öffnen") { openInMaps(place) }.buttonStyle(StitchButton())
@@ -957,8 +957,8 @@ struct PlaceDetail: View {
 
     private func noteCard(_ place: Place) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            Text("Warum da hin?").font(Stitch.Face.section).foregroundStyle(Stitch.ink)
-            Text(place.note).font(Stitch.Face.body).foregroundStyle(Stitch.ink)
+            Text("Warum da hin?").schrift(.abschnitt).foregroundStyle(Stitch.ink)
+            Text(place.note).schrift(.text).foregroundStyle(Stitch.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -967,7 +967,7 @@ struct PlaceDetail: View {
 
     private func planningCard(_ place: Place) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text("Planung").font(Stitch.Face.section).foregroundStyle(Stitch.ink)
+            Text("Planung").schrift(.abschnitt).foregroundStyle(Stitch.ink)
             Button { choosingDay = true } label: {
                 LabeledFieldBox(label: "Tag") {
                     Text(place.plannedDate.map { store.tripCalendar.dayTitle($0) } ?? "Noch offen")
@@ -1024,7 +1024,7 @@ struct PlaceDetail: View {
                 }
             }
         }
-        .font(.caption).foregroundStyle(Stitch.inkSoft).tint(Stitch.inkSoft)
+        .schrift(.klein).foregroundStyle(Stitch.inkSoft).tint(Stitch.inkSoft)
     }
 }
 
@@ -1055,9 +1055,9 @@ struct PlaceGallery: View {
                             .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                             .accessibilityLabel("Foto von \(place.title), \(index + 1) von \(photos.count)")
                         Text("\(place.title) · \(index + 1) von \(photos.count)")
-                            .font(Stitch.Face.headline).foregroundStyle(Stitch.onAction).monospacedDigit()
+                            .schrift(.text.semibold).foregroundStyle(Stitch.onAction).monospacedDigit()
                         if let credit = photos[index].credit {
-                            Text("Foto: \(credit)").font(Stitch.Face.footnote).foregroundStyle(Stitch.onAction.opacity(0.85))
+                            Text("Foto: \(credit)").schrift(.klein).foregroundStyle(Stitch.onAction.opacity(0.85))
                         }
                     }
                     if photos.count > 1 {

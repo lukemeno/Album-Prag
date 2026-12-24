@@ -34,11 +34,11 @@ struct TodayHero<Actions: View>: View {
     private var title: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(store.tripName)
-                .font(Stitch.Face.title(28)).tracking(-1)
+                .schrift(.titel)
                 .foregroundStyle(ReiseStil.tinte)
                 .accessibilityAddTraits(.isHeader)
             Text(ReiseStil.zeitraum(store.data.trip) ?? "Reisedaten noch offen")
-                .font(Stitch.Face.footnote)
+                .schrift(.klein)
                 .foregroundStyle(ReiseStil.sekundaer)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -95,7 +95,7 @@ struct TodayDayPicker<Activity: View>: View {
     private var dayMetadata: some View {
         let date = plan.clock.calendar.dayTitle(plan.day)
         return Text(date)
-            .font(Stitch.Face.headline)
+            .schrift(.text.semibold)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("trip-day-of")
@@ -116,7 +116,7 @@ struct TodayDayPicker<Activity: View>: View {
                 Text(time).monospacedDigit()
                 Image(systemName: showsTime ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold))
             }
-            .font(Stitch.Face.footnote.weight(.semibold))
+            .schrift(.klein.semibold)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -166,9 +166,9 @@ struct TodayDayStrip: View {
             }
         } label: {
             VStack(spacing: 1) {
-                Text(calendar.weekday(day)).font(.caption.weight(.semibold))
+                Text(calendar.weekday(day)).schrift(.klein.semibold)
                     .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.sekundaer)
-                Text("\(day.dayOfMonth)").font(.title3.bold().monospacedDigit())
+                Text("\(day.dayOfMonth)").schrift(.abschnitt).monospacedDigit()
                 Circle().frame(width: 4, height: 4).opacity(count == 0 ? 0 : 1)
             }
             .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.tinte)

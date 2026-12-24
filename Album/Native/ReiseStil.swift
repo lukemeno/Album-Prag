@@ -7,8 +7,6 @@ enum ReiseStil {
     static let sekundaer = Stitch.dynamic(light: (96, 96, 106), dark: (184, 187, 200))
     static let link = Stitch.dynamic(light: (41, 36, 72), dark: (204, 198, 255))
     static let auswahl = Stitch.dynamic(light: (233, 232, 230), dark: (52, 54, 72))
-    static let titel = Font.custom("Inter", size: 36, relativeTo: .largeTitle).weight(.bold)
-    static let ort = Font.custom("TimesNewRomanPSMT", size: 41, relativeTo: .largeTitle)
 
     static func zeitraum(_ trip: TripInfo, includeYear: Bool = false) -> String? {
         let year = includeYear || trip.startDate?.rawValue.prefix(4) != trip.endDate?.rawValue.prefix(4)
@@ -73,14 +71,14 @@ struct ReiseKontext: View {
                 .frame(width: 64, height: 68)
                 .clipShape(RoundedRectangle(cornerRadius: 17))
             VStack(alignment: .leading, spacing: 4) {
-                Text(store.tripName).font(Stitch.Face.place(30, relativeTo: .title))
-                    .tracking(-0.65).foregroundStyle(ReiseStil.tinte)
+                Text(store.tripName).schrift(.ort)
+                    .foregroundStyle(ReiseStil.tinte)
                 if people {
                     let names = ReiseInitialen.companions(store.data.trip.travelers ?? [], me: store.me)
                     Text((names + ["Du"]).joined(separator: ", "))
-                        .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                        .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                 } else if let dates = ReiseStil.zeitraum(store.data.trip) {
-                    Text(dates).font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                    Text(dates).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -180,7 +178,7 @@ struct ReiseInitialen: View {
     }
 
     private func mark(_ text: String, color: Color) -> some View {
-        Text(text).font(.system(size: 12, weight: .semibold))
+        Text(text).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xLarge)
             .foregroundStyle(text == "Du" ? .white : Color(white: 0.09))
             .frame(width: 32, height: 32)
             .background(color, in: Circle())
@@ -273,11 +271,10 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
             Spacer(minLength: compact ? 10 : type.isAccessibilitySize ? 54 : 84)
             VStack(alignment: .leading, spacing: 9) {
                 Text(title)
-                    .font(Stitch.Face.place(compact ? 29 : 41, relativeTo: .largeTitle))
-                    .tracking(-0.9)
+                    .schrift(compact ? .ort : .ortGross)
                     .accessibilityAddTraits(.isHeader)
                 Text(message)
-                    .font(Stitch.Face.subheadline)
+                    .schrift(.neben)
                     .lineSpacing(compact ? 1 : 3)
                     .foregroundStyle(.white.opacity(0.94))
                 if let link {
@@ -289,7 +286,7 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
                         }
-                        .font(Stitch.Face.headline)
+                        .schrift(.text.semibold)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }

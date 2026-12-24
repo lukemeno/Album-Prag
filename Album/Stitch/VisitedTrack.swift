@@ -69,7 +69,7 @@ struct VisitedTrack: View {
 
     private var title: some View {
         Text(visited ? "Besucht" : armed ? "Loslassen" : "Als besucht markieren")
-            .font(.subheadline.weight(.semibold))
+            .schrift(.neben.semibold)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, knob + inset * 2)
@@ -104,7 +104,7 @@ struct VisitedStamp: View {
     var body: some View {
         VStack(spacing: 3) {
             Image(systemName: "checkmark").font(.system(size: 24, weight: .bold))
-            Text("BESUCHT").font(.system(size: 10, weight: .heavy)).tracking(1)
+            Text("BESUCHT").font(.system(size: 11, weight: .heavy)).tracking(1)
         }
             .foregroundStyle(palette.actionText)
             .frame(width: 92, height: 92)

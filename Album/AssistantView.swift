@@ -99,7 +99,7 @@ struct AssistantView: View {
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text("Womit soll ich helfen?").font(ReiseStil.titel).tracking(-1.5).foregroundStyle(Stitch.ink)
+            Text("Womit soll ich helfen?").schrift(.seitentitel).foregroundStyle(Stitch.ink)
             if AssistantService.isLocal {
                 Text("Die Reisehilfe nutzt deinen Tagesplan und deine gespeicherten Orte auf diesem iPhone. Sie ruft weder Wetterdaten noch deinen Standort ab.")
                     .foregroundStyle(Stitch.inkSoft)
@@ -108,7 +108,7 @@ struct AssistantView: View {
                 suggestion("Regenplan")
             } else {
                 Text("Ich kenne deine Reise, gespeicherte Orte und ausgewählte Unterlagen. Änderungen zeige ich zuerst als Vorschlag.")
-                    .font(.body).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.text).foregroundStyle(Stitch.inkSoft)
                 VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                     suggestion("Plane morgen")
                     suggestion("Was passt jetzt?")
@@ -135,7 +135,7 @@ struct AssistantView: View {
     @ViewBuilder private func messageView(_ message: AssistantMessage) -> some View {
         VStack(alignment: message.role == "user" ? .trailing : .leading, spacing: Stitch.Space.xs) {
             Text(message.text)
-                .font(.body)
+                .schrift(.text)
                 .foregroundStyle(message.role == "user" ? .white : Stitch.ink)
                 .textSelection(.enabled)
                 .padding(.horizontal, Stitch.Space.m)
@@ -151,7 +151,7 @@ struct AssistantView: View {
     @ViewBuilder private func replyCards(_ reply: AssistantReply, messageID: String) -> some View {
         if !reply.sources.isEmpty {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text("Quellen").font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
+                Text("Quellen").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
                 ForEach(reply.sources) { source in
                     sourceButton(source)
                 }
@@ -160,7 +160,7 @@ struct AssistantView: View {
         }
         if !reply.places.isEmpty {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text("Orte zum Prüfen").font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
+                Text("Orte zum Prüfen").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
                 ForEach(reply.places) { place in placeCard(place) }
                 Button {
                     let result = store.saveAssistantIdeas(reply.places)
@@ -175,7 +175,7 @@ struct AssistantView: View {
                     }
                 } label: {
                     Label("Alle als Ideen speichern", systemImage: "tray.and.arrow.down")
-                        .font(.subheadline.weight(.semibold))
+                        .schrift(.neben.semibold)
                         .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
                         .contentShape(Rectangle())
                 }
@@ -183,19 +183,19 @@ struct AssistantView: View {
                 .accessibilityIdentifier("assistant-save-all-ideas-\(messageID)")
                 if let status = savedIdeaCounts[messageID] {
                     Text(status)
-                        .font(.caption)
+                        .schrift(.klein)
                         .foregroundStyle(status.hasPrefix("Speichern fehlgeschlagen") ? Stitch.action : Stitch.inkSoft)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("assistant-save-ideas-status-\(messageID)")
                 }
                 Text("Gespeicherte Orte erscheinen im Ideenstapel.")
-                    .font(.caption)
+                    .schrift(.klein)
                     .foregroundStyle(Stitch.inkSoft)
             }
         }
         if !reply.plan.isEmpty {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text("Planvorschlag").font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
+                Text("Planvorschlag").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
                 ForEach(reply.plan) { day in planCard(day) }
                 Button("Plan prüfen und übernehmen") {
                     planMessageID = messageID
@@ -211,10 +211,10 @@ struct AssistantView: View {
         }
         if !reply.preferences.isEmpty {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text("Als persönliche Vorliebe merken?").font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
+                Text("Als persönliche Vorliebe merken?").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
                 ForEach(reply.preferences, id: \.self) { preference in
                     HStack {
-                        Text(preference).font(.subheadline).foregroundStyle(Stitch.ink)
+                        Text(preference).schrift(.neben).foregroundStyle(Stitch.ink)
                         Spacer()
                         Button("Merken") { session.remember(preference) }.buttonStyle(TextActionButton())
                     }
@@ -232,8 +232,8 @@ struct AssistantView: View {
             HStack(alignment: .top, spacing: Stitch.Space.s) {
                 Image(systemName: source.documentID != nil ? "doc.text" : "arrow.up.right.square").foregroundStyle(Stitch.action)
                 VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                    Text(source.title).font(.subheadline.weight(.semibold)).foregroundStyle(Stitch.ink)
-                    if let quote = source.quote, !quote.isEmpty { Text(quote).font(.footnote).foregroundStyle(Stitch.inkSoft).lineLimit(3) }
+                    Text(source.title).schrift(.neben.semibold).foregroundStyle(Stitch.ink)
+                    if let quote = source.quote, !quote.isEmpty { Text(quote).schrift(.klein).foregroundStyle(Stitch.inkSoft).lineLimit(3) }
                 }
                 Spacer(minLength: 0)
             }
@@ -247,8 +247,8 @@ struct AssistantView: View {
         HStack(spacing: Stitch.Space.s) {
             Image(systemName: "mappin.and.ellipse").foregroundStyle(Stitch.action)
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                Text(place.title).font(Stitch.Face.place(20, relativeTo: .title3)).foregroundStyle(Stitch.ink)
-                if !place.address.isEmpty { Text(place.address).font(.footnote).foregroundStyle(Stitch.inkSoft) }
+                Text(place.title).schrift(.ort).foregroundStyle(Stitch.ink)
+                if !place.address.isEmpty { Text(place.address).schrift(.klein).foregroundStyle(Stitch.inkSoft) }
             }
             Spacer(minLength: 0)
             Button("Prüfen") { prepare(place) }.buttonStyle(TextActionButton())
@@ -259,9 +259,9 @@ struct AssistantView: View {
     private func planCard(_ day: AssistantDay) -> some View {
         let names = day.placeIDs.compactMap { id in store.places.first(where: { $0.id == id })?.title }
         return VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            Text(day.date.map(store.tripCalendar.dayTitle) ?? day.day.map { "Alter Reisetag \($0)" } ?? "Reisetag").font(.headline).foregroundStyle(Stitch.ink)
-            Text(names.isEmpty ? day.note : names.joined(separator: " · ")).font(.subheadline).foregroundStyle(Stitch.ink)
-            if !day.note.isEmpty && !names.isEmpty { Text(day.note).font(.footnote).foregroundStyle(Stitch.inkSoft) }
+            Text(day.date.map(store.tripCalendar.dayTitle) ?? day.day.map { "Alter Reisetag \($0)" } ?? "Reisetag").schrift(.text.semibold).foregroundStyle(Stitch.ink)
+            Text(names.isEmpty ? day.note : names.joined(separator: " · ")).schrift(.neben).foregroundStyle(Stitch.ink)
+            if !day.note.isEmpty && !names.isEmpty { Text(day.note).schrift(.klein).foregroundStyle(Stitch.inkSoft) }
         }
         .stitchCard()
     }
@@ -269,7 +269,7 @@ struct AssistantView: View {
     private var loading: some View {
         HStack(spacing: Stitch.Space.s) {
             ProgressView().tint(Stitch.action)
-            Text("Ich sehe kurz nach …").font(.subheadline).foregroundStyle(Stitch.inkSoft)
+            Text("Ich sehe kurz nach …").schrift(.neben).foregroundStyle(Stitch.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button("Abbrechen") { session.cancel() }.buttonStyle(TextActionButton())
@@ -281,10 +281,10 @@ struct AssistantView: View {
         HStack(alignment: .top, spacing: Stitch.Space.s) {
             Image(systemName: "wifi.exclamationmark").foregroundStyle(Stitch.action)
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text(error).font(.subheadline).foregroundStyle(Stitch.ink)
+                Text(error).schrift(.neben).foregroundStyle(Stitch.ink)
                 HStack(spacing: Stitch.Space.s) {
                     Button("Erneut versuchen") { session.retry() }.buttonStyle(TextActionButton())
-                    Text("Verlauf bleibt offline verfügbar.").font(.caption).foregroundStyle(Stitch.inkSoft)
+                    Text("Verlauf bleibt offline verfügbar.").schrift(.klein).foregroundStyle(Stitch.inkSoft)
                 }
             }
         }
@@ -328,7 +328,7 @@ struct AssistantView: View {
                         }
                     }
                 } label: { Label(locationText ?? "Standort verwenden", systemImage: "location") }
-                    .font(.caption)
+                    .schrift(.klein)
                     .foregroundStyle(Stitch.inkSoft)
                     .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
                     .contentShape(Rectangle())
@@ -351,7 +351,7 @@ struct AssistantView: View {
                     }
                     ForEach(session.preferences, id: \.self) { preference in
                         HStack {
-                            Text(preference).font(Stitch.Face.body).foregroundStyle(Stitch.ink)
+                            Text(preference).schrift(.text).foregroundStyle(Stitch.ink)
                             Spacer()
                             Button("Entfernen") { session.forget(preference) }
                                 .buttonStyle(TextActionButton())

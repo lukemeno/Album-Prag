@@ -11,6 +11,7 @@ import UIKit
     init() {
         // Ortsfotos bleiben zwischengespeichert, damit Karte und Liste auch mit schwachem Netz in Prag Bilder zeigen.
         URLCache.shared = URLCache(memoryCapacity: 20_000_000, diskCapacity: 100_000_000)
+        AlbumSchrift.applyNavigationTitles()
     }
     @State private var library: TripLibrary = AlbumApp.makeLibrary()
     #if DEBUG

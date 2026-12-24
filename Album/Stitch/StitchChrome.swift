@@ -29,7 +29,7 @@ struct TabHeader<Trailing: View>: View {
 
     private var heading: some View {
         Text(title)
-            .font(ReiseStil.titel).tracking(-1.9).foregroundStyle(Stitch.ink)
+            .schrift(.seitentitel).foregroundStyle(Stitch.ink)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
@@ -98,7 +98,7 @@ struct SegmentPair: View {
                 withAnimation(reduceMotion ? nil : Stitch.Motion.press) { selection = index }
             } label: {
                 Text(title)
-                    .font(Stitch.Face.subheadline.weight(.semibold))
+                    .schrift(.neben.semibold)
                     .fixedSize(horizontal: !type.isAccessibilitySize, vertical: true)
                     .padding(.horizontal, Stitch.Space.s)
                     .padding(.vertical, Stitch.Space.xs)
@@ -123,7 +123,7 @@ struct FilterChip: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(Stitch.Face.subheadline.weight(.semibold))
+                .schrift(.neben.semibold)
                 .foregroundStyle(selected ? Stitch.card : Stitch.ink)
                 .padding(.horizontal, Stitch.Space.m)
                 .padding(.vertical, Stitch.Space.xs)
@@ -159,8 +159,8 @@ struct EmptyStateCard: View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
             Image(systemName: symbol).font(.title2).foregroundStyle(Stitch.inkSoft)
                 .padding(.bottom, Stitch.Space.xs)
-            Text(title).font(Stitch.Face.section).foregroundStyle(Stitch.ink)
-            Text(message).font(.subheadline).foregroundStyle(Stitch.ink)
+            Text(title).schrift(.abschnitt).foregroundStyle(Stitch.ink)
+            Text(message).schrift(.neben).foregroundStyle(Stitch.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,8 +183,8 @@ struct ActionRow: View {
                 Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(Stitch.Stamp.ink)
                     .frame(width: 40, height: 40).background(mat, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline).foregroundStyle(Stitch.ink)
-                    Text(subtitle).font(.subheadline).foregroundStyle(Stitch.inkSoft)
+                    Text(title).schrift(.text.semibold).foregroundStyle(Stitch.ink)
+                    Text(subtitle).schrift(.neben).foregroundStyle(Stitch.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.trailing, 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -232,10 +232,10 @@ struct DeleteConfirmSheet<Preview: View>: View {
                 preview
                 VStack(alignment: .leading, spacing: Stitch.Space.s) {
                     Image(systemName: "trash").font(.title2).foregroundStyle(Stitch.action).accessibilityHidden(true)
-                    Text(title).font(Stitch.Face.section).foregroundStyle(Stitch.ink)
+                    Text(title).schrift(.abschnitt).foregroundStyle(Stitch.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(message).font(.subheadline).foregroundStyle(Stitch.ink)
+                    Text(message).schrift(.neben).foregroundStyle(Stitch.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Löschen", action: onDelete)
                         .buttonStyle(StitchButton(primary: true))
@@ -334,7 +334,7 @@ struct ConfirmationToast: View {
     let text: String
     var body: some View {
         Label(text, systemImage: "checkmark.circle.fill")
-            .font(Stitch.Face.subheadline.weight(.semibold))
+            .schrift(.neben.semibold)
             .foregroundStyle(Stitch.card)
             .padding(.horizontal, Stitch.Space.m)
             .frame(minHeight: Stitch.Size.touch)
@@ -350,7 +350,7 @@ struct ConfirmationToast: View {
 struct NewBadge: View {
     var body: some View {
         Text("Neu")
-            .font(Stitch.Face.caption).foregroundStyle(Stitch.onAction)
+            .schrift(.klein.semibold).foregroundStyle(Stitch.onAction)
             .padding(.horizontal, Stitch.Space.xs).padding(.vertical, Stitch.Space.xxs)
             .background(Stitch.actionFill, in: Capsule())
             .accessibilityLabel("Neu")
@@ -370,7 +370,7 @@ struct PlaceSheetHeader: View {
     var body: some View {
         HStack(spacing: Stitch.Space.s) {
             Text(title)
-                .font(Stitch.Face.title()).tracking(-1).foregroundStyle(dark ? Stitch.onAction : Stitch.ink)
+                .schrift(.titel).foregroundStyle(dark ? Stitch.onAction : Stitch.ink)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Stitch.Space.xs)
@@ -389,8 +389,8 @@ struct LabeledFieldBox<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft)
-            content.font(Stitch.Face.body).foregroundStyle(Stitch.ink)
+            Text(label).schrift(.klein).foregroundStyle(Stitch.inkSoft)
+            content.schrift(.text).foregroundStyle(Stitch.ink)
         }
         .frame(maxWidth: .infinity, minHeight: Stitch.Size.button, alignment: .leading)
         .padding(.horizontal, Stitch.Space.s).padding(.vertical, Stitch.Space.xs)
@@ -407,7 +407,7 @@ struct TileFace: View {
     var body: some View {
         VStack(spacing: Stitch.Space.xs) {
             Image(systemName: symbol).font(.title3.weight(.medium)).frame(height: 24)
-            Text(title).font(Stitch.Face.caption)
+            Text(title).schrift(.klein)
         }
         .foregroundStyle(selected ? Stitch.Stamp.ink : Stitch.ink)
         .frame(maxWidth: .infinity, minHeight: 64)

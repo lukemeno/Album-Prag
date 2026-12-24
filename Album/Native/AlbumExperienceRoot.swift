@@ -246,7 +246,7 @@ struct AlbumExperienceRoot: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 ReiseKontext(people: true)
-                Text("Beispielreise").font(Stitch.Face.title()).tracking(-0.9)
+                Text("Beispielreise").schrift(.titel)
                 Text("Hier kannst du Ideen ausprobieren. Teilen und der Assistent stehen in deinen eigenen Reisen zur Verfügung.")
                     .foregroundStyle(ReiseStil.sekundaer)
                 Button("Schließen") { sheet = nil }.buttonStyle(StitchButton(primary: true))
@@ -362,7 +362,7 @@ private struct NativeClipboardNote: View {
         let layout = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
         layout {
             Label("Link als Idee hinzufügen?", systemImage: "link")
-                .font(Stitch.Face.subheadline.weight(.semibold))
+                .schrift(.neben.semibold)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Stitch.Space.xs) {
                 Button("Einfügen", action: onPaste).buttonStyle(TextActionButton())

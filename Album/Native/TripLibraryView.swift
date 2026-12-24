@@ -66,7 +66,7 @@ struct TripLibraryView: View {
                 VStack(alignment: .leading, spacing: isExampleTrip ? Stitch.Space.m : Stitch.Space.l) {
                     VStack(alignment: .leading, spacing: isExampleTrip ? Stitch.Space.xxs : Stitch.Space.xs) {
                         HStack(spacing: Stitch.Space.s) {
-                            Text("Reisen").font(ReiseStil.titel).tracking(-1.9).foregroundStyle(ReiseStil.tinte)
+                            Text("Reisen").schrift(.seitentitel).foregroundStyle(ReiseStil.tinte)
                                 .accessibilityAddTraits(.isHeader)
                             Spacer(minLength: 0)
                             if isExampleTrip { travelerMarks } else { profileButton }
@@ -74,14 +74,14 @@ struct TripLibraryView: View {
                         if !library.entries.isEmpty {
                             let row = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
                             row {
-                                Text(travelerSubtitle).font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                                Text(travelerSubtitle).schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                                     .fixedSize(horizontal: false, vertical: true)
                                 #if DEBUG
                                 if isExampleTrip {
                                     if type < .xxLarge { Spacer(minLength: 0) }
                                     Button(action: openExamples) {
                                         Text("Beispiele beenden")
-                                            .font(Stitch.Face.footnote.weight(.semibold))
+                                            .schrift(.klein.semibold)
                                             .foregroundStyle(ReiseStil.link)
                                             .frame(minHeight: Stitch.Size.touch)
                                             .contentShape(Rectangle())
@@ -93,7 +93,7 @@ struct TripLibraryView: View {
                                 #endif
                             }
                         } else {
-                            Text("Noch keine Reise").font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                            Text("Noch keine Reise").schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                         }
                     }
                     .padding(.top, Stitch.Space.xxs)
@@ -102,7 +102,7 @@ struct TripLibraryView: View {
                         HStack(alignment: .top, spacing: Stitch.Space.s) {
                             Image(systemName: "exclamationmark.circle").foregroundStyle(Stitch.action)
                             Text(error)
-                                .font(Stitch.Face.footnote)
+                                .schrift(.klein)
                                 .foregroundStyle(Stitch.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -134,7 +134,7 @@ struct TripLibraryView: View {
                         #if DEBUG
                         if !library.entries.isEmpty {
                             Button("Beispielreisen ansehen", systemImage: "book.pages", action: openExamples)
-                                .font(.subheadline.weight(.semibold))
+                                .schrift(.neben.semibold)
                                 .foregroundStyle(ReiseStil.link)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .accessibilityIdentifier("library-examples")
@@ -180,7 +180,7 @@ struct TripLibraryView: View {
         return VStack(spacing: Stitch.Space.xs) {
             row {
                 Text("Einladungslink")
-                    .font(Stitch.Face.subheadline)
+                    .schrift(.neben)
                     .foregroundStyle(ReiseStil.sekundaer)
                 PasteButton(payloadType: String.self) { strings in
                     let text = strings.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -196,7 +196,7 @@ struct TripLibraryView: View {
                 .frame(minHeight: Stitch.Size.touch)
             }
             if let invitationError {
-                Text(invitationError).font(Stitch.Face.footnote).foregroundStyle(Stitch.action)
+                Text(invitationError).schrift(.klein).foregroundStyle(Stitch.action)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("library-invitation-error")
             }
@@ -230,8 +230,8 @@ struct TripLibraryView: View {
                 Color.clear.aspectRatio(1.65, contentMode: .fit)
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(title).font(ReiseStil.ort).tracking(-0.8).minimumScaleFactor(0.7)
-                        Text(subtitle).font(.subheadline.weight(.medium))
+                        Text(title).schrift(.ortGross).minimumScaleFactor(0.7)
+                        Text(subtitle).schrift(.neben)
                     }
                     Spacer()
                     #if DEBUG
@@ -262,9 +262,9 @@ struct TripLibraryView: View {
                 Color.clear.aspectRatio(2, contentMode: .fit)
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(destination).font(ReiseStil.ort).tracking(-0.8).lineLimit(type.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
-                        if let customTitle { Text(customTitle).font(.subheadline.weight(.semibold)).lineLimit(2) }
-                        Text(date).font(.custom("Inter", size: 13, relativeTo: .footnote).weight(.medium))
+                        Text(destination).schrift(.ortGross).lineLimit(type.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
+                        if let customTitle { Text(customTitle).schrift(.neben.semibold).lineLimit(2) }
+                        Text(date).schrift(.klein)
                     }
                     .multilineTextAlignment(.leading)
                     .foregroundStyle(.white)
@@ -325,25 +325,25 @@ private struct ProfilSheet: View {
                 VStack(alignment: .leading, spacing: Stitch.Space.l) {
                     HStack(alignment: .center, spacing: 14) {
                         Text(myName.nilIfEmpty.map { String($0.prefix(1)).uppercased() } ?? "Du")
-                            .font(Stitch.Face.headline)
+                            .schrift(.text.semibold)
                             .frame(width: 56, height: 56)
                             .foregroundStyle(ReiseStil.papier)
                             .background(ReiseStil.tinte, in: Circle())
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(myName.nilIfEmpty ?? "Dein Profil").font(Stitch.Face.title(28)).tracking(-1)
+                            Text(myName.nilIfEmpty ?? "Dein Profil").schrift(.titel)
                             Text(library.entries.count == 1 ? "1 Reise" : "\(library.entries.count) Reisen")
-                                .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                                .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                         }
                     }
                     if let error = library.error {
-                        Text(error).font(.footnote).foregroundStyle(Stitch.action)
+                        Text(error).schrift(.klein).foregroundStyle(Stitch.action)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Darstellung").font(Stitch.Face.headline).foregroundStyle(ReiseStil.tinte)
-                            Text(appearance.title).font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                            Text("Darstellung").schrift(.text.semibold).foregroundStyle(ReiseStil.tinte)
+                            Text(appearance.title).schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                         }
                         Spacer()
                         TageslichtAppearanceMenu()
@@ -351,10 +351,10 @@ private struct ProfilSheet: View {
                     .stitchCard(.flat, padding: 18)
                     if library.hasDiscardedTrips {
                         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                            Text("Papierkorb").font(.headline).foregroundStyle(ReiseStil.tinte)
+                            Text("Papierkorb").schrift(.text.semibold).foregroundStyle(ReiseStil.tinte)
                                 .accessibilityAddTraits(.isHeader)
                             Text("Entfernte Reisekopien bleiben hier, bis du den Papierkorb leerst.")
-                                .font(.footnote).foregroundStyle(ReiseStil.sekundaer)
+                                .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                             Button("Papierkorb leeren", systemImage: "trash", role: .destructive) {
                                 confirmingPurge = true
                             }
@@ -364,13 +364,13 @@ private struct ProfilSheet: View {
                         .stitchCard(.flat, padding: 18)
                     }
                     VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                        Text("Konto").font(.headline).foregroundStyle(ReiseStil.tinte)
+                        Text("Konto").schrift(.text.semibold).foregroundStyle(ReiseStil.tinte)
                             .accessibilityAddTraits(.isHeader)
                         Button {
                             library.isManagingAccount = true
                         } label: {
                             Label("Anonymes Konto löschen", systemImage: "person.crop.circle.badge.minus")
-                                .font(.subheadline.weight(.medium))
+                                .schrift(.neben)
                                 .foregroundStyle(ReiseStil.tinte)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .contentShape(Rectangle())
@@ -463,11 +463,11 @@ struct TripCreateView: View {
             Color.clear.aspectRatio(2.35, contentMode: .fit)
             VStack(alignment: .leading, spacing: 2) {
                 Text(city.isEmpty ? "Wohin geht’s?" : city)
-                    .font(Stitch.Face.place(37, relativeTo: .largeTitle)).tracking(-0.9)
+                    .schrift(.ortGross)
                     .lineLimit(2).minimumScaleFactor(0.75)
                 if includeDates, let periodLabel {
                     Text(periodLabel)
-                        .font(Stitch.Face.footnote.weight(.medium))
+                        .schrift(.klein)
                 }
             }
             .foregroundStyle(.white)
@@ -567,7 +567,7 @@ struct TripCreateView: View {
     private func labeled(_ label: String?, @ViewBuilder field: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             // Für VoiceOver trägt das Feld selbst schon denselben Namen.
-            if let label { Text(label).font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft).accessibilityHidden(true) }
+            if let label { Text(label).schrift(.klein).foregroundStyle(Stitch.inkSoft).accessibilityHidden(true) }
             field()
         }
     }

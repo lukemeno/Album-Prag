@@ -21,38 +21,38 @@ struct AlbumSettings: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.l) {
                     Text(store.isShared ? "Reisegruppe" : "Gemeinsam planen")
-                        .font(ReiseStil.titel).tracking(-1.2).foregroundStyle(ReiseStil.tinte)
+                        .schrift(.seitentitel).foregroundStyle(ReiseStil.tinte)
                         .accessibilityAddTraits(.isHeader)
 
                     ReiseKontext(people: true)
                     VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                        Text("Dein Name").font(.footnote.weight(.semibold)).foregroundStyle(ReiseStil.sekundaer)
+                        Text("Dein Name").schrift(.klein.semibold).foregroundStyle(ReiseStil.sekundaer)
                         StitchTextField(placeholder: "Vorname", text: Binding(get: { store.myName }, set: { store.myName = $0 }),
                                         focused: $nameFocused) { nameFocused = false }
                             .textContentType(.givenName)
                     }
 
                     VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                        Text("Einladung").font(Stitch.Face.section).foregroundStyle(ReiseStil.tinte)
+                        Text("Einladung").schrift(.abschnitt).foregroundStyle(ReiseStil.tinte)
                             .accessibilityAddTraits(.isHeader)
                         Text(store.isShared
                              ? "Supabase speichert diese Reise. Alle mit einem gültigen Link können beitreten. Teile ihn nur mit Menschen, denen du vertraust."
                              : "Wenn du eine Einladung erstellst, speichert Supabase diese Reise. Alle mit einem gültigen Link können beitreten.")
-                            .font(.body).foregroundStyle(ReiseStil.tinte)
+                            .schrift(.text).foregroundStyle(ReiseStil.tinte)
                             .accessibilityIdentifier("sharing-access-info")
                         Text(SharedTripNotice.data)
-                            .font(Stitch.Face.subheadline)
+                            .schrift(.neben)
                             .foregroundStyle(ReiseStil.sekundaer)
                             .accessibilityIdentifier("sharing-data-info")
                         Text(SharedTripNotice.device)
-                            .font(.footnote).foregroundStyle(ReiseStil.sekundaer)
+                            .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                             .accessibilityIdentifier("sharing-device-info")
 
                         if store.isShared {
                             invitationControls
                         } else {
                             Text("Mit „Einladung erstellen“ stimmst du zu, dass Supabase diese Reise speichert. Der Link gilt 30 Tage.")
-                                .font(.footnote.weight(.medium)).foregroundStyle(ReiseStil.tinte)
+                                .schrift(.klein).foregroundStyle(ReiseStil.tinte)
                             Button {
                                 preparing = true
                                 Task {
@@ -66,7 +66,7 @@ struct AlbumSettings: View {
                             .buttonStyle(StitchButton(primary: true)).disabled(preparing || store.syncing)
                         }
                         Label(store.syncStatus, systemImage: store.isShared ? "arrow.triangle.2.circlepath" : "iphone")
-                            .font(.footnote).foregroundStyle(ReiseStil.sekundaer)
+                            .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                     }
                     .stitchCard(.flat, padding: Stitch.Space.m)
                 }
@@ -109,7 +109,7 @@ struct AlbumSettings: View {
                     }
                     .buttonStyle(StitchButton(primary: true))
                     Text("Gültig bis \(invitation.expiresAt.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.footnote).foregroundStyle(ReiseStil.sekundaer)
+                        .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                 } else {
                     Text("Auf diesem iPhone ist kein gültiger Einladungslink verfügbar.")
                         .foregroundStyle(ReiseStil.tinte)
@@ -125,7 +125,7 @@ struct AlbumSettings: View {
                     .accessibilityIdentifier("sharing-renew")
             }
         } else if let checkMessage {
-            Text(checkMessage).font(.footnote).foregroundStyle(ReiseStil.sekundaer)
+            Text(checkMessage).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
             Button("Einladung erneut prüfen") { Task { await checkInvitation() } }
                 .buttonStyle(StitchButton(primary: true))
         }

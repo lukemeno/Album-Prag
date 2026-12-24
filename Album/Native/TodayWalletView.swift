@@ -53,7 +53,7 @@ struct TodayWalletView: View {
                         if !type.isAccessibilitySize { Spacer(minLength: 0) }
                         Label(expanded ? "Zusammenlegen" : "Auffächern",
                               systemImage: expanded ? "chevron.up" : "rectangle.stack")
-                            .font(.subheadline.weight(.semibold))
+                            .schrift(.neben.semibold)
                             .foregroundStyle(palette.link)
                     }
                     .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit, alignment: .leading)
@@ -92,8 +92,8 @@ struct TodayWalletView: View {
                             Image(systemName: "folder.badge.plus").font(.title2).accessibilityHidden(true)
                         }
                         VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                            Text("Unterlagen hinzufügen").font(.headline)
-                            Text("Flüge, Unterkunft und PDFs").font(.footnote)
+                            Text("Unterlagen hinzufügen").schrift(.text.semibold)
+                            Text("Flüge, Unterkunft und PDFs").schrift(.klein)
                         }
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -105,7 +105,7 @@ struct TodayWalletView: View {
                     .contentShape(Rectangle())
                 } else {
                     Label("Alle Unterlagen", systemImage: "folder")
-                        .font(.subheadline.weight(.semibold))
+                        .schrift(.neben.semibold)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit)
                         .contentShape(Rectangle())
@@ -121,7 +121,7 @@ struct TodayWalletView: View {
     }
 
     private var heading: some View {
-        Text("Unterlagen").font(TageslichtMetrics.title(32, relativeTo: .title))
+        Text("Unterlagen").schrift(.titel)
             .foregroundStyle(palette.ink).accessibilityAddTraits(.isHeader)
     }
 
@@ -164,8 +164,8 @@ struct TodayWalletView: View {
             case .flight(let leg):
                 flight(leg, interactive: interactive)
             case .hotel(let name, let details):
-                Label("Unterkunft", systemImage: "bed.double.fill").font(.caption.bold())
-                Text(name).font(TageslichtMetrics.title(34, relativeTo: .title))
+                Label("Unterkunft", systemImage: "bed.double.fill").schrift(.klein.semibold)
+                Text(name).schrift(.ort)
                 if let address = details.address, !address.isEmpty {
                     if interactive, let url = mapURL(address) {
                         Link(destination: url) {
@@ -179,13 +179,13 @@ struct TodayWalletView: View {
                     if let time = details.checkOut { fact("Check-out", time) }
                 }
                 if interactive, !details.included.isEmpty {
-                    Text("Inklusive " + details.included.joined(separator: ", ")).font(.subheadline)
+                    Text("Inklusive " + details.included.joined(separator: ", ")).schrift(.neben)
                 }
             case .pdf(let doc):
-                Label("PDF", systemImage: "doc.fill").font(.caption.bold())
-                Text(doc.name).font(TageslichtMetrics.title(32, relativeTo: .title))
+                Label("PDF", systemImage: "doc.fill").schrift(.klein.semibold)
+                Text(doc.name).schrift(.titel)
                 if interactive {
-                    Label("Original öffnen", systemImage: "arrow.up.right").font(.subheadline.bold())
+                    Label("Original öffnen", systemImage: "arrow.up.right").schrift(.neben.semibold)
                 }
             }
         }
@@ -204,7 +204,7 @@ struct TodayWalletView: View {
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                 if !type.isAccessibilitySize { Spacer(minLength: 0) }
                 Text(leg.shortDate(in: calendar))
-            }.font(.caption.bold())
+            }.schrift(.klein.semibold)
             adaptive {
                 airport(leg.from, time: leg.departure, label: "Abflug")
                 if !type.isAccessibilitySize {
@@ -232,8 +232,8 @@ struct TodayWalletView: View {
 
     private func fact(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-            Text(label).font(.caption.weight(.medium))
-            Text(value).font(.headline.monospacedDigit())
+            Text(label).schrift(.klein)
+            Text(value).schrift(.text.semibold).monospacedDigit()
         }.accessibilityElement(children: .combine)
     }
 

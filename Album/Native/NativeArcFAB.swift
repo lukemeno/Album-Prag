@@ -134,7 +134,7 @@ struct NativeArcFAB: View {
         ZStack(alignment: .topTrailing) {
             if submenu {
                 Text(contextLabel)
-                    .font(.caption.weight(.medium))
+                    .schrift(.klein)
                     .foregroundStyle(palette.ink)
                     .lineLimit(1)
                     .padding(.horizontal, 12)
@@ -156,7 +156,7 @@ struct NativeArcFAB: View {
             VStack(alignment: .leading, spacing: 2) {
                 if submenu {
                     Text(contextLabel)
-                        .font(.caption)
+                        .schrift(.klein)
                         .foregroundStyle(palette.secondaryInk)
                         .padding(.horizontal, 12)
                 }
@@ -179,7 +179,7 @@ struct NativeArcFAB: View {
         } label: {
             if useList {
                 Label(item.title, systemImage: item.symbol)
-                    .font(.body.weight(.medium))
+                    .schrift(.text)
                     .foregroundStyle(palette.ink)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -196,7 +196,7 @@ struct NativeArcFAB: View {
                         .background(active ? ReiseStil.tinte : Stitch.card, in: Circle())
                         .shadow(color: .black.opacity(0.16), radius: 9, y: 5)
                     Text(item.shortTitle)
-                        .font(Stitch.Face.caption.weight(.semibold))
+                        .schrift(.klein.semibold)
                         .foregroundStyle(palette.ink)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)

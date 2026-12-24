@@ -56,7 +56,7 @@ struct InvitationMoment: View {
                         Label("Reisedaten", systemImage: "info.circle")
                         Image(systemName: "info.circle")
                     }
-                    .font(.subheadline.weight(.semibold))
+                    .schrift(.neben.semibold)
                     .multilineTextAlignment(.leading)
                     .foregroundStyle(ReiseStil.tinte)
                     .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch, maxHeight: Stitch.Size.button)
@@ -84,20 +84,20 @@ struct InvitationMoment: View {
                         Text("Beim Einlösen trittst du der Reise bei. Alle mit einem gültigen Link können ebenfalls beitreten.")
                         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                             Text("Was die Gruppe sieht")
-                                .font(Stitch.Face.headline)
+                                .schrift(.text.semibold)
                                 .accessibilityAddTraits(.isHeader)
                             Text(SharedTripNotice.data)
                                 .accessibilityIdentifier("invitation-sharing-data")
                         }
                         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                             Text("Beim Gerätewechsel")
-                                .font(Stitch.Face.headline)
+                                .schrift(.text.semibold)
                                 .accessibilityAddTraits(.isHeader)
                             Text(SharedTripNotice.device)
                                 .accessibilityIdentifier("invitation-sharing-device")
                         }
                     }
-                    .font(Stitch.Face.body)
+                    .schrift(.text)
                     .foregroundStyle(ReiseStil.tinte)
                     .padding(Stitch.Space.page)
                 }
@@ -120,8 +120,8 @@ struct InvitationMoment: View {
 
     private var receipt: some View {
         VStack(spacing: Stitch.Space.xxs) {
-            Text("Album geöffnet").font(.title3.weight(.bold)).foregroundStyle(ReiseStil.tinte)
-            Text(summaryProvider()).font(.subheadline.monospacedDigit()).foregroundStyle(ReiseStil.sekundaer)
+            Text("Album geöffnet").schrift(.abschnitt).foregroundStyle(ReiseStil.tinte)
+            Text(summaryProvider()).schrift(.neben).monospacedDigit().foregroundStyle(ReiseStil.sekundaer)
         }
         .padding(.horizontal, Stitch.Space.l)
         .padding(.top, Stitch.Space.xl).padding(.bottom, Stitch.Space.m)
@@ -143,10 +143,10 @@ struct InvitationTicket: View {
                 Postmark(bottom: "Reise", size: 48)
             }
             .accessibilityHidden(true)
-            Text("Eure Reise").font(ReiseStil.titel).tracking(-1.2).foregroundStyle(ReiseStil.tinte)
+            Text("Eure Reise").schrift(.seitentitel).foregroundStyle(ReiseStil.tinte)
             PerforationLine()
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                Text(sender.map { "Einladung von \($0)" } ?? "Einladung").font(.footnote).foregroundStyle(ReiseStil.sekundaer)
+                Text(sender.map { "Einladung von \($0)" } ?? "Einladung").schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
             }
         }
         .padding(Stitch.Space.m)

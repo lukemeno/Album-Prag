@@ -108,7 +108,7 @@ struct MapDayCarousel: View {
                         Text(selectedDay.map(calendar.shortDate) ?? "Tagesroute")
                         if !routes.isEmpty { Image(systemName: "chevron.down").font(.caption.bold()) }
                     }
-                    .font(.custom("Inter", size: 17, relativeTo: .headline).weight(.semibold))
+                    .schrift(.text.semibold)
                     .foregroundStyle(ReiseStil.tinte)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
@@ -120,7 +120,7 @@ struct MapDayCarousel: View {
                 if let onRainPlan {
                     Button(action: onRainPlan) {
                         Label("Regenplan", systemImage: "cloud.rain")
-                            .font(.custom("Inter", size: 15, relativeTo: .subheadline).weight(.semibold))
+                            .schrift(.neben.semibold)
                             .foregroundStyle(ReiseStil.link)
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
@@ -157,14 +157,14 @@ struct MapDayCarousel: View {
                 if let meters = route.distance, let minutes = route.estimatedMinutes {
                     let km = (meters * 1.3 / 1000).formatted(.number.precision(.fractionLength(1)))
                     Text("Geschätzt · \(km) km · \(max(1, minutes)) Min. zu Fuß")
-                        .font(.custom("Inter", size: 13, relativeTo: .footnote).weight(.medium))
+                        .schrift(.klein)
                         .foregroundStyle(ReiseStil.sekundaer)
                         .padding(.horizontal, Stitch.Space.page)
                         .accessibilityIdentifier("map-day-estimate")
                 }
             } else {
                 Text("Für diesen Tag ist noch nichts geplant.")
-                    .font(.custom("Inter", size: 16, relativeTo: .body))
+                    .schrift(.text)
                     .foregroundStyle(ReiseStil.sekundaer)
                     .padding(.horizontal, Stitch.Space.page)
             }
@@ -187,14 +187,14 @@ struct MapDayCarousel: View {
                     VStack(alignment: .leading, spacing: 4) {
                         if isNext && !place.visited {
                             Text("Als Nächstes")
-                                .font(.custom("Inter", size: 12, relativeTo: .caption).weight(.bold))
+                                .schrift(.klein.semibold)
                                 .foregroundStyle(ReiseStil.link)
                         }
                         Text(place.title)
-                            .font(.custom("TimesNewRomanPSMT", size: 21, relativeTo: .title3))
+                            .schrift(.ort)
                             .foregroundStyle(ReiseStil.tinte)
                         Text(place.coordinate == nil ? "Ohne Kartenposition" : place.category)
-                            .font(.custom("Inter", size: 13, relativeTo: .caption))
+                            .schrift(.klein)
                             .foregroundStyle(ReiseStil.sekundaer)
                     }
                     .lineLimit(type.isAccessibilitySize ? nil : 2)

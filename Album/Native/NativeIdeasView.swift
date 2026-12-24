@@ -164,7 +164,7 @@ struct NativeIdeasView<Header: View>: View {
                 .padding(.bottom, Stitch.Space.l)
             } header: {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                    Text(subtitle).font(Stitch.Face.subheadline).foregroundStyle(palette.secondaryInk).monospacedDigit()
+                    Text(subtitle).schrift(.neben).foregroundStyle(palette.secondaryInk).monospacedDigit()
                     modeSwitch
                 }
                 .padding(.horizontal, Stitch.Space.page)
@@ -184,7 +184,7 @@ struct NativeIdeasView<Header: View>: View {
         let subtitle = [destination, ReiseStil.zeitraum(store.data.trip)].compactMap { $0 }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text("Ideen").font(ReiseStil.titel).tracking(-1.9)
+                Text("Ideen").schrift(.seitentitel)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 if let last = lastDecision, !showsCompletion {
@@ -245,7 +245,7 @@ struct NativeIdeasView<Header: View>: View {
                 .foregroundStyle(ReiseStil.link)
                 .fixedSize(horizontal: !type.isAccessibilitySize, vertical: true)
             }
-            .font(Stitch.Face.footnote)
+            .schrift(.klein)
         }
         .buttonStyle(.plain)
         .padding(.bottom, Stitch.Space.xs)
@@ -284,10 +284,10 @@ struct NativeIdeasView<Header: View>: View {
                 .padding(.bottom, compact ? Stitch.Space.s : Stitch.Space.l)
             VStack(spacing: Stitch.Space.xs) {
                 Text("Alle Ideen angesehen")
-                    .font(Stitch.Face.title(23, relativeTo: .title2)).tracking(-0.9)
+                    .schrift(.titel)
                     .accessibilityAddTraits(.isHeader)
                 Text("Du kannst deine Auswahl jederzeit ändern.")
-                    .font(Stitch.Face.subheadline)
+                    .schrift(.neben)
                     .foregroundStyle(ReiseStil.sekundaer)
                     .frame(maxWidth: type.isAccessibilitySize || compact ? .infinity : 238)
             }
@@ -383,7 +383,7 @@ struct NativeIdeasView<Header: View>: View {
                     }
                     if reduceMotion, let last = lastDecision {
                         Text("Letzte Entscheidung: \(last.choice.rawValue)")
-                            .font(.footnote).foregroundStyle(ReiseStil.sekundaer)
+                            .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                     }
                 } else {
                     studioEmpty(height: height)
@@ -406,10 +406,10 @@ struct NativeIdeasView<Header: View>: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 9) {
                     Text("Für später")
-                        .font(.custom("Inter", size: 23, relativeTo: .title2).weight(.bold)).tracking(-0.9)
+                        .schrift(.titel)
                         .accessibilityAddTraits(.isHeader)
                     Text("Die übrigen Ideen warten hier auf deine Stimme.")
-                        .font(.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                        .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Ideen noch einmal ansehen") {
                         withAnimation(reduceMotion ? nil : Stitch.Motion.panel) {
@@ -427,7 +427,7 @@ struct NativeIdeasView<Header: View>: View {
             Button { discoveryPresented = true } label: {
                 Text("Orte vorschlagen").frame(minHeight: 44).contentShape(Rectangle())
             }
-            .font(.subheadline.weight(.semibold)).foregroundStyle(ReiseStil.link)
+            .schrift(.neben.semibold).foregroundStyle(ReiseStil.link)
             .accessibilityIdentifier("native-discover")
             .padding(.horizontal, 8)
         }
@@ -478,14 +478,14 @@ struct NativeIdeasView<Header: View>: View {
         if let last = lastDecision {
             Button { undo(last) } label: {
                 Label("Rückgängig", systemImage: "arrow.uturn.backward")
-                    .font(.subheadline.bold()).foregroundStyle(palette.link)
+                    .schrift(.neben.semibold).foregroundStyle(palette.link)
                     .frame(minHeight: 44)
             }
             .accessibilityLabel("Letzte Entscheidung rückgängig")
             .accessibilityIdentifier("native-decide-undo")
             if reduceMotion {
                 Text("Letzte Entscheidung: \(last.choice.rawValue)")
-                    .font(.footnote).foregroundStyle(palette.secondaryInk)
+                    .schrift(.klein).foregroundStyle(palette.secondaryInk)
             }
         }
     }
@@ -545,8 +545,8 @@ struct NativeIdeasView<Header: View>: View {
                             .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(place.title).font(Stitch.Face.headline).foregroundStyle(Stitch.ink).lineLimit(2)
-                            Text(place.category).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+                            Text(place.title).schrift(.text.semibold).foregroundStyle(Stitch.ink).lineLimit(2)
+                            Text(place.category).schrift(.klein).foregroundStyle(Stitch.inkSoft)
                         }
                         if type < .xxLarge { Spacer(minLength: 0) }
                         Button("Zurückholen") { withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { store.restoreDeferred(place) } }
@@ -570,7 +570,7 @@ struct NativeIdeasView<Header: View>: View {
         Button { discoveryPresented = true } label: {
             HStack(spacing: Stitch.Space.xs) {
                 Image(systemName: "sparkle.magnifyingglass").accessibilityHidden(true)
-                Text("Orte vorschlagen").font(.body.weight(.semibold))
+                Text("Orte vorschlagen").schrift(.text.semibold)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -668,11 +668,11 @@ private struct NativeIdeaRow: View {
         VStack(alignment: .leading, spacing: 4) {
             if newIdeas?.order.contains(place.id) == true { NewBadge() }
             if !place.category.isEmpty {
-                Text(place.category).font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft)
+                Text(place.category).schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
-            Text(place.title).font(Stitch.Face.place(25)).foregroundStyle(Stitch.ink)
-            Text(status).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
-            if !place.sourceURL.isEmpty { Text(place.sourceLabel).font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft) }
+            Text(place.title).schrift(.ort).foregroundStyle(Stitch.ink)
+            Text(status).schrift(.klein).foregroundStyle(Stitch.inkSoft)
+            if !place.sourceURL.isEmpty { Text(place.sourceLabel).schrift(.klein).foregroundStyle(Stitch.inkSoft) }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -806,7 +806,7 @@ private struct NativeIdeaRow: View {
 
     private func imageStatus(_ text: String) -> some View {
         Text(text)
-            .font(.caption)
+            .schrift(.klein)
             .foregroundStyle(Stitch.inkSoft)
             .accessibilityIdentifier("native-image-status-\(place.id)")
     }
@@ -822,7 +822,7 @@ private struct NativeIdeaRow: View {
                 .frame(minHeight: Stitch.Size.touch)
                 .contentShape(Rectangle())
         }
-        .font(.caption.weight(.semibold))
+        .schrift(.klein.semibold)
         .accessibilityIdentifier(id)
     }
 
@@ -836,9 +836,9 @@ private struct NativeIdeaRow: View {
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                        Text(candidate.title).font(.body.weight(.medium)).foregroundStyle(Stitch.ink)
+                        Text(candidate.title).schrift(.text).foregroundStyle(Stitch.ink)
                         if !candidate.address.isEmpty {
-                            Text(candidate.address).font(.caption).foregroundStyle(Stitch.inkSoft)
+                            Text(candidate.address).schrift(.klein).foregroundStyle(Stitch.inkSoft)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

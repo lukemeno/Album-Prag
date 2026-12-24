@@ -181,11 +181,11 @@ struct NamePrompt: View {
             VStack(alignment: .leading, spacing: Stitch.Space.l) {
                 ReiseKontext()
                 VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                    Text("Wie heißt du?").font(ReiseStil.titel).tracking(-1.5)
+                    Text("Wie heißt du?").schrift(.seitentitel)
                         .foregroundStyle(Stitch.ink)
                         .accessibilityAddTraits(.isHeader)
                     Text("Mit diesem Namen sehen die anderen deine Ideen und Stimmen.")
-                        .font(Stitch.Face.body).foregroundStyle(Stitch.inkSoft)
+                        .schrift(.text).foregroundStyle(Stitch.inkSoft)
                 }
                 StitchTextField(placeholder: "Vorname", text: $name, focused: $focused, onSubmit: save)
                     .textContentType(.givenName)
@@ -236,12 +236,12 @@ struct StitchTextField: View {
     @State private var follow: Task<Void, Never>?
     var body: some View {
         TextField(placeholder, text: $text)
-            .font(.body).submitLabel(.done)
+            .schrift(.text).submitLabel(.done)
             .focused(focused).onSubmit(onSubmit)
             .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
             // Unsichtbarer Text in gleicher Schrift misst die Breite; das Feld selbst bleibt unberührt.
             .background(alignment: .leading) {
-                Text(text).font(.body).fixedSize().hidden()
+                Text(text).schrift(.text).fixedSize().hidden()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { moveCarriage(to: $0) }
             }
             .padding(.bottom, Stitch.Space.s)
@@ -293,8 +293,8 @@ struct ClipboardNote: View {
             Image(systemName: "link").font(.body.weight(.semibold)).foregroundStyle(Stitch.action)
                 .frame(width: 36, height: 36).background(Stitch.paper, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
-                Text("Link kopiert").font(.subheadline.weight(.semibold)).foregroundStyle(Stitch.ink)
-                Text("Als Idee einwerfen?").font(.footnote).foregroundStyle(Stitch.inkSoft)
+                Text("Link kopiert").schrift(.neben.semibold).foregroundStyle(Stitch.ink)
+                Text("Als Idee einwerfen?").schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             Spacer(minLength: Stitch.Space.xs)
             PasteButton(payloadType: URL.self) { urls in

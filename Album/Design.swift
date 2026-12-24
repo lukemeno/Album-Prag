@@ -62,7 +62,7 @@ struct AlbumPhoto: View {
                     Text("Apple Karten · Kartenansicht")
                 }
             }
-            .font(.caption.weight(.semibold))
+            .schrift(.klein.semibold)
             .foregroundStyle(.white)
             .multilineTextAlignment(.center)
             .padding(.horizontal, Stitch.Space.s)
@@ -149,9 +149,9 @@ struct PhotoCard: View {
                 .init(color: .black.opacity(0.84), location: 1)
             ], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                Text(title).font(display ? Stitch.Face.place(40, relativeTo: .largeTitle) : Stitch.Face.place(32, relativeTo: .title))
-                Text(subtitle).font(.subheadline.weight(.medium))
-                if !detail.isEmpty { Text(detail).font(.footnote) }
+                Text(title).schrift(.ortGross)
+                Text(subtitle).schrift(.neben)
+                if !detail.isEmpty { Text(detail).schrift(.klein) }
             }.foregroundStyle(.white).padding(Stitch.Space.m)
         }
     }
