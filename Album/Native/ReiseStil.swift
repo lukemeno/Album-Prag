@@ -1,14 +1,14 @@
 import SwiftUI
 
-/// Entspricht den Reisekarten aus Design/Album-Reisen.html.
+/// Kurznamen der Grundfarben und die gemeinsame Schreibweise eines Reisezeitraums.
 enum ReiseStil {
-    static let papier = Stitch.dynamic(light: (247, 246, 244), dark: (5, 8, 19))
-    static let tinte = Stitch.dynamic(light: (23, 23, 29), dark: (242, 242, 247))
-    static let sekundaer = Stitch.dynamic(light: (96, 96, 106), dark: (184, 187, 200))
-    static let link = Stitch.dynamic(light: (41, 36, 72), dark: (204, 198, 255))
-    static let auswahl = Stitch.dynamic(light: (233, 232, 230), dark: (52, 54, 72))
-    static let titel = Font.custom("Inter", size: 36, relativeTo: .largeTitle).weight(.bold)
-    static let ort = Font.custom("TimesNewRomanPSMT", size: 41, relativeTo: .largeTitle)
+    static let papier = Stitch.paper
+    static let tinte = Stitch.ink
+    static let sekundaer = Stitch.inkSoft
+    static let link = Stitch.action
+    static let auswahl = Stitch.selection
+    static let titel = Stitch.Face.display(38)
+    static let ort = Stitch.Face.display(40)
 
     static func zeitraum(_ trip: TripInfo, includeYear: Bool = false) -> String? {
         let year = includeYear || trip.startDate?.rawValue.prefix(4) != trip.endDate?.rawValue.prefix(4)

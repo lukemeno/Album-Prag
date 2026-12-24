@@ -120,6 +120,8 @@ struct NativeTripExperience: View {
     @State private var requestedIdeaID: String?
     @State private var mapOrigin = NativeTripSection.day
     @State private var todaySelection = TodaySelection()
+    @State private var kofferOffen = 0.0
+    @State private var oeffnung = Wuerfeloeffnung()
     @Environment(\.tripClock) private var tripClock
     @Environment(\.isExampleTrip) private var isExampleTrip
 
@@ -154,9 +156,18 @@ struct NativeTripExperience: View {
     var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $section) {
-                NativeTripView(sheet: $sheet, onAssistant: onAssistant, onNativeShare: onNativeShare,
-                               onHome: onHome, selection: todaySelection,
-                               openIdeas: { ideasMode = store.inbox.isEmpty ? .list : .stack; section = .ideas })
+                KofferReise(sheet: $sheet, offen: $kofferOffen, onAssistant: onAssistant, onNativeShare: onNativeShare,
+                            onHome: onHome,
+                            openIdeas: { id in
+                                requestedIdeaID = id
+                                ideasMode = store.inbox.isEmpty ? .list : .stack
+                                section = .ideas
+                            },
+                            openDay: { day, rahmen in
+                                todaySelection.select(day)
+                                oeffnung.zeigen(aus: rahmen)
+                                section = .day
+                            })
                     .toolbar(.hidden, for: .tabBar)
                     .tag(NativeTripSection.plan)
                 NativeIdeasView(sheet: $sheet, mode: $ideasMode, onHome: onHome,
@@ -201,17 +212,13 @@ struct NativeTripExperience: View {
                 .animation(reduceMotion ? nil : Stitch.Motion.press, value: fanOpen)
             }
             .clipped()
-            HStack(spacing: 0) {
-                TageslichtDock(selection: Binding(get: { section == .map ? mapOrigin : section }, set: { target in
-                    if target == .ideas && section == .ideas {
-                        ideasMode = ideasMode == .stack ? .list : .stack
-                    } else {
-                        section = target
-                    }
-                }), ideasCount: store.inbox.count)
-                .opacity(fanOpen ? 0 : 1)
-                .allowsHitTesting(!fanOpen)
-                .accessibilityHidden(fanOpen)
+            Kofferleiste(selection: Binding(get: { section == .map ? mapOrigin : section }, set: { target in
+                if target == .ideas && section == .ideas {
+                    ideasMode = ideasMode == .stack ? .list : .stack
+                } else {
+                    section = target
+                }
+            }), ideasCount: store.inbox.count, verdeckt: fanOpen) {
                 if section == .plan && (tripClock?.calendar ?? store.tripCalendar).isValidRange && !store.places.isEmpty {
                     NativeArcFAB(isOpen: $fanOpen, contextLabel: fanContext, onAction: { action in
                         switch action {
@@ -223,11 +230,10 @@ struct NativeTripExperience: View {
                         case .assistant(let prompt): onAssistant(prompt)
                         }
                     }, onOpenStateChanged: onFanOpenChanged)
-                    .padding(.trailing, 14)
                 }
             }
-            .background(ReiseStil.papier.ignoresSafeArea(edges: .bottom))
         }
+        .overlay { Wuerfeldecke(oeffnung: oeffnung) }
         .onAppear {
             let days = store.tripCalendar.days
             if isExampleTrip, todaySelection.selectedDay == nil, days.count > 2 {

@@ -10,6 +10,8 @@ struct PlanStop: Identifiable, Equatable {
     var durationMinutes: Int? = nil
     var walkingMinutes: Int? = nil
     var id: String { place.id }
+    /// Vom Nutzer gesetzte Uhrzeit statt einer Schätzung.
+    var isFixed: Bool { arrivalMinute != nil && arrivalMinute == place.plannedMinute }
 }
 
 /// Vorschlag für die Reise: konkrete Kalendertage und nicht eingeplante Orte.
@@ -96,7 +98,8 @@ enum DayPlanGenerator {
             } else if let assignedDate = place.plannedDate, !calendar.contains(assignedDate) {
                 // Out-of-range assignments stay visible; planning never silently moves them.
                 leftOver.append(place)
-            } else if keepAssigned, let assignedDate = place.plannedDate {
+            } else if let assignedDate = place.plannedDate, keepAssigned || place.plannedMinute != nil {
+                // Eine feste Uhrzeit ist verabredet, ihr Tag steht deshalb auch bei einer Neuplanung.
                 buckets[assignedDate, default: []].append(place)
             } else {
                 free.append(place)
@@ -147,8 +150,9 @@ enum DayPlanGenerator {
         for day in days {
             let bucket = buckets[day, default: []]
             let start = startPoint(for: bucket)
-            let route = start.map { route(bucket, from: $0) } ?? []
-            result[day] = timeline(route, day: day, window: windows[day] ?? Window(start: 10 * 60, end: 22 * 60), start: hotel ?? route.first?.coordinate, calendar: calendar)
+            let window = windows[day] ?? Window(start: 10 * 60, end: 22 * 60)
+            let route = placingFixedTimes(start.map { route(bucket, from: $0) } ?? [], from: window.start)
+            result[day] = timeline(route, day: day, window: window, start: hotel ?? route.first?.coordinate, calendar: calendar)
         }
         return DayPlanProposal(days: result, leftOver: leftOver, calendarSnapshot: calendar.snapshot)
     }
@@ -167,7 +171,13 @@ enum DayPlanGenerator {
             position = place.coordinate
             let hours = place.openingHours.flatMap(OpeningHours.init)
             var note: String?
-            if let hours {
+            if let fixed = place.plannedMinute {
+                if index > 0, clock > fixed { note = "davor wird es knapp" }
+                clock = fixed
+                if let hours, let weekday = weekday(day, calendar: calendar), !hours.isOpen(weekday: weekday, at: fixed) {
+                    note = hours.isOpen(weekday: weekday) ? "offen \(hours.summary(weekday: weekday))" : "an diesem Tag geschlossen"
+                }
+            } else if let hours {
                 if let weekday = weekday(day, calendar: calendar) {
                     if !hours.isOpen(weekday: weekday) {
                         note = "an diesem Tag geschlossen"
@@ -185,6 +195,29 @@ enum DayPlanGenerator {
             return PlanStop(place: place, slot: slot(clock), note: note,
                             arrivalMinute: clock, durationMinutes: duration, walkingMinutes: walk)
         }
+    }
+
+    /// Reihenfolge des Nutzers, nur feste Uhrzeiten untereinander aufsteigend. Nach einem Abgleich können sie sich widersprechen.
+    static func fixedTimesInOrder(_ ordered: [Place]) -> [Place] {
+        var fixed = ordered.filter { $0.plannedMinute != nil }.sorted { ($0.plannedMinute ?? 0) < ($1.plannedMinute ?? 0) }[...]
+        return ordered.map { $0.plannedMinute == nil ? $0 : fixed.removeFirst() }
+    }
+
+    /// Legt feste Uhrzeiten in eine berechnete Runde: vor den ersten Ort, der sonst in sie hineinliefe.
+    private static func placingFixedTimes(_ route: [Place], from start: Int) -> [Place] {
+        var fixed = route.filter { $0.plannedMinute != nil }.sorted { ($0.plannedMinute ?? 0) < ($1.plannedMinute ?? 0) }[...]
+        guard !fixed.isEmpty else { return route }
+        var clock = start
+        var result: [Place] = []
+        for place in route where place.plannedMinute == nil {
+            while let next = fixed.first, let minute = next.plannedMinute, clock + visitMinutes(place) > minute {
+                result.append(fixed.removeFirst())
+                clock = max(clock, minute + visitMinutes(next))
+            }
+            result.append(place)
+            clock += visitMinutes(place)
+        }
+        return result + fixed
     }
 
     static func route(_ places: [Place], from start: CLLocationCoordinate2D) -> [Place] {

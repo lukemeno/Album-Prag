@@ -515,6 +515,7 @@ private struct PlaceResolutionSnapshot: Equatable {
             let existing = data.places[index]
             if place.franked != existing.franked || place.plannedDate != existing.plannedDate
                 || place.day != existing.day || place.dayOrder != existing.dayOrder
+                || place.plannedMinute != existing.plannedMinute
                 || place.planningSchemaVersion != existing.planningSchemaVersion {
                 place.planningUpdatedAt = Date()
             }
@@ -527,7 +528,7 @@ private struct PlaceResolutionSnapshot: Equatable {
             }
             data.places[index] = place
         } else {
-            if place.franked || place.plannedDate != nil || place.day != nil || place.dayOrder != nil {
+            if place.franked || place.plannedDate != nil || place.day != nil || place.dayOrder != nil || place.plannedMinute != nil {
                 place.planningUpdatedAt = place.planningUpdatedAt ?? Date()
             }
             data.places.append(place)
@@ -761,6 +762,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         p.planningSchemaVersion = 2
         p.planningUpdatedAt = Date()
         p.day = nil
+        if date == nil { p.plannedMinute = nil }
         p.dayOrder = date.map { day in
             (franked.filter { $0.plannedDate == day && $0.id != place.id }.compactMap(\.dayOrder).max() ?? -1) + 1
         }
@@ -773,6 +775,24 @@ private struct PlaceResolutionSnapshot: Equatable {
             guard var p = places.first(where: { $0.id == id }), p.plannedDate == date, p.dayOrder != index else { continue }
             p.dayOrder = index; p.planningSchemaVersion = 2; upsert(p)
         }
+    }
+
+    /// Setzt oder löscht die feste Uhrzeit und sortiert den Ort passend in seinen Tag ein.
+    @discardableResult func setPlannedMinute(_ minute: Int?, for placeID: String) -> Bool {
+        guard minute.map(Place.dayMinutes.contains) ?? true,
+              var place = franked.first(where: { $0.id == placeID }), let day = place.plannedDate else { return false }
+        guard place.plannedMinute != minute else { return true }
+        let others = stops(plan(for: day).filter { $0.id != placeID }, on: day, calendar: tripCalendar)
+        place.plannedMinute = minute
+        place.planningSchemaVersion = 2
+        guard upsert(place) else { return false }
+        if let minute {
+            let index = others.firstIndex { ($0.arrivalMinute ?? 0) >= minute } ?? others.count
+            var ids = others.map(\.id)
+            ids.insert(placeID, at: index)
+            reorder(date: day, ids: ids)
+        }
+        return true
     }
 
     /// Optionale Startkoordinate aus dem tatsächlichen Reiseziel, ohne Prag-Fallback.
@@ -916,13 +936,14 @@ private struct PlaceResolutionSnapshot: Equatable {
             }
             let current = data.places[index]
             guard current.plannedDate != assignment.date || current.dayOrder != assignment.dayOrder
-                    || current.day != assignment.legacyDay else {
+                    || current.day != assignment.legacyDay || current.plannedMinute != assignment.plannedMinute else {
                 continue
             }
             data.places[index].plannedDate = assignment.date
             data.places[index].planningSchemaVersion = 2
             data.places[index].day = assignment.legacyDay
             data.places[index].dayOrder = assignment.dayOrder
+            data.places[index].plannedMinute = assignment.plannedMinute
             data.places[index].planningUpdatedAt = commitDate
             data.places[index].updatedAt = commitDate
             data.dirty.insert(assignment.placeID)
@@ -939,14 +960,18 @@ private struct PlaceResolutionSnapshot: Equatable {
 
     /// Orte eines Reisetags in geplanter Reihenfolge.
     func plan(for date: TripDay) -> [Place] {
-        franked.filter { $0.plannedDate == date }.sorted { ($0.dayOrder ?? .max, $0.title) < ($1.dayOrder ?? .max, $1.title) }
+        DayPlanGenerator.fixedTimesInOrder(
+            franked.filter { $0.plannedDate == date }.sorted { ($0.dayOrder ?? .max, $0.title) < ($1.dayOrder ?? .max, $1.title) })
     }
 
     func stops(for date: TripDay, calendar suppliedCalendar: TripCalendar? = nil) -> [PlanStop] {
-        let calendar = suppliedCalendar ?? tripCalendar
+        stops(plan(for: date), on: date, calendar: suppliedCalendar ?? tripCalendar)
+    }
+
+    private func stops(_ ordered: [Place], on date: TripDay, calendar: TripCalendar) -> [PlanStop] {
         let window = DayPlanGenerator.windows(flights: data.trip.flights ?? [], calendar: calendar)[date]
             ?? DayPlanGenerator.Window(start: 10 * 60, end: 22 * 60)
-        return DayPlanGenerator.timeline(plan(for: date), day: date, window: window, start: hotelCoordinate, calendar: calendar)
+        return DayPlanGenerator.timeline(ordered, day: date, window: window, start: hotelCoordinate, calendar: calendar)
     }
 
     @discardableResult func saveExpense(_ expense: TravelExpense) -> Bool {

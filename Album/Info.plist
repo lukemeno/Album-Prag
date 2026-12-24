@@ -60,6 +60,7 @@
 	<string>$(SUPABASE_URL)</string>
 	<key>UIAppFonts</key>
 	<array>
+		<string>Figtree-Variable.ttf</string>
 		<string>Fraunces-SemiBold.ttf</string>
 		<string>InstrumentSerif-Regular.ttf</string>
 		<string>Inter-Variable.ttf</string>

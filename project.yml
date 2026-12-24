@@ -41,7 +41,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        UIAppFonts: [Fraunces-SemiBold.ttf, InstrumentSerif-Regular.ttf, Inter-Variable.ttf, Lora-Variable.ttf, Caveat-Variable.ttf]
+        UIAppFonts: [Figtree-Variable.ttf, Fraunces-SemiBold.ttf, InstrumentSerif-Regular.ttf, Inter-Variable.ttf, Lora-Variable.ttf, Caveat-Variable.ttf]
         NSLocationWhenInUseUsageDescription: Album zeigt auf Wunsch deine Position auf der Karte. Im Online-Assistenten kannst du deinen Standort für Vorschläge in der Nähe mitsenden.
         NSCameraUsageDescription: Album darf die Kamera verwenden, um eigene Reiseerinnerungen zu speichern.
         UIFileSharingEnabled: false

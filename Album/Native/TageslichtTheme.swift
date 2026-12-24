@@ -3,12 +3,12 @@ import SwiftUI
 enum TageslichtMetrics {
     static let page: CGFloat = 20
     static let inset: CGFloat = 16
-    static let radius: CGFloat = 30
+    static let radius: CGFloat = 20
     static let hit: CGFloat = 44
     static let change = Animation.easeInOut(duration: 0.35)
 
     static func title(_ size: CGFloat, relativeTo style: Font.TextStyle = .largeTitle) -> Font {
-        .custom("TimesNewRomanPSMT", size: size, relativeTo: style)
+        Stitch.Face.display(size, relativeTo: style)
     }
 }
 
@@ -149,17 +149,17 @@ struct TageslichtPalette: Equatable {
         // Keep enough headroom at dusk for both solid cards and glass over arbitrary photos.
         let lightInk = darkness > 0.53
         let mix = lightInk ? max(0.69, darkness) : min(0.45, darkness)
-        let paper = DaylightRGB(0xF7F6F4).mix(DaylightRGB(0x050813), mix)
-        let surface = DaylightRGB(0xFFFFFF).mix(DaylightRGB(0x111628), mix)
+        let paper = DaylightRGB(0xE8E4DC).mix(DaylightRGB(0x2B2925), mix)
+        let surface = DaylightRGB(0xF9F7F2).mix(DaylightRGB(0x3A3731), mix)
         let limitingGlass = surface.mix(DaylightRGB(lightInk ? 0xFFFFFF : 0), 1 - Self.glassOpacity)
         let limit = lightInk ? limitingGlass.luminance : min(paper.luminance, limitingGlass.luminance)
-        let text = DaylightRGB(lightInk ? 0xF2F2F7 : 0x17171D)
+        let text = DaylightRGB(lightInk ? 0xF3EDE1 : 0x2F322B)
         page = paper.color
         card = surface.color
         ink = text.legible(on: limit, lightText: lightInk).color
-        secondaryInk = DaylightRGB(lightInk ? 0xB8BBC8 : 0x60606A).legible(on: limit, lightText: lightInk).color
+        secondaryInk = DaylightRGB(lightInk ? 0xCDC5B6 : 0x52554B).legible(on: limit, lightText: lightInk).color
         outline = surface.legible(on: limit, lightText: lightInk, ratio: 3.05).color
-        let accentInk = DaylightRGB(lightInk ? 0xCCC6FF : 0x292448)
+        let accentInk = DaylightRGB(lightInk ? 0xF2AC92 : 0x983C24)
         selection = accentInk.legible(on: limit, lightText: lightInk, ratio: 3.05).color
         link = accentInk.legible(on: limit, lightText: lightInk).color
         success = DaylightRGB(lightInk ? 0x84E7B5 : 0x007548).legible(on: limit, lightText: lightInk).color

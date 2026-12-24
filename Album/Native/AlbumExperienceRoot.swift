@@ -110,7 +110,7 @@ struct AlbumExperienceRoot: View {
                 VStack(spacing: 0) {
                     TripLibraryView()
                     if !library.entries.isEmpty {
-                        TageslichtDock(selection: Binding(get: { .plan }, set: { target in
+                        Kofferleiste(selection: Binding(get: { .plan }, set: { target in
                             guard target != .plan, library.restoreLastOpenedTrip() else { return }
                             section = target
                         }), ideasCount: openIdeas)
@@ -124,6 +124,7 @@ struct AlbumExperienceRoot: View {
         }
         .background(Stitch.paper.ignoresSafeArea())
         .environment(newIdeas)
+        .environment(\.kofferfarbe, library.kofferfarbe(for: library.activeID))
         .id(library.activeID)
         .sheet(item: $sheet) { route in
             if let store = library.activeStore {
@@ -176,6 +177,7 @@ struct AlbumExperienceRoot: View {
                 }
                 .environment(store)
                 .environment(newIdeas)
+                .environment(\.kofferfarbe, library.kofferfarbe(for: library.activeID))
             }
         }
         .onAppear {
@@ -318,12 +320,15 @@ enum NativeTripSection: String, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
-        case .plan: "book.closed"
-        case .ideas: "rectangle.portrait.on.rectangle.portrait.angled"
-        case .day, .map: "map"
-        case .album: "photo"
+        case .plan: "suitcase"
+        case .ideas: "lightbulb"
+        case .day: "calendar.day.timeline.left"
+        case .map: "map"
+        case .album: "photo.on.rectangle"
         }
     }
+    /// Sichtbarer Name in der Leiste.
+    var titel: String { rawValue }
 }
 
 enum NativeSheet: Identifiable {

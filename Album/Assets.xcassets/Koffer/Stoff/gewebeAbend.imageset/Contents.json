@@ -1,0 +1,13 @@
+{
+ "images": [
+  {
+   "idiom": "universal",
+   "filename": "gewebeAbend.png",
+   "scale": "3x"
+  }
+ ],
+ "info": {
+  "author": "xcode",
+  "version": 1
+ }
+}

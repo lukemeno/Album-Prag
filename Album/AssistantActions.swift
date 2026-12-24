@@ -38,12 +38,15 @@ final class AssistantActions {
         let dayOrder: Int?
         /// Nur für die Rücknahme: ein vorher ungelöster alter Tageswert wird unverändert wiederhergestellt.
         let legacyDay: Int?
+        /// Feste Uhrzeit nach der Zuordnung; ohne Tag gibt es keine.
+        let plannedMinute: Int?
 
-        init(placeID: String, date: TripDay?, dayOrder: Int?, legacyDay: Int? = nil) {
+        init(placeID: String, date: TripDay?, dayOrder: Int?, legacyDay: Int? = nil, plannedMinute: Int? = nil) {
             self.placeID = placeID
             self.date = date
             self.dayOrder = dayOrder
             self.legacyDay = date == nil ? legacyDay : nil
+            self.plannedMinute = date == nil ? nil : plannedMinute
         }
     }
 
@@ -58,6 +61,7 @@ final class AssistantActions {
         let plannedDate: TripDay?
         let legacyDay: Int?
         let dayOrder: Int?
+        let plannedMinute: Int?
         let updatedAt: Date
 
         init(_ place: Place) {
@@ -71,6 +75,7 @@ final class AssistantActions {
             plannedDate = place.plannedDate
             legacyDay = place.day
             dayOrder = place.dayOrder
+            plannedMinute = place.plannedMinute
             updatedAt = place.updatedAt
         }
     }
@@ -175,7 +180,8 @@ final class AssistantActions {
                 guard place.coordinate != nil else {
                     throw ActionError.invalidPlan("Jeder geplante Ort braucht eine gespeicherte Koordinate.")
                 }
-                before[placeID] = DayAssignment(placeID: placeID, date: place.plannedDate, dayOrder: place.dayOrder, legacyDay: place.day)
+                before[placeID] = DayAssignment(placeID: placeID, date: place.plannedDate, dayOrder: place.dayOrder,
+                                                legacyDay: place.day, plannedMinute: place.plannedMinute)
                 ids.append(placeID)
             }
             proposed[date] = ids
@@ -183,7 +189,7 @@ final class AssistantActions {
 
         let assignments = proposed.keys.sorted().flatMap { date in
             (proposed[date] ?? []).enumerated().map { index, placeID in
-                DayAssignment(placeID: placeID, date: date, dayOrder: index)
+                DayAssignment(placeID: placeID, date: date, dayOrder: index, plannedMinute: before[placeID]?.plannedMinute)
             }
         }
         guard store.applyAssistantDayAssignments(assignments) else { throw ActionError.persistenceFailed }
@@ -191,7 +197,8 @@ final class AssistantActions {
         let changedIDs: [String] = before.keys.sorted().compactMap { id -> String? in
             guard let old = before[id] else { return nil }
             guard let current = store.data.places.first(where: { $0.id == id }) else { return nil }
-            guard current.plannedDate != old.date || current.dayOrder != old.dayOrder || current.day != old.legacyDay else { return nil }
+            guard current.plannedDate != old.date || current.dayOrder != old.dayOrder || current.day != old.legacyDay
+                    || current.plannedMinute != old.plannedMinute else { return nil }
             return id
         }
         guard !changedIDs.isEmpty else { return }

@@ -1,3 +1,25 @@
+# Koffer – neues Design als ganze App (Branch `design/koffer`, Beginn 22.12.2026)
+
+**Ziel.** Die Richtung „Koffer“ aus `Design/Varianten/2-koffer.html` als vollständige, einwandfrei laufende iPhone-App. Verbindlich ist `Design/Varianten/AUFTRAG-NATIV.md`. Ältere Abschnitte weiter unten sind Vorgeschichte.
+
+**Plan.**
+1. Grundlage: Gegenstände und Stoffe als Bilder exportieren (`Design/Koffer/`), Farben hell und Abendlicht, Schrift Figtree, Kofferbausteine (Deckel, Packwürfel mit Reißverschluss, Anhänger, Papier), Federn und Haptik. Bauen.
+2. Hauptansichten: Übersicht mit Koffern, offener Koffer, Ideen entscheiden, Tag im Packwürfel, Album auf dem geschlossenen Koffer, neue Reise am Anhänger.
+3. Nebenansichten im selben Material: Karte und Ortsblatt, Unterlagen, Ausgaben, Gruppe, Assistent, Entdecken, Profil, Formulare, Leerzustände.
+4. Feste Uhrzeit je Ort (`plannedMinute`): erst Tests für die Fehlerfälle, dann Modell, Abgleich, Bedienung.
+5. Bestehende UI-Tests an geänderte Abläufe anpassen, alle 17 Punkte im Simulator durchspielen, Bilder nach `Design/Abnahme/`, unabhängige Prüfung, `design-gates`, Altes entfernen, Doku.
+
+**Risiken.** Rund 75 UI-Tests hängen an Kennungen, deshalb bleiben gleiche Funktionen unter gleicher Kennung. Knapper Plattenplatz, deshalb nur ein DerivedData (`.build/dd`). Parallel baut Weitwinkel, deshalb jeder Bau über `QA/mit-bausperre.sh`.
+
+**Entscheidungen.**
+- Bedeutung vor Zufall: Der Gegenstand eines Orts folgt zuerst Art und Name (Café wird Tasse, Museum wird Eintrittskarte), erst danach entscheidet eine feste Streuung. An einem Tag kommt keiner doppelt vor.
+- Die Kofferfarbe wählt man selbst, vorbelegt nach Klima. Sie liegt nur auf dem Gerät, das Datenmodell bleibt.
+- Einzige Ausnahme beim Datenmodell: `Place.plannedMinute` (Minuten seit Mitternacht in Ortszeit, immer mitgesendet, auch als `null`). Vom beauftragenden Thread freigegeben, in Weitwinkel gleich.
+
+**Stand.** Siehe Liste „17 Funktionen“ und „Offen“ weiter unten in diesem Abschnitt, sobald gebaut.
+
+---
+
 # Album – aktueller Einstieg, 20.10.2026
 
 ## Projektzuordnung geklärt

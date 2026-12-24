@@ -474,6 +474,7 @@ struct PlaceEditor: View {
             get: { place.plannedDate },
             set: { date in
                 if place.plannedDate != date { place.dayOrder = nil }
+                if date == nil { place.plannedMinute = nil }
                 place.plannedDate = date
                 place.planningSchemaVersion = 2
                 if date != nil { place.day = nil }
@@ -486,7 +487,7 @@ struct PlaceEditor: View {
             if place.franked {
                 Button("Zurück zu den Ideen") {
                     place.franked = false; place.deferred = false
-                    place.plannedDate = nil; place.day = nil; place.dayOrder = nil
+                    place.plannedDate = nil; place.day = nil; place.dayOrder = nil; place.plannedMinute = nil
                     guard store.upsert(place) else { return }
                     endEditor(preservePendingPhoto: true)
                     dismiss()

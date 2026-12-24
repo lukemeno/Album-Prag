@@ -79,6 +79,8 @@ struct LegacyMigrationReceipt: Codable, Equatable {
     private(set) var activeStore: AlbumStore?
     var lastOpenedID: UUID? { indexLastOpenedID }
     var isManagingAccount = false
+    /// Zählt Farbwechsel, damit Koffer neu gezeichnet werden. Die Farbe selbst liegt nur auf diesem Gerät.
+    var kofferfarbenStand = 0
     var error: String?
 
     @ObservationIgnored private let availableCapacity: () -> Int64?

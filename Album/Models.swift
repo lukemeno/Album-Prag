@@ -362,6 +362,8 @@ struct Place: Codable, Identifiable, Equatable {
     var selectedGooglePlace: PreservedJSON?
     /// Reihenfolge innerhalb eines Tages (kleiner = früher).
     var dayOrder: Int?
+    /// Feste Uhrzeit: Minuten seit Mitternacht in Ortszeit der Reise, 0 bis 1439. Nil: keine feste Zeit, die App schätzt.
+    var plannedMinute: Int?
     /// Namen derer, die „Dafür“ gesagt haben.
     var approvals: [String] = []
     /// Namen derer, die bei einem Vorschlag der anderen „Nein“ gesagt haben.
@@ -371,6 +373,7 @@ struct Place: Codable, Identifiable, Equatable {
     /// Weitere Fotos neben `image` für den Foto-Streifen (höchstens zwei). Nil: noch nicht gesucht.
     var gallery: [ExternalPlaceImage]?
     var updatedAt = Date()
+    static let dayMinutes = 0..<(24 * 60)
     var coordinate: CLLocationCoordinate2D? {
         guard let lat, let lng, lat.isFinite, lng.isFinite,
               (-90...90).contains(lat), (-180...180).contains(lng) else { return nil }
@@ -413,7 +416,7 @@ struct Place: Codable, Identifiable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, note, sourceURL, category, author, image, address, lat, lng, selectedGooglePlace, franked, deferred, deleted, visited, automaticPhotoSuppressed, plannedDate, planningSchemaVersion, planningUpdatedAt, day, dayOrder, approvals, passedBy, openingHours, gallery, updatedAt
+        case id, title, note, sourceURL, category, author, image, address, lat, lng, selectedGooglePlace, franked, deferred, deleted, visited, automaticPhotoSuppressed, plannedDate, planningSchemaVersion, planningUpdatedAt, day, dayOrder, plannedMinute, approvals, passedBy, openingHours, gallery, updatedAt
         case imageName, remoteImage, imageSourceURL, imageCredit
     }
 
@@ -439,6 +442,8 @@ struct Place: Codable, Identifiable, Equatable {
         day = try values.decodeIfPresent(Int.self, forKey: .day)
         selectedGooglePlace = try values.decodeIfPresent(PreservedJSON.self, forKey: .selectedGooglePlace)
         dayOrder = try values.decodeIfPresent(Int.self, forKey: .dayOrder)
+        // Ein unbrauchbarer Wert heißt „keine feste Zeit“ und macht nie die ganze Reise unlesbar.
+        plannedMinute = (try? values.decodeIfPresent(Int.self, forKey: .plannedMinute)).flatMap { $0 }.flatMap { Self.dayMinutes.contains($0) ? $0 : nil }
         approvals = try values.decodeIfPresent([String].self, forKey: .approvals) ?? []
         passedBy = try values.decodeIfPresent([String].self, forKey: .passedBy) ?? []
         openingHours = try values.decodeIfPresent(String.self, forKey: .openingHours)
@@ -469,7 +474,10 @@ struct Place: Codable, Identifiable, Equatable {
         try values.encodeIfPresent(plannedDate, forKey: .plannedDate); try values.encodeIfPresent(planningSchemaVersion, forKey: .planningSchemaVersion)
         try values.encodeIfPresent(planningUpdatedAt, forKey: .planningUpdatedAt)
         try values.encodeIfPresent(day, forKey: .day); try values.encodeIfPresent(selectedGooglePlace, forKey: .selectedGooglePlace)
-        try values.encodeIfPresent(dayOrder, forKey: .dayOrder); try values.encode(approvals, forKey: .approvals); try values.encode(passedBy, forKey: .passedBy)
+        try values.encodeIfPresent(dayOrder, forKey: .dayOrder)
+        // Auch `null` mitsenden: Der Server legt das Payload über das alte, ein fehlender Schlüssel holte die gelöschte Zeit zurück.
+        try values.encode(plannedMinute, forKey: .plannedMinute)
+        try values.encode(approvals, forKey: .approvals); try values.encode(passedBy, forKey: .passedBy)
         try values.encodeIfPresent(openingHours, forKey: .openingHours); try values.encodeIfPresent(gallery, forKey: .gallery)
         try values.encode(updatedAt, forKey: .updatedAt)
     }
@@ -778,6 +786,7 @@ enum AlbumMerge {
         merged.plannedDate = plan.plannedDate
         merged.day = plan.day
         merged.dayOrder = plan.dayOrder
+        merged.plannedMinute = plan.plannedMinute
         merged.planningSchemaVersion = plan.planningSchemaVersion
         merged.planningUpdatedAt = plan.planningUpdatedAt
         return merged

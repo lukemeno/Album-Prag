@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><body><script src="gegenstaende.js"></script><script src="gegenstaende-neu.js"></script><script src="stoffe.js"></script>
+<script>
+const aus=(n,c,art='image/png',q)=>{const p=document.createElement('pre');p.id=n;p.textContent=c.toDataURL(art,q);document.body.append(p)};
+const klein=(c,g)=>{let q=c;for(let b=c.width;b>g*2;b=Math.ceil(b/2)){const k=document.createElement('canvas');k.width=k.height=Math.max(g,Math.ceil(b/2));const x=k.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,k.width,k.height);q=k}const k=document.createElement('canvas');k.width=k.height=g;const x=k.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(q,0,0,g,g);return k};
+for(const id in OBJ){const b=bildVon(id);aus('Gegenstand/'+id,b);aus('Gegenstand/'+id+'Klein',klein(b,264))}
+for(const id in STOFF){const jpg=id.startsWith('leinen');aus('Stoff/'+id,STOFF[id](),jpg?'image/jpeg':'image/png',.9)}
+</script>

@@ -1,18 +1,26 @@
 import SwiftUI
 import UIKit
 
-/// Neutrale Grundfarben für Systemblätter und Ansichten ohne Zeitvorschau.
+/// Farben, Schrift, Maße und Bewegung der App. Hell: Leinen im Tageslicht. Dunkel: derselbe Stoff im Abendlicht.
+/// Genau ein frischer Ton (`akzent`) zeigt, was jetzt zählt: heute, nächster Halt, ausgewählter Tag.
 enum Stitch {
-    static let paper = ReiseStil.papier
-    static let card = dynamic(light: (255, 255, 255), dark: (17, 22, 40))
-    static let line = dynamic(light: (221, 220, 218), dark: (60, 64, 82))
-    static let ink = ReiseStil.tinte
-    static let inkSoft = ReiseStil.sekundaer
-    static let selection = ReiseStil.auswahl
-    static let action = ReiseStil.link
-    static let actionFill = dynamic(light: (23, 23, 29), dark: (61, 58, 95))
+    /// Leinen, der Grund jeder Ansicht.
+    static let paper = dynamic(light: (232, 228, 220), dark: (43, 41, 37))
+    /// Papier: Zettel, Blätter, Eingabefelder.
+    static let card = dynamic(light: (249, 247, 242), dark: (58, 55, 49))
+    /// Kofferfutter, etwas satter als das Leinen.
+    static let futter = dynamic(light: (220, 213, 199), dark: (52, 48, 42))
+    static let line = dynamic(light: (208, 201, 187), dark: (88, 82, 72))
+    static let ink = dynamic(light: (47, 50, 43), dark: (243, 237, 225))
+    static let inkSoft = dynamic(light: (82, 85, 75), dark: (205, 197, 182))
+    static let selection = dynamic(light: (217, 210, 195), dark: (80, 74, 64))
+    static let action = dynamic(light: (152, 60, 36), dark: (242, 172, 146))
+    static let actionFill = dynamic(light: (168, 70, 46), dark: (176, 76, 50))
     static let onAction = Color.white
-    static let scrim = rgb(5, 8, 19)
+    static let scrim = rgb(36, 28, 14)
+    /// Leder an Anhänger, Griff und Laschen; Schrift darauf ist immer `aufLeder`.
+    static let leder = dynamic(light: (184, 152, 118), dark: (128, 98, 72))
+    static let aufLeder = dynamic(light: (43, 32, 20), dark: (255, 244, 228))
 
     /// Pastellränder der Marken, fest je Kategorie, in beiden Modi gleich. Nie für Schrift.
     enum Stamp {
@@ -48,30 +56,27 @@ enum Stitch {
 
     enum Face {
         private static func scaled(_ size: CGFloat, _ weight: Font.Weight, _ style: Font.TextStyle) -> Font {
-            .custom("Inter", size: size, relativeTo: style).weight(weight)
+            .custom("Figtree", size: size, relativeTo: style).weight(weight)
         }
 
-        /// Hero-Titel, 34 bold.
-        static func display(_ size: CGFloat = 34, relativeTo style: Font.TextStyle = .largeTitle) -> Font { scaled(size, .bold, style) }
-        /// Seitentitel, 28 bold.
-        static func title(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font { scaled(size, .bold, style) }
-        /// Abschnittstitel, 20 semibold.
-        static let section = scaled(21, .bold, .title3)
-        static let headline = scaled(17, .semibold, .headline)
+        /// Große, leichte Überschrift.
+        static func display(_ size: CGFloat = 40, relativeTo style: Font.TextStyle = .largeTitle) -> Font { scaled(size, .light, style) }
+        /// Seitentitel.
+        static func title(_ size: CGFloat = 32, relativeTo style: Font.TextStyle = .title) -> Font { scaled(size, .light, style) }
+        /// Abschnittstitel.
+        static let section = scaled(21, .regular, .title3)
+        static let headline = scaled(17, .medium, .headline)
         static let body = scaled(17, .regular, .body)
         static let subheadline = scaled(15, .regular, .subheadline)
         static let footnote = scaled(13, .regular, .footnote)
         static let caption = scaled(12, .medium, .caption)
-        /// Ortsname auf Marke und Karte.
-        static func place(_ size: CGFloat = 22, relativeTo style: Font.TextStyle = .title2) -> Font { TageslichtMetrics.title(size, relativeTo: style) }
-        static func wordmark(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font { TageslichtMetrics.title(size, relativeTo: style) }
-        /// Handschriftlicher Zettel, Caveat 24. Solange die Schrift fehlt (Datei nicht im Bundle), fällt sie auf SF kursiv zurück.
-        static var note: Font {
-            if UIFont(name: "Caveat-Regular", size: 24) != nil { return .custom("Caveat-Regular", size: 24, relativeTo: .title3) }
-            return .system(.title3).italic()
-        }
+        /// Ortsname und Reisename.
+        static func place(_ size: CGFloat = 22, relativeTo style: Font.TextStyle = .title2) -> Font { scaled(size, .light, style) }
+        static func wordmark(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font { scaled(size, .light, style) }
+        /// Notiz an einem Ort.
+        static let note = scaled(17, .regular, .body)
         /// Ziffern in fester Breite: Buchungsnummer, Gate, Uhrzeit.
-        static let ticket = Font.system(.footnote).weight(.medium).monospacedDigit()
+        static let ticket = scaled(13, .medium, .footnote).monospacedDigit()
         static func code(_ style: Font.TextStyle) -> Font { Font.system(style).weight(.medium).monospacedDigit() }
     }
 
@@ -91,10 +96,10 @@ enum Stitch {
 
     /// Eckenradien, immer mit kontinuierlicher Kurve. Marken haben fast keine Ecke.
     enum Radius {
-        static let photo: CGFloat = 4
-        static let small: CGFloat = 16
-        static let card: CGFloat = 24
-        static let floating: CGFloat = 32
+        static let photo: CGFloat = 5
+        static let small: CGFloat = 14
+        static let card: CGFloat = 20
+        static let floating: CGFloat = 34
         /// Alte Namen der Aufrufer; zeigen auf `photo` und `small`.
         static let stamp: CGFloat = photo
         static let thumb: CGFloat = small
@@ -104,15 +109,17 @@ enum Stitch {
     /// Werte aus Figma (Unschärfe als CSS-Blur); der SwiftUI-Radius ist die halbe Unschärfe.
     enum Elevation {
         case flat, pinned, object, floating
-        var opacity: Double { switch self { case .flat: 0; case .pinned: 0.08; case .object: 0.14; case .floating: 0.16 } }
-        var radius: CGFloat { switch self { case .flat: 0; case .pinned: 4; case .object: 5; case .floating: 12 } }
-        var y: CGFloat { switch self { case .flat: 0; case .pinned: 2; case .object: 4; case .floating: 10 } }
+        var opacity: Double { switch self { case .flat: 0; case .pinned: 0.16; case .object: 0.24; case .floating: 0.28 } }
+        var radius: CGFloat { switch self { case .flat: 0; case .pinned: 3; case .object: 7; case .floating: 18 } }
+        var y: CGFloat { switch self { case .flat: 0; case .pinned: 2; case .object: 6; case .floating: 14 } }
+        /// Das Licht kommt von links oben, der Schatten fällt nach rechts.
+        var x: CGFloat { switch self { case .flat: 0; case .pinned: 1; case .object: 4; case .floating: 6 } }
     }
 
     /// Feste Größen: Tippfläche nach Apple, Hauptknopf, Vorschaubild.
     enum Size {
         static let touch: CGFloat = 44
-        static let button: CGFloat = 55
+        static let button: CGFloat = 52
         static let thumb: CGFloat = 48
     }
 
@@ -124,18 +131,19 @@ enum Stitch {
         static let reducedFade = Animation.easeInOut(duration: 0.2)
     }
 
-    /// Schattenfarbe: Tinte, in beiden Modi gleich.
-    static let shadow = rgb(28, 26, 23)
+    /// Warmer Schatten auf Stoff, in beiden Modi gleich.
+    static let shadow = rgb(58, 46, 28)
 }
 
 // MARK: Flächen
 
+/// Leinen als Grund ganzer Ansichten.
 struct PaperBackground: View {
-    var body: some View { Stitch.paper.ignoresSafeArea() }
+    var body: some View { Leinen().ignoresSafeArea() }
 }
 
 extension View {
-    /// Einheitliche Karte: Markenweiß, Radius 24, Kartenschatten, keine Kontur.
+    /// Ein Zettel aus Papier auf dem Leinen.
     func stitchCard(_ elevation: Stitch.Elevation = .pinned, padding: CGFloat = Stitch.Space.m) -> some View {
         self.padding(padding)
             .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
@@ -145,7 +153,7 @@ extension View {
     func stitchElevation(_ elevation: Stitch.Elevation) -> some View {
         // Ohne Gruppe wirft jedes Kind einen eigenen Schatten, auch die Schrift auf der Karte.
         compositingGroup()
-            .shadow(color: Stitch.shadow.opacity(elevation.opacity), radius: elevation.radius, y: elevation.y)
+            .shadow(color: Stitch.shadow.opacity(elevation.opacity), radius: elevation.radius, x: elevation.x, y: elevation.y)
     }
 }
 
@@ -279,7 +287,7 @@ extension Place {
 
 // MARK: Knöpfe
 
-/// Hauptaktion in Tinte, Nebenaktion auf weißer Fläche.
+/// Hauptaktion in Tinte, Nebenaktion nur mit feiner Kontur.
 struct StitchButton: ButtonStyle {
     var primary = false
     @Environment(\.isEnabled) private var enabled
@@ -287,16 +295,16 @@ struct StitchButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Stitch.Size.button / 2, style: .continuous)
         return configuration.label
-            .font(.custom("Inter", size: 16, relativeTo: .body).weight(.semibold))
+            .font(Stitch.Face.headline)
             .labelStyle(.titleAndIcon)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Stitch.Space.m)
             .padding(.vertical, Stitch.Space.s)
             .frame(maxWidth: .infinity, minHeight: Stitch.Size.button, alignment: .center)
-            .foregroundStyle(primary ? Stitch.paper : Stitch.ink)
-            .background(primary ? Stitch.ink : Stitch.card, in: shape)
-            .overlay(shape.strokeBorder(Stitch.line, lineWidth: primary ? 0 : 1))
+            .foregroundStyle(primary ? Stitch.card : Stitch.ink)
+            .background(primary ? Stitch.ink : .clear, in: shape)
+            .overlay(shape.strokeBorder(Stitch.ink.opacity(0.4), lineWidth: primary ? 0 : 1))
             .contentShape(shape)
             .opacity(enabled ? (configuration.isPressed ? 0.82 : 1) : 0.45)
             .scaleEffect(!reduceMotion && configuration.isPressed ? 0.98 : 1)
@@ -304,16 +312,15 @@ struct StitchButton: ButtonStyle {
     }
 }
 
-/// Weißer runder Knopf nur mit Symbol, 44 × 44, mit Kartenschatten.
+/// Runder Knopf nur mit Symbol, 44 × 44, aus Papier.
 struct HeaderIconButton: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
+            .font(.system(size: 17, weight: .regular)).foregroundStyle(Stitch.ink)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
-            .background(Stitch.card, in: Circle())
-            .stitchElevation(.pinned)
+            .background(Stitch.card.opacity(0.92), in: Circle())
             .scaleEffect(!reduceMotion && configuration.isPressed ? 0.94 : 1)
             .animation(reduceMotion ? nil : Stitch.Motion.press, value: configuration.isPressed)
     }
@@ -324,7 +331,7 @@ struct TextActionButton: ButtonStyle {
     var tint = Stitch.action
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Stitch.Face.subheadline.weight(.semibold)).foregroundStyle(tint)
+            .font(Stitch.Face.subheadline.weight(.medium)).foregroundStyle(tint)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch, alignment: .center)
