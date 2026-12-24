@@ -72,11 +72,11 @@ struct TripCalendar {
     private let calendar: Calendar
     private let now: () -> Date
 
-    init(trip: TripInfo, now: (() -> Date)? = nil) {
+    init(trip: TripInfo, timeZoneFallback: TimeZone? = nil, now: (() -> Date)? = nil) {
         self.trip = trip
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "de_DE")
-        calendar.timeZone = TimeZone(identifier: trip.timeZoneIdentifier ?? "") ?? .autoupdatingCurrent
+        calendar.timeZone = TimeZone(identifier: trip.timeZoneIdentifier ?? "") ?? timeZoneFallback ?? .autoupdatingCurrent
         self.calendar = calendar
         if let now {
             self.now = now
@@ -89,6 +89,9 @@ struct TripCalendar {
             #endif
         }
     }
+
+    var timeZone: TimeZone { calendar.timeZone }
+    var currentDate: Date { now() }
 
     var isValidRange: Bool {
         guard let startDate = trip.startDate, let endDate = trip.endDate else { return false }
@@ -205,7 +208,7 @@ struct TripCalendar {
               let month = Int(day.rawValue.dropFirst(5).prefix(2)),
               let dayOfMonth = Int(day.rawValue.suffix(2)),
               let date = calendar.date(from: DateComponents(year: year, month: month, day: dayOfMonth)) else { return nil }
-        return calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date)
+        return Self.debugTime(on: date, calendar: calendar)
     }
 
     #if DEBUG
@@ -214,6 +217,18 @@ struct TripCalendar {
               let year = Int(day.rawValue.prefix(4)), let month = Int(day.rawValue.dropFirst(5).prefix(2)),
               let dayOfMonth = Int(day.rawValue.suffix(2)),
               let date = calendar.date(from: DateComponents(year: year, month: month, day: dayOfMonth)) else { return nil }
+        return debugTime(on: date, calendar: calendar)
+    }
+
+    private static func debugTime(on date: Date, calendar: Calendar) -> Date? {
+        #if DEBUG
+        if let raw = ProcessInfo.processInfo.environment["ALBUM_TAGESLICHT_TIME"] {
+            let parts = raw.split(separator: ":").compactMap { Int($0) }
+            if parts.count == 2, (0..<24).contains(parts[0]), (0..<60).contains(parts[1]) {
+                return calendar.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: date)
+            }
+        }
+        #endif
         return calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date)
     }
     #endif

@@ -5,6 +5,7 @@ import SwiftUI
 struct AlbumSettings: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.tageslichtPalette) private var palette
     @State private var preparing = false
     @State private var localError: String?
     @FocusState private var nameFocused: Bool
@@ -24,6 +25,16 @@ struct AlbumSettings: View {
                         StitchTextField(placeholder: "Vorname", text: Binding(get: { store.myName }, set: { store.myName = $0 }),
                                         focused: $nameFocused) { nameFocused = false }
                             .textContentType(.givenName)
+                    }
+
+                    VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                        HStack {
+                            Text("Darstellung").font(.headline)
+                            Spacer()
+                            TageslichtAppearanceButton()
+                        }
+                        Text("Automatisch folgt während einer Reise der Ortszeit.")
+                            .font(.footnote).foregroundStyle(Stitch.inkSoft)
                     }
 
                     VStack(alignment: .leading, spacing: Stitch.Space.s) {
@@ -51,7 +62,7 @@ struct AlbumSettings: View {
                 }
                 .padding(Stitch.Space.page)
             }
-            .background(PaperBackground())
+            .background(palette.pageColor)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
             .alert("Einladung hat nicht geklappt", isPresented: Binding(get: { localError != nil }, set: { if !$0 { localError = nil } })) { Button("OK") { localError = nil } } message: { Text(localError ?? "") }

@@ -21,6 +21,9 @@ struct AlbumExperienceRoot: View {
     @State private var offeredChangeCount = -1
     @State private var fanRequest = 0
     @State private var newIdeas = NewIdeaTracker()
+    @AppStorage("tageslicht.appearance") private var appearanceRaw = TageslichtAppearance.automatic.rawValue
+    @State private var themeTick = Date()
+    @State private var automaticDark = false
 
     /// The former card-first shell is retained only for explicit native-port
     /// fixtures. Normal library launches open the selected trip directly.
@@ -90,7 +93,18 @@ struct AlbumExperienceRoot: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .background(Stitch.paper.ignoresSafeArea())
+        .background(themePalette.pageColor.ignoresSafeArea())
+        .environment(\.tageslichtPalette, themePalette)
+        .tint(themePalette.accentColor)
+        .preferredColorScheme(effectiveScheme)
+        .onChange(of: themePalette.darkness) { _, darkness in updateAutomaticScheme(darkness) }
+        .task {
+            while !Task.isCancelled {
+                themeTick = Date()
+                updateAutomaticScheme(themePalette.darkness)
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
         .environment(newIdeas)
         .id(library.activeID)
         .sheet(item: $sheet) { route in
@@ -210,6 +224,32 @@ struct AlbumExperienceRoot: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
         }
+    }
+
+    private var appearance: TageslichtAppearance { TageslichtAppearance(rawValue: appearanceRaw) ?? .automatic }
+    private var themePalette: TageslichtPalette {
+        let store = library.activeStore
+        let calendar = store?.tripCalendar
+        let timeZone = calendar?.timeZone ?? .autoupdatingCurrent
+        let date = calendar?.currentDate ?? themeTick
+        let minute = TageslichtPalette.minutes(for: date, timeZone: timeZone)
+        let solar: TripSolarTimes? = {
+            guard let store, let day = calendar?.todayInTrip,
+                  let coordinate = store.tripRegionContext.region?.center else { return nil }
+            return TripSolarTimes.calculate(day: day, coordinate: coordinate, timeZone: timeZone)
+        }()
+        return TageslichtPalette(minute: minute, appearance: appearance, solarTimes: solar,
+                                 polarDay: solar?.isPolarDay == true, polarNight: solar?.isPolarNight == true)
+    }
+    private var effectiveScheme: ColorScheme? {
+        if appearance != .automatic { return appearance.preferredColorScheme }
+        guard let store = library.activeStore, store.tripCalendar.phase == .during else { return nil }
+        return automaticDark ? .dark : .light
+    }
+    private func updateAutomaticScheme(_ darkness: Double) {
+        guard appearance == .automatic, let store = library.activeStore, store.tripCalendar.phase == .during else { return }
+        if darkness >= 0.64 { automaticDark = true }
+        else if darkness <= 0.54 { automaticDark = false }
     }
 
     private func closeTrip() {

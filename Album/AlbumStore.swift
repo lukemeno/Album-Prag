@@ -76,7 +76,8 @@ private struct PlaceResolutionSnapshot: Equatable {
     var inbox: [Place] { places.filter(isOpenForMe) }
     var deferred: [Place] { places.filter { ($0.deferred && !$0.franked) || $0.passedBy.contains(me) } }
     var franked: [Place] { places.filter(\.franked) }
-    var tripCalendar: TripCalendar { TripCalendar(trip: data.trip) }
+    @ObservationIgnored private var tripTimeZoneFallback: TimeZone?
+    var tripCalendar: TripCalendar { TripCalendar(trip: data.trip, timeZoneFallback: tripTimeZoneFallback) }
     var tripRegionContext: TripRegionContext { tripRegionContext(for: nil) }
     /// Alte Tageszahlen, die sich keinem Datum sicher zuordnen ließen; bleiben sichtbar, bis jemand neu plant.
     var unresolvedLegacyPlaces: [Place] { places.filter { $0.day != nil && $0.plannedDate == nil } }
@@ -263,6 +264,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         if ProcessInfo.processInfo.environment["ALBUM_DEMO_TRAVEL"] == "1" {
             data.trip.startDate = TripInfo.legacyPragueStart
             data.trip.endDate = TripInfo.legacyPragueEnd
+            data.trip.timeZoneIdentifier = "Europe/Prague"
             data.trip.hotel = "Hotel Urban Crème"
             data.trip.flights = [
                 FlightLeg(direction: .outbound, number: "EW4241", airline: "Eurowings", from: "Berlin", to: "Prag",
@@ -275,6 +277,15 @@ private struct PlaceResolutionSnapshot: Equatable {
                       image: .bundled(name: "imgThumbCafe"), lat: 50.0808, lng: 14.4094, franked: true,
                       plannedDate: TripInfo.legacyPragueStart, dayOrder: 0, approvals: ["Luke"])
             ]
+        }
+        if ProcessInfo.processInfo.environment["ALBUM_DEMO_TODAY_EMPTY"] == "1",
+           ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil {
+            data.trip.title = "Prag"
+            data.trip.destination = "Prag"
+            data.trip.startDate = TripInfo.legacyPragueStart
+            data.trip.endDate = TripInfo.legacyPragueEnd
+            data.trip.timeZoneIdentifier = "Europe/Prague"
+            data.places = []
         }
         if ProcessInfo.processInfo.environment["ALBUM_DEMO_INBOX"] == "1" {
             data.places = [
@@ -914,12 +925,14 @@ private struct PlaceResolutionSnapshot: Equatable {
         franked.filter { $0.plannedDate == date }.sorted { ($0.dayOrder ?? .max, $0.title) < ($1.dayOrder ?? .max, $1.title) }
     }
 
-    func stops(for date: TripDay) -> [PlanStop] {
-        let calendar = tripCalendar
+    func stops(for date: TripDay, timeZoneFallback: TimeZone? = nil) -> [PlanStop] {
+        let calendar = TripCalendar(trip: data.trip, timeZoneFallback: timeZoneFallback ?? tripTimeZoneFallback)
         let window = DayPlanGenerator.windows(flights: data.trip.flights ?? [], calendar: calendar)[date]
             ?? DayPlanGenerator.Window(start: 10 * 60, end: 22 * 60)
         return DayPlanGenerator.timeline(plan(for: date), day: date, window: window, start: hotelCoordinate, calendar: calendar)
     }
+
+    func setTripTimeZoneFallback(_ timeZone: TimeZone?) { tripTimeZoneFallback = timeZone }
 
     @discardableResult func saveExpense(_ expense: TravelExpense) -> Bool {
         var trip = data.trip

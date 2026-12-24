@@ -20,7 +20,7 @@ import UIKit
     private let isIsolatedStoreTest = ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil
     var body: some Scene {
         WindowGroup {
-            AlbumExperienceRoot().environment(library).tint(Stitch.action)
+            AlbumExperienceRoot().environment(library)
                 #if DEBUG
                 .transformEnvironment(\._accessibilityReduceMotion) { value in
                     let isolatedStore = ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil
@@ -182,7 +182,7 @@ import UIKit
         // The card-first shell is an explicit compatibility fixture for the
         // older native-port UI tests only. It is never created in a normal
         // install or by a user-created blank trip.
-        let hasSpecializedFixture = ["ALBUM_GLOBAL_IMAGE_QA", "ALBUM_AUTO_PHOTO_QA", "ALBUM_AUTO_PHOTO_LIVE_QA", "ALBUM_LIVE_IMAGE_QA", "ALBUM_DISCOVERY_QA", "ALBUM_DISCOVERY_LIVE_QA"].contains { environment[$0] == "1" }
+        let hasSpecializedFixture = ["ALBUM_GLOBAL_IMAGE_QA", "ALBUM_AUTO_PHOTO_QA", "ALBUM_AUTO_PHOTO_LIVE_QA", "ALBUM_LIVE_IMAGE_QA", "ALBUM_DISCOVERY_QA", "ALBUM_DISCOVERY_LIVE_QA", "ALBUM_DEMO_TODAY_EMPTY"].contains { environment[$0] == "1" }
         let emptyPlacesFixture = environment["ALBUM_EMPTY_TEST_STORE"] == "1"
         if environment["ALBUM_LIBRARY_QA"] != "1" && !emptyPlacesFixture && !hasSpecializedFixture && store.places.isEmpty {
             var trip = TripInfo.legacyPrague()

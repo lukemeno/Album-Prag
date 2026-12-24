@@ -117,6 +117,7 @@ final class NewIdeaTracker {
 struct NativeTripExperience: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tageslichtPalette) private var palette
     @Binding var section: NativeTripSection
     @Binding var sheet: NativeSheet?
     let namespace: Namespace.ID
@@ -174,7 +175,7 @@ struct NativeTripExperience: View {
                 .tag(NativeTripSection.map)
         }
         .accessibilityHidden(fanOpen)
-        .background(Stitch.paper.ignoresSafeArea())
+        .background(palette.pageColor.ignoresSafeArea())
         .overlay {
             ZStack {
                 if fanOpen {
@@ -245,11 +246,13 @@ struct NativeTripPillBar: View {
 struct NativeTripView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(TripLibrary.self) private var library
+    @Environment(\.tageslichtPalette) private var tageslichtPalette
     @State private var removalRequest: TripLibraryEntry?
     @Binding var sheet: NativeSheet?
     let onAssistant: (String?) -> Void
     let onNativeShare: () -> Void
     @State private var chosenDay: TripDay?
+    @State private var presentation = TodayPresentation()
 
     private var calendar: TripCalendar { store.tripCalendar }
     private var today: TripDay? { calendar.todayInTrip }
@@ -260,7 +263,21 @@ struct NativeTripView: View {
     }
     private var stops: [PlanStop] {
         guard let day else { return [] }
-        return store.stops(for: day)
+        return store.stops(for: day, timeZoneFallback: calendar.timeZone)
+    }
+    private var liveMinute: Int { TageslichtPalette.minutes(for: calendar.currentDate, timeZone: calendar.timeZone) }
+    @AppStorage("tageslicht.appearance") private var appearanceRaw = TageslichtAppearance.automatic.rawValue
+    private var currentAppearance: TageslichtAppearance { TageslichtAppearance(rawValue: appearanceRaw) ?? .automatic }
+    private var focusImage: PlaceImageAsset? { stops.first(where: { $0.id == presentation.focusStopID })?.place.displayImage }
+    private var solarTimes: TripSolarTimes? {
+        guard let day else { return nil }
+        let context = store.tripRegionContext(for: stops.first?.place)
+        guard let coordinate = context.region?.center else { return nil }
+        return TripSolarTimes.calculate(day: day, coordinate: coordinate, timeZone: calendar.timeZone)
+    }
+    private var todayPalette: TageslichtPalette {
+        TageslichtPalette(minute: presentation.displayedMinute(liveMinute: liveMinute), appearance: currentAppearance,
+                          solarTimes: solarTimes, polarDay: solarTimes?.isPolarDay == true, polarNight: solarTimes?.isPolarNight == true)
     }
     private var heroAsset: PlaceImageAsset? {
         store.franked.first(where: { $0.displayImage != nil })?.displayImage
@@ -288,12 +305,7 @@ struct NativeTripView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Stitch.Space.xl) {
                 if calendar.phase == .during {
-                    // Unterwegs zählt „wohin jetzt?“: kleiner Kopf, dann Heute, das große Titelfoto erst danach wieder.
-                    VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                        compactHeader
-                        todaySection
-                    }
-                    planCard
+                    todaySection
                     crewRow
                 } else {
                     VStack(alignment: .leading, spacing: Stitch.Space.m) {
@@ -313,7 +325,14 @@ struct NativeTripView: View {
             .padding(.bottom, 128)
         }
         .scrollIndicators(.hidden)
-        .background(Stitch.paper.ignoresSafeArea())
+        .background(tageslichtPalette.pageColor.ignoresSafeArea())
+        .onAppear {
+            presentation.select(day: day, stops: stops, liveDay: today, liveMinute: liveMinute)
+        }
+        .onChange(of: day) { _, selected in
+            presentation.select(day: selected, stops: stops, liveDay: today, liveMinute: liveMinute)
+        }
+        .onDisappear { presentation.reset(stops: stops, liveMinute: liveMinute, liveDay: today) }
         .tripRemoval(request: $removalRequest)
     }
 
@@ -480,14 +499,28 @@ struct NativeTripView: View {
     // MARK: Heute
 
     private var todaySection: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            SectionTitle(title: heading) {
-                if !stops.isEmpty {
-                    Text(stops.count == 1 ? "1 Ort" : "\(stops.count) Orte").font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
-                        .monospacedDigit()
+        VStack(alignment: .leading, spacing: Stitch.Space.m) {
+            if calendar.phase == .during, let day {
+                VStack(spacing: Stitch.Space.s) {
+                    TodayHeroView(title: store.tripName,
+                                  subtitle: "\(calendar.dayTitle(day)) · \(calendar.rangeLabel(wideMonth: true) ?? "Reise")",
+                                  asset: focusImage, root: store.root,
+                                  selectedDay: day, dayNumber: (calendar.days.firstIndex(of: day) ?? 0) + 1, totalDays: calendar.days.count)
+                    TodaySunArc(stops: stops, liveMinute: liveMinute, liveDay: today, solarTimes: solarTimes, presentation: $presentation)
+                }
+                .environment(\.tageslichtPalette, todayPalette)
+                .background(todayPalette.pageColor)
+                NativeDayTiles(selection: Binding(get: { day }, set: { selected in
+                    chosenDay = selected
+                    presentation.select(day: selected, stops: selected.map { store.stops(for: $0) } ?? [], liveDay: today, liveMinute: liveMinute)
+                })).environment(\.tageslichtPalette, todayPalette)
+            } else {
+                SectionTitle(title: heading) {
+                    if !stops.isEmpty { Text(stops.count == 1 ? "1 Ort" : "\(stops.count) Orte").font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft).monospacedDigit() }
                 }
             }
-            if let day { dayDocuments(day) }
+            if let day, calendar.phase != .during { dayDocuments(day) }
+            if calendar.phase == .during, let day { dayDocuments(day) }
             if stops.isEmpty {
                 EmptyStateCard(symbol: "calendar.badge.plus", title: "Noch nichts geplant",
                                message: "Stimmt eine Idee ab oder fügt einen Ort hinzu.")
@@ -495,7 +528,8 @@ struct NativeTripView: View {
                     .buttonStyle(StitchButton(primary: true))
             } else {
                 // Alle Orte des Tages direkt, wie im Tagesplan; der nächste offene ist hervorgehoben.
-                let next = stops.first { !$0.place.visited }
+                let next = stops.first { $0.id == presentation.focusStopID } ?? stops.first { !$0.place.visited }
+                LazyVStack(alignment: .leading, spacing: Stitch.Space.s) {
                 ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
                     // Gehzeit nur zwischen zwei Orten: der Mittelpunkt der Reise ist kein echter Startpunkt.
                     let previous = index == 0 ? nil : stops[index - 1].place.coordinate
@@ -511,6 +545,9 @@ struct NativeTripView: View {
                 if let next, !next.place.note.isEmpty {
                     NoteSlip(text: next.place.note).padding(.leading, Stitch.Space.l)
                 }
+                }
+            }
+            if calendar.phase == .during {
                 Button { sheet = .dayPlan } label: {
                     Label("Reihenfolge ändern", systemImage: "arrow.up.arrow.down")
                 }
@@ -606,9 +643,48 @@ struct NativeTripView: View {
     }
 }
 
+private struct TodayHeroView: View {
+    let title: String
+    let subtitle: String
+    let asset: PlaceImageAsset?
+    let root: URL
+    let selectedDay: TripDay
+    let dayNumber: Int
+    let totalDays: Int
+    @Environment(\.tageslichtPalette) private var palette
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            AlbumPhoto(asset: asset, root: root, thumbnailWidth: 900)
+            LinearGradient(colors: [.black.opacity(0.04), .black.opacity(0.12), .black.opacity(0.68)], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(subtitle).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.98))
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.custom("InstrumentSerif-Regular", size: 46, relativeTo: .largeTitle))
+                    .foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.72).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(22)
+        }
+        .frame(height: 252)
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay(alignment: .topLeading) {
+            Text("Tag \(dayNumber) von \(totalDays)")
+                .font(.caption.weight(.bold)).tracking(0.8).foregroundStyle(palette.inkColor)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(palette.cardColor.opacity(0.94), in: Capsule()).padding(14)
+                .accessibilityIdentifier("trip-day-of")
+        }
+        .overlay(alignment: .topTrailing) {
+            TageslichtAppearanceButton().padding(10).tint(.white)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
 /// Tageskacheln im Reiseplan: Datum, Foto des Tages, erster Ort. Gewählt ist die Kachel in Himmelblau.
 struct NativeDayTiles: View {
     @Environment(AlbumStore.self) private var store
+    @Environment(\.tageslichtPalette) private var palette
     @Binding var selection: TripDay?
     private var calendar: TripCalendar { store.tripCalendar }
 
@@ -633,15 +709,15 @@ struct NativeDayTiles: View {
         return Button { selection = value } label: {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 Text(shortLabel(value))
-                    .font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft).monospacedDigit()
-                    .lineLimit(1)
+                    .font(Stitch.Face.caption).foregroundStyle(palette.secondaryInkColor).monospacedDigit()
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Group {
                     if let cover {
                         AlbumPhoto(asset: cover.displayImage, root: store.root, thumbnailWidth: 240)
                     } else {
                         // Ohne Foto kein Bild-Platzhalter: ein leerer Tag lädt mit + zum Planen ein, ein Ort zeigt sein Symbol.
-                        Stitch.Stamp.sky.opacity(0.5)
-                            .overlay { Image(systemName: places.first?.symbol ?? "plus").foregroundStyle(Stitch.inkSoft) }
+                        palette.accentSurfaceColor
+                            .overlay { Image(systemName: places.first?.symbol ?? "plus").foregroundStyle(palette.secondaryInkColor) }
                     }
                 }
                     .frame(width: 80, height: 72)
@@ -649,19 +725,19 @@ struct NativeDayTiles: View {
                 // Leere Tage sind „noch offen“, nicht „frei“; volle zeigen den ersten Ort und wie viele dazukommen.
                 HStack(spacing: Stitch.Space.xxs) {
                     Text(places.first?.title ?? "Noch offen")
-                        .font(Stitch.Face.subheadline).foregroundStyle(places.isEmpty ? Stitch.inkSoft : Stitch.ink)
-                        .lineLimit(1)
+                        .font(Stitch.Face.subheadline).foregroundStyle(places.isEmpty ? palette.secondaryInkColor : palette.inkColor)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     if places.count > 1 {
-                        Text("+\(places.count - 1)").font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft).monospacedDigit()
+                        Text("+\(places.count - 1)").font(Stitch.Face.caption).foregroundStyle(palette.secondaryInkColor).monospacedDigit()
                     }
                 }
             }
             .padding(Stitch.Space.xs)
-            .frame(width: 96, alignment: .leading)
-            .background(selected ? Stitch.selection : Stitch.paper, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+            .frame(width: 112, alignment: .leading)
+            .background(selected ? palette.accentSurfaceColor : palette.cardColor, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(calendar.dayTitle(value))
+        .accessibilityLabel("\(calendar.dayTitle(value)), \(places.count == 1 ? "1 Ort" : "\(places.count) Orte")")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

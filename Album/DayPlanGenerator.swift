@@ -6,7 +6,14 @@ struct PlanStop: Identifiable, Equatable {
     var place: Place
     var slot: String
     var note: String?
+    var arrivalMinute: Int? = nil
+    var visitDurationMinutes: Int? = nil
     var id: String { place.id }
+
+    init(place: Place, slot: String, note: String? = nil, arrivalMinute: Int? = nil, visitDurationMinutes: Int? = nil) {
+        self.place = place; self.slot = slot; self.note = note
+        self.arrivalMinute = arrivalMinute; self.visitDurationMinutes = visitDurationMinutes
+    }
 }
 
 /// Vorschlag für die Reise: konkrete Kalendertage und nicht eingeplante Orte.
@@ -61,9 +68,7 @@ enum DayPlanGenerator {
     static func weekday(_ day: TripDay, calendar tripCalendar: TripCalendar) -> Int? {
         guard let date = tripCalendar.date(for: day) else { return nil }
         var calendar = Calendar(identifier: .gregorian)
-        if let identifier = tripCalendar.trip.timeZoneIdentifier, let zone = TimeZone(identifier: identifier) {
-            calendar.timeZone = zone
-        }
+        calendar.timeZone = tripCalendar.timeZone
         return (calendar.component(.weekday, from: date) + 5) % 7
     }
 
@@ -179,7 +184,9 @@ enum DayPlanGenerator {
                 }
             }
             defer { clock += visitMinutes(place) }
-            return PlanStop(place: place, slot: slot(clock), note: note)
+            let arrival = clock
+            return PlanStop(place: place, slot: slot(arrival), note: note,
+                            arrivalMinute: arrival, visitDurationMinutes: visitMinutes(place))
         }
     }
 

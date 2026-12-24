@@ -11,6 +11,7 @@ extension EnvironmentValues {
 struct TripLibraryView: View {
     @Environment(TripLibrary.self) private var library
     @Environment(\.openInvitation) private var openInvitation
+    @Environment(\.tageslichtPalette) private var palette
     @State private var invitationError: String?
     @State private var showingCreate = false
     @State private var removalRequest: TripLibraryEntry?
@@ -23,6 +24,7 @@ struct TripLibraryView: View {
                         Text("Album").font(Stitch.Face.wordmark()).foregroundStyle(Stitch.ink)
                             .accessibilityAddTraits(.isHeader)
                         Spacer()
+                        TageslichtAppearanceButton()
                         // Ohne Reise reicht der große Knopf darunter; das + kommt erst dazu, wenn es Reisen gibt.
                         if !library.entries.isEmpty {
                             Button { showingCreate = true } label: { Image(systemName: "plus") }
@@ -78,7 +80,7 @@ struct TripLibraryView: View {
                 .padding(.bottom, Stitch.Space.xxl)
             }
             .scrollIndicators(.hidden)
-            .background(Stitch.paper.ignoresSafeArea())
+            .background(palette.pageColor.ignoresSafeArea())
             .navigationBarHidden(true)
         }
         .sheet(isPresented: $showingCreate) {
