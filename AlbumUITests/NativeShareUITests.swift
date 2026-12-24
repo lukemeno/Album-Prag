@@ -39,14 +39,9 @@ final class NativeShareUITests: XCTestCase {
         }
 
         func openCollection() {
-            XCTAssertTrue(app.buttons["native-tab-ideas"].waitForExistence(timeout: 8))
-            app.buttons["native-tab-ideas"].tap()
-            let collection = app.buttons["native-ideas-collection"]
-            XCTAssertTrue(collection.waitForExistence(timeout: 8))
-            var tries = 0
-            while !collection.isHittable && tries < 6 { app.swipeUp(); tries += 1 }
-            collection.tap()
-            XCTAssertTrue(app.navigationBars["Sammlung"].waitForExistence(timeout: 8))
+            app.openIdeasArea("Sammlung")
+            XCTAssertTrue(app.buttons["Sammeln"].waitForExistence(timeout: 8))
+            XCTAssertTrue(app.buttons["native-ideas-collection"].isSelected)
         }
 
         func returnToTravel() {
@@ -120,7 +115,7 @@ final class NativeShareUITests: XCTestCase {
         XCTAssertTrue(cancel.waitForExistence(timeout: 12), "Die echte Share-Extension muss ihren Abbrechen-Button exponieren")
         cancel.tap()
         closeNativeShareSheetIfPresent()
-        XCTAssertTrue(shareButton().waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["trip-more-menu"].waitForExistence(timeout: 8))
 
         openCollection()
         XCTAssertEqual(
@@ -142,7 +137,7 @@ final class NativeShareUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 12), "Die echte Share-Extension muss den Save-Button exponieren")
         save.tap()
         closeNativeShareSheetIfPresent()
-        XCTAssertTrue(shareButton().waitForExistence(timeout: 12), "Nach dem Speichern muss die Haupt-App wieder aktiv sein")
+        XCTAssertTrue(app.buttons["trip-more-menu"].waitForExistence(timeout: 12), "Nach dem Speichern muss die Haupt-App wieder aktiv sein")
 
         openCollection()
         let posts = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'Collection-Post-'"))

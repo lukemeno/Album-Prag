@@ -1,9 +1,80 @@
 import XCTest
 import MapKit
+import Supabase
 import UIKit
 @testable import Album
 
 final class PlaceImageServiceRegionTests: XCTestCase {
+    @MainActor
+    func testRateLimitAndUnavailableDeferPhotoWithoutLosingExistingImage() async throws {
+        let signIn = HTTPURLResponse(url: URL(string: "https://album.invalid/auth")!, statusCode: 429,
+                                     httpVersion: nil, headerFields: ["Retry-After": "42"])!
+        let failures: [(Error, TimeInterval)] = [
+            (FunctionsError.httpError(code: 429, data: Data(#"{"code":"endpoint_rate_limit","retry_after_seconds":17}"#.utf8)), 17),
+            (FunctionsError.httpError(code: 503, data: Data(#"{"code":"image_source_unavailable","retry_after_seconds":73}"#.utf8)), 73),
+            (FunctionsError.httpError(code: 503, data: Data()), 60),
+            (AuthError.api(message: "Limit", errorCode: .overRequestRateLimit, underlyingData: Data(),
+                           underlyingResponse: signIn), 42)
+        ]
+        for (error, delay) in failures {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let store = AlbumStore(root: directory, publishesShareContext: false)
+            let place = Place(id: "limited", title: "Letná", image: .bundled(name: "imgPhotoLetna"), lat: 50.09, lng: 14.41)
+            store.data.places = []
+            var requests = 0
+            store.placeImageSearchResolver = { _, _ in
+                requests += 1
+                return try await PlaceImageService.performRequest { throw error }
+            }
+            store.placeSourcePreviewResolver = { _, _ in
+                XCTFail("Eine Sperrfrist darf keine weitere Bildsuche auslösen")
+                return nil
+            }
+            XCTAssertTrue(store.upsert(place))
+            await store.drainAutomaticPhotoResolutionForTesting()
+            let job = try XCTUnwrap(store.automaticPhotoJob(for: place.id))
+            XCTAssertEqual(store.placeImageStatus(for: place.id), .deferred(retryAfter: delay))
+            XCTAssertEqual(store.places.first?.image, place.image)
+            XCTAssertEqual(job.state, .retryAt)
+            XCTAssertEqual(job.attempts, 0)
+            XCTAssertEqual(try XCTUnwrap(job.nextAttemptAt).timeIntervalSince(job.updatedAt), delay, accuracy: 1)
+            await store.drainAutomaticPhotoResolutionForTesting()
+            XCTAssertEqual(requests, 1)
+        }
+    }
+
+    @MainActor
+    func testOfflinePhotoSearchKeepsPlaceAndAllowsManualRetry() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = AlbumStore(root: directory, publishesShareContext: false)
+        let place = Place(id: "offline", title: "Letná", image: .bundled(name: "imgPhotoLetna"), lat: 50.09, lng: 14.41)
+        store.data.places = [place]
+        store.placeSourcePreviewResolver = { _, _ in nil }
+        store.placeImageSearchResolver = { _, _ in
+            try await PlaceImageService.performRequest { throw URLError(.notConnectedToInternet) }
+        }
+        await store.refreshPlaceImage(id: place.id, force: true)
+        XCTAssertEqual(store.placeImageStatus(for: place.id), .failed(retryable: true))
+        XCTAssertEqual(store.data.places, [place])
+
+        store.placeImageSearchResolver = { _, _ in
+            PlaceImageSearchResult(image: nil, candidates: [], selectionVersion: PlaceImageService.ranking)
+        }
+        await store.refreshPlaceImage(id: place.id, force: true)
+        XCTAssertEqual(store.placeImageStatus(for: place.id), .ready)
+        XCTAssertEqual(store.data.places, [place])
+    }
+
+    func testDeferredRetryDelayIsSafeToDisplayInWholeSeconds() {
+        for (seconds, expected) in [(0, 1), (-1, 1), (Int.max, 60)] {
+            let result = PlaceImageSearchResult(image: nil, candidates: [], selectionVersion: PlaceImageService.ranking,
+                                                status: "deferred", retryAfterSeconds: seconds)
+            XCTAssertEqual(result.deferredRetryAfter, TimeInterval(expected))
+        }
+    }
+
     func testTestStoreWithoutImageFixtureReturnsDeterministicEmptyResult() throws {
         let result = try XCTUnwrap(PlaceImageService.testStoreResponse(environment: [
             "ALBUM_TEST_STORE": "ui-region-test",

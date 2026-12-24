@@ -50,19 +50,27 @@ struct DiscoveryService: DiscoveryServiceProtocol {
             return try await send(body, to: base.appendingPathComponent("functions/v1/discover-places"), client: nil)
         }
         #endif
-        let client = try SupabaseConfiguration.client(bundle: bundle)
-        if (try? await client.auth.session) == nil { _ = try await client.auth.signInAnonymously() }
-        do {
+        let client = try await SupabaseConfiguration.client(bundle: bundle)
+        return try await Self.performRequest {
+            try await SupabaseConfiguration.sessionOrSignIn(for: client)
             let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
             return try await client.functions.invoke("discover-places", options: FunctionInvokeOptions(body: body), decoder: decoder)
+        }
+    }
+
+    static func performRequest<T>(_ operation: () async throws -> T) async throws -> T {
+        do {
+            return try await operation()
         } catch let error as FunctionsError {
             if case .httpError(let code, let data) = error {
-                let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
-                let errorCode = (payload["code"] as? String ?? payload["error"] as? String ?? "").lowercased()
-                let retry = payload["retry_after_seconds"] as? Int
-                throw Self.classifyHTTP(status: code, code: errorCode, retryAfter: retry)
+                throw classifyHTTP(status: code, data: data)
             }
             throw DiscoveryServiceError.offline
+        } catch let error as AuthError {
+            if case .api(_, _, let data, let response) = error {
+                throw classifyHTTP(status: response.statusCode, data: data, response: response)
+            }
+            throw DiscoveryServiceError.unauthorized
         } catch is DecodingError {
             throw DiscoveryServiceError.invalidResponse
         } catch {
@@ -94,16 +102,20 @@ struct DiscoveryService: DiscoveryServiceProtocol {
             let (data, response) = try await (client ?? .shared).data(for: request)
             guard let http = response as? HTTPURLResponse else { throw DiscoveryServiceError.invalidResponse }
             guard (200..<300).contains(http.statusCode) else {
-                let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
-                let code = (payload["code"] as? String ?? payload["error"] as? String ?? "").lowercased()
-                let retry = payload["retry_after_seconds"] as? Int ?? http.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init)
-                throw Self.classifyHTTP(status: http.statusCode, code: code, retryAfter: retry)
+                throw Self.classifyHTTP(status: http.statusCode, data: data, response: http)
             }
             let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
             return try decoder.decode(T.self, from: data)
         } catch let error as DiscoveryServiceError { throw error }
         catch is DecodingError { throw DiscoveryServiceError.invalidResponse }
         catch { throw DiscoveryServiceError.offline }
+    }
+
+    private static func classifyHTTP(status: Int, data: Data, response: HTTPURLResponse? = nil) -> DiscoveryServiceError {
+        let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let code = (payload?["code"] as? String ?? payload?["error"] as? String ?? "").lowercased()
+        let retry = payload?["retry_after_seconds"] as? Int ?? response?.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init)
+        return classifyHTTP(status: status, code: code, retryAfter: retry)
     }
 
     static func classifyHTTP(status: Int, code: String = "", retryAfter: Int? = nil) -> DiscoveryServiceError {

@@ -1,101 +1,118 @@
 import SwiftUI
 
-/// Wisch-Spur „Als besucht markieren“: Der Daumen zieht nach rechts, Stempelfarbe füllt die Spur, an der Schwelle rastet das Label
-/// ein („Loslassen“), danach steht dort „Besucht“ (gesperrt). Zu früh losgelassen federt zurück. Tippen füllt die Spur
-/// von selbst (gleichwertige Schaltfläche), VoiceOver aktiviert sie ebenso. Rückgängig geht über „Schon besucht“ im Editor.
+/// Als Schaltfläche bedienbar, alternativ bis zur Markierung ziehen und loslassen.
 struct VisitedTrack: View {
-    var visited: Bool
-    var onComplete: () -> Void
+    let visited: Bool
+    let onComplete: () -> Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dx: CGFloat = 0
-    @State private var armed = false
-    @State private var tick = 0
-    @ScaledMetric(relativeTo: .subheadline) private var trackHeight = Stitch.Size.button
+    @Environment(\.tageslichtPalette) private var palette
+    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.32, dampingFraction: 0.8)))
+    private var fraction: CGFloat = 0
+    @State private var confirmations = 0
 
-    private let knob = Stitch.Size.button - Stitch.Space.xs
-    private let inset = Stitch.Space.xxs
-    /// Ab diesem Anteil des Wegs gilt die Geste als „fertig“.
-    private let armAt: CGFloat = 0.85
+    private let knob: CGFloat = 50
+    private let inset: CGFloat = 5
+    private let threshold: CGFloat = 0.8
+    private var armed: Bool { fraction >= threshold }
 
     var body: some View {
-        GeometryReader { geo in
-            let travel = max(geo.size.width - knob - inset * 2, 1)
-            let p: CGFloat = visited ? 1 : min(max(dx / travel, 0), 1)
-            let shape = Capsule()
-            ZStack(alignment: .leading) {
-                shape.fill(Stitch.card)
-                // Stempelfarbe füllt die Spur bis unter den Knopf.
-                shape.fill(Stitch.actionFill).frame(width: inset + knob + travel * p).opacity(p > 0 ? 1 : 0)
-                label(p: p)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, knob + Stitch.Space.m)
-                Circle().fill(Stitch.card)
-                    .frame(width: knob, height: knob)
-                    .overlay(Image(systemName: visited ? "checkmark" : "chevron.right.2").font(.body.weight(.bold)).foregroundStyle(Stitch.action))
-                    .stitchElevation(.pinned)
-                    .offset(x: inset + travel * p)
-            }
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(Stitch.line, lineWidth: 1))
-            .contentShape(shape)
-            .gesture(reduceMotion || visited ? nil : drag(travel: travel))
-            .onTapGesture { fill(travel: travel) }
-            .animation(reduceMotion ? Stitch.Motion.reducedFade : .spring(response: 0.4, dampingFraction: 0.78), value: visited)
+        Button(action: complete) {
+            title
+                .foregroundStyle(palette.ink)
+                .background(palette.page)
+                .overlay {
+                    GeometryReader { geo in
+                        let progress: CGFloat = visited ? 1 : fraction
+                        let offset = travel(geo.size.width) * progress
+                        title
+                            .foregroundStyle(palette.actionText)
+                            .background(palette.accent)
+                            .mask(alignment: .leading) {
+                                Capsule().frame(width: offset + knob + inset * 2)
+                            }
+                        Circle()
+                            .fill(visited ? palette.actionText : palette.accent)
+                            .frame(width: knob, height: knob)
+                            .overlay {
+                                Image(systemName: visited ? "checkmark" : "chevron.right.2")
+                                    .font(.body.bold())
+                                    .foregroundStyle(visited ? palette.accent : palette.actionText)
+                            }
+                            .frame(maxHeight: .infinity)
+                            .offset(x: inset + offset)
+                    }
+                    .accessibilityHidden(true)
+                }
+                .clipShape(Capsule())
+                .overlay(Capsule().strokeBorder(palette.outline, lineWidth: 1))
+                .contentShape(Capsule())
         }
-        .frame(height: trackHeight)
-        .sensoryFeedback(.selection, trigger: tick)
-        .onChange(of: visited) { _, now in if !now { dx = 0; armed = false } }
-        .accessibilityElement(children: .ignore)
+        .buttonStyle(.plain)
+        .disabled(visited)
         .accessibilityLabel(visited ? "Besucht" : "Als besucht markieren")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { if !visited { onComplete() } }
         .accessibilityIdentifier("Besucht-Spur")
-    }
-
-    private func label(p: CGFloat) -> some View {
-        HStack(spacing: Stitch.Space.xs) {
-            if visited { Image(systemName: "checkmark").accessibilityHidden(true) }
-            Text(visited ? "Besucht" : armed ? "Loslassen" : "Als besucht markieren")
+        .overlay {
+            if !visited {
+                GeometryReader { geo in
+                    Color.clear
+                        .contentShape(Capsule())
+                        .simultaneousGesture(slide(width: geo.size.width).exclusively(before: TapGesture().onEnded { complete() }))
+                }
+                .accessibilityHidden(true)
+            }
         }
-        .font(.subheadline.weight(.semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-        .foregroundStyle(p > 0.5 ? Stitch.onAction : Stitch.action)
-        .contentTransition(.opacity)
-        .animation(.easeInOut(duration: 0.18), value: armed)
+        .sensoryFeedback(.selection, trigger: armed) { _, isArmed in isArmed }
+        .sensoryFeedback(.success, trigger: confirmations)
+        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.8), value: visited)
+        .transaction { if reduceMotion { $0.disablesAnimations = true } }
     }
 
-    private func drag(travel: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { value in
-                dx = min(max(value.translation.width, 0), travel)
-                let now = dx / travel >= armAt
-                if now && !armed { tick += 1 }
-                armed = now
+    private var title: some View {
+        Text(visited ? "Besucht" : armed ? "Loslassen" : "Als besucht markieren")
+            .font(.subheadline.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, knob + inset * 2)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: knob + inset * 2)
+    }
+
+    private func travel(_ width: CGFloat) -> CGFloat { max(1, width - knob - 2 * inset) }
+
+    private func slide(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 12)
+            .updating($fraction) { value, progress, _ in
+                let dx = value.translation.width
+                progress = dx > abs(value.translation.height) ? min(1, dx / travel(width)) : 0
             }
             .onEnded { value in
-                if armed || value.predictedEndTranslation.width >= travel {
-                    fill(travel: travel)
-                } else {
-                    armed = false
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) { dx = 0 }
-                }
+                guard value.translation.width > abs(value.translation.height),
+                      value.translation.width >= threshold * travel(width) else { return }
+                complete()
             }
     }
 
-    /// Füllt die Spur bis zum Ende und meldet den Ort als besucht; Geste, Tippen und VoiceOver landen hier.
-    private func fill(travel: CGFloat) {
-        guard !visited else { return }
-        tick += 1
-        armed = false
-        withAnimation(reduceMotion ? Stitch.Motion.reducedFade : .spring(response: 0.34, dampingFraction: 0.8)) { dx = travel }
-        onComplete()
+    private func complete() {
+        guard !visited, onComplete() else { return }
+        confirmations += 1
     }
 }
 
-/// Poststempel „BESUCHT“, der auf dem Foto landet, wenn der Ort besucht ist.
 struct VisitedStamp: View {
+    @Environment(\.tageslichtPalette) private var palette
+
     var body: some View {
-        Postmark(top: "ALBUM", bottom: "BESUCHT", color: Stitch.onAction, size: 84)
-            .background(Stitch.actionFill.opacity(0.88), in: Circle())
+        VStack(spacing: 3) {
+            Image(systemName: "checkmark").font(.system(size: 24, weight: .bold))
+            Text("BESUCHT").font(.system(size: 10, weight: .heavy)).tracking(1)
+        }
+            .foregroundStyle(palette.actionText)
+            .frame(width: 92, height: 92)
+            .background(palette.accent, in: Circle())
+            .overlay(Circle().strokeBorder(palette.actionText, lineWidth: 2))
+            .overlay(Circle().inset(by: 7).stroke(palette.actionText, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+            .rotationEffect(.degrees(-14))
+            .accessibilityHidden(true)
             .allowsHitTesting(false)
     }
 }

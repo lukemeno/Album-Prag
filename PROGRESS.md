@@ -1,5 +1,7 @@
 # Album – aktueller Einstieg, 20.10.2026
 
+> Neuester Stand und offene Arbeit: Abschnitt „24.12.2026 · Übergabe an andere Agenten“ am Ende dieser Datei.
+
 ## Projektzuordnung geklärt
 - Dieses Repository ist das Hauptprojekt für die iOS-Entwicklung. `Album.xcodeproj` / Schema `Album`, Einstieg `AlbumExperienceRoot`.
 - Der HTML-Scratch-Ordner bleibt Design-/Interaktionsreferenz; sein separates iOS-W0-Gerüst (`aa40422`) wird nicht als zweite App weiterentwickelt.
@@ -572,3 +574,243 @@ Mac entsperrt. Root hat Stadtsuche Prag/Q1085, 13 reale Katalogorte, sichtbar ge
 - Nachtrag: Unterdomains wie `nas.fritz.box` sowie die Endungen `.nas` und `.ip` sind ebenfalls gesperrt. `AlbumTests` danach 332 Tests, 8 übersprungen, 0 rot; ein Lauf davor brach ohne Fehlermeldung bei `testPlaceCandidatesKeepLandmarksAndRejectBroadCityText` ab, die Wiederholung lief durch.
 - Offen: Namen, die auf private IPs zeigen (`192.168.1.1.nip.io`), bräuchten einen Proxy. `LPMetadataProvider` folgt eigenen Weiterleitungen, wenn ein Server ihm anders antwortet als `URLSession`. iOS-Verhalten bei lokalen Adressen nicht auf einem Gerät geprüft. Rohe ausländische Endungen wie `пример.рф` entfernt der Server, die `xn--`-Form bleibt.
 - 08.11.2026 Nachtrag: Orts- und Sammlungsbilder laden über `RemoteImageLoader` mit `PublicRedirectGuard`, nicht mehr über `AsyncImage` (`5faf01c`). Mit `main` zusammengeführt; zweite Migration weiterhin nicht in Produktion.
+
+## 11.12.2026 – Redesign „Tageslicht“ geplant und freigegeben
+- Interaktiver HTML-Prototyp „Tageslicht“ (Farben folgen der Ortszeit, ziehbarer Sonnenbogen, Wallet, Wurfstapel mit Match, Karte mit sich zeichnender Route, Rückblick-Story) vom Nutzer als Richtung gewählt. Prototyp und 15 Playwright-Screenshots im Antigravity-Scratch, Pfade in `PLAN-REDESIGN-TAGESLICHT.md`.
+- Sol hat `PLAN-REDESIGN-TAGESLICHT.md` geschrieben (7 Pakete, 17 bis 27 Arbeitstage). Alle sechs offenen Entscheidungen getroffen; zusätzlich Pflicht: Hell/Dunkel-Knopf mit Automatisch/Hell/Dunkel, Glas auf iOS 17 über Material.
+- Parallel läuft Sol für `PLAN-FEATURES-NACH-V1.md` (fehlende Features), noch nicht abgenommen.
+- Nächster Schritt: Luna setzt Paket 1 um (Palette, Sonnenbogen, Hell/Dunkel-Knopf). Kein Code bisher geändert.
+
+## 15.12.2026 · Abschlussplan für Album 1.0
+- Alexander hat entschieden, zuerst kostenlos im App Store zu veröffentlichen. Reise-Pass später. Codex hat die Entscheidung im Craft-Log festgehalten und den Ablauf nach Sols Reihenfolgeprüfung in [PLAN-RELEASE-V1.md](PLAN-RELEASE-V1.md) gebündelt. Aufgaben als lokale Entwürfe.
+- Album-Prag, main 7ffac92, Xcode 27.3 (27C47), Schema Album, Debug für generischen iOS-Simulator ohne Signierung erfolgreich gebaut, mit Warnungen. Kein Testlauf oder Geräteversuch. App-Code unverändert.
+- Weiter mit R1, danach R2 parallel zu Tageslicht 1. Vor dem gemeinsamen Abgleich den Stand der November-Migration prüfen.
+
+## 15.12.2026 · R1, R2 und Tageslicht in Arbeit
+- [R1](QA-RELEASE-R1.md) auf isoliertem Export von 7ffac92. Debug und Release ohne Gerätesignatur grün, 335 Unit-Tests mit 8 Skips und 0 Fehlern. UI mit aktivierten Audits läuft. Die erste CLI-Option zur Paketablage wurde auf -clonedSourcePackagesDirPath korrigiert.
+- [R2](QA-RELEASE-R2.md) von Sol bestätigt ausstehende Servermigration und weitere Abweichungen. Lokale SQL-Tests und simulierte Offlinefälle grün. Ein gekoppeltes iPhone verfügbar, zweites nicht verbunden. Keine Produktionsänderungen.
+- T1 bis T3 integriert. Ein Linkerfehler durch zeitgleich geänderte Initialisierer war nach erneuter Kompilierung weg. Zwischenstand .qa-results/current/initial-tests.xcresult mit 360 Tests, 8 übersprungen und 0 Fehlern. T4 bis T6 im dritten Debug-Testbuild integriert, UI-Nachweise laufen. [R4](QA-RELEASE-R4.md) erfasst Datenflüsse und verbleibende Lücken. Weiter mit Abnahme, Nacharbeit und neuem Testlauf nach XcodeGen.
+
+## 15.12.2026 · Tageslicht und Freigabeprüfungen, Zwischenstand
+
+* Codex, Luna, Zeit und Sol haben die native Umsetzung T1 bis T6 integriert. T7 und die Abnahme bleiben offen. Neuer Stand unter `.qa-results/current/`, Schema Album, Simulator Album-Tageslicht. Vierter Testbuild und unsignierter Release-Build für iOS erfolgreich. Fünfter Testbuild mit Zugriffs- und Papierkorbkorrekturen erfolgreich, `fifth-unit.xcresult` mit 395 Tests, 387 bestanden, 8 übersprungen.
+* Bestätigt sind Sonnenbogen, Besuchsmarkierung nach Neustart, Darstellung, Wallet und Bordkarte, Abgleichanzeige, Tageswechsel, beide Kartenfälle, leeres Album und Bibliothekswechsel. Das erste Bordkarten-Beispiel sowie der alte Tagesplan hatten keine gültigen Reisedaten. Die QA-Erzeugung schreibt jetzt v2-Kalendertage. Laufende Korrekturen betreffen Wischgeste im Stapel, Tippen im Plusmenü, Galerie, Story, Kontrast und Teilen.
+* R3 prüft die eigene Mitgliedschaft und benötigt nach verlorenem Zugriff wieder eine bewusste Einladung. R4 bietet den lokalen Papierkorb mit ausdrücklicher Leerung und lokale Reisehilfe. Sol hat den Nachlauf der Dateilöschung [lokal vorbereitet](supabase/tests/trip_cleanup/README.md). Ausschließlich lokale Tests, kein Deployment und kein Zeitplan. Die zwei neuen Migrationen gegenüber Produktion getrennt behandeln.
+* Weiter mit sechstem Build, Tests und [R1](QA-RELEASE-R1.md). Offene Freigaben betreffen Live-Dienste, Kontolöschung bei eigenen Reisen, Geräte und Store. Keine echte Reise löschen oder kostenpflichtige Dienste aktivieren.
+
+## 16.12.2026 · Nachlauf für Tageslicht und gemeinsame Reisen
+
+* R1 ist auf dem ursprünglichen Stand vollständig gelaufen. Von 72 UI-Tests bestanden 55, zwölf wurden übersprungen und fünf schlugen fehl. [Fehler und Testdaten](QA-RELEASE-R1.md). Der separate Nachlauf betrifft elf früher auffällige Fälle.
+* Codex, Luna, Zeit und Sol. Der neunte Debug-Testbuild und der unsignierte Release-Build sind grün. In `.qa-results/current/ninth-unit.xcresult` stehen 397 bestandene und acht übersprungene Tests. Der geteilte Inhalt kommt über die echte Simulator-Erweiterung einmal an. Beide Stapelgesten, Galerie, Unterlagen, Rundgang, Tagesvorschau und das Öffnen des lokalen Original-PDF mit Textwechsel sind in den einzelnen Läufen erfolgreich. Die getrennten Läufe ersetzen keine aktuelle Gesamtsuite.
+* Die Nachprüfung von Reise und Ideen meldet abgeschnittene Texte. Den Schalter im Ortseditor und die Karte bei sehr großer Schrift im Querformat nach den Korrekturen wiederholen. Die Testdaten erzeugt [QA/run-release-ui.sh](QA/run-release-ui.sh). Echte personalisierte Alben bleiben unberührt.
+* R3 bearbeitet erneuten Beitritt in die aktive Reise, Hinweise vor dem Teilen, Sitzungserhalt bei Verbindungsfehlern und ablaufende Links. [R4](QA-RELEASE-R4.md) enthält lokale Nachweise zu Limits und Löschungen. [R5](QA-RELEASE-R5.md) stellte fest, dass XcodeGen die globale Gerätefamilie überschrieb. Die Vorgabe gilt jetzt für jedes Target. Nächster Schritt ist der neue Produktnachweis. Keine Freigabe für Änderungen der Produktionsdaten.
+
+## 16.12.2026 · Kontolöschung und Geräteziel
+
+* Alexander hat die Löschung eigener Gruppenreisen nach Rückfrage für alle bestätigt. Codex hat die Entscheidung im Craft-Log und im [Releaseplan](PLAN-RELEASE-V1.md) vermerkt. Luna hat Vorschau, Bestätigung und Sitzung in der App umgesetzt. Sol hat die Datenbank inklusive paralleler Änderungen getestet. Codex hat die Edge Function und die lokale Behandlung nach Bestätigung ergänzt. [R4](QA-RELEASE-R4.md) dokumentiert die Grenzen bei bereits geteilten Beiträgen und Storage-Eigentum.
+* Zeit hat die Übernahme leerer Reisedaten, verspätete Schreibzugriffe und die Bestätigung ausstehender Änderungen korrigiert. Der Beitritt zur erneut geöffneten Reise wird mit lokal ausstehenden Änderungen geprüft. Andere Gruppen bleiben erhalten.
+* 13. Build einschließlich Kontolöschung, Xcode 27.3. Debug für Tests und Release ohne Gerätesignatur erfolgreich. App und Share Extension im Release für iPhone gebaut, dSYMs bestätigt. Im zwölften Lauf fehlte der Öffnungsschritt im neuen Test der Bibliothek. Korrigiert. `.qa-results/current/thirteenth-unit.xcresult` mit 427 Tests, 419 bestanden, 8 übersprungen, 0 Fehlern. 23 lokale Deno-Tests zu Konto und Reise bestanden. Die neue Edge Function und die zugehörigen Tests bestehen Typprüfung und Lint.
+* Alle fünf Beta-Fälle haben im Lauf `release-ui-84F51BE5-31E0-462E-9E4D-92CAC0DD1728` bestanden. Im selben Lauf waren Reise und Story noch rot. Der Lauf `release-ui-525841A9-C295-423A-A2B7-0F467E8A59C5` ist mit elf Fällen grün, darunter beide Assistentenfälle, alle fünf Sammlungsfälle, Kartenauswahl, große Schrift, Bildkorrektur und Entdecken mit Neustart. Die Bestätigung der Kontolöschung wurde in der Simulatorvorschau abgebrochen. Die Rückkehr zur leeren Bibliothek erwartete anfangs den falschen Knopf.
+* Es gibt vier separat zu prüfende lokale Migrationen gegenüber dem gelesenen Produktionsstand. Keine Serveränderungen vorgenommen. [R5](QA-RELEASE-R5.md) und [R6](QA-RELEASE-R6.md) enthalten den lokalen Produktnachweis und erste Store-Texte. Noch keine Verteilung oder Veröffentlichung.
+
+## 16.12.2026 · Lokales iPhone-Archiv und Löschprüfung
+
+* Codex, Luna, Zeit und Sol. Der sechzehnte Testbuild und der Release für iPhone sind gebaut. Das [unsignierte Archiv](QA-RELEASE-R5.md) besteht die neue [Archivprüfung](QA/check-archive.py) mit `--unsigned`. Ohne diese Option weist die Prüfung das Archiv wie erwartet zurück. Signierung und TestFlight stehen aus.
+* Sol hat den [Integrationstest](supabase/tests/account_deletion/integration.ts) zweimal erfolgreich auf PostgreSQL 17 ausgeführt. Eine neue Reise macht die Bestätigung ungültig. Eine unterbrochene Dateibereinigung lässt sich fortsetzen. Die fremde Reise einschließlich der Datei bleibt erhalten. Die App informiert bei ausgebliebener Bestätigung über den unklaren Zustand. [Offene Punkte](QA-RELEASE-R4.md) sind insbesondere der Verlust der letzten Serverantwort und Dateien in fremden Reisen.
+* Die Reiseansicht ist im Audit von `release-ui-A37A53C3-DEFD-4B3B-BC47-43470372E78E` grün. Der Besuch mit Neustart und Rücknahme sowie Vorschauabbruch und fehlende Sitzung sind in `release-ui-A7FC7AE8-8BD7-44EF-AEFE-3487E15C299E` grün. Für die Karte, die Schrift im Rückblick und die Startzeit der iOS-Fotoauswahl folgen Nachprüfungen. Die aktuellen Tests liegen getrennt vom Ausgangsstand in `.qa-results/current/` und `.qa-results/release-ui-*/`.
+
+## 16.12.2026 · Stand nach dem 21. Testbuild
+
+* Codex mit Luna, Sol und Zeit. [Releaseplan](PLAN-RELEASE-V1.md), [Bedienung und Lesbarkeit](QA-RELEASE-T7.md), [Kontolöschung](QA-RELEASE-R4.md) und [Archiv](QA-RELEASE-R5.md) sind aktualisiert. Der Reise-Pass bleibt für später vorgesehen. Der kostenlose Start im App Store ist noch nicht freigegeben.
+* Die Kennzahlen im Rückblick passen sich der Schriftgröße an. In Build 18 fehlte beim Umbau ein Swift-Rückgabewert. Ab Build 19 sind Rückblick und Fotoauswahl mit den gezielten Prüfungen grün. Die Karte hat bei sehr großer Schrift jetzt in beiden Ausrichtungen einen kurzen Kopf mit Menü. Der Durchlauf in Hochformat und beiden Querformaten bis zum Ortseditor besteht, ebenso die Bedienung der Listenhöhen und der Ortsauswahl. Testbilder in `.qa-results/current/map-21-*.png`.
+* Testbuild und unsigniertes iPhone-Archiv `.qa-results/current/Album-local-21.xcarchive` erfolgreich. In `twenty-first-unit.xcresult` stehen 420 bestandene und acht übersprungene Tests, kein Fehler. Von 84 UI-Fällen sind im jeweils letzten Prüflauf 80 grün. Vier Fälle melden mit Apple-Audits weiterhin Probleme in der Karte oder der Reiseansicht. Die Bedienungstests für Ideen und Kartenpunkte bestehen separat ohne die optionalen Audits. Die Ergebnisse stammen aus Teilläufen verschiedener Builds. Die vollständige Zuordnung steht in `.qa-results/current/ui-summary.tsv`.
+* Als Nächstes die vier Fälle aus [T7](QA-RELEASE-T7.md) mit vollständig sichtbaren Zeilen und VoiceOver klären und den Gesamtlauf im selben Build abschließen. Für [R2 und R3](QA-RELEASE-R2.md) und R4 werden ein isoliertes Supabase-Ziel und zwei Testgeräte benötigt. Keine produktive Kontolöschung, Migration, Verteilung, Veröffentlichung oder kostenpflichtige Aktivierung vorgenommen.
+
+## 18.12.2026 · Designstudie 2027 · Codex mit Luna, Sol und Zeit
+
+* Paare und kleine Freundesgruppen, die gemeinsam planen, sind die Zielgruppe. Richtung offen. Kostenloser Start und bestehendes App-Design bleiben bestehen.
+* [Plan und zehn Issue-Entwürfe](PLAN-DESIGN-2027.md), [interaktive Prag-Studie](Design/Album-2027.html) und [Testleitfaden](Design/Album-2027-Testleitfaden.md) erstellt. Keine Änderungen an der nativen App. Zielgruppe in Craft protokolliert.
+* 66 Prüfungen der HTML-Studie bei 320, 350, 390 und 728 Pixeln bestanden. Beispieldaten ohne echte Synchronisation. Als Nächstes die Richtungen vergleichen und den Pilot mit acht Reisegruppen durchführen. Noch keine Nutzertests.
+
+## 18.12.2026 · Kombinierter Entwurf · Codex
+
+* [Prag gemeinsam erleben](Design/Album-2027-Prag.html) verbindet Wischkarten, Tagesplan und Rückblick. Alexander möchte bei der Abstimmung keine sichtbaren Antworttasten. Diese Vorgabe steht im [Designplan](PLAN-DESIGN-2027.md). Bisherige Einzelstudie zum Vergleich erhalten.
+* Lokale Gestentests mit Touchsimulation, Maus und Tastatur bei 320, 390 und 728 Pixeln. Getrennte Prüfung von Abstimmen, Rücknahme, Einplanen, Besuch und Album. Keine native Änderung. Nächster Schritt ist der Test der Wischrichtungen auf einem iPhone.
+
+## 18.12.2026 · Neue Designstudie mit Opus 5.5 · Codex
+
+* Alexander hat die Gestaltung der kombinierten Prag-Studie verworfen. Wischen ohne Antworttasten bleibt gesetzt. Die alte Studie bleibt als Referenz erhalten.
+* Drei öffentliche X-Videos über die Einbettungen und drei iOS-Ansichten in Mobbin visuell geprüft. Direkter X-Aufruf per Websuche war nicht möglich. Die GrokBot-Brücke ist nicht konfiguriert. [Bildauswahl und Referenzen](Design/OpusAssets/README.md) dokumentiert.
+* Neuer Entwurf bei Opus 5.5 in Arbeit. Für die Abnahme sind ein lokaler Gestentest und die Darstellung im Chat vorbereitet.
+* [Interaktiver Entwurf](Design/Album-Opus.html) von Opus 5.5 abgeschlossen und von Codex überarbeitet. Alexander möchte eine Gestaltung ohne vorab ausgewählte Stadtfotos. Die Illustrationen variieren mit Tageszeit, Ortskennung und vorgegebener Umgebung. Fotos aus dem Entwurfsordner in die lokale Rechercheablage verschoben.
+* Headless Chrome mit Touchsimulation bei 320 und 390 Pixeln, Maus bei 728 Pixeln, Pfeiltaste und reduzierte Bewegung bei 320 Pixeln. Nach Korrektur der überdeckten Rücknahme bestehen alle drei Durchläufe. Wischen, Abbruch, Rücknahme, spätere Wiedervorlage, Einplanen, Ankunft und Erinnerung geprüft. Testskript in `.qa-results/opus/check.cjs`. Es ist eine lokale Studie für einen Beispieltag. Keine SwiftUI-Änderung und kein Test auf einem echten iPhone.
+
+## 18.12.2026 · Codex · Designsystem und Interaktion
+
+* [Studio](Design/Album-Studio.html) mit zwölf bedienbaren Ansichten, 15 Stilprofilen, Zeitlupe und reduzierter Bewegung. [Recherche](Design/Album-Stil-und-Bewegung.md) mit Pinterest-Quellen, RGB-Stichproben, Annäherungen für Geometrie und den untersuchten 60fps-, X- und weiteren Motion-Beispielen. [Plan](PLAN-DESIGN-2027.md) aktualisiert.
+* Direkte Pin- und X-Seiten lieferten der Websuche keine Vorschau. Die öffentlichen Pinterest-Widgets und X-Einbettungen lieferten Bilder und Clips. Kein GrokBot-Aufruf wegen fehlender Konfiguration.
+* Lokaler Test mit Chrome bei 320, 390 und 728 Pixeln einschließlich Touchsimulation, Maus, Pfeiltaste, Gestenabbruch, Uhrzeit, Besuch und Titelbild grün. Testskript unter `.qa-results/research27/qa.cjs`. HTML-Studie mit lokalen Beispieldaten. Für die native Umsetzung stehen Auswahl der Gestaltung, Gerätetests und Tests mit Reisegruppen aus.
+
+## 18.12.2026 · Codex · Reiseauswahl und Tagesplanung
+
+* [Neue interaktive Studie](Design/Album-Reisen.html) und [Designplan](PLAN-DESIGN-2027.md) aktualisiert. Der Screenshot mit Wischkarten und Tageslinie war die gestalterische Referenz. 15 Ansichten mit getrenntem Sitzungsstand für Prag, Porto und Luzern, vier wählbaren Tagen, Rückblick und Notizen. Frühere Studien und native App unverändert.
+* Fehler bei der Anzeige des Stadtnamens im Titelbild korrigiert. Der Gestentest wartet auf den Abschluss der Bewegung statt auf eine feste Zeit. Alle 15 Ansichten für drei Städte bei 320, 390 und 728 Pixeln geprüft, dazu Touchsimulation, Maus, Pfeiltaste, Gestenabbruch, Tageswahl, Notizen und Stadtwechsel. Chrome-Test unter `.qa-results/reisen/qa.cjs`. Prüfung auf einem iPhone und mit echten Reisegruppen bleibt offen.
+
+## 18.12.2026 · Codex mit drei Luna-Agenten · 15 Designrichtungen
+
+* [Galerie](Design/Album-15.html) und [Designplan](PLAN-DESIGN-2027.md) ergänzt. 15 verschiedene Entwürfe mit jeweils Idee, Tagesplan und Erinnerung. Direkter Vergleich mit identischem Sitzungsstand, Merkliste, Wischgesten, getrennter Terminwahl und Notizen. Die native App und frühere Prototypen bleiben unverändert.
+* Überlappungen bei der Navigation und beim dritten Stopp korrigiert. JavaScript-Syntax und lokale Chrome-Tests bei 320, 390 und 728 Pixeln bestanden. Die Skripte `.qa-results/atelier/qa.cjs` und `.qa-results/atelier/all.cjs` prüfen unter anderem Touchsimulation, Maus, Pfeiltasten, Abbruch, Rücknahme, reduzierte Bewegung und für alle 15 Entwürfe das Einplanen und Bearbeiten von Erinnerungen.
+* Noch offen sind die gestalterische Auswahl, Prüfung auf einem iPhone und Tests mit Paaren und kleinen Gruppen. Die Galerie verwendet lokale Beispieldaten und ein zusätzliches Zeitfenster pro Tag.
+
+## 18.12.2026 · Codex mit drei Luna-Agenten · Unterschiedliche Bedienkonzepte
+
+* Alexander empfand die 15 Stilvarianten als zu ähnlich. Die [neue Studie](Design/Album-Interaktionen.html) variiert deshalb den Aufbau und die Art der Auswahl. 15 Entwürfe mit je drei Ansichten, darunter Stadtplan, Gruppenchat, Reisepass, Panorama, Sammlung und Zeitwalze. Die [vorige Studie](Design/Album-15.html) bleibt als Vergleich erhalten.
+* Die Graustufenansicht und alle drei Galerien visuell geprüft. Überlappungen bei Kalender, Kassette und Reisepass sowie falschen Wochentag korrigiert. Chrome bei 320, 390 und 728 Pixeln geprüft. Die Skripte `.qa-results/atelier/qa2.cjs`, `all2.cjs` und `navigate.cjs` prüfen Gesten und Rücknahme, Planung, Ankunft, Notizen, reduzierte Bewegung und Erreichbarkeit der sichtbaren Knöpfe. Keine Änderung der nativen App.
+* Weiter mit der Auswahl und einem Vergleich auf dem iPhone mit Paaren und kleinen Gruppen. Der [Designplan](PLAN-DESIGN-2027.md) enthält den Testvorschlag.
+
+## 21.12.2026 · Codex · Prager Seiten
+
+* [Interaktives Reisebuch](Design/Album-Prager-Seiten.html) mit zwölf Ansichten aus Stadtplan 01, Serpentine 13 und Marginalien 14 erstellt. [Designplan](PLAN-DESIGN-2027.md) ergänzt. Vorherige Studien und iOS-Code blieben unverändert.
+* Der Test mit einer 108 Zeichen langen Notiz zeigte eine Überlappung. Das Tagebuch passt nun die Bildhöhe an und begrenzt den Textbereich. JavaScript und lokale Chrome-Tests bei 320, 390 und 728 Pixeln einschließlich Touchsimulation, Maus, Pfeiltasten, Abbruch, Stimmänderung, Termin, Ankunft und Notizen bestanden. Petřín und Altstadt zusätzlich bei 375 Pixeln mit 16 und 21 Uhr geprüft. Skripte unter `.qa-results/reisebuch/qa.cjs` und `.qa-results/reisebuch/more.cjs`.
+* Nächste Prüfung am iPhone mit Paaren und kleinen Gruppen. Den Wechsel von der Ortskarte zum Tagesweg und die Einhandbedienung des Registers beobachten.
+
+## 21.12.2026 · Codex mit Sol und Luna · Reisen
+
+* Alexander hat die beiden Ansichten aus [Album Reisen](Design/Album-Reisen.html) ausgewählt. [Gestaltung](DESIGN.md) und [Designplan](PLAN-DESIGN-2027.md) aktualisiert.
+* SwiftUI in ReiseStil, TripLibraryView, NativeIdeasView und TageslichtIdeaDeck mit lokalen Motiven, Wischgesten und VoiceOver-Aktionen. Der erste Build während der Integration fand den noch fehlenden ReiseStil nicht. Der vollständige Testbuild lief durch.
+* Der erste Wischtest nach oben scrollte die Seite. Die Karte übernimmt die Bewegung nun früher. Die Entscheidungsschwellen bleiben gleich. Ein weiterer Lauf wurde durch einen App-Wechsel unterbrochen. Der vollständige Ablauf auf dem separaten iPhone 17 Pro lief durch.
+* Insgesamt 49 Unit-Tests und fünf verschiedene UI-Tests in gezielten Läufen bestanden. Reise erstellen und wechseln, drei Wischrichtungen, kurze Gegenzüge, Aufschieben mit Neustart, Rückgängig, Auswahl und Zurückholen geprüft. [Reisen](Design/Reisen-iOS/Reisen.png) und [Ideen](Design/Reisen-iOS/Ideen.png) mit isolierten Beispieldaten im iOS-Simulator geprüft. Entscheidung im Craft-Log dokumentiert.
+* Weiter mit der Gestaltung der restlichen Ansichten. VoiceOver und Haptik am Gerät bleiben offen.
+
+* iPhone 15 Pro, 21.12.2026, Codex. Signierter Debug-Build mit AlbumShare in `/tmp/AlbumReisen21DD/Build/Products/Debug-iphoneos/Album.app`. Signaturen und Gerätezuordnung beider Profile geprüft. Gültig bis 28.12.2026 um 14:42 Uhr MEZ. Das iPhone war beim Verbindungsversuch gesperrt. Vor dem Update den installierten Stand prüfen und vorhandene Reisedaten sichern.
+
+* 21.12.2026, Codex. Nach Freigabe und Entsperren auf dem iPhone 15 Pro die vorhandene App aktualisiert und gestartet. Vorher 20 Dateien aus Application Support lokal mit SHA-256-Manifest gesichert, in einem zugriffsbeschränkten und von Git ignorierten Ordner unter `.qa-results/reisen-native/`. Nachher laufenden Prozess aus dem neuen App-Bundle und weiterhin vier album.json-Dateien bestätigt. Bedienung am Gerät noch offen.
+
+### 21.12.2026, Codex mit Sol und Luna, Abgleich mit der gewählten Vorlage
+
+* Ursache gefunden. Der bisherige Start öffnete die aktive Reise im alten Tageslayout. Die gewählte Vorlage zeigt die Übersicht und den offenen Ideenstapel aus Design/Album-Reisen.html.
+* Umgesetzt in AlbumApp, AlbumExperienceRoot, TripLibraryView, ReiseStil, NativeIdeasView, TageslichtIdeaDeck, TageslichtDock, TodayHero und StudioTag. Der normale Kaltstart zeigt die Übersicht. Nur ein ausstehender Import oder ein direkter Link öffnet eine Reise automatisch. Die ganze Kopfzeile des Stapels öffnet die Übersicht. Die zugeschnittene Illustration fängt keine Berührungen mehr ab.
+* Der Testbuild öffnet über „Beispielreisen ansehen“ oder das Startargument `-AlbumBeispielreisen` eine eigene temporäre Bibliothek (Beispielreisen.swift). Die echte Bibliothek bleibt separat. „Beispiele beenden“ verwirft die Testdaten.
+* Simulator und signiertes iPhone erfolgreich gebaut. 49 Tests für TripLibrary und IdeaDecision sowie der UI-Test testInboxStack bestanden. Geräteupdate um 15.23 Uhr mit vorheriger lokaler Sicherung. Startargument, laufenden Prozess aus dem neuen Bundle und drei Beispiele im temporären Verzeichnis auf dem Gerät bestätigt. Kein Löschen der App oder der eigenen Reisen.
+* Abschließende Korrektur um 15.27 Uhr. Der ganze Umschlag öffnet die Beispiele, die darunterliegende Bibliothek ist für die Bedienungshilfen im Vollbild verborgen. Die beiden UI-Tests testEmptyLibraryOffersExamples und testStudioLaunchAndExampleSwipe sind grün. Sie prüfen den Einstieg mit leerer und gefüllter Bibliothek, Neustart, Auswahl, Wischen, Rückgängig, Tagesplan und Rückkehr. Nachweise in Design/Reisen-iOS/Start.png und Stapel.png.
+* Letztes signiertes Update auf dem iPhone 15 Pro installiert. Die Geräteabfrage bestätigt das neue App-Bundle. Die Sicherungen vor beiden Updates sind inhaltlich identisch. Das Entwicklungsprofil läuft am 28.12.2026 um 14.42 Uhr MEZ ab.
+
+* Das zuletzt installierte Update ließ sich bei gesperrtem iPhone nicht per Xcode starten. Das neue Bundle ist bestätigt. Beim manuellen Öffnen in der leeren Übersicht auf die Prag-Karte und dann „Ideen“ tippen.
+
+### 21.12.2026, Codex mit Claude Haiku 5.5, Reisegestaltung in der gesamten App
+
+* Referenz bleibt die bestätigte Reiseübersicht mit „An der Moldau“. Sechs Teilbereiche aus dem Designcheck sind parallel bearbeitet. Es folgen die gemeinsamen Komponenten, Navigation, der Tagesplan und die Prüfung am Simulator.
+* Testdaten bleiben getrennt. Arbeitsprotokolle und neue Bildschirmaufnahmen unter .qa-results/reisen-gesamt.ezFlIi. Kein Eingriff in die Installation auf dem persönlichen iPhone.
+
+* Zwischenprüfung. 140 Modultests bestanden. Erste Simulatorrunde mit 24 Aufnahmen abgeschlossen. Sieben von acht zusätzlichen UI-Tests bestanden. Bei der Rückkehr zur laufenden Reise fehlte nach einer Zeitvorschau der aktuelle Halt. Rückkehr korrigiert, erneute Prüfung mit erweitertem Umfang gestartet. Noch offen sind die abschließende Sichtprüfung und der Gerätebuild.
+
+* Zusammengeführt in der nativen App. ReiseStil und Stitch definieren Papier, Schrift, Ortsbilder, Karten und Aktionen. Dazu gehören Übersicht, Profil und Reiseformular, Gruppe und Einladung, Wischstapel, Auswahl, Ortsdetail und Bearbeitung, Tagesplan, Karte, Album, Fotos, Rückblick, Unterlagen, Ausgaben und Reisehilfe. DESIGN.md, PROJECT-MAP.md und die Angaben unter .impeccable sind aktualisiert.
+* Orte ohne Foto erscheinen im Album als kompakte Zeilen. Beim nachträglichen Test des Albums mit eigenen Fotos meldete die Kontrastprüfung die Fotoanzahl. Im Querformat war der Fotozähler nicht direkt erreichbar. Verlauf verstärkt, Kopf im Querformat verkleinert und Aktionen daneben angeordnet. Der vollständige Test einschließlich Kontrastprüfung, beider Querformate, Vollbild und Ortsdetail besteht jetzt.
+* 141 ausgewählte Modultests bestanden. Über mehrere Durchläufe 13 verschiedene UI-Tests erfolgreich, darunter die erneute Zeitvorschau, Umordnen, Wischen und Rückgängig, Karte zum Stapel und zurück zum Album, Einladung, Abbruch der Kontolöschung sowie Fotostapel. Simulator und signierter Gerätebuild gebaut, Signatur mit codesign geprüft. Der Ordner .qa-results/reisen-gesamt.ezFlIi enthält die Nachweise. Das persönliche iPhone wurde bei dieser Runde nicht aktualisiert. VoiceOver, echte Kamera, Haptik und das gemeinsame Planen auf zwei Geräten bleiben separat zu prüfen.
+* Der Profiltest bestätigt die Auswahl „Dunkel“ über einen Neustart und die Rückkehr zu „Automatisch“. Die Beispielreisen verwenden absichtlich immer den hellen Entwurf. Dunkelmodus mit einer separaten Testreise kontrolliert. 22 Originalaufnahmen aus den Simulatoren sind in .qa-results/reisen-gesamt.ezFlIi/Album-iOS.html zusammengefasst.
+
+### 22.12.2026, Codex mit Claude Haiku 5.5, Feinschliff der nativen Ansichten
+
+* Erneute Prüfung nach der Gestaltung vom 21.12. mit schmalem iPhone SE und iPhone 17 Pro. Referenz bleibt „Reisen“ mit dem offenen Ideenstapel. Getrennte Testdaten und Nachweise unter .qa-results/atelier22.SUsXjl. Parallel werden Formulare, Einladung, Sammlung, Orte, Unterlagen, Ausgaben und Reisehilfe geprüft. In Arbeit sind die gemeinsamen Komponenten und Hauptansichten.
+
+* Zwischenstand. Seitenränder und Aktionsflächen in Stitch vereinheitlicht, Ansichten vom Reisebeginn bis zum Rückblick überarbeitet, inklusive Bearbeitung, Einladung, Sammlung, Unterlagen, Ausgaben, Reisehilfe und Konto. Die erste Gegenprobe auf dem SE zeigte eine falsche Anzahl in „Aussortiert“, zu wenig Kontrast beim Albumtitel und konkurrierende Gesten beim Scrollen. Zähler, Verlauf und Erkennung angepasst. Die Tests zum Speichern über einen Neustart und zur Abstimmung auf der Karte bestehen. Probe 5 baut für den Simulator, 141 ausgewählte Modultests bestanden. Nächste Schritte sind die erneuten UI-Prüfungen auf SE und 17 Pro und der signierte Gerätebuild.
+
+* Abschluss am 22.12.2026. Überarbeitet wurden die nativen Reise-, Ideen-, Tages- und Albumansichten samt Formularen, Menüs und Zuständen ohne Inhalte. DESIGN.md hält die Regeln für Texte, Abstände und große Schrift fest. TageslichtIdeaDeck und NativeIdeasView lassen bei langen Karten zuerst scrollen. Erst ein neuer Wisch am Ende verschiebt die Idee. Der nächste Eintrag beginnt wieder oben. Bei fehlendem Foto zeigt LetterSlot das Stadtmotiv. PlaceEditor wechselt beim Einwurf die Ansicht, damit dessen alte Knöpfe auch im Bedienungshilfenbaum verschwinden.
+* Geprüft mit getrennten lokalen Testdaten auf iPhone SE (3. Generation) und iPhone 17 Pro im Simulator. Die erste Geste blockierte zunächst den Bildlauf, anschließend fiel der zweite Wisch aus. Die Regression in TripLibraryUITests prüft nun beides bei maximaler Schrift auf beiden Geräten. Die Albumprüfung einschließlich Kontrast und Fotowechsel besteht auf dem SE. Der Einwurftest wartet nach dem Neustart auf den konkreten Kartentitel und besteht mit beiden Ideen.
+* 141 ausgewählte Modultests und 14 verschiedene UI-Tests über mehrere Durchläufe bestanden. Die lokale Galerie mit 32 Originalaufnahmen liegt in .qa-results/atelier22.SUsXjl/Album-iOS.html. Prüfprotokolle im selben Ordner, unter anderem stand.log, lesen.log, wischen.log, foto.log, einwurf.log und geraet3.log. Der Debug-Build für iPhone (arm64, de.privatealbum.prague) besteht die strikte Signaturprüfung.
+* Keine Installation auf dem persönlichen iPhone. Offen bleiben die manuelle Bedienung mit VoiceOver, echte Kamera, der Abgleich auf zwei Geräten sowie die Gegenprobe auf iOS 17 für das Wischen bei großer Schrift. Die Simulatorläufe sind gezielte Prüfungen, kein vollständiger Durchlauf aller Gerätekombinationen.
+
+## 22.12.2026 · Ideenabschluss und Einhandbedienung · Codex
+
+* `Album/Native/NativeIdeasView.swift` zentriert nach der letzten Idee drei Ortsmotive, Text und Aktionen. Flexibler Raum oberhalb der Aktionen hält die Auswahl im unteren Bereich. Bei wenig Höhe kann der Inhalt scrollen.
+* Linke und rechte Hand als Prüfkriterium in `AGENTS.md`, `DESIGN.md` und im Craft-Projektlog festgehalten. Der Simulator-Build ist signiert. Beim ersten UI-Lauf blieb eine schnelle Wischgeste vor dem Abschluss ohne Wirkung. Prüfung mit kontrolliertem Ziehen und großem Text in `.qa-results/ideen-abschluss.CEK03x`.
+* Abschluss. `testInboxStack` inklusive schneller Wischgesten, Rücknahme und Liste sowie beide separaten Layouttests auf dem iPhone SE bestanden. In Standardgröße liegen die beiden Aktionen mittig bei 295 × 55 und 295 × 44 pt. Hochformat, Querformat und große Bedienungshilfenschrift vor und nach dem Scrollen visuell geprüft. Keine Installation auf dem persönlichen Gerät.
+
+## 22.12.2026 · Erster Halt im Reise-Tab · Codex
+
+* `TodayHero.swift`, `TodayFocusCard.swift` und `AlbumExperienceViews.swift` ersetzen das zusätzliche Titelbild durch eine kompakte Kopfzeile. Die erste Aktivität liegt vor der Tageswahl. Die Liste setzt bei der folgenden Station an. `TodayPresentation.swift` berücksichtigt beim Einstieg auch einen ersten Halt ohne Uhrzeit.
+* Prüfung mit `TodayPresentationTests`, `TageslichtUITests` und isolierten Beispielreisen in `.qa-results/reise-fokus.KPkesj`. Bei Fortsetzung zuerst die Ergebnisprotokolle lesen.
+* Abschluss. Die Zeitvorschau lag beim ersten Test teilweise hinter der Tabbar. Im geöffneten Zustand steht sie jetzt vor der wechselnden Aktivität. Fünf Modultests, drei UI-Tests im Hauptprojekt und zwei separate Layouttests auf dem iPhone SE bestanden. Geprüft sind auch die Zeitwahl, der Neustart, der leere Tag, Ortsdetails und große Schrift. Nachweise in `kontrolle.xcresult` und `final.xcresult` im genannten Ordner. Kein Update auf dem persönlichen iPhone.
+
+## 22.12.2026 · Fotoaktion im Album · Codex
+
+* In `Album/Stitch/TripMemoriesView.swift` stehen „Kamera und Fotos“ und bei einem leeren Album „Erstes Foto hinzufügen“ über der Tabbar. Der separate Rückblick behält seine eigenen Bedienelemente. Layoutregel in `DESIGN.md`.
+* `AlbumUITests/TripRecapStoryUITests.swift` prüft die Position beim Scrollen, das letzte Foto und das Öffnen des Fotobereichs. Dieser Test bestand. Beim leeren Album erwartete der Test beim Kartenaufruf fälschlich den Tab „Tag“. Die Prüfung berücksichtigt jetzt den Ausgangsbereich Album. Nachweise in `.qa-results/album-kamera.Gvo8xj`.
+* Abschluss. Beide Prüfungen im Hauptprojekt und zwei separate Layouttests im Simulator bestanden. Auf dem iPhone SE ist der Button bei normaler Schrift 335 × 55 pt groß und hat 19 pt Abstand zur Trefferfläche der Tabs. Querformat und größere Schrift visuell geprüft. Keine Installation auf dem persönlichen Gerät.
+
+## 22.12.2026 · Rückblick und Fotoaktion · Codex
+
+* `Album/Stitch/TripMemoriesView.swift` fasst die verfügbaren Aktionen im unteren Bereich zusammen. Bei abgeschlossener Reise mit Inhalt steht „Rückblick ansehen“ über „Kamera und Fotos“, im Querformat stehen sie nebeneinander. Regel in `DESIGN.md`.
+* `AlbumUITests/TripRecapStoryUITests.swift` prüft das Ende der Galerie, beide Aktionen und größere Schrift. Der erste Lauf maß während der Drehung und ließ den Simulator für die Folgeprüfungen im Querformat. Der Test wartet jetzt auf die Anordnung und setzt die Ausrichtung zurück. Nachweise in `.qa-results/album-rueckblick.nD5Tn1`.
+* Abschluss. Alle drei UI-Tests auf dem iPhone SE bestanden. Rückblick und Fotobereich ließen sich nach dem Scrollen öffnen. Die Queraufnahme war zunächst auf Hochformat beschnitten. Die erneute Prüfung mit einer Aufnahme des ganzen Bildschirms zeigt beide Aktionen vollständig. Bei großer Schrift bleibt im Querformat wenig Höhe zum Scrollen.
+
+## 22.12.2026 · Reise erstellen · Codex
+
+* In `Album/Native/TripLibraryView.swift` bleibt die Hauptaktion unten, bei vorhandenen Reisen über der Tabbar. Die Einladung steht oberhalb der Aktion und kann bei wenig Platz mit der Liste scrollen. Die Regel für Hauptaktionen ist in `AGENTS.md`, `DESIGN.md` und Craft festgehalten.
+* Beide UI-Tests in `AlbumUITests/TripLibraryUITests.swift` auf dem iPhone SE bestanden. Leere Übersicht, größere Schrift und Rückkehr nach Erstellen einer Reise mit Datum visuell geprüft. Nachweise in `.qa-results/reise-erstellen.XxBYkL`. Keine Installation auf dem persönlichen iPhone.
+
+## 22.12.2026 · Ideenzähler in der Tabbar · Codex
+
+* `Album/Native/TageslichtDock.swift` ordnet das Symbol und die Anzahl offener Ideen gemeinsam an. Der Zähler hat eigenen Platz innerhalb der Auswahlfläche. Die exakte Zahl bleibt für VoiceOver erhalten. Regel in `DESIGN.md`.
+* `TageslichtPaletteTests` und `TageslichtUITests` bestanden mit den neuen Prüfungen. Die Aufnahmen zeigen 0, 3, 12 und 99+ im hellen und dunklen Design, im schmalen Dock und mit großer Schrift. Tabwechsel auf dem iPhone SE im Simulator geprüft. Nachweise in `.qa-results/dock-ideen.W5NVkj`. Keine Installation auf dem persönlichen Gerät.
+
+## 22.12.2026 · iPhone 15 Pro · Codex
+
+* Aktueller Debug-Build mit AlbumShare, Signaturen und Geräteprofilen geprüft. Album ohne Deinstallation aktualisiert. Der installierte App-Pfad entspricht dem neuen Bundle. Die zuvor gelisteten Pfade im App-Datenbereich sind weiterhin vorhanden. Die separate Sicherung scheiterte beim Lesen einer Datei im Papierkorb. Beim Startversuch gab es einen Timeout, das iPhone meldete eine aktive Sperre. Nur der Start ist noch zu prüfen. Nachweise unter `.qa-results/iphone-update.UxvpP1`. Entwicklungsprofile gültig bis 28.12.2026 um 14:42 Uhr MEZ.
+
+## 22.12.2026 · Leere Ansichten · Codex
+
+* Design/Leerzustaende.md dokumentiert Vergleich, Befunde und vier Umsetzungspakete. Zwei isolierte UI-Testläufe auf dem iPhone SE bestanden, zehn Aufnahmen unter .qa-results/leercheck.40IGRm/shots. Keine Änderung der App. Offen sind insbesondere die Karteninitialisierung bei Paris, der erste Schritt ohne Datum und die Aktionsposition im Tagesplan.
+
+## 22.12.2026 · Erste Reise · Codex
+
+* AlbumExperienceViews.swift und StudioTag.swift stellen die Aktionen bei offenem Datum unten bereit. In der Reise bleibt die erste Idee vorrangig, im Tagesplan die Datumswahl. Bei Reisen mit Datum ohne Orte entfällt der zusätzliche Aktionsstapel. TripLibraryUITests.testTripDatesCanBeSetAfterCreation erfolgreich auf dem iPhone SE mit Paris, einschließlich Positionsprüfung und Neustart. Aufnahmen unter .qa-results/reise-offen.lNUGfG/paris-shots. Kein Geräteupdate.
+
+## 22.12.2026 · Hochformatkarten · Codex
+
+* TripIntro in ReiseStil.swift für Reise, Ideen, Tag und Album eingebaut. Erste Tests auf dem SE gestartet, Nachweise in .qa-results/reise-hoch.Gx2ZSw. Weitere Sichtprüfung auf dem 15 Pro und bei großer Schrift ausstehend.
+* Abschluss. Reise ohne Datum mit Datumszeile in der Karte, mit Datum und ohne Orte nur Tagesleiste. Ideen mit Entdecken und Sammlung, Tag mit Zeitraum, Album mit Karte und Fotoaktion. Breite Motive mit versetztem Ausschnitt und weichem Übergang. Änderungen in AlbumExperienceViews, ReiseStil, NativeIdeasView, StudioTag, TodayHero und TripMemoriesView. Drei Tests auf dem SE sowie drei isolierte Prüfungen auf dem 15 Pro im Simulator bestanden. Hochformat, Querformat und große Schrift im 15 Pro Simulator gesichtet. Nachweise unter .qa-results/reise-hoch.Gx2ZSw/{final,verified}-shots. Kein Geräteupdate. Craft-Log wegen fehlender Anmeldung offen.
+
+## 22.12.2026 · Album in Figma · Codex
+
+* Ziel ist Seite 28:4 der Design-Datei x1WOtEvBBiWYtcK34M09qs. Unter Design/Album-Code-Layers erzeugt export.mjs aus Album-Figma 58 eigenständige Startansichten. check.mjs hat alle 58 jeweils bei 390 × 844 und im Figma-Viewport von 1512 × 982 lokal geprüft.
+* Figma erlaubt keine direkte Größenänderung an CODE_INSTANCE. Jeder neue Layer sitzt deshalb mittig in einem beschneidenden 390 × 844 Rahmen. Die ersten vier Importe wurden angenommen. Fortschritt und IDs stehen lokal in screens/imports.json. Vor Fortsetzung mit screens/.figma/entity_refs.json abgleichen, keine vorhandenen Layer duplizieren.
+* Abschluss. Figma hat 58 einzelne Importe in 11 Reihen angenommen. 58 eindeutige Layer, Komponenten und Rahmen gegen die lokalen Zuordnungen geprüft. Direktlinks in Design/Album-Code-Layers/README.md. Lokal zusätzlich Navigation, Fotoauswahl, Reiseerstellung, Auswahl, Rückblick und Swipe getestet. Die Figma-Vorschauen waren beim jeweiligen Import noch in Prüfung.
+
+## 24.12.2026 · Übergabe an andere Agenten · Claude
+
+### Wo was liegt
+
+* `main`: die aktuelle App. Einstieg `AlbumExperienceRoot`, Zuordnung in [PROJECT-MAP.md](PROJECT-MAP.md), Gestaltung in [DESIGN.md](DESIGN.md), leere Zustände in [Design/Leerzustaende.md](Design/Leerzustaende.md).
+* `design/basis-2026-12-22`, `design/koffer`, `design/weitwinkel`: alternative Designrichtungen, nicht in `main` übernommen.
+* `snapshot/*`: Momentaufnahmen der nicht committeten Arbeit aus fünf lokalen Worktrees vom 24.12.2026. Ungeprüfte Zwischenstände, nicht ungesehen mergen.
+* Lokal und nicht im Repository: `.qa-results/` (Screenshots, Testprotokolle) und `.env.local`.
+* Figma: [Screens als Code Layers](Design/Album-Code-Layers/README.md), 58 Ansichten eines Prototyps mit Beispieldaten, nicht die native App.
+
+### Vorgaben des Nutzers
+
+* Auf Deutsch kommunizieren. Hauptaktionen jedes Screens unten, mit dem Daumen erreichbar. Nichts in der Mitte.
+* Auf Kleinigkeiten achten, zum Beispiel darf die Auswahlmarkierung der Tabbar keine Zähler überdecken.
+* Zielgruppe vor allem Frauen: cleane, ruhige Ästhetik mit Pinterest als Referenz, ohne feminine Klischees. Motive müssen nach Reisen aussehen.
+* Reiseziele sind frei wählbar. Prag ist nur Beispiel. Entwürfe auch mit einem Ziel ohne eigene Fotos prüfen.
+* Vor größeren Gestaltungsänderungen erst einen Entwurf zeigen. Zwei Anläufe bei der leeren Reiseansicht wurden verworfen, die Hochformatkarten wurden freigegeben.
+
+### Stand
+
+* In `main` seit dem 22.12.: Hauptaktionen unten in Reise, Ideen, Tag, Album und Reisebibliothek, Ideenzähler im Dock, Hochformatkarten für leere Zustände.
+* Zuletzt belegt sind die UI-Tests im Simulator vom 22.12. (siehe oben). Für diesen Push wurde weder gebaut noch getestet, weil Xcode den Zugriff erst freigeben muss.
+* Auf dem iPhone 15 Pro des Nutzers liegt ein Stand von vor den Hochformatkarten. Das Entwicklungsprofil läuft am 28.12.2026 um 14:42 Uhr ab.
+
+### Offen, als Nächstes
+
+1. Auftrag vom 24.12.: jeden Screen und jede Interaktion der nativen App als nummerierten Screenshot-Katalog erfassen, damit der Nutzer je Nummer Feedback gibt. Noch keine Datei dafür angelegt.
+2. Danach das Feedback umsetzen und die App fertigstellen. Bekannt ist bisher nur: einige Dinge sind „noch nicht clean“.
+3. Offene Punkte aus [PLAN-RELEASE-V1.md](PLAN-RELEASE-V1.md) und den QA-RELEASE-Dateien: VoiceOver, echte Kamera, Abgleich auf zwei Geräten, iOS 17, Store.
+
+### Hinweise für den Screenshot-Katalog
+
+* Vorlage für die Screen-Liste: die 58 Einträge in `Design/Album-Code-Layers/README.md`. Gegen die Sheets und Menüs im Swift-Code abgleichen.
+* Zustände lassen sich in UI-Tests über Umgebungsvariablen erzeugen (`ALBUM_TEST_STORE`, `ALBUM_DEMO_*`, `ALBUM_TODAY`, Startargument `-AlbumBeispielreisen`), siehe `AlbumApp.swift`, `AlbumStore.swift` und [QA/QA-FIXTURES.md](QA/QA-FIXTURES.md).
+* Bilder aus dem Test über einen aus `#filePath` abgeleiteten Pfad nach `.qa-results/` schreiben.
+* Neue Testdateien brauchen einen Eintrag im Projekt (`xcodegen` mit `project.yml`), vorher den Diff der `pbxproj` prüfen.
+* Am 24.12. waren auf dem Mac nur etwa 5 GB frei. Keine zusätzlichen Simulatoren oder DerivedData-Kopien anlegen.

@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Album · 15 Richtungen für Prag</title>
+<style>
+@font-face{font-family:Inter;src:url("../Album/Fonts/Inter-Variable.ttf");font-weight:100 900}
+@font-face{font-family:SerifDisplay;src:url("../Album/Fonts/InstrumentSerif-Regular.ttf");font-weight:400}
+@font-face{font-family:Fraunces;src:url("../Album/Fonts/Fraunces-SemiBold.ttf");font-weight:600}
+*{box-sizing:border-box;margin:0;padding:0}
+body{color:var(--foreground,#17171d);font:14px/1.35 Inter,-apple-system,system-ui,sans-serif}
+main{max-width:1180px;margin:auto}
+button,select,input,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button,select{cursor:pointer;touch-action:manipulation}
+button{border:none;background:none;-webkit-tap-highlight-color:transparent}
+button:active{scale:.98}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid #6f8bff;outline-offset:-3px}
+svg{display:block;flex:none}
+button svg{pointer-events:none}
+[hidden]{display:none!important}
+.toolbar,.group,.info,.caption,.side,.bottom,.rowx{display:flex;align-items:center;gap:6px}
+.toolbar,.caption,.bottom,.info{justify-content:space-between}
+.toolbar{margin:0 0 15px;flex-wrap:wrap}
+.toolbar button,.bottom button,.side button,.toolbar select,.side select{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:575;padding:0 11px;min-height:37px;border:0;border-radius:11px;background:var(--secondary,#eeeff3);color:var(--secondary-foreground,#202127)}
+.toolbar button[aria-pressed=true],.toolbar button.selected{background:var(--foreground,#15151a);color:var(--background,#fff)}
+.toolbar .group{gap:4px}
+.toolbar select,.side select{max-width:156px}
+.gallery{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px 12px}
+.case{min-width:0}
+.shell{position:relative;width:100%;aspect-ratio:1/2;border-radius:10% / 5%;overflow:hidden;isolation:isolate;box-shadow:0 0 0 1px #8080803d,0 6px 12px -10px #0005}
+.device{position:absolute;width:360px;height:720px;overflow:hidden;inset:0 auto auto 0;transform-origin:top left;isolation:isolate;color:#18181b;background:#fffcf6;font:15px/1.35 Inter,sans-serif;letter-spacing:0}
+.device [data-swipe]{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.device [data-swipe]:active{cursor:grabbing}
+.openhit{position:absolute;inset:0;z-index:10;display:block;width:100%;height:100%;border-radius:inherit}
+.gallery .device{pointer-events:none}
+.caption{margin-top:5px;gap:2px;min-height:38px}
+.caption .name{display:flex;gap:5px;align-items:center;font-size:12px;letter-spacing:-.02em;font-weight:615;text-align:left;overflow-wrap:anywhere;line-height:1.13}
+.name span{opacity:.63;font:11px/1.1 ui-monospace,monospace}
+.star{width:30px;min-height:34px;display:grid;place-items:center;flex:none;opacity:.7}
+.star[aria-pressed=true]{color:#e74e72;opacity:1}.star[aria-pressed=true] svg{fill:currentColor}
+.shell:has(.openhit:hover){box-shadow:0 0 0 2px var(--foreground,#292939)}
+.detail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:790px;margin:auto}
+.detail.solo{grid-template-columns:minmax(0,380px);justify-content:center}
+.side{justify-content:space-between;margin:0 0 10px;font-weight:620;font-size:14px;min-height:39px}
+.info{font-size:13px;line-height:1.45;margin-top:12px;opacity:.88;align-items:flex-start}
+.bottom{margin:12px 0 0;gap:12px;flex-wrap:wrap;justify-content:center}
+.guide{font-size:12px;text-align:center;opacity:.78;line-height:1.5;margin:12px auto}
+.empty{grid-column:1/-1;text-align:center;margin:24px 6px 32px}
+.fx{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;z-index:999;background:#201e4a77;opacity:0}
+.fx b{border-radius:16px;background:#fff;color:#16161a;padding:14px 20px;font-size:22px;letter-spacing:-.04em}
+.alertx{display:flex;align-items:center;justify-content:space-between;gap:10px;position:absolute;bottom:94px;left:14px;right:14px;background:#171820;color:white;padding:10px 15px;border-radius:17px;font-size:14px;z-index:999;box-shadow:0 8px 25px #0002}
+.alertx button{min-height:36px;font-weight:620;text-decoration:underline;text-underline-offset:3px}
+.shadeX{position:absolute;inset:0;z-index:1000;background:#0c0b225e;display:flex;flex-direction:column;justify-content:flex-end}
+.panelX{padding:24px 22px 22px;border-radius:30px 30px 0 0;background:#fff;color:#18181b}
+.panelX h2{font-size:28px;letter-spacing:-.05em;line-height:1.1;margin:8px 0 20px}
+.panelX p{font-size:14px;color:#575761}.panelX .rowx{justify-content:space-between;font-size:17px;font-weight:650}
+.panelX button{min-height:46px;font-weight:580;font-size:15px;width:100%}
+.panelX .xprimary{background:#18181b;color:white;min-height:55px;border-radius:27px;margin:12px 0 4px}
+.panelX input{width:100%;accent-color:#15151a;height:40px}
+.panelX textarea{width:100%;padding:12px;border:1px solid #76768477;background:#fafafa;border-radius:14px;resize:none;font-size:16px;min-height:128px}
+@media(min-width:950px){.caption .name{font-size:14px}.gallery{gap:20px}}
+@media(max-width:650px){.gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.detail:not(.compare){grid-template-columns:minmax(0,380px);justify-content:center}.detail.compare{gap:10px}.side{font-size:13px}.side select{max-width:calc(100% - 35px);font-size:12px;padding:0 4px}.toolbar{justify-content:center;gap:8px}.toolbar button,.bottom button,.toolbar select{font-size:12px;padding:0 8px}.guide{font-size:12px}.caption .name{font-size:12px}}
+@media(max-width:480px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.caption .name{font-size:13px}.star{width:32px}.info{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+.device .anav{position:absolute;inset:auto 21px 17px;display:flex;align-items:center;justify-content:space-evenly;gap:4px;height:65px;border-top:1px solid currentColor}
+.device .anav button{display:flex;gap:4px;flex:1;align-items:center;justify-content:center;flex-direction:column;min-height:53px;font-size:12px;font-weight:570;opacity:.65}
+.device .anav button[aria-current]{opacity:1;font-weight:750}
+.device .alist>div{display:grid;grid-template-columns:56px 1fr 22px;align-items:center;min-height:59px;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent);gap:8px}
+.device .alist time{font:14px ui-monospace,monospace}.device .alist b{font-size:17px;line-height:1.15;letter-spacing:-.03em}.device .act{display:flex;justify-content:center;align-items:center;gap:12px;min-height:51px;width:100%;border-radius:27px;font-size:15px;font-weight:630;margin-top:20px;background:var(--ac,#15151b);color:var(--tx,#fff)}
+.device .eyeb{font:620 12px/1.3 Inter,sans-serif;text-transform:uppercase;letter-spacing:.12em}
+.device .spread{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.device[data-page=memory] p,.device[data-page=memory] .memo{overflow-wrap:anywhere}
+.device.v7:has(.n7-stop:nth-child(3)) .n7-route{height:104px}
+.device.v7 .n7-route svg{height:100%;width:100%}
+.device.v10:has(.p10-stop:nth-child(3)) .p10-route{height:149px}
+.device.v11:has(.p11-stop:nth-child(3)) .p11-orbit{height:154px}
+.device.v11 .p11-stamp{bottom:42px}
+.device.v8 .n8-art{width:100%;margin:8px 0 0}
+.device.v8 .n8-credit{bottom:108px;pointer-events:none}
+.device .n9-legend,.device .n7-caption{pointer-events:none}
+.device .xprimary:focus-visible{outline-offset:2px}
+.device .fx{border-radius:0}
+.device .fx b{box-shadow:0 10px 24px #15162e23}
+.device .fx b:empty{display:none}
+@media(min-width:1190px){main{padding-top:10px}}
+@media(max-width:480px){.bottom{gap:6px}.bottom .group{flex-wrap:wrap;justify-content:center}.caption .name{max-width:calc(100% - 32px)}.caption .name span{display:none}.caption .name{font-size:clamp(11px,3.4vw,14px)}}
+
+
+</style>
+</head>
+<body>
+<main><div class="toolbar" id="bar"></div><div id="board"></div><div class="bottom" id="bottom"></div><p class="guide" id="guide"></p></main>
+<script>
+(()=>{
+const models=[],register=(id,m)=>{models[id]=m}
+const shapes={idea:'M6 17 2 6l12-3 .8 3M7 8l13-1 1 13-13 1z',day:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15M15 6v15',memory:'M4 4h16v16H4zM4 16l5-6 6 6 3-3 2 2M15 8h.1',arrow:'M3 12h17m-6-6 6 6-6 6',back:'M21 12H4m6-6-6 6 6 6',undo:'M9 4l-6 6 6 6M3 10h11q7 0 7 8',check:'M4 12l5 5L20 6',clock:'M12 3a9 9 0 1 1-.01 0M12 7v5l3 2',pin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',edit:'M4 16 16 4l4 4L8 20H4zM13 7l4 4',plus:'M12 4v16M4 12h16',heart:'M12 20 4 12C-2 4 8 1 12 7 16 1 26 4 20 12Z',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'}
+const icon=(name,size=21)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${shapes[name]||shapes.idea}"/></svg>`
+const count=n=>String(n).padStart(2,'0')
+const nav=(s,extra='')=>`<div class="anav ${extra}">${Object.entries({idea:'Ideen',day:'Tag',memory:'Album'}).map(([k,v])=>`<button data-act="${k}" ${k===s.page?'aria-current="page"':''}>${icon(k,22)}${v}</button>`).join('')}</div>`
+const list=s=>`<div class="alist">${s.stops.map(x=>`<div><time>${x.time}</time><b>${x.title}</b><span>${x.done?icon('check',18):icon('clock',18)}</span></div>`).join('')}</div>`
+const arrive=s=>`<button data-act="${s.next?'visit':'memory'}" class="act">${s.next?'Angekommen':'Zum Rückblick'} ${icon('arrow',18)}</button>`
+const edit=()=>`<button data-act="edit" class="act">${icon('edit',18)} Notiz bearbeiten</button>`
+const palette=[
+ [480,'776ba8 b2b0e6 f7c7b1 fff1cf 9796b4 71799f 435777 252e52 172340'],
+ [600,'2787c1 7ac7ec fde1b8 fff4ca 86a7ad 527f94 345775 1b4058 142941'],
+ [885,'185999 72badd c1eafa fffff0 7fabbf 417e8c 305c78 1d4358 152b46'],
+ [1095,'5658a1 e3907e ffc582 ffe3ae de8064 ac5854 754055 352943 191b32'],
+ [1170,'1b2451 835492 fc9280 ffce95 b9647a 804774 4b315e 241f42 11182d'],
+ [1320,'0f1642 2b3268 5a4a99 a58eb9 494379 463676 2b2e5a 1c1e39 0e1028']
+].map(([m,c])=>[m,c.split(' ').map(v=>v.match(/../g).map(x=>parseInt(x,16)))])
+function lightAt(minute){
+ let i=Math.max(1,palette.findIndex(([m])=>m>=minute))
+ if(minute>1320)i=palette.length-1
+ const [t,a]=palette[i-1],[u,b]=palette[i],mix=Math.min(1,Math.max(0,(minute-t)/(u-t)))
+ return a.map((v,k)=>'rgb('+v.map((c,n)=>Math.round(c+(b[k][n]-c)*mix)).join(',')+')')
+}
+function updateLight(el,minute){
+ lightAt(minute).forEach((v,i)=>el.style.setProperty('--tone'+i,v))
+ const offset=(minute-480)/840
+ el.querySelector('.sunlight').setAttribute('transform','translate('+(offset*110-55)+' '+(-30*Math.sin(Math.PI*offset))+')')
+}
+
+let artID=0;
+  const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  function rng(seed) { let a = 0; for (const c of seed) a = (a * 31 + c.charCodeAt(0)) | 0;
+    return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+  // Symbolische Stadtsilhouetten, aus Ortskennung, Umgebung und Tageszeit gezeichnet.
+  function art(seed, time, { river=false, park=false, trace=false }={}) {
+    const serial=++artID;const key=seed.slice(0,2), r=rng(key), minute=mins(time);
+    const palette=lightAt(minute),tones=palette.map((v,i)=>'var(--tone'+i+','+v+')')
+    const sky=tones.slice(0,4), ink=tones.slice(4)
+    const grad=(id,colors)=>`<linearGradient id="${id}-${seed}-${serial}" x2="0" y2="1">${colors.map((c,i)=>`<stop offset="${i/(colors.length-1)}" stop-color="${c}"/>`).join("")}</linearGradient>`;
+    const path=(d,c,o=1)=>`<path d="${d}" fill="${c}" opacity="${o}"/>`;
+    const circle=(x,y,n,c,o=1)=>`<circle cx="${x}" cy="${y}" r="${n}" fill="${c}" opacity="${o}"/>`;
+    const sx=seed.endsWith("timed")?150:minute<600?97:park?105:188,sy=minute>=1140?109:121;
+    let scene='<g class="sunlight">'+circle(sx,sy,62,sky[3],.09)+circle(sx,sy,44,sky[3],.14)+circle(sx,sy,29,"#fff4c9")+'</g>';
+    for(let i=0;i<32;i++)scene+=circle(r()*300,r()*100,r()*.85,"#fff",.2+r()*.55);
+    for(let i=0;i<8;i++){
+      const x=r()*330-50, y=57+r()*76;
+      scene+=path(`M${x} ${y}q14 -3 32 -2l44 3h-83Z`,sky[3],.1+r()*.17);
+    }
+    for(let i=0;i<4;i++){
+      const x=88+i*9,y=95-r()*10;
+      scene+=`<path d="M${x} ${y}q2 -1 4 1q2 -3 4 -3" fill="none" stroke="${ink[3]}" stroke-width=".95"/>`;
+    }
+    const skyline=(base,fill,level)=>{
+      let s='';
+      for(let x=-6;x<300;){
+        const w=Math.round(5+r()*14),h=7+r()*16,y=base-h+Math.sin(x*.025)*6;
+        s+=path(`M${x} 236V${y}l${w/2} -${w*.45}l${w/2} ${w*.45}V236Z`,fill);
+        for(let j=0;j<3;j++)if(r()>.55)s+=`<rect x="${x+2+r()*(w-4)}" y="${y+2+r()*13}" width="1.45" height="2.4" fill="#ffce87" opacity="${level}"/>`;
+        x+=w-.5;
+      }
+      return s;
+    };
+    const tower=(x,y,h,w,col,dome=false)=>`<g transform="translate(${x} ${y}) scale(${w/20} ${h/80})">
+      ${path('M-8 1V-45H8V1Z M-10 -45H10V-48H-10Z',col)}
+      ${path(dome?'M-10 -47Q-12 -61 -2 -67V-71H2V-67Q12 -61 10 -47Z':'M-10 -47L-7 -56 -6 -52 0 -75 6 -52 7 -56 10 -47Z',col)}
+      <path d="M0 -80v13M-2 -77h4" stroke="${col}" stroke-width="1"/>
+      <path d="M-4 -41v6M0 -41v6M4 -41v6" stroke="#ffd99e" stroke-width="1.7" opacity=".8"/></g>`;
+    scene+=path('M0 128 Q58 152 116 149 T220 137 T300 123V224H0Z',ink[0])+skyline(170,ink[1],.3);
+    scene+=tower(244,178,61,14,ink[1])+tower(257,178,63,14,ink[1])+tower(137,175,41,12,ink[1],true);
+    scene+=skyline(189,ink[2],.55);
+    scene+=tower(55,185,85,32,ink[2],true)+tower(32,185,73,14,ink[2])+tower(85,188,57,14,ink[2])+tower(219,192,49,12,ink[2]);
+    if(river){
+      scene+=`<rect x="0" y="185" width="300" height="216" fill="url(#water-${seed}-${serial})"/>`;
+      for(let j=0;j<100;j++){
+        const x=j<55?sx+(r()-.5)*(25+j*1.6):r()*300,y=188+r()*82;
+        scene+=path(`M${x} ${y}h${r()*19+1}l-4 1.3h-18Z`,j<55?"#ffe69c":ink[2],r()*.65);
+      }
+      let bridge='M-10 176H320V209';
+      for(let x=320;x>0;x-=55)bridge+='h-5c0 -28 -50 -28 -50 0';
+      scene+=path(bridge+'Z',ink[3])+tower(108,182,54,23,ink[3]);
+      for(let j=2;j<300;j+=23)scene+=path(`M${j} 178v-6h1v-5h1v5h1v6Z`,ink[3])+circle(j+1.5,167,1.3,"#ffe195");
+      scene+=path("M0 199Q47 205 87 243L300 308V400H0Z",ink[3]);
+    }else if(park){
+      scene+=path("M0 215Q93 222 162 169T300 168V400H0Z",ink[3]);
+      for(let j=0;j<70;j++){const x=r()*300;scene+=circle(x,219-63*Math.sin(x/155-0.1)**3,4+r()*8,ink[3])}
+      scene+=`<path d="M195 161Q211 141 212 80Q214 142 230 161M202 140h21M207 116h11M209 92h6" fill="none" stroke="${ink[4]}" stroke-width="3"/>`;
+    }else scene+=skyline(215,ink[3],.72)+tower(191,205,107,24,ink[3])+tower(169,207,104,24,ink[3])+skyline(245,ink[4],.65);
+    const crop=trace?'0 26 300 345':'0 0 300 400';
+    return `<svg class="art" viewBox="${crop}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>${grad('sky',[...sky,ink[1],ink[4]])}${grad('water',[sky[2],ink[2],ink[3],ink[4]])}</defs>
+      <rect width="300" height="400" fill="${ink[4]}"/><rect width="300" height="257" fill="url(#sky-${seed}-${serial})"/>${scene}</svg>`;
+  }
+
+const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+const svg=(w,h,body)=>`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${body}</svg>`
+const dayLabel='Samstag · 9. Oktober'
+const voteLegend='← Dagegen　　 ↑ Später　　 Dafür →'
+register(1,{
+ name:'Abendlicht',note:'Der Himmel über der Moldau wechselt mit der Uhrzeit. Der Ort behält seinen Platz auf der Postkarte.',palette:['#16152d','#eb8b85','#fff9ec'],
+ css:`.v1{padding:27px 20px;background:#f7f6f3;color:#171720}
+ .v1 h2{font:740 36px/1.1 Inter;letter-spacing:-.061em}
+ .v1 .sub{font-size:14px;opacity:.73;margin:5px 0 18px}
+ .v1 .people{display:flex;padding-right:2px}.v1 .people span{border-radius:100%;margin-left:-7px;background:#eadbc7;width:34px;height:34px;border:2px solid #f7f6f3;display:grid;place-items:center;font-size:12px;font-weight:650}
+ .v1 .people span+span{background:#d4e4ee}.v1 .people span:last-child{background:#191925;color:white}
+ .v1 .card{position:relative;overflow:hidden;border-radius:30px;background:#101329;color:#fff;height:470px;box-shadow:0 20px 30px -20px #11132a77}
+ .v1 .art{position:absolute;inset:0;width:100%;height:100%}.v1 .card .art{height:82%}
+ .v1 .by{position:absolute;inset:15px 15px auto}.v1 .by span{padding:7px 12px;border:1px solid #ffffff44;border-radius:20px;background:#10132e55;font:500 13px Inter}
+ .v1 .copy{position:absolute;bottom:0;width:100%;padding:65px 22px 22px;background:linear-gradient(transparent,#101329 32%,#0d0e20);font-size:14px}
+ .v1 h3{font:400 44px/1.08 SerifDisplay;letter-spacing:-.02em;margin:4px 0 12px}
+ .v1 .copy p{font-size:16px;line-height:1.41}
+ .v1 .legend{font-size:13px;font-weight:550;text-align:center;margin-top:18px;color:#52535e}
+ .v1 .anav{border:none;background:white;box-shadow:0 5px 20px #0001,0 0 0 1px #0001;padding:5px;bottom:14px;border-radius:40px;left:45px;right:45px}
+ .v1 .anav button[aria-current]{background:#eae9e6;border-radius:30px}
+ .v1 .scene{position:relative;height:185px;border-radius:24px;overflow:hidden;margin-bottom:12px}
+ .v1 .alist b{font:400 29px SerifDisplay}.v1 .alist>div{min-height:70px}.v1 .scene.big{height:303px}.v1 .memo{font:400 20px/1.25 Georgia;overflow-wrap:anywhere}`,
+ render(s){
+ const idea=s.page==='idea',day=s.page==='day'
+ const picture=art('pr'+s.index,idea?s.time:day?'10:45':s.momentTime,{river:!idea||s.index===0,park:idea&&s.index===1,trace:true})
+ return `<div class="spread"><h2>${idea?'Ideen':day?'Samstag':'Erinnerung'}</h2><div class="people"><span>L</span><span>M</span><span>Du</span></div></div><div class="sub">Prag · ${idea?'8. bis 11. Oktober':'9. Oktober'}</div>`+
+ (idea?`<div class="card" data-swipe>${picture}<div class="spread by"><span>Von ${s.by}</span><span>${s.index+1} von 3</span></div><div class="copy">Prag · ${s.time} Uhr<h3>${s.title}</h3><p>„${s.quote}“</p></div></div><div class="legend">${voteLegend}</div>`:
+ day?`<div class="scene">${picture}</div>${list(s)}${arrive(s)}`:
+ `<div class="scene big">${picture}</div>${s.momentTime} Uhr<h3>${s.moment}</h3><div class="memo">${s.memoryText}</div>${edit()}`)+nav(s)
+ }
+})
+register(2,{
+ name:'Liniennetz',note:'Drei Linien stehen für drei Reisende. Am gemeinsamen Halt laufen sie zusammen.',palette:['#232bb3','#ccf0c3','#ff6548'],
+ css:`.v2{background:#212bbe;color:#f8f6e8;padding:26px 0;--ac:#ffef83;--tx:#121963}
+ .v2 header{margin:0 22px 15px;font-size:16px;font-weight:650}.v2 header i{font-style:normal;font-size:12px;font-weight:600;background:#ffffff25;border-radius:24px;padding:8px 14px}
+ .v2 .rail{width:100%;height:304px;overflow:hidden;position:relative}.v2 .rail.short{height:141px}.v2 .rail.short svg{margin-top:-80px}
+ .v2 .ticket{margin:0 15px;padding:22px;background:#faf9ef;color:#141442;border-radius:5px 5px 20px 20px;position:relative}
+ .v2 .ticket:before,.v2 .ticket:after{content:'';position:absolute;left:-9px;top:50px;width:18px;height:18px;border-radius:50%;background:#212bbe}.v2 .ticket:after{left:auto;right:-9px}
+ .v2 .serial{font:600 14px/1.2 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px dashed #14144288;padding-bottom:18px}
+ .v2 h2{font:800 40px/1.03 Inter;letter-spacing:-.067em;margin:20px 0 10px}.v2 p{font:500 17px/1.34 Inter;letter-spacing:-.03em;overflow-wrap:anywhere}
+ .v2 .anav{border:0}.v2 .anav button{flex-direction:row;gap:7px;font-size:14px}.v2 .act{font-weight:760;border-radius:6px}
+ .v2 .ticket.long{padding-bottom:16px}.v2 .ticket.long h2{margin-bottom:0}.v2 .alist>div{min-height:53px}.v2 .ticket.memo .act{margin-top:12px;min-height:44px}`,
+ render(s){
+ const idea=s.page==='idea',day=s.page==='day'
+ const rail=svg(360,304,`<g stroke-width="26" fill="none" stroke-linecap="round">
+ <path d="M-25 43H68Q93 43 112 62L268 219Q293 244 322 244H390" stroke="#fd7251"/>
+ <path d="M-30 260H38Q68 260 93 235L277 51Q297 31 329 31H389" stroke="#c6f4ce"/>
+ <path d="M-23 96H74Q101 96 121 116L191 186Q209 204 232 204H380" stroke="#ffea64"/>
+ </g>${[[47,43],[296,244],[85,242],[311,31],[63,96],[308,204],[172,155]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i===6?28:10}" fill="#fdfcf4" stroke="#12163f" stroke-width="5"/>`).join('')}<circle cx="172" cy="155" r="13" fill="#12163f"/>`)
+ return `<header class="spread"><span>Prag / ${idea?'Ideen':day?'Route':'Album'}</span><i>${idea?count(s.index+1)+' / 03':'09 OKT'}</i></header><div ${idea?'data-swipe':''}><div class="rail ${day?'short':''}">${rail}</div><div class="ticket ${day?'long':idea?'':'memo'}"><div class="spread serial"><span>${idea?'Von '+s.by:day?'Prag':'Besucht'}</span>${idea?s.time:day?s.stops.length+' Halte':s.momentTime}</div><h2>${idea?s.title:day?'Samstag':s.moment}</h2>${idea?`<p>${s.quote}</p>`:day?list(s)+arrive(s):`<p>${s.memoryText}</p>${edit()}`}</div></div>${nav(s)}`
+ }
+})
+register(3,{
+ name:'Höhenlinien',note:'Die leuchtende Linie führt durch ein Relief. Eine kleine Markierung zeigt, wo ihr gerade seid.',palette:['#111813','#cdff5a','#accdb7'],
+ css:`.v3{background:#101612;color:#d4fb55;--ac:#d4fb55;--tx:#101612;font:14px/1.35 ui-monospace,monospace}
+ .v3 header{margin:31px 23px 0;text-transform:uppercase;letter-spacing:.1em;font-size:12px}
+ .v3 .mesh{height:322px;overflow:hidden;margin-top:13px}.v3 .mesh.low{height:197px}.v3 .mesh.low svg{margin-top:-65px}
+ .v3 .brief{padding:0 23px}.v3 .big{font:500 49px/.98 Inter;letter-spacing:-.07em;margin:18px 0 12px;color:#f9fff3}
+ .v3 .brief p{font:400 18px/1.38 Inter;color:#ccdbcf;letter-spacing:-.023em;overflow-wrap:anywhere}.v3 time{font-weight:600}.v3 .brief>.spread{padding:12px 0;border-block:1px solid #cfff6344}
+ .v3 .anav{border-color:#cfff6333}.v3 .anav button{font:500 12px ui-monospace,monospace;text-transform:uppercase}.v3 .act{border-radius:0}.v3 .alist b{font-family:Inter;color:white}.v3 .alist>div{min-height:57px}`,
+ render(s){
+ const idea=s.page==='idea',day=s.page==='day'
+ const mesh=svg(360,316,repeat(49,i=>{
+ const y=42+4.9*i
+ const path=repeat(85,k=>{const x=k*5-27,z=(x-105-13*Math.sin(i/9))**2/3200+(i-17)**2/180,t=(x-255)**2/7400+(i-29)**2/135
+ return (k?'L':'M')+x+' '+(y+12*Math.sin(x/54+i/6)-90*Math.exp(-z)-135*Math.exp(-t)).toFixed(1)})
+ return `<path d="${path}V320H-30Z" stroke="${i===29?'#fbffd6':'#ccff55'}" stroke-width="${i===29?3:.98}" fill="#101612"/>`
+ })+`<path stroke="white" stroke-dasharray="3 3" d="M252 24V121"/><circle cx="252" cy="121" r="7" stroke="#101612" stroke-width="3" fill="white"/><circle cx="252" cy="24" r="9" fill="#d4fb55"/>`)
+ return `<header class="spread">PRG / 09.10 <span>${idea?'IDEE '+count(s.index+1)+' / 03':day?'Tagesprofil':'Rückblick'}</span></header><div ${idea?'data-swipe':''}><div class="mesh ${day?'low':''}">${mesh}</div><div class="brief"><div class="spread">${idea?'VON '+s.by.toUpperCase():day?'PRAG':'BESUCHT'}<time>${idea?s.time:day?s.stops.length+' ORTE':s.momentTime}</time></div><h2 class="big">${idea?s.title:day?'Samstag':s.moment}</h2>${day?list(s)+arrive(s):`<p>${idea?s.quote:s.memoryText}</p>${idea?'':edit()}`}</div></div>${nav(s)}`
+ }
+})
+register(13,{
+ name:'Herbarium',note:'Drei Blüten stehen für euch drei. Im Album bekommt der Strauß einen ovalen Rahmen.',palette:['#f5eedb','#235649','#dd532e'],
+ css:`.v13{background:#f9f2d9;color:#174d3d;text-align:center;padding:29px 25px;--ac:#174d3d;--tx:#f9f2d9}
+ .v13 header{font:600 19px Fraunces;letter-spacing:-.03em}.v13 header small{font:500 14px Inter}
+ .v13 .garden{margin:18px auto 16px;overflow:hidden;height:310px;width:272px;background:#d9e3b7;border-radius:49% 49% 4px 4px/43% 43% 4px 4px}
+ .v13 .garden.thin{height:139px;border-radius:120px}.v13 .thin svg{margin-top:-55px}.v13 .garden.oval{height:245px;border-radius:50%}.v13 .oval svg{margin-top:-30px}
+ .v13 h2{font:600 37px/1.1 Fraunces;letter-spacing:-.05em;margin:12px 0}
+ .v13 .line{font:600 12px Inter;letter-spacing:.11em;text-transform:uppercase}
+ .v13 p{font:italic 20px/1.32 Georgia;margin:auto;max-width:290px;overflow-wrap:anywhere}
+ .v13 .anav{border-top:1px solid #174d3d55}.v13 .alist{text-align:left}.v13 .alist b{font:600 19px Fraunces}.v13 .anav button{font:600 15px Fraunces;gap:6px}`,
+ render(s){
+ const idea=s.page==='idea',day=s.page==='day'
+ const flower=(x,y,n,c,a)=>`<g transform="translate(${x} ${y}) rotate(${a})">${repeat(n,i=>`<path transform="rotate(${360*i/n})" d="M0 0C-35-49-16-63 0-58C23-66 27-32 0 0" fill="${c}" stroke="#913625" stroke-opacity=".3"/>`)}<circle r="15" fill="#623823"/>${repeat(14,i=>`<circle cy="-12" r="2" fill="#f3cb56" transform="rotate(${i*25.71})"/>`)}</g>`
+ const scene=svg(272,310,`<g stroke="#235649" fill="none" stroke-width="4"><path d="M115 319Q184 177 116 84M111 330Q143 207 215 160M132 332Q132 262 45 212"/></g>${[[124,311,-80],[127,295,49],[140,247,-60],[157,228,70],[147,177,-58],[144,162,28],[75,244,-66],[191,208,55]].map(([x,y,a])=>`<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0Q-48-40 0-98Q33-33 0 0" fill="#28604a"/><path d="M0 0Q-8-43 0-90" stroke="#9fab6e" fill="none"/></g>`).join('')}${flower(108,85,8,'#e95f38',12)}${flower(215,155,12,'#fff6db',3)}${flower(48,203,7,'#f3a528',7)}`)
+ return `<header class="spread">Prag<small>${idea?'Idee '+(s.index+1)+' von 3':day?'9. Oktober':'Im Album'}</small></header><div ${idea?'data-swipe':''}><div class="garden ${day?'thin':idea?'':'oval'}">${scene}</div><div class="line">${idea?s.by+' · '+s.time+' Uhr':day?'Unsere Route':'Besucht · '+s.momentTime}</div><h2>${idea?s.title:day?'Samstag':s.moment}</h2>${day?list(s)+arrive(s):`<p>„${idea?s.quote:s.memoryText}“</p>${idea?'':edit()}`}</div>${nav(s)}`
+ }
+})
+register(14,{
+ name:'Arkaden',note:'Lange Schatten und offene Torbögen geben den Blick auf die nächste Station frei.',palette:['#f09769','#872939','#00a6a4'],
+ css:`.v14{background:#893044;color:#fff4d9;--ac:#fff4d9;--tx:#872939}
+ .v14 header{position:absolute;top:27px;left:23px;right:23px;color:#74293b;font-weight:650;letter-spacing:-.02em;z-index:2;pointer-events:none}
+ .v14 .scene{height:415px;overflow:hidden}.v14 .cut{height:233px}.v14 .cut svg{margin-top:-92px}.v14 .cut:before{content:'';position:absolute;inset:0 0 auto;height:65px;background:linear-gradient(#ffbd87,#ffbd87dd,transparent)}
+ .v14 .memory{height:341px}.v14 section{padding:10px 24px}.v14 h2{font:400 56px/1.05 SerifDisplay;letter-spacing:-.025em;margin:6px 0 11px}.v14 p{font:400 17px/1.38 Inter;letter-spacing:-.01em;overflow-wrap:anywhere}.v14 .anav{border-color:#ffcd9a66}.v14 .anav button{flex-direction:row}.v14 .alist>div{min-height:54px}.v14 .alist b{font-weight:550}.v14 .act{border-radius:8px}.v14 section .eyeb{color:#ffd698}`,
+ render(s){
+ const idea=s.page==='idea',day=s.page==='day'
+ const scene=svg(360,416,`<rect width="360" height="416" fill="#ffb57d"/><path d="M0 85L313 258H0" fill="#f08757"/>
+ <path d="M64 338V195A115 115 0 0 1 294 195V338" fill="#862d43"/>
+ <path d="M87 332V195A103.5 115 0 0 1 294 195V332" fill="#8bd4cd"/>
+ <circle cx="216" cy="158" r="41" fill="#fff3ac"/>
+ <path d="M87 265V239L120 217L145 222L162 204L177 210V188L185 153L193 188V218L213 199L245 208V172L258 141L271 172V189L294 179V281" fill="#d56751"/>
+ <path d="M87 256L127 231V191L138 156L149 191V223Q178 239 203 226L294 194V290H87" fill="#873147"/>
+ <path d="M87 263H294V344H87" fill="#1baca9"/>${repeat(12,i=>`<path d="M${96+(i*37)%140} ${267+i*5}h${20+i*3}" stroke="#84e0cf" stroke-width="2"/>`)}
+ <path d="M0 331H360V416H0" fill="#f59367"/><path d="M0 376L294 331H360V416H0" fill="#893044"/>
+ <path d="M0 264H120L219 416H0" fill="#c95845"/>${repeat(6,i=>`<path d="M0 ${264+i*26}H${120+i*17}v12H0" fill="#ffbb82"/>`)}
+ <path d="M226 385L360 351V416H0V396H226" fill="#893044"/>
+ <path d="M360 165Q294 203 326 296H294Q244 298 290 357H345Q375 321 357 295H332Q308 213 360 165" fill="#63263d"/>
+ ${repeat(6,i=>`<path d="M331 295Q${236+i*17} ${251-i*17} ${267+i*24} ${222-i*11}Q${318+i*5} 195 331 295" fill="#20585a"/>`)}`)
+ return `<header class="spread">Prag<span>${idea?count(s.index+1)+' / 03':day?'Route':'Album'}</span></header><div ${idea?'data-swipe':''}><div class="scene ${day?'cut':idea?'':'memory'}">${scene}</div><section><div class="eyeb">${idea?'Von '+s.by+' · '+s.time:day?'9. Oktober':'Besucht um '+s.momentTime}</div><h2>${idea?s.title:day?'Samstag':s.moment}</h2>${day?list(s)+arrive(s):`<p>${idea?s.quote:s.memoryText}</p>${idea?'':edit()}`}</section></div>${nav(s)}`
+ }
+})
+register(15,{
+ name:'Chrom',note:'Ein schillernder Knoten verbindet eure Wege. Beim Wechsel der Ansicht dreht sich die Form.',palette:['#d6c6fe','#38356e','#efffa6'],
+ css:`.v15{background:#d7caff;color:#1c153c;--ac:#231b40;--tx:#fff;padding:26px 22px}
+ .v15 header{font:730 32px Inter;letter-spacing:-.075em}.v15 header small{font:650 13px Inter;letter-spacing:-.03em;border:1.6px solid;border-radius:50%;padding:12px 16px;transform:rotate(9deg)}
+ .v15 .metal{margin:0 -22px;height:304px;display:grid;place-items:center}
+ .v15 .metal.half{height:165px}.v15 .half svg{height:164px}.v15 .metal.mem{height:232px}.v15 .mem svg{height:227px}
+ .v15 .meta{font-weight:600;letter-spacing:-.04em}.v15 .meta time{font-weight:700;background:#e8ff92;padding:6px 12px;border-radius:40px}
+ .v15 h2{font:780 49px/.96 Inter;letter-spacing:-.078em;margin:12px 0 15px}.v15 p{font:480 18px/1.32 Inter;letter-spacing:-.03em;overflow-wrap:anywhere}
+ .v15 .anav{border:0;background:#c1afea;border-radius:23px;padding:5px}.v15 .anav button[aria-current]{background:#e8ff9f;border-radius:18px}.v15 .alist>div{min-height:55px}`,
+ render(s){
+ const idea=s.page==='idea',day=s.page==='day',id=s.uid+'orb'
+ const points=Array.from({length:470},(_,i)=>{const a=i/470*Math.PI*2+.39,r=85+36*Math.cos(3*a),x=r*Math.cos(a*2),y=r*Math.sin(a*2)
+ return [x,y,Math.sin(3*a)]}).sort((a,b)=>a[2]-b[2])
+ const knot=svg(360,304,`<defs><radialGradient id="${id}" cx=".32" cy=".2" r=".89">${['#ffffed','#fcf6ff','#bdbcf3','#8891d9','#443678','#181133','#a390fc','#f4e3fd','#a5efbe','#745ae1','#251249'].map((c,i)=>`<stop offset="${i/10}" stop-color="${c}"/>`).join('')}</radialGradient></defs><g transform="translate(188 152) rotate(${idea?17+30*s.index:day?95:154}) skewX(-10) scale(1.09 .98)" fill="url(#${id})">${points.map(([x,y,z])=>`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(31+6*z).toFixed(1)}"/>`).join('')}</g>`)
+ return `<header class="spread">${idea?'Ideen':day?'Route':'Album'}<small>${idea?count(s.index+1)+' / 03':'09.10.'}</small></header><div ${idea?'data-swipe':''}><div class="metal ${day?'half':idea?'':'mem'}">${knot}</div><div class="spread meta">${idea?s.by+' in Prag':day?'Prag':'Prag · Besucht'}<time>${idea?s.time:day?s.stops.length+' Orte':s.momentTime}</time></div><h2>${idea?s.title:day?'Samstag':s.moment}</h2>${day?list(s)+arrive(s):`<p>${idea?s.quote:s.memoryText}</p>${idea?'':edit()}`}</div>${nav(s)}`
+ }
+})
+
+register(4, {
+ name:"Rotpunkt",
+ note:"Eine Linie, ein Punkt und große Schrift im Raster eines Schweizer Plakats.",
+ palette:["#f5f3ed","#e63224","#131313"],
+ css:`.v4{background:#f5f3ed;color:#131313;font-family:Inter,sans-serif}.v4 .p4-top{padding:30px 24px 0;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase}.v4 .p4-mark{width:12px;height:12px;background:#e63224;border-radius:50%}.v4 .p4-idea{padding:23px 20px 0}.v4 .p4-count{font:600 12px ui-monospace,monospace;color:#e63224;letter-spacing:.08em}.v4 .p4-title{font-size:42px;line-height:1;letter-spacing:-.052em;font-weight:840;margin-top:8px;max-width:320px}.v4 .p4-art{height:352px;margin:17px 0 12px;background:#e63224;overflow:hidden}.v4 .p4-data{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.v4 .p4-time{font:600 15px ui-monospace,monospace}.v4 .p4-quote{margin-top:7px;max-width:295px;font:20px/1.05 Georgia,serif}.v4 .p4-foot{position:absolute;left:24px;right:24px;bottom:20px;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}.v4 .p4-nav{display:flex;gap:6px}.v4 .p4-nav button{height:44px;padding:0 12px;border:1px solid #131313;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}.v4 .p4-nav button[aria-current=true]{background:#131313;color:#f5f3ed}.v4 .p4-day{padding:30px 24px 0}.v4 .p4-day h2,.v4 .p4-memory h2{font-size:39px;line-height:.98;letter-spacing:-.048em;font-weight:830;margin-top:18px}.v4 .p4-date{font:600 11px ui-monospace,monospace;margin-top:8px;text-transform:uppercase}.v4 .p4-rule{height:1px;background:#131313;margin:22px 0 10px}.v4 .p4-stop{min-height:66px;border-bottom:1px solid #bbb8b0;display:grid;grid-template-columns:58px 1fr 22px;gap:8px;align-items:center}.v4 .p4-stop time{font:600 13px ui-monospace,monospace;color:#e63224}.v4 .p4-stop strong{font-size:17px;letter-spacing:-.03em}.v4 .p4-stop small{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-top:3px}.v4 .p4-check{width:18px;height:18px;border:1px solid #131313;border-radius:50%;display:grid;place-items:center;font-size:11px}.v4 .p4-map{margin-top:24px;width:100%;height:129px;background:#e9e6de}.v4 .p4-primary{position:absolute;left:24px;right:24px;bottom:80px;height:50px;background:#e63224;color:#fff;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}.v4 .p4-memory{padding:30px 24px 0}.v4 .p4-memoryart{height:360px;margin-top:24px;background:#131313;overflow:hidden}.v4 .p4-memorycopy{margin-top:16px;font:23px/1.05 Georgia,serif;max-width:300px}.v4 .p4-moment{margin-top:12px;font:700 11px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}.v4 .p4-bottom{position:absolute;left:24px;right:24px;bottom:18px;display:flex;justify-content:space-between;align-items:center}.v4 .p4-bottom button{height:44px;padding:0 12px;border:1px solid #131313;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.v4 svg{display:block;width:100%;height:100%}`,
+ render(s){
+  const nav=page=>`<button data-act="${page}" aria-current="${s.page===page}">${page==='idea'?'Idee':page==='day'?'Tag':'Erinnerung'}</button>`;
+  const map=`<svg viewBox="0 0 312 145" preserveAspectRatio="none" aria-hidden="true"><path d="M0 112 45 95 85 105 121 60 163 75 199 34 239 49 312 14" fill="none" stroke="#e63224" stroke-width="4"/><path d="M0 130h312M34 0v145M180 0v145M270 0v145" stroke="#c9c5bc" stroke-width="1"/><circle cx="45" cy="95" r="6" fill="#131313"/><circle cx="199" cy="34" r="7" fill="#e63224"/><circle cx="239" cy="49" r="6" fill="#131313"/></svg>`;
+  const artwork=`<svg viewBox="0 0 320 352" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Abstrakte rote Flusskarte"><defs><pattern id="${s.uid}-grid4" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#f5f3ed" stroke-opacity=".35" stroke-width="1"/></pattern></defs><rect width="320" height="352" fill="#e63224"/><path d="M-30 260C35 209 44 263 93 214S159 170 188 130s67-29 85-79 51-41 80-78" fill="none" stroke="#f5f3ed" stroke-width="27"/><path d="M-30 260C35 209 44 263 93 214S159 170 188 130s67-29 85-79 51-41 80-78" fill="none" stroke="#131313" stroke-width="2"/><rect width="320" height="352" fill="url(#${s.uid}-grid4)"/><circle cx="100" cy="207" r="11" fill="#131313"/><circle cx="100" cy="207" r="4" fill="#f5f3ed"/><text x="19" y="39" fill="#131313" font-family="Inter,sans-serif" font-size="11" font-weight="800" letter-spacing="2">PRAHA / 0${s.index+1}</text><text x="202" y="330" fill="#f5f3ed" font-family="ui-monospace,monospace" font-size="12">50°05′N</text></svg>`;
+  const memoryArt=`<svg viewBox="0 0 312 360" preserveAspectRatio="xMidYMid slice"><defs><pattern id="${s.uid}-lines4" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 14 14 0" stroke="#f5f3ed" stroke-opacity=".14"/></pattern></defs><rect width="312" height="360" fill="#131313"/><path d="M-10 290 58 196 104 244 175 105 233 184 321 47" fill="none" stroke="#e63224" stroke-width="34"/><path d="M0 0h312v360H0z" fill="url(#${s.uid}-lines4)"/><circle cx="175" cy="105" r="16" fill="#f5f3ed"/><circle cx="175" cy="105" r="6" fill="#e63224"/><text x="20" y="331" fill="#f5f3ed" font-family="Inter,sans-serif" font-weight="900" font-size="46" letter-spacing="-3">${s.momentTime}</text></svg>`;
+  if(s.page==='idea')return `<div class="p4-top"><span>Album / Prag</span><i class="p4-mark"></i></div><div class="p4-idea"><div class="p4-count">${String(s.index+1).padStart(2,'0')} / 03　${[0,1,2].map(j=>j===s.index?'●':'○').join(' ')}</div><h1 class="p4-title">${s.title}</h1><div class="p4-art" data-swipe>${artwork}</div><div class="p4-data"><span>${s.by} · Vorschlag</span><span class="p4-time">${s.time}</span></div><p class="p4-quote">${s.quote}</p></div><div class="p4-foot"><span>PRG</span><div class="p4-nav">${nav('idea')}${nav('day')}${nav('memory')}</div></div>`;
+  if(s.page==='day')return `<div class="p4-day"><div class="p4-top" style="padding:0"><span>Album / Prag</span><i class="p4-mark"></i></div><h2>Ein Tag<br>in Prag.</h2><p class="p4-date">Samstag, 9. Oktober · ${s.stops.length} Stationen</p><div class="p4-rule"></div>${s.stops.map(x=>`<div class="p4-stop"><time>${x.time}</time><div><strong>${x.title}</strong><small>${x.done?'Besucht':x===s.next?'Als Nächstes':'Danach'}</small></div><span class="p4-check">${x.done?'✓':'·'}</span></div>`).join('')}<div class="p4-map">${map}</div></div><button class="p4-primary" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}　↗</button><div class="p4-foot"><span>TAG</span><div class="p4-nav">${nav('idea')}${nav('day')}${nav('memory')}</div></div>`;
+  return `<div class="p4-memory"><div class="p4-top" style="padding:0"><span>Album / Prag</span><i class="p4-mark"></i></div><h2>Ein Ort<br>bleibt.</h2><div class="p4-memoryart">${memoryArt}</div><p class="p4-memorycopy">„${s.memoryText}”</p><p class="p4-moment">${s.moment} · ${s.momentTime}</p></div><div class="p4-bottom"><span class="p4-count">ALBUM</span><div class="p4-nav">${nav('idea')}${nav('day')}${nav('memory')}</div></div>`;
+ }
+});
+
+register(5, {
+ name:"Nebelgarten",
+ note:"Poetisches Reiseplakat mit schwebenden Landschaftsschichten, Petrol und Aprikosenlicht.",
+ palette:["#e8eee8","#145a5a","#ed9877"],
+ css:`.v5{background:#e8eee8;color:#184d4d;font-family:Georgia,serif}.v5 .p5-head{padding:30px 25px 0;display:flex;justify-content:space-between;align-items:center;font:700 10px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase}.v5 .p5-seal{width:34px;height:34px;border:1px solid #145a5a;border-radius:50%;display:grid;place-items:center;font:12px Georgia,serif}.v5 .p5-content{padding:17px 24px 0}.v5 .p5-index{font:600 11px ui-monospace,monospace;color:#b6654b;letter-spacing:.12em}.v5 .p5-title{font:42px/.98 'SerifDisplay',Georgia,serif;letter-spacing:-.025em;margin-top:7px}.v5 .p5-art{height:364px;margin:14px -24px 0;overflow:hidden}.v5 .p5-caption{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font:600 11px Inter,sans-serif;letter-spacing:.09em;text-transform:uppercase}.v5 .p5-caption time{font:600 14px ui-monospace,monospace;color:#b6654b}.v5 .p5-quote{font:20px/1.12 Georgia,serif;margin-top:7px;max-width:300px;color:#326c69}.v5 .p5-nav{position:absolute;left:24px;right:24px;bottom:18px;display:flex;justify-content:center;gap:8px}.v5 .p5-nav button{height:46px;padding:0 15px;border:1px solid #87a7a0;border-radius:24px;font:600 10px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase}.v5 .p5-nav button[aria-current=true]{background:#145a5a;color:#e8eee8;border-color:#145a5a}.v5 .p5-day{padding:30px 24px 0}.v5 .p5-day h2,.v5 .p5-mem h2{font:43px/.95 'SerifDisplay',Georgia,serif;margin-top:20px}.v5 .p5-date{font:11px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;margin-top:9px;color:#648680}.v5 .p5-land{height:186px;margin:18px -24px 6px}.v5 .p5-stop{display:grid;grid-template-columns:55px 1fr 20px;align-items:center;gap:8px;min-height:70px;border-bottom:1px solid #b7cbc4}.v5 .p5-stop time{font:12px ui-monospace,monospace;color:#b6654b}.v5 .p5-stop strong{font:20px 'SerifDisplay',Georgia,serif}.v5 .p5-stop small{display:block;margin-top:2px;font:9px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#648680}.v5 .p5-dot{width:10px;height:10px;border-radius:50%;background:#ed9877}.v5 .p5-action{position:absolute;left:24px;right:24px;bottom:79px;height:50px;border-radius:26px;background:#145a5a;color:#f4efe5;font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase}.v5 .p5-mem{padding:30px 24px 0}.v5 .p5-memoryart{height:354px;margin:17px -24px 0}.v5 .p5-memorycopy{font:22px/1.12 Georgia,serif;margin-top:13px;color:#326c69}.v5 .p5-moment{font:10px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#b6654b;margin-top:9px}.v5 svg{display:block;width:100%;height:100%}`,
+ render(s){
+  const nav=page=>`<button data-act="${page}" aria-current="${s.page===page}">${page==='idea'?'Idee':page==='day'?'Tag':'Erinnerung'}</button>`;
+  const art=`<svg viewBox="0 0 360 364" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Nebel über den Hügeln Prags"><defs><linearGradient id="${s.uid}-sky5" x2="0" y2="1"><stop stop-color="#ed9877"/><stop offset=".55" stop-color="#e8eee8"/><stop offset="1" stop-color="#a9c5bb"/></linearGradient><linearGradient id="${s.uid}-mist5" x2="0" y2="1"><stop stop-color="#e8eee8" stop-opacity=".2"/><stop offset="1" stop-color="#e8eee8" stop-opacity=".95"/></linearGradient></defs><rect width="360" height="364" fill="url(#${s.uid}-sky5)"/><circle cx="250" cy="79" r="39" fill="#ed9877" opacity=".8"/><path d="M0 203Q53 146 104 183t105-23 151 37v167H0Z" fill="#608e83"/><path d="M0 245q74-58 142-5t108-21 110 6v139H0Z" fill="#145a5a"/><path d="M0 213q65-22 115-2t100-7 145 8" fill="none" stroke="#e8eee8" stroke-width="18" opacity=".75"/><path d="M0 264q88-31 165-7t195-11" fill="none" stroke="#b6cec4" stroke-width="28" opacity=".7"/><g fill="#f2e7d8"><path d="M185 180v-35h21v35zm26-1v-49h29v49zm34 2v-32h18v32z"/><path d="M199 132l-4 14h30l-5-14z" fill="#145a5a"/></g><path d="M0 326q90-33 170-9t190-18v65H0" fill="#ed9877" opacity=".55"/></svg>`;
+  const landscape=`<svg viewBox="0 0 360 186" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="${s.uid}-land5" x2="0" y2="1"><stop stop-color="#b5cec3"/><stop offset="1" stop-color="#e8eee8"/></linearGradient></defs><rect width="360" height="186" fill="url(#${s.uid}-land5)"/><circle cx="270" cy="42" r="24" fill="#ed9877"/><path d="M0 107q74-55 145-10t98-5 117 4v90H0" fill="#70988d"/><path d="M0 133q82-35 161 0t199-13v66H0" fill="#145a5a"/><path d="M0 123q89-15 156 5t204-2" stroke="#f0f2e9" stroke-width="14" fill="none" opacity=".72"/><path d="M23 104h10v30H23zm27 6h12v24H50zm222-14h14v32h-14z" fill="#f2e6d6"/></svg>`;
+  const memory=`<svg viewBox="0 0 360 354" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="${s.uid}-mem5" x2="0" y2="1"><stop stop-color="#ed9877"/><stop offset=".65" stop-color="#e8eee8"/></linearGradient></defs><rect width="360" height="354" fill="url(#${s.uid}-mem5)"/><circle cx="89" cy="91" r="37" fill="#f1c49f"/><path d="M0 208q76-59 155-11t115-12 90 2v167H0" fill="#739a8e"/><path d="M0 257q97-36 178 1t182-28v124H0" fill="#145a5a"/><path d="M0 226q108-27 188-2t172-9" fill="none" stroke="#ecf0e8" stroke-width="21" opacity=".8"/><path d="M0 306q91-19 168 1t192-8" fill="none" stroke="#ed9877" stroke-width="28" opacity=".65"/><text x="22" y="334" fill="#f5f0e6" font-family="Georgia,serif" font-size="20">Ein Tag in Prag</text></svg>`;
+  if(s.page==='idea')return `<div class="p5-head"><span>Album · Praha</span><span class="p5-seal">A</span></div><div class="p5-content"><div class="p5-index">SKICA ${s.index+1} / 03</div><h1 class="p5-title">${s.title}</h1><div class="p5-art" data-swipe>${art}</div><div class="p5-caption"><span>${s.by} · Vorschlag</span><time>${s.time}</time></div><p class="p5-quote">${s.quote}</p></div><div class="p5-nav">${nav('idea')}${nav('day')}${nav('memory')}</div>`;
+  if(s.page==='day')return `<div class="p5-day"><div class="p5-head" style="padding:0"><span>Album · Praha</span><span class="p5-seal">A</span></div><h2>Der Tag<br>atmet weit.</h2><p class="p5-date">Samstag, 9. Oktober · Prag</p><div class="p5-land">${landscape}</div>${s.stops.map(x=>`<div class="p5-stop"><time>${x.time}</time><div><strong>${x.title}</strong><small>${x.done?'Schon dort':'Als nächstes'}</small></div><i class="p5-dot" style="opacity:${x.done?1:.4}"></i></div>`).join('')}</div><button class="p5-action" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}　↗</button><div class="p5-nav">${nav('idea')}${nav('day')}${nav('memory')}</div>`;
+  return `<div class="p5-mem"><div class="p5-head" style="padding:0"><span>Album · Praha</span><span class="p5-seal">A</span></div><h2>Was vom Tag<br>bleibt</h2><div class="p5-memoryart">${memory}</div><p class="p5-memorycopy">„${s.memoryText}”</p><p class="p5-moment">${s.moment} · ${s.momentTime}</p></div><div class="p5-nav">${nav('idea')}${nav('day')}${nav('memory')}</div>`;
+ }
+});
+
+register(6, {
+ name:"Blaudruck",
+ note:"Feine Linien wie im Holzschnitt, mit Kobaltblau auf warmem Papiergrund.",
+ palette:["#f0e8d5","#214ea3","#192c4b"],
+ css:`.v6{background:#f0e8d5;color:#192c4b;font-family:'SerifDisplay',Georgia,serif}.v6 .p6-head{padding:31px 24px 0;display:flex;justify-content:space-between;align-items:center;font:700 10px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase}.v6 .p6-stamp{font:600 11px ui-monospace,monospace;border-bottom:1px solid #214ea3;padding:4px 0;color:#214ea3}.v6 .p6-main{padding:20px 22px 0}.v6 .p6-index{font:600 11px ui-monospace,monospace;color:#214ea3;letter-spacing:.1em}.v6 .p6-title{font:43px/.92 'SerifDisplay',Georgia,serif;letter-spacing:-.025em;margin-top:8px}.v6 .p6-art{height:360px;margin:15px -22px 0;overflow:hidden}.v6 .p6-dateline{border-top:1px solid #aeb8bf;margin-top:9px;padding-top:8px;display:flex;justify-content:space-between;font:600 10px Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em}.v6 .p6-dateline time{font:600 13px ui-monospace,monospace;color:#214ea3}.v6 .p6-quote{font:20px/1.12 Georgia,serif;margin-top:8px;max-width:305px}.v6 .p6-nav{position:absolute;left:22px;right:22px;bottom:18px;display:flex;justify-content:space-between;border-top:1px solid #9faab3;padding-top:8px}.v6 .p6-nav button{height:44px;padding:0 9px;font:600 10px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#214ea3}.v6 .p6-nav button[aria-current=true]{color:#192c4b;border-bottom:2px solid #214ea3}.v6 .p6-day{padding:31px 24px 0}.v6 .p6-day h2,.v6 .p6-memory h2{font:42px/.94 'SerifDisplay',Georgia,serif;margin-top:19px}.v6 .p6-date{font:600 10px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;margin-top:8px;color:#536879}.v6 .p6-map{height:184px;margin:18px -24px 9px}.v6 .p6-stop{display:grid;grid-template-columns:57px 1fr 24px;align-items:center;gap:8px;min-height:68px;border-bottom:1px solid #b8c0c2}.v6 .p6-stop time{font:600 12px ui-monospace,monospace;color:#214ea3}.v6 .p6-stop strong{font:21px 'SerifDisplay',Georgia,serif}.v6 .p6-stop small{display:block;font:9px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin-top:2px;color:#536879}.v6 .p6-mark{font:15px Georgia,serif;color:#214ea3}.v6 .p6-primary{position:absolute;left:24px;right:24px;bottom:78px;height:48px;border:1px solid #214ea3;color:#214ea3;font:600 10px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase}.v6 .p6-memory{padding:31px 24px 0}.v6 .p6-memoryart{height:355px;margin:19px -24px 0}.v6 .p6-remembrance{font:22px/1.1 Georgia,serif;margin-top:12px;max-width:302px}.v6 .p6-moment{font:600 10px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#214ea3;margin-top:9px}.v6 svg{display:block;width:100%;height:100%}`,
+ render(s){
+  const nav=page=>`<button data-act="${page}" aria-current="${s.page===page}">${page==='idea'?'Idee':page==='day'?'Tag':'Erinnerung'}</button>`;
+  const print=`<svg viewBox="0 0 360 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Kobaltblaue Linolschnittansicht der Stadt"><defs><pattern id="${s.uid}-grain6" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 1 4 0M5 8 9 7M2 5 5 4" stroke="#f0e8d5" stroke-width=".7" opacity=".7"/></pattern></defs><rect width="360" height="360" fill="#214ea3"/><circle cx="261" cy="79" r="43" fill="#f0e8d5"/><path d="M0 262 35 218l26 12 33-72 27 37 34-103 29 59 22-24 34 90 37-45 33 51 50-42v179H0Z" fill="#f0e8d5"/><path d="m94 195 27-72 27 28 7 125h-72zm62-41 34-103 29 59-4 166h-60zm86 53 37-45 33 51 14 49H236Z" fill="#192c4b"/><path d="M0 285q65-27 124 0t118-3 118 4" fill="none" stroke="#214ea3" stroke-width="11"/><path d="M0 262 35 218l26 12 33-72 27 37 34-103 29 59 22-24 34 90 37-45 33 51 50-42v179H0Z" fill="url(#${s.uid}-grain6)"/><g fill="none" stroke="#214ea3" stroke-width="2"><path d="M111 221v66m12-86v86m-24-54h35m46-50v104m14-119v119m-26-68h38m77 39v29m13-54v54"/><path d="M0 314h360M13 322h98m28-2h74m22 0h111"/></g><text x="20" y="39" fill="#f0e8d5" font-family="Inter,sans-serif" font-size="10" font-weight="700" letter-spacing="2">PRAHA · OTISK 03</text><text x="21" y="343" fill="#f0e8d5" font-family="Georgia,serif" font-size="17">cesta se stává vzpomínkou</text></svg>`;
+  const map=`<svg viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice"><rect width="360" height="184" fill="#e7dfce"/><path d="M-20 142 44 124l30-48 53 19 39-55 54 28 47-44 66 8" fill="none" stroke="#214ea3" stroke-width="4"/><path d="M0 32 360 146M18 0 141 184M266 0 188 184" stroke="#b7b9b2" stroke-width="1"/><g fill="#e7dfce" stroke="#192c4b" stroke-width="2"><circle cx="44" cy="124" r="7"/><circle cx="166" cy="40" r="7"/><circle cx="267" cy="24" r="7"/></g><circle cx="166" cy="40" r="3" fill="#214ea3"/><path d="M0 161h360" stroke="#214ea3" stroke-width="1"/></svg>`;
+  const memory=`<svg viewBox="0 0 360 355" preserveAspectRatio="xMidYMid slice"><defs><pattern id="${s.uid}-grainm6" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M1 7 7 1M-2 2 2-2" stroke="#f0e8d5" stroke-width=".8" opacity=".55"/></pattern></defs><rect width="360" height="355" fill="#192c4b"/><circle cx="277" cy="70" r="34" fill="#f0e8d5"/><path d="M0 264 51 209l32 21 41-74 35 50 42-105 36 42 31-37 33 62 59-36v223H0Z" fill="#214ea3"/><path d="M0 288q91-37 159-2t201-10v79H0" fill="#f0e8d5"/><path d="M0 264 51 209l32 21 41-74 35 50 42-105 36 42 31-37 33 62 59-36v223H0Z" fill="url(#${s.uid}-grainm6)"/><g fill="none" stroke="#f0e8d5" stroke-width="2"><path d="M125 206v67m14-88v88m-27-48h39m58-45v91m15-112v112m-28-67h42"/><path d="M18 308h92m31 0h54m35 0h94"/></g><text x="22" y="337" fill="#192c4b" font-family="Georgia,serif" font-size="19">${s.momentTime} · Prag</text></svg>`;
+  if(s.page==='idea')return `<div class="p6-head"><span>Album · Praha</span><span class="p6-stamp">Nr. ${s.index+1} / 3</span></div><div class="p6-main"><div class="p6-index">MÍSTO / ${String(s.index+1).padStart(2,'0')}</div><h1 class="p6-title">${s.title}</h1><div class="p6-art" data-swipe>${print}</div><div class="p6-dateline"><span>${s.by} · Vorschlag</span><time>${s.time}</time></div><p class="p6-quote">${s.quote}</p></div><div class="p6-nav">${nav('idea')}${nav('day')}${nav('memory')}</div>`;
+  if(s.page==='day')return `<div class="p6-day"><div class="p6-head" style="padding:0"><span>Album · Praha</span><span class="p6-stamp">Tag 09</span></div><h2>Samstag<br>in Prag</h2><p class="p6-date">Samstag, 9. Oktober · Prag</p><div class="p6-map">${map}</div>${s.stops.map(x=>`<div class="p6-stop"><time>${x.time}</time><div><strong>${x.title}</strong><small>${x.done?'Im Buch':'Auf dem Weg'}</small></div><span class="p6-mark">${x.done?'•':'○'}</span></div>`).join('')}</div><button class="p6-primary" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}　↗</button><div class="p6-nav">${nav('idea')}${nav('day')}${nav('memory')}</div>`;
+  return `<div class="p6-memory"><div class="p6-head" style="padding:0"><span>Album · Praha</span><span class="p6-stamp">notiert</span></div><h2>Der Abdruck<br>des Tages</h2><div class="p6-memoryart">${memory}</div><p class="p6-remembrance">„${s.memoryText}”</p><p class="p6-moment">${s.moment} · ${s.momentTime}</p></div><div class="p6-nav">${nav('idea')}${nav('day')}${nav('memory')}</div>`;
+ }
+});
+
+register(7, {
+ name:"Nachtzug", note:"Ein Art-déco-Sonnenaufgang rahmt Prag wie eine elegante Nachtfahrt.", palette:["#10131c","#cfa95e","#f0dfb6"],
+ css:`.v7{background:#10131c;color:#f3ead7}.v7 .n7-top{padding:31px 25px 0;display:flex;justify-content:space-between;align-items:center;color:#c9b788;font-size:11px;letter-spacing:.16em;text-transform:uppercase}.v7 .n7-title{font:40px/0.98 Georgia,serif;letter-spacing:-.04em;margin:19px 25px 6px;max-width:290px}.v7 .n7-sub{margin:0 25px;color:#c2b9a7;font-size:13px}.v7 .n7-art{height:365px;margin:17px 0 0}.v7 .n7-art svg{width:100%;height:100%}.v7 .n7-caption{position:absolute;left:25px;right:25px;bottom:114px;display:flex;justify-content:space-between;align-items:end;border-top:1px solid #786847;padding-top:12px;color:#d9cba9;font-size:12px}.v7 .n7-caption strong{font:22px Georgia,serif;color:#f3ead7}.v7 .n7-quote{font:18px/1.2 Georgia,serif;color:#f0dfb6;max-width:200px;text-align:right}.v7 .n7-nav{position:absolute;bottom:0;left:0;right:0;height:88px;border-top:1px solid #4f4739;display:flex;justify-content:space-around;align-items:center;background:#10131c}.v7 .n7-nav button{height:54px;min-width:72px;color:#9e978a;font-size:11px;display:grid;place-items:center;gap:3px}.v7 .n7-nav button.active{color:#e2c47d}.v7 .n7-nav svg{width:21px;height:21px}.v7 .n7-dayhead{margin:26px 25px 0;font:34px Georgia,serif}.v7 .n7-date{margin:6px 25px 23px;color:#b9ac91;font-size:13px}.v7 .n7-route{height:154px;margin:0 18px 12px}.v7 .n7-stops{margin:0 25px;display:grid;gap:10px}.v7 .n7-stop{min-height:62px;border-bottom:1px solid #4c4539;display:grid;grid-template-columns:58px 25px 1fr;align-items:center;color:#f0e5cf}.v7 .n7-stop time{font:16px Georgia,serif;color:#d1b56d}.v7 .n7-dot{width:12px;height:12px;border:1px solid #d5b970;border-radius:50%;box-shadow:0 0 0 4px #d5b97022}.v7 .n7-stop.done .n7-dot{background:#d5b970}.v7 .n7-stop small{display:block;color:#a79c87;font-size:11px;margin-top:3px}.v7 .n7-cta{position:absolute;bottom:103px;left:25px;right:25px;min-height:50px;border:1px solid #d2b369;color:#f0dfb6;border-radius:2px;letter-spacing:.08em;text-transform:uppercase;font-size:11px}.v7 .n7-memory-art{height:280px;margin:34px 20px 0}.v7 .n7-memory-art svg{width:100%;height:100%}.v7 .n7-memory-title{margin:4px 25px 0;font:37px Georgia,serif}.v7 .n7-memory-copy{margin:8px 25px;color:#c7bcaa;font:17px/1.4 Georgia,serif}.v7 .n7-memory-meta{margin:18px 25px;color:#d1b56d;font-size:12px;letter-spacing:.12em;text-transform:uppercase}`,
+ render(s){
+  const art=`<svg viewBox="0 0 360 365" role="img" aria-label="Art-déco Sonnenstrahlen über Prag"><defs><linearGradient id="${s.uid}-g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d4b264"/><stop offset="1" stop-color="#805b35"/></linearGradient><linearGradient id="${s.uid}-sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#29303a"/><stop offset="1" stop-color="#10131c"/></linearGradient></defs><path fill="url(#${s.uid}-sky)" d="M0 0h360v365H0z"/><circle cx="180" cy="178" r="115" fill="none" stroke="#8f7547" stroke-width="1"/><circle cx="180" cy="178" r="92" fill="none" stroke="#8f7547"/><path d="M180 64 154 158 85 77l45 100-105-22 98 50-95 53 106-26-41 104 70-79 17 112 18-112 69 79-40-104 105 26-94-53 98-50-105 22 45-100-69 81z" fill="url(#${s.uid}-g)" opacity=".8"/><circle cx="180" cy="178" r="49" fill="#d5b970"/><circle cx="180" cy="178" r="37" fill="#1b2029"/><path d="M0 285h360v80H0z" fill="#12161f"/><path d="M20 284h320v7H20zm28-42h26v42H48zm11-26h5v26h-5zm13 34h35v34H82zm43-25h42v59h-42zm10-33h5v33h-5zm58 21h49v71h-49zm12-35h6v35h-6zm39 45h28v61h-28zm-177 6h31v55H47zm223 14h26v41h-26z" fill="#c4a45f"/><path d="M0 293h360" stroke="#e1c47d" stroke-width="2"/><path d="M20 313h320M20 333h320M40 293v72m40-72v72m40-72v72m40-72v72m40-72v72m40-72v72m40-72v72m40-72v72" stroke="#6e5a36" stroke-width="1"/></svg>`;
+  if(s.page==='idea')return `<div class="v7"><div data-swipe><div class="n7-top"><span>Prag · Abendfahrt</span><span>${s.index+1} / 3</span></div><h1 class="n7-title">${s.title}</h1><p class="n7-sub">Unterwegs mit ${s.by}</p><div class="n7-art">${art}</div><div class="n7-caption"><div><strong>${s.time}</strong><br>Prag · 9. Oktober</div><div class="n7-quote">„${s.quote}“</div></div></div><nav class="n7-nav"><button class="active" data-act="idea">${icon('idea',22)}Idee</button><button data-act="day">${icon('day',22)}Tag</button><button data-act="memory">${icon('memory',22)}Rückblick</button></nav></div>`;
+  if(s.page==='day')return `<div class="v7"><div class="n7-top"><span>Der goldene Zug</span><span>Prag</span></div><h1 class="n7-dayhead">Ein Tag in Bewegung</h1><p class="n7-date">Samstag, 9. Oktober · zwischen Stadt und Abendlicht</p><div class="n7-route"><svg viewBox="0 0 324 154"><path d="M25 121C82 121 72 45 150 45s77 77 149 77" fill="none" stroke="#806f4c" stroke-width="2" stroke-dasharray="3 7"/><circle cx="25" cy="121" r="8" fill="#d5b970"/><circle cx="150" cy="45" r="8" fill="#d5b970"/><circle cx="299" cy="122" r="8" fill="#10131c" stroke="#d5b970" stroke-width="2"/><path d="M0 145h324" stroke="#4b4438"/><text x="12" y="22" fill="#d3c8b0" font-size="11">VLTAVA</text><text x="225" y="22" fill="#d3c8b0" font-size="11">STARÉ MĚSTO</text></svg></div><div class="n7-stops">${s.stops.map(x=>`<div class="n7-stop ${x.done?'done':''}"><time>${x.time}</time><i class="n7-dot"></i><div>${x.title}<small>${x.done?'Schon erlebt':x===s.next?'Nächster Halt':'Danach'}</small></div></div>`).join('')}</div><button class="n7-cta" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}</button><nav class="n7-nav"><button data-act="idea">${icon('idea',22)}Idee</button><button class="active" data-act="day">${icon('day',22)}Tag</button><button data-act="memory">${icon('memory',22)}Rückblick</button></nav></div>`;
+  return `<div class="v7"><div class="n7-top"><span>Abendjournal</span><span>Prag · 09.10.</span></div><div class="n7-memory-art">${art}</div><h1 class="n7-memory-title">${s.moment}</h1><div class="n7-memory-meta">${s.momentTime} · ein Augenblick für immer</div><p class="n7-memory-copy">${s.memoryText}</p><nav class="n7-nav"><button data-act="idea">${icon('idea',22)}Idee</button><button data-act="day">${icon('day',22)}Tag</button><button class="active" data-act="memory">${icon('memory',22)}Rückblick</button></nav></div>`
+ }
+});
+
+register(8, {
+ name:"Pixelstadt", note:"Eine leuchtende Pixeltafel und das Abendpanorama machen den Tag zum kleinen Spiel.", palette:["#16172d","#ffcf43","#f23d8a"],
+ css:`.v8{background:#17182e;color:#fff4d8}.v8 .n8-header{padding:30px 22px 0;display:flex;justify-content:space-between;align-items:center;font:11px ui-monospace,monospace;letter-spacing:.08em;color:#a7a5ce}.v8 .n8-title{margin:16px 22px 0;font:600 36px/1 Fraunces,Georgia,serif;max-width:295px}.v8 .n8-kicker{margin:9px 22px 0;color:#d8d1ff;font-size:13px}.v8 .n8-board{margin:23px 15px 0;background:#292844;border:3px solid #f4c742;padding:14px 12px 12px;box-shadow:5px 5px 0 #090a19;position:relative}.v8 .n8-board:before{content:'';position:absolute;inset:5px;border:1px dotted #b68b34;pointer-events:none}.v8 .n8-boardhead{display:flex;justify-content:space-between;color:#ffcf43;font:10px ui-monospace,monospace;letter-spacing:.08em}.v8 .n8-time{font:600 41px/1 ui-monospace,monospace;color:#ffe272;text-shadow:2px 2px #c34d77;margin:10px 0 5px;letter-spacing:-.1em}.v8 .n8-dest{font:600 20px ui-monospace,monospace;color:#fff5da}.v8 .n8-route{display:flex;justify-content:space-between;margin-top:10px;font:10px ui-monospace,monospace;color:#b5b2d8}.v8 .n8-art{height:221px;margin:9px 8px 0}.v8 .n8-art svg{width:100%;height:100%}.v8 .n8-credit{position:absolute;bottom:113px;left:23px;right:23px;display:flex;justify-content:space-between;color:#f5d761;font:11px ui-monospace,monospace}.v8 .n8-quote{color:#fff3dc;font:13px ui-monospace,monospace;max-width:220px}.v8 .n8-nav{position:absolute;bottom:0;left:0;right:0;height:86px;background:#111225;border-top:2px solid #373754;display:flex;align-items:center;justify-content:space-around}.v8 .n8-nav button{height:55px;min-width:72px;color:#9290b5;font:10px ui-monospace,monospace;display:grid;place-items:center;gap:3px}.v8 .n8-nav button.active{color:#ffcf43}.v8 .n8-nav svg{width:21px;height:21px}.v8 .n8-daytitle{margin:28px 22px 2px;font:600 32px Fraunces,Georgia,serif}.v8 .n8-date{margin:0 22px 18px;color:#bbb9da;font:12px ui-monospace,monospace}.v8 .n8-pan{height:185px;margin:0 12px 16px}.v8 .n8-pan svg{width:100%;height:100%}.v8 .n8-list{margin:0 22px;display:grid;gap:8px}.v8 .n8-stop{display:grid;grid-template-columns:54px 25px 1fr;align-items:center;min-height:55px;background:#242541;border-left:3px solid #ffcf43;padding:0 10px}.v8 .n8-stop time{font:14px ui-monospace,monospace;color:#ffda5c}.v8 .n8-pixel{width:11px;height:11px;background:#ee5392;box-shadow:4px 0 #ee5392,-4px 0 #ee5392,0 4px #ee5392,0 -4px #ee5392}.v8 .n8-stop.done .n8-pixel{background:#57e0bd;box-shadow:4px 0 #57e0bd,-4px 0 #57e0bd,0 4px #57e0bd,0 -4px #57e0bd}.v8 .n8-stop small{display:block;color:#a5a3c4;font:10px ui-monospace,monospace;margin-top:2px}.v8 .n8-cta{position:absolute;left:22px;right:22px;bottom:101px;min-height:48px;background:#ffcf43;color:#17182e;font:700 12px ui-monospace,monospace;box-shadow:4px 4px #df4381}.v8 .n8-memory-art{height:292px;margin:24px 12px 0}.v8 .n8-memory-art svg{width:100%;height:100%}.v8 .n8-memory-title{margin:8px 22px 0;font:600 34px Fraunces,Georgia,serif}.v8 .n8-meta{margin:4px 22px;color:#ffcf43;font:11px ui-monospace,monospace}.v8 .n8-copy{margin:14px 22px;color:#e3defa;font:13px/1.45 ui-monospace,monospace}`,
+ render(s){
+  const skyline=`<svg viewBox="0 0 340 289" role="img" aria-label="Pixelart-Abend über Prag"><defs><linearGradient id="${s.uid}-p" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5e3975"/><stop offset=".65" stop-color="#f05281"/><stop offset="1" stop-color="#ffb84c"/></linearGradient></defs><rect width="340" height="289" fill="#252541"/><rect x="12" y="12" width="316" height="260" fill="url(#${s.uid}-p)"/><circle cx="259" cy="76" r="30" fill="#ffda5e"/><path d="M12 180h316v92H12z" fill="#252541"/><path d="M17 183h36v89H17zm43-24h42v113H60zm50 38h35v75h-35zm42-42h48v117h-48zm56 20h34v97h-34zm42-29h29v126h-29zm36 43h38v83h-38z" fill="#343252"/><path d="M70 154h22v-18h12v18h9v118H60V154zm86-4h18v-29h9v29h11v122h-48V150zm93 2h13v-24h7v24h15v120h-35z" fill="#f5cb58"/><path d="M69 170h4v8h-4zm12 0h4v8h-4zm15 0h4v8h-4zm-25 16h4v8h-4zm12 0h4v8h-4zm79-18h4v8h-4zm12 0h4v8h-4zm14 0h4v8h-4zm-26 16h4v8h-4zm104-13h4v8h-4zm12 0h4v8h-4z" fill="#fff0ab"/><path d="M12 222h316v50H12z" fill="#192037"/><path d="M12 227h316M12 246h316M12 264h316M30 222v50m26-50v50m26-50v50m26-50v50m26-50v50m26-50v50m26-50v50m26-50v50m26-50v50m26-50v50m26-50v50" stroke="#464866" stroke-width="2"/><path d="M0 276h340" stroke="#ffcf43" stroke-width="5"/></svg>`;
+  if(s.page==='idea')return `<div class="v8"><div data-swipe><div class="n8-header"><span>PIXEL EXPRESS · 01</span><span>${s.index+1}/3</span></div><h1 class="n8-title">Prag steht<br>auf dem Plan.</h1><p class="n8-kicker">Eine Idee von ${s.by}</p><div class="n8-board"><div class="n8-boardhead"><span>ABFAHRT / PLÁN</span><span>GLEIS 03</span></div><div class="n8-time">${s.time}</div><div class="n8-dest">${s.title.toUpperCase()}</div><div class="n8-route"><span>PRAG HL.N.</span><span>● ● ● ●</span><span>PRAG</span></div></div><div class="n8-art">${skyline}</div><div class="n8-credit"><span>8-BIT PRAG</span><span class="n8-quote">${s.quote}</span></div></div><nav class="n8-nav"><button class="active" data-act="idea">${icon('idea',22)}IDEE</button><button data-act="day">${icon('day',22)}TAG</button><button data-act="memory">${icon('memory',22)}LOG</button></nav></div>`;
+  if(s.page==='day')return `<div class="v8"><div class="n8-header"><span>PIXEL EXPRESS</span><span>PRAG / 09.10.</span></div><h1 class="n8-daytitle">Level: Samstag</h1><p class="n8-date">SAMSTAG, 9. OKTOBER · DEIN ROUTENPLAN</p><div class="n8-pan"><svg viewBox="0 0 336 185"><rect width="336" height="185" fill="#292847"/><path d="M8 145h320v32H8z" fill="#ee568c"/><path d="M8 154h320v23H8z" fill="#332447"/><path d="M0 146c47-2 53-89 109-89s47 72 103 72 66-58 124-58" fill="none" stroke="#ffdb57" stroke-width="4" stroke-dasharray="4 5"/><rect x="20" y="34" width="42" height="112" fill="#52416a"/><rect x="73" y="63" width="30" height="83" fill="#664267"/><rect x="126" y="26" width="49" height="120" fill="#564368"/><rect x="196" y="75" width="44" height="71" fill="#65446a"/><rect x="260" y="48" width="52" height="98" fill="#514269"/><circle cx="109" cy="57" r="7" fill="#f5d759"/><circle cx="212" cy="129" r="7" fill="#f5d759"/><text x="13" y="20" fill="#fff1bf" font-size="10" font-family="monospace">ROUTE MAP 01</text></svg></div><div class="n8-list">${s.stops.map(x=>`<div class="n8-stop ${x.done?'done':''}"><time>${x.time}</time><i class="n8-pixel"></i><div>${x.title}<small>${x.done?'CHECKPOINT ERREICHT':x===s.next?'NÄCHSTER CHECKPOINT':'DANACH'}</small></div></div>`).join('')}</div><button class="n8-cta" data-act="${s.next?'visit':'memory'}">${s.next?'ANGEKOMMEN':'ZUM RÜCKBLICK'}</button><nav class="n8-nav"><button data-act="idea">${icon('idea',22)}IDEE</button><button class="active" data-act="day">${icon('day',22)}TAG</button><button data-act="memory">${icon('memory',22)}LOG</button></nav></div>`;
+  return `<div class="v8"><div class="n8-header"><span>CHECKPOINT CLEARED</span><span>MEMORY 01</span></div><div class="n8-memory-art">${skyline}</div><h1 class="n8-memory-title">${s.moment}</h1><p class="n8-meta">${s.momentTime} · PRAG / SAVE DATA</p><p class="n8-copy">${s.memoryText}</p><nav class="n8-nav"><button data-act="idea">${icon('idea',22)}IDEE</button><button data-act="day">${icon('day',22)}TAG</button><button class="active" data-act="memory">${icon('memory',22)}LOG</button></nav></div>`
+ }
+});
+
+register(9, {
+ name:"Himmelsatlas", note:"Eine astronomische Karte spannt Sternbildlinien und Horizontbögen über die Stadt.", palette:["#111936","#a9d8f6","#e8f4ff"],
+ css:`.v9{background:#101832;color:#e8f4ff}.v9 .n9-head{padding:32px 24px 0;display:flex;justify-content:space-between;color:#9bbbd8;font:11px ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase}.v9 .n9-title{margin:17px 24px 0;font:43px/0.98 Georgia,serif;letter-spacing:-.035em}.v9 .n9-sub{margin:9px 24px 0;color:#afc5da;font-size:13px}.v9 .n9-chart{height:339px;margin:4px 0 0}.v9 .n9-chart svg{height:100%;width:100%}.v9 .n9-legend{position:absolute;left:25px;right:25px;bottom:109px;display:flex;justify-content:space-between;align-items:end;border-top:1px solid #486081;padding-top:11px}.v9 .n9-legend strong{display:block;font:22px Georgia,serif}.v9 .n9-legend span{font:11px ui-monospace,monospace;color:#a9c8e4}.v9 .n9-quote{font:15px Georgia,serif;color:#d6e9fa;text-align:right;max-width:180px}.v9 .n9-nav{position:absolute;left:0;right:0;bottom:0;height:86px;border-top:1px solid #354969;background:#101832;display:flex;justify-content:space-around;align-items:center}.v9 .n9-nav button{height:55px;min-width:70px;color:#8aa7c2;font:11px ui-monospace,monospace;display:grid;place-items:center;gap:3px}.v9 .n9-nav button.active{color:#d2edff}.v9 .n9-nav svg{width:21px;height:21px}.v9 .n9-daytitle{margin:28px 24px 0;font:38px Georgia,serif}.v9 .n9-date{margin:8px 24px 10px;color:#a9c8e4;font:12px ui-monospace,monospace}.v9 .n9-map{height:213px;margin:0 8px 6px}.v9 .n9-map svg{width:100%;height:100%}.v9 .n9-stops{margin:0 25px;display:grid;gap:0}.v9 .n9-stop{min-height:61px;display:grid;grid-template-columns:55px 25px 1fr;align-items:center;border-bottom:1px solid #344661}.v9 .n9-stop time{font:15px Georgia,serif;color:#b8dafa}.v9 .n9-marker{width:9px;height:9px;border-radius:50%;background:#101832;border:2px solid #aedcf8;box-shadow:0 0 8px #9fd9ff}.v9 .n9-stop.done .n9-marker{background:#c9e8ff}.v9 .n9-stop small{display:block;color:#92adc8;font-size:11px;margin-top:2px}.v9 .n9-cta{position:absolute;bottom:101px;left:24px;right:24px;min-height:50px;background:#cbe8ff;color:#14203b;border-radius:2px;font:12px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}.v9 .n9-memory-art{height:337px;margin:18px 0 0}.v9 .n9-memory-art svg{width:100%;height:100%}.v9 .n9-memory-title{margin:3px 24px 0;font:38px Georgia,serif}.v9 .n9-meta{margin:5px 24px 0;color:#a9d8f6;font:11px ui-monospace,monospace;letter-spacing:.06em}.v9 .n9-copy{margin:14px 24px;color:#c6d9eb;font:17px/1.4 Georgia,serif}`,
+ render(s){
+  const chart=`<svg viewBox="0 0 360 440" role="img" aria-label="Sternkarte mit Sternbildern über Prag"><defs><radialGradient id="${s.uid}-neb"><stop stop-color="#476b94" stop-opacity=".62"/><stop offset="1" stop-color="#101832" stop-opacity="0"/></radialGradient></defs><rect width="360" height="440" fill="#101832"/><ellipse cx="184" cy="209" rx="164" ry="197" fill="url(#${s.uid}-neb)"/><g fill="none" stroke="#54769a" stroke-width="1"><path d="M18 219Q180-72 342 219Q180 511 18 219Z"/><path d="M42 219Q180-26 318 219Q180 464 42 219Z"/><path d="M67 219Q180 20 293 219Q180 418 67 219Z"/><path d="M180 16v406M20 219h320"/><path d="M44 97Q180 166 316 97M44 341Q180 272 316 341" stroke-dasharray="3 6"/></g><g fill="#d7efff"><circle cx="63" cy="118" r="3"/><circle cx="109" cy="72" r="2"/><circle cx="155" cy="124" r="4"/><circle cx="220" cy="83" r="2.5"/><circle cx="279" cy="131" r="3.5"/><circle cx="309" cy="191" r="2"/><circle cx="254" cy="236" r="4"/><circle cx="202" cy="194" r="2"/><circle cx="157" cy="251" r="3"/><circle cx="94" cy="209" r="2.5"/><circle cx="60" cy="287" r="3"/><circle cx="115" cy="333" r="2"/><circle cx="197" cy="307" r="3.5"/><circle cx="270" cy="337" r="2.5"/><circle cx="302" cy="276" r="2"/></g><g fill="none" stroke="#a9d8f6" stroke-width="1.4" opacity=".85"><path d="M63 118 109 72 155 124 220 83 279 131 309 191"/><path d="M94 209 155 124 202 194 254 236 197 307 115 333 60 287 94 209"/><path d="M254 236 302 276 270 337"/></g><g fill="#a8d7f6" font-size="9" font-family="monospace" letter-spacing="1"><text x="82" y="62">CYGNUS</text><text x="218" y="113">LYRA</text><text x="71" y="353">AQUILA</text><text x="253" y="365">HORIZON 50°</text><text x="24" y="27">PRAG · ${s.page==='idea'?s.time:s.momentTime}</text><text x="24" y="416">N</text><text x="328" y="416">S</text></g><path d="M180 16l-5 12h10z" fill="#dff4ff"/></svg>`;
+  if(s.page==='idea')return `<div class="v9"><div data-swipe><div class="n9-head"><span>Atlas nocturnus · Praga</span><span>${s.index+1} / 3</span></div><h1 class="n9-title">Unter dem<br>gleichen Himmel</h1><p class="n9-sub">${s.title} · Von ${s.by}</p><div class="n9-chart">${chart}</div><div class="n9-legend"><div><strong>${s.time}</strong><span>SÜDOST</span></div><div class="n9-quote">${s.quote}</div></div></div><nav class="n9-nav"><button class="active" data-act="idea">${icon('idea',22)}Idee</button><button data-act="day">${icon('day',22)}Tag</button><button data-act="memory">${icon('memory',22)}Erinnerung</button></nav></div>`;
+  if(s.page==='day')return `<div class="v9"><div class="n9-head"><span>Himmelsatlas</span><span>Prag / 09.10.</span></div><h1 class="n9-daytitle">Horizontlinie</h1><p class="n9-date">SAMSTAG, 9. OKTOBER · STERNENWEG DURCH DIE STADT</p><div class="n9-map"><svg viewBox="0 0 344 245"><rect width="344" height="245" fill="#111a35"/><path d="M0 205Q172 78 344 205M0 226Q172 99 344 226M0 245Q172 118 344 245" fill="none" stroke="#527299"/><path d="M23 167 90 126 152 160 219 93 295 138" fill="none" stroke="#b6def9" stroke-width="1.5"/><g fill="#dff4ff"><circle cx="23" cy="167" r="4"/><circle cx="90" cy="126" r="3"/><circle cx="152" cy="160" r="4"/><circle cx="219" cy="93" r="3"/><circle cx="295" cy="138" r="4"/></g><path d="M23 167Q90 211 152 160T295 138" fill="none" stroke="#7ba6cf" stroke-dasharray="3 5"/><text x="15" y="22" fill="#a9d8f6" font-size="10" font-family="monospace">AZIMUTH 229°</text><text x="244" y="228" fill="#a9d8f6" font-size="9" font-family="monospace">MOLDAVA</text></svg></div><div class="n9-stops">${s.stops.map(x=>`<div class="n9-stop ${x.done?'done':''}"><time>${x.time}</time><i class="n9-marker"></i><div>${x.title}<small>${x.done?'Beobachtet':x===s.next?'Nächstes Ziel':'Danach'}</small></div></div>`).join('')}</div><button class="n9-cta" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}</button><nav class="n9-nav"><button data-act="idea">${icon('idea',22)}Idee</button><button class="active" data-act="day">${icon('day',22)}Tag</button><button data-act="memory">${icon('memory',22)}Erinnerung</button></nav></div>`;
+  return `<div class="v9"><div class="n9-head"><span>Himmelsarchiv</span><span>Aufzeichnung 09 / 10</span></div><div class="n9-memory-art">${chart}</div><h1 class="n9-memory-title">${s.moment}</h1><p class="n9-meta">${s.momentTime} · PRAG · HIMMELSKARTE GESPEICHERT</p><p class="n9-copy">${s.memoryText}</p><nav class="n9-nav"><button data-act="idea">${icon('idea',22)}Idee</button><button data-act="day">${icon('day',22)}Tag</button><button class="active" data-act="memory">${icon('memory',22)}Erinnerung</button></nav></div>`
+ }
+});
+
+register(10, {
+ name:"Zugvögel", note:"Eine pastellige Reisegeschichte, die zwei neugierige Vögel durch alle drei Momente begleitet.", palette:["#f4bca7","#b7d7c7","#fff2d9","#304b48"],
+ css:`.v10{background:#fff5e8;color:#304b48}.v10 .p10-top{display:flex;justify-content:space-between;align-items:center;padding:30px 25px 0;font-size:12px;letter-spacing:.13em;text-transform:uppercase}.v10 .p10-count{border:1px solid #d9cbbb;border-radius:20px;padding:7px 11px}.v10 h1{font:40px/1.02 Fraunces,Georgia,serif;letter-spacing:-.04em}.v10 .p10-hero{height:365px;margin:17px 18px 0;border-radius:46% 46% 32px 32px;background:#d9ebe1;position:relative;overflow:hidden}.v10 .p10-copy{padding:18px 26px 0}.v10 .p10-meta{display:flex;gap:8px;align-items:center;color:#8b776a;font-size:12px;margin:10px 0}.v10 .p10-quote{font:16px/1.4 Georgia,serif;color:#66746d;max-width:295px}.v10 .p10-tabs{position:absolute;left:19px;right:19px;bottom:18px;display:flex;background:#efe4d5;border-radius:24px;padding:5px}.v10 .p10-tabs button{height:48px;flex:1;border-radius:19px;font-size:12px;color:#8c8074}.v10 .p10-tabs button[aria-current=true]{background:#fffaf2;color:#304b48;box-shadow:0 2px 8px #66523b16}.v10 .p10-art{width:100%;height:100%}.v10 .p10-label{position:absolute;left:22px;top:21px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#506960}.v10 .p10-day{padding:30px 25px 0}.v10 .p10-day h1{margin-top:24px}.v10 .p10-date{color:#8c796a;font-size:13px;margin-top:8px}.v10 .p10-route{height:194px;margin:20px 20px 8px;border-radius:28px;background:#dcebe1;overflow:hidden}.v10 .p10-stops{padding:3px 25px}.v10 .p10-stop{display:grid;grid-template-columns:55px 20px 1fr;align-items:center;min-height:59px;font-size:14px}.v10 .p10-time{font-size:12px;color:#927f71}.v10 .p10-dot{width:11px;height:11px;border:2px solid #9bb9a8;border-radius:50%;background:#fff5e8;position:relative}.v10 .p10-stop:not(:last-child) .p10-dot:after{content:'';position:absolute;top:9px;left:3px;height:46px;border-left:1px dashed #a9c1b2}.v10 .p10-stop[data-done=true] .p10-dot{background:#759e8a;border-color:#759e8a}.v10 .p10-stop strong{font-weight:600}.v10 .p10-cta{margin:12px 25px;width:310px;min-height:52px;border-radius:26px;background:#3c6559;color:#fff8ec;font-size:15px}.v10 .p10-memory{padding:30px 25px 0}.v10 .p10-memory h1{margin-top:22px}.v10 .p10-memory-art{height:300px;margin:18px 18px 0;border-radius:30px;background:#f4d1bd;overflow:hidden}.v10 .p10-note{margin:15px 25px;font:18px/1.35 Georgia,serif;color:#65584e}.v10 .p10-small{font-size:12px;color:#947e70;margin-top:8px}`,
+ render(s){const art=`<svg class="p10-art" viewBox="0 0 360 365" role="img" aria-label="Zwei kleine Vögel fliegen über die Moldau"><defs><linearGradient id="${s.uid}-sky" x2="0" y2="1"><stop stop-color="#c9e6d9"/><stop offset="1" stop-color="#f2ead5"/></linearGradient></defs><rect width="360" height="365" fill="url(#${s.uid}-sky)"/><circle cx="284" cy="79" r="34" fill="#f7cb9e"/><path d="M0 235 Q80 208 155 236 T360 224V365H0Z" fill="#9cc8b6"/><path d="M0 274 Q90 246 175 273T360 258V365H0Z" fill="#80b6a5"/><path d="M15 224h92v-49h-8v-42H31v42h-16z" fill="#edc6a9"/><path d="M129 221h111v-69l-12-13v-34h-15v34l-14 13v69" fill="#f0d7b8"/><path d="M273 226h73v-58h-9v-29h-46v29h-18z" fill="#e9bca1"/><path d="M8 175l41-31 45 31M126 152l53-48 59 48M266 168l34-29 39 29" fill="#d88e78"/><g fill="#526f60"><path d="M59 188v-18a8 8 0 0116 0v18zM167 177v-20a8 8 0 0116 0v20zM296 189v-17a7 7 0 0114 0v17z"/></g><path d="M35 291q19-22 39 0M260 300q19-22 39 0" fill="none" stroke="#e9f1df" stroke-width="3" stroke-linecap="round"/><g transform="translate(100 98)"><path d="M0 20q16-19 35 0-19 20-35 0" fill="#f7b19a"/><circle cx="26" cy="16" r="2" fill="#304b48"/><path d="m35 20 9 3-9 3" fill="#dc966e"/><path d="M12 19q8-11 16 0" fill="none" stroke="#dc816f" stroke-width="3"/></g><g transform="translate(203 73) scale(.8)"><path d="M0 20q16-19 35 0-19 20-35 0" fill="#f1d48f"/><circle cx="26" cy="16" r="2" fill="#304b48"/><path d="m35 20 9 3-9 3" fill="#dc966e"/><path d="M12 19q8-11 16 0" fill="none" stroke="#b6a05d" stroke-width="3"/></g><path d="M105 100q42-31 90-18" fill="none" stroke="#fff8e9" stroke-width="2" stroke-dasharray="3 7"/></svg>`;if(s.page==='idea')return `<div class="v10"><div class="p10-top"><span>Prag, zusammen</span><span class="p10-count">${s.index+1} / 3</span></div><div class="p10-hero" data-swipe><span class="p10-label">Ein Plan für euch</span>${art}</div><div class="p10-copy"><h1>${s.title}</h1><div class="p10-meta"><span>${s.time}</span><span>·</span><span>vorgeschlagen von ${s.by}</span></div><p class="p10-quote">„${s.quote}“</p></div><nav class="p10-tabs"><button data-act="idea" aria-current="true">Idee</button><button data-act="day">Tag</button><button data-act="memory">Moment</button></nav></div>`;if(s.page==='day')return `<div class="v10"><div class="p10-day"><div class="p10-top" style="padding:0"><span>Unser Samstag</span><span class="p10-count">Prag</span></div><h1>Ein Tag in<br>eurem Tempo</h1><p class="p10-date">Samstag, 9. Oktober · Prag</p></div><div class="p10-route">${art}</div><div class="p10-stops">${s.stops.map(x=>`<div class="p10-stop" data-done="${x.done}"><span class="p10-time">${x.time}</span><i class="p10-dot"></i><strong>${x.title}</strong></div>`).join('')}</div><button class="p10-cta" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}</button><nav class="p10-tabs"><button data-act="idea">Idee</button><button data-act="day" aria-current="true">Tag</button><button data-act="memory">Moment</button></nav></div>`;return `<div class="v10"><div class="p10-memory"><div class="p10-top" style="padding:0"><span>Gesammelt für euch</span><span class="p10-count">${s.momentTime}</span></div><h1>Das bleibt<br>von heute.</h1><p class="p10-small">${s.moment} · ${s.momentTime}</p></div><div class="p10-memory-art">${art}</div><p class="p10-note">${s.memoryText}</p><nav class="p10-tabs"><button data-act="idea">Idee</button><button data-act="day">Tag</button><button data-act="memory" aria-current="true">Moment</button></nav></div>`}
+});
+
+register(11, {
+ name:"Op Art", note:"Purpurfarbene Op-Art-Wellen geben dem gemeinsamen Prag-Tag Rhythmus und eine klare typografische Bühne.", palette:["#572b67","#ec7655","#fff0c9","#f6d2a0"],
+ css:`.v11{background:#fff0d2;color:#482754}.v11 .p11-head{padding:31px 25px 0;display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.16em;text-transform:uppercase}.v11 .p11-mark{width:30px;height:30px;border-radius:50%;background:#ed7656;display:grid;place-items:center;color:#fff0d2;font:17px Georgia}.v11 h1{font:600 43px/.96 Fraunces,Georgia,serif;letter-spacing:-.045em}.v11 .p11-copy{padding:21px 25px 0}.v11 .p11-kicker{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#956d62;margin-bottom:11px}.v11 .p11-sub{display:flex;gap:9px;margin:13px 0;color:#866d68;font-size:13px}.v11 .p11-quote{font:15px/1.4 Georgia,serif;color:#775d69;max-width:295px}.v11 .p11-waves{height:365px;margin:20px 0 0;overflow:hidden;position:relative}.v11 .p11-svg{width:100%;height:100%}.v11 .p11-stamp{position:absolute;right:23px;bottom:19px;display:grid;place-items:center;width:76px;height:76px;border-radius:50%;background:#fff0d2;color:#5a2c68;font:11px/1.15 Inter,sans-serif;text-align:center;letter-spacing:.08em;text-transform:uppercase;transform:rotate(9deg)}.v11 .p11-nav{position:absolute;bottom:18px;left:19px;right:19px;display:flex;background:#e8d8c6;border-radius:25px;padding:5px}.v11 .p11-nav button{flex:1;height:48px;border-radius:20px;font-size:12px;color:#836f72}.v11 .p11-nav button[aria-current=true]{background:#5a2c68;color:#fff0d2}.v11 .p11-day{padding:30px 25px 0}.v11 .p11-day h1{margin-top:24px}.v11 .p11-daytop{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.14em;text-transform:uppercase}.v11 .p11-date{font-size:13px;color:#866d68;margin-top:11px}.v11 .p11-orbit{height:218px;margin:20px 18px 12px;border-radius:28px;background:#5a2c68;overflow:hidden}.v11 .p11-stops{padding:0 25px}.v11 .p11-stop{min-height:60px;display:grid;grid-template-columns:53px 21px 1fr;align-items:center;border-bottom:1px solid #e8d9c7;font-size:14px}.v11 .p11-time{font:12px ui-monospace,monospace;color:#a3746a}.v11 .p11-bullet{height:12px;width:12px;border:2px solid #ec7655;border-radius:50%;position:relative}.v11 .p11-stop:not(:last-child) .p11-bullet:after{content:'';position:absolute;top:10px;left:3px;height:50px;border-left:1px solid #d4a39a}.v11 .p11-stop[data-done=true] .p11-bullet{background:#ec7655}.v11 .p11-stop strong{font-weight:600}.v11 .p11-cta{height:52px;width:310px;margin:16px 25px;border-radius:26px;background:#ea7956;color:#321534;font-size:15px}.v11 .p11-memory{padding:30px 25px 0}.v11 .p11-memory h1{margin-top:24px}.v11 .p11-motif{height:320px;margin:21px 18px 0;border-radius:30px;overflow:hidden;background:#ed7655;position:relative}.v11 .p11-motif .p11-svg{height:100%}.v11 .p11-moment{margin:15px 25px 0;display:flex;justify-content:space-between;font-size:12px;color:#816b68;letter-spacing:.07em;text-transform:uppercase}.v11 .p11-note{margin:12px 25px;font:17px/1.35 Georgia,serif;color:#614663}`,
+ render(s){const rings=`<svg class="p11-svg" viewBox="0 0 360 365" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Konzentrierte Op-Art-Wellen in Purpur und Papaya"><defs><pattern id="${s.uid}-wave" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M0 9Q4 0 9 9t9 0" fill="none" stroke="#fff0c9" stroke-width="2"/><path d="M0 15Q4 6 9 15t9 0" fill="none" stroke="#ec7655" stroke-width="2"/></pattern></defs><rect width="360" height="365" fill="#592b69"/><ellipse cx="182" cy="185" rx="172" ry="171" fill="url(#${s.uid}-wave)"/><ellipse cx="182" cy="185" rx="137" ry="138" fill="#592b69"/><ellipse cx="182" cy="185" rx="115" ry="119" fill="url(#${s.uid}-wave)"/><ellipse cx="182" cy="185" rx="79" ry="84" fill="#ec7655"/><ellipse cx="182" cy="185" rx="52" ry="56" fill="#fff0c9"/><path d="M0 290q74-48 145-2t215-8v85H0z" fill="#ec7655" opacity=".8"/><path d="M14 305q52-31 105 0t110 1" fill="none" stroke="#fff0c9" stroke-width="3"/></svg>`;if(s.page==='idea')return `<div class="v11"><div class="p11-head"><span>SAMSTAG · 09</span><span class="p11-mark">∞</span></div><div class="p11-copy"><div class="p11-kicker">Eine Idee für euch &nbsp; ${s.index+1} / 3</div><h1>Prag in<br>eurem Takt</h1><div class="p11-sub"><span>${s.title}</span><span>·</span><span>${s.time}</span><span>·</span><span>${s.by}</span></div><p class="p11-quote">„${s.quote}“</p></div><div class="p11-waves" data-swipe>${rings}<span class="p11-stamp">Zusammen<br>unterwegs</span></div><nav class="p11-nav"><button data-act="idea" aria-current="true">Idee</button><button data-act="day">Tag</button><button data-act="memory">Moment</button></nav></div>`;if(s.page==='day')return `<div class="v11"><div class="p11-day"><div class="p11-daytop"><span>Gemeinsamer Tag</span><span>PRG / 09</span></div><h1>Schritt für<br>Schritt.</h1><p class="p11-date">Samstag, 9. Oktober · Prag</p></div><div class="p11-orbit">${rings}</div><div class="p11-stops">${s.stops.map(x=>`<div class="p11-stop" data-done="${x.done}"><span class="p11-time">${x.time}</span><i class="p11-bullet"></i><strong>${x.title}</strong></div>`).join('')}</div><button class="p11-cta" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}</button><nav class="p11-nav"><button data-act="idea">Idee</button><button data-act="day" aria-current="true">Tag</button><button data-act="memory">Moment</button></nav></div>`;return `<div class="v11"><div class="p11-memory"><div class="p11-daytop"><span>Die Erinnerung</span><span>${s.momentTime}</span></div><h1>Ein Kreis<br>schließt sich.</h1></div><div class="p11-motif">${rings}</div><div class="p11-moment"><span>${s.moment}</span><span>${s.momentTime}</span></div><p class="p11-note">${s.memoryText}</p><nav class="p11-nav"><button data-act="idea">Idee</button><button data-act="day">Tag</button><button data-act="memory" aria-current="true">Moment</button></nav></div>`}
+});
+
+register(12, {
+ name:"Miniatur", note:"Eine liebevoll gebaute isometrische Prag-Miniatur verbindet Route, Idee und Erinnerung wie Spielzeugwelten.", palette:["#78c8bf","#d88666","#f2d5a5","#39766f"],
+ css:`.v12{background:#e8f4ec;color:#294f4c}.v12 .p12-top{padding:30px 25px 0;display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:.12em;text-transform:uppercase}.v12 .p12-count{background:#d1e8dd;border-radius:20px;padding:7px 11px}.v12 .p12-title{padding:23px 25px 0}.v12 h1{font:600 39px/1 Fraunces,Georgia,serif;letter-spacing:-.04em}.v12 .p12-meta{display:flex;gap:8px;margin-top:12px;color:#6b8881;font-size:13px}.v12 .p12-quote{font:15px/1.4 Georgia,serif;color:#607b74;margin-top:12px;max-width:295px}.v12 .p12-scene{height:385px;margin:14px 0 0;overflow:hidden;position:relative}.v12 .p12-svg{height:100%;width:100%}.v12 .p12-caption{position:absolute;left:23px;bottom:18px;background:#f1f5e8;border-radius:18px;padding:8px 12px;font-size:11px;letter-spacing:.07em;text-transform:uppercase}.v12 .p12-nav{position:absolute;bottom:18px;left:19px;right:19px;display:flex;background:#d1e7db;border-radius:25px;padding:5px}.v12 .p12-nav button{flex:1;height:48px;border-radius:20px;font-size:12px;color:#6a8980}.v12 .p12-nav button[aria-current=true]{background:#39766f;color:#f4f4e3}.v12 .p12-day{padding:30px 25px 0}.v12 .p12-daytop{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.14em;text-transform:uppercase}.v12 .p12-day h1{margin-top:22px}.v12 .p12-date{font-size:13px;color:#6d8982;margin-top:10px}.v12 .p12-map{height:210px;margin:18px 18px 8px;background:#b9e2d7;border-radius:28px;overflow:hidden}.v12 .p12-stops{padding:0 25px}.v12 .p12-stop{min-height:57px;display:grid;grid-template-columns:55px 20px 1fr;align-items:center;font-size:14px}.v12 .p12-time{font:12px ui-monospace,monospace;color:#718d83}.v12 .p12-pin{height:12px;width:12px;border:2px solid #d88666;border-radius:50%;position:relative}.v12 .p12-stop:not(:last-child) .p12-pin:after{content:'';position:absolute;top:10px;left:3px;height:47px;border-left:1px dashed #96bfb3}.v12 .p12-stop[data-done=true] .p12-pin{background:#d88666}.v12 .p12-stop strong{font-weight:600}.v12 .p12-cta{height:52px;width:310px;margin:12px 25px;border-radius:26px;background:#39766f;color:#f4f4e3;font-size:15px}.v12 .p12-memory{padding:30px 25px 0}.v12 .p12-memory h1{margin-top:21px}.v12 .p12-memory-scene{height:354px;margin:16px 16px 0;overflow:hidden;border-radius:30px;background:#b9e2d7;position:relative}.v12 .p12-memory-scene .p12-svg{height:100%}.v12 .p12-moment{margin:12px 25px 0;display:flex;justify-content:space-between;font-size:12px;color:#6b8881;letter-spacing:.07em;text-transform:uppercase}.v12 .p12-note{margin:9px 25px;font:16px/1.35 Georgia,serif;color:#496b63}`,
+ render(s){const town=`<svg class="p12-svg" viewBox="0 0 360 385" role="img" aria-label="Isometrische Miniaturstadt mit Brücke, bunten Häusern und Türmen"><defs><linearGradient id="${s.uid}-water" x2="0" y2="1"><stop stop-color="#9adbd0"/><stop offset="1" stop-color="#68bdb6"/></linearGradient></defs><rect width="360" height="385" fill="#e8f4ec"/><path d="M0 229 178 112l182 112v161H0z" fill="#c4e3d3"/><path d="M0 303 178 198l182 104v83H0z" fill="url(#${s.uid}-water)"/><path d="m42 227 131-83 146 89-136 83z" fill="#e8c99e"/><path d="m99 205 72-47 76 46-75 48z" fill="#f1d5a9"/><path d="m99 205 73 47v91l-73-48z" fill="#d58b69"/><path d="m172 252 75-48v91l-75 48z" fill="#b56f59"/><path d="m91 205 80-53 84 52-83 54z" fill="#c46655"/><path d="m22 244 55-36 59 36-57 37z" fill="#fff0ce"/><path d="m22 244 57 37v71l-57-39z" fill="#83b7a3"/><path d="m79 281 57-37v71l-57 37z" fill="#649889"/><path d="m17 244 60-40 62 39-60 40z" fill="#d88368"/><path d="m222 233 55-36 62 37-60 39z" fill="#f2ddb5"/><path d="m222 233 57 40v77l-57-39z" fill="#d88968"/><path d="m279 273 60-39v77l-60 39z" fill="#ad6b58"/><path d="m217 233 59-40 67 40-64 41z" fill="#c36c59"/><path d="M144 168v-45l27-23 27 23v45" fill="#d9a270"/><path d="m139 124 32-29 33 29-34 20z" fill="#bc6957"/><path d="M158 122v-30h27v30" fill="#f1d8ac"/><path d="M164 95V75h14v20" fill="#608d7e"/><path d="M157 191v-25a14 14 0 0128 0v25" fill="#6c9c8b"/><path d="M38 259v-12a8 8 0 0116 0v22M112 218v-9a7 7 0 0114 0v19M244 247v-9a7 7 0 0114 0v17M300 268v-10a8 8 0 0116 0v20" fill="#fff0ce"/><path d="M0 332q69-35 125 2t118-1 117 2" fill="none" stroke="#d8f1dc" stroke-width="3"/><path d="M11 316q58-31 109 1t99-2" fill="none" stroke="#d8f1dc" stroke-width="2"/><g fill="#477c6c"><circle cx="59" cy="189" r="16"/><circle cx="81" cy="184" r="13"/><path d="M61 194h11v37H61zM275 174q18-20 35 0v24h-35z"/></g><path d="M50 227v-30m12 30v-39m13 34v-29" stroke="#e9f1de" stroke-width="2"/><path d="M0 300h360" stroke="#548e84" stroke-width="2" opacity=".45"/></svg>`;if(s.page==='idea')return `<div class="v12"><div class="p12-top"><span>Prag in Miniatur</span><span class="p12-count">${s.index+1} / 3</span></div><div class="p12-title"><h1>Eine Stadt<br>für uns.</h1><div class="p12-meta"><span>${s.title}</span><span>·</span><span>${s.time}</span><span>·</span><span>${s.by}</span></div><p class="p12-quote">„${s.quote}“</p></div><div class="p12-scene" data-swipe>${town}<span class="p12-caption">Ein kleines Abenteuer für uns</span></div><nav class="p12-nav"><button data-act="idea" aria-current="true">Idee</button><button data-act="day">Tag</button><button data-act="memory">Moment</button></nav></div>`;if(s.page==='day')return `<div class="v12"><div class="p12-day"><div class="p12-daytop"><span>Unser Stadtplan</span><span>PRAG</span></div><h1>Heute gehört<br>die Stadt euch.</h1><p class="p12-date">Samstag, 9. Oktober · Prag</p></div><div class="p12-map">${town}</div><div class="p12-stops">${s.stops.map(x=>`<div class="p12-stop" data-done="${x.done}"><span class="p12-time">${x.time}</span><i class="p12-pin"></i><strong>${x.title}</strong></div>`).join('')}</div><button class="p12-cta" data-act="${s.next?'visit':'memory'}">${s.next?'Angekommen':'Zum Rückblick'}</button><nav class="p12-nav"><button data-act="idea">Idee</button><button data-act="day" aria-current="true">Tag</button><button data-act="memory">Moment</button></nav></div>`;return `<div class="v12"><div class="p12-memory"><div class="p12-daytop"><span>Kleiner großer Moment</span><span>${s.momentTime}</span></div><h1>Mitten in<br>eurer Stadt.</h1></div><div class="p12-memory-scene">${town}</div><div class="p12-moment"><span>${s.moment}</span><span>${s.momentTime}</span></div><p class="p12-note">${s.memoryText}</p><nav class="p12-nav"><button data-act="idea">Idee</button><button data-act="day">Tag</button><button data-act="memory" aria-current="true">Moment</button></nav></div>`}
+});
+const $=q=>document.querySelector(q), board=$('#board'), bar=$('#bar'), bottom=$('#bottom')
+const modes={idea:'Ideen',day:'Tag',memory:'Album'},ids=models.map((_,i)=>i).slice(1)
+ids.forEach(id=>{const style=document.createElement('style');style.textContent=models[id].css;document.head.append(style)})
+const ideas=[
+ {title:'An der Moldau',by:'Lena',time:'19:30',quote:'Hier sehen wir die letzten Boote vorbeiziehen.'},
+ {title:'Petřín',by:'Marek',time:'18:15',quote:'Oben im Park teilen wir uns ein Picknick.'},
+ {title:'Altstadt',by:'Lena',time:'11:30',quote:'Eine Runde durch die stillen Gassen am Markt?'}
+]
+const pages=Object.keys(modes),small=matchMedia('(max-width:650px)'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const liked=new Set()
+let mode='all',page='idea',left=1,right=12,uid=0,drag=null,feedback='',busy=false
+const initial=()=>({index:0,votes:[],plan:null,visits:1,notes:{}})
+let demo=initial()
+const esc=str=>str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+function data(p){
+ const stops=[{title:'Karlsbrücke',time:'08:40'},{title:'St. Nikolaus',time:'10:45'}]
+ if(demo.plan)stops.push({...demo.plan})
+ stops.forEach((v,i)=>v.done=i<demo.visits)
+ const x=stops[demo.visits-1]
+ return {...ideas[demo.index],index:demo.index,city:'Prag',page:p,uid:'u'+(++uid),planned:!!demo.plan,visited:demo.visits>=2,stops,next:stops[demo.visits]||null,moment:x.title,momentTime:x.time,memoryText:esc(demo.notes[x.title]||['Vor uns nur die Brücke und ein bisschen Nebel.','Wir waren genau zum Glockenspiel da.','Das war die beste Idee des Tages.'][demo.visits-1]),motion:!reduced.matches}
+}
+const star=i=>`<button class="star" data-like="${i}" aria-pressed="${liked.has(i)}" aria-label="${models[i].name} merken">${icon('heart',18)}</button>`
+const btn=(a,t,on=false)=>`<button data-ui="${a}" aria-pressed="${on}">${t}</button>`
+function frame(i,p,g=false){
+ const name=models[i].name
+ return `<div class="shell"><div class="device v${i}" data-id="${i}" data-page="${p}" ${g?'inert':''}>${models[i].render(data(p))}</div>${g?`<button class="openhit" data-open="${i}" aria-label="${name} ansehen"></button>`:''}</div>`
+}
+const select=(i,k)=>`<select aria-label="Entwurf ${k==='left'?'links':'rechts'}" data-pick="${k}">${ids.map(j=>`<option value="${j}" ${i===j?'selected':''}>${count(j)} ${models[j].name}</option>`).join('')}</select>`
+function scale(){
+ board.querySelectorAll('.shell').forEach(shell=>{shell.firstElementChild.style.transform='scale('+shell.getBoundingClientRect().width/360+')'})
+}
+new ResizeObserver(scale).observe(board)
+const choice=()=>`<div class="group">${pages.map(k=>btn(k,modes[k],page===k)).join('')}</div>`
+// The illustration reacts once when a new page enters. Text and controls stay still.
+const motifs={
+ 1:['.art','scale(1.055) translateY(3%)',485],
+ 2:['.rail svg','translateX(-22px)',310],
+ 3:['.mesh svg','translateY(12px) scaleY(.86)',370],
+ 4:['.p4-art svg,.p4-map svg,.p4-memoryart svg','translate(-18px,12px)',240],
+ 5:['.p5-art svg,.p5-land svg,.p5-memoryart svg','translateY(9px) scale(1.06)',550],
+ 6:['.p6-art svg,.p6-map svg,.p6-memoryart svg','translateY(14px)',380],
+ 7:['.n7-art svg,.n7-route svg,.n7-memory-art svg','scale(.94) translateY(10px)',420],
+ 8:['.n8-art svg,.n8-memory-art svg','translateY(12px)',220],
+ 9:['.n9-chart svg,.n9-map svg,.n9-memory-art svg','rotate(-7deg)',465],
+ 10:['.p10-art','translateY(7px) rotate(3deg)',355],
+ 11:['.p11-svg','scale(1.13) rotate(-8deg)',360],
+ 12:['.p12-svg','translateY(20px) scale(.96)',395],
+ 13:['.garden svg g[transform^=translate]','scale(.84)',480],
+ 14:['.scene svg','translateX(-7px) scale(1.045)',430],
+ 15:['.metal svg','scale(.94) rotate(-24deg)',465]
+}
+function reveal(){
+ if(reduced.matches)return
+ board.querySelectorAll('.detail .device').forEach(device=>{
+ const id=+device.dataset.id,[selector,start,duration]=motifs[id]
+ device.querySelectorAll(selector).forEach((el,i)=>{
+ const frames=id===13?[{scale:'.84',opacity:.25},{scale:'1',opacity:1}]:[{transform:start,opacity:.66},{transform:'none',opacity:1}]
+ if(id===13){el.style.transformBox='fill-box';el.style.transformOrigin='center'}
+ el.animate(frames,{duration,delay:Math.min(i*18,140),fill:'backwards',easing:id===8?'steps(5)':'cubic-bezier(.2,.8,.25,1)'})
+ })
+ })
+}
+
+function paint(){
+ drag=null;busy=false;bar.inert=false;bottom.inert=false
+ const gallery=mode==='all'||mode==='saved',compare=mode==='compare',single=small.matches&&!compare
+ bar.innerHTML=`<div class="group">${btn('all',icon('grid',15)+'Alle 15',mode==='all')}${btn('saved',icon('heart',15)+'Merkliste <span>'+liked.size+'</span>',mode==='saved')}${btn('compare','Vergleichen',compare)}</div>${choice()}`
+ board.className=gallery?'gallery':'detail '+(single?'solo':compare?'compare':'')
+ if(gallery){
+ board.innerHTML=(mode==='saved'?[...liked]:ids).map(i=>`<div class="case">${frame(i,page,true)}<div class="caption"><button class="name" data-open="${i}"><span>${count(i)}</span>${models[i].name}</button>${star(i)}</div></div>`).join('')||'<p class="empty">Mit dem Herz unter einem Entwurf merkst du ihn für diese Sitzung.</p>'
+ bottom.innerHTML=''
+ }else{
+ const both=compare?[[left,page],[right,page]]:[[left,page],[left,pages[(pages.indexOf(page)+1)%3]]]
+ board.innerHTML=both.slice(0,single?1:2).map(([i,p],index)=>`<div class="case"><div class="side">${compare||!index?select(i,index?'right':'left')+star(i):modes[p]}</div>${frame(i,p)}<div class="info">${compare||!index?models[i].note:''}</div></div>`).join('')
+ board.querySelectorAll('[data-swipe]').forEach(x=>{x.tabIndex=0;x.setAttribute('role','group');x.setAttribute('aria-label','Idee mit Pfeiltasten bewerten. Links dagegen, oben später, rechts dafür.')})
+ bottom.innerHTML=`<div class="group">${compare?btn('single','Einzelansicht'):btn('prev',icon('back',15)+'Zurück')+btn('next','Weiter'+icon('arrow',15))}</div><div class="group">${demo.votes.length?btn('undo',icon('undo',14)+'Zurücknehmen'):''}${page==='memory'?btn('edit','Notiz'):''}${btn('reset','Neu starten')}</div>`
+ }
+ $('#guide').textContent=gallery?'Entwurf öffnen und ausprobieren. Herzen merken deine Auswahl bis zum Neuladen.':(feedback?feedback+'  ·  ':'')+(page==='idea'?'Wischen oder Pfeiltasten nutzen. Links dagegen, oben später, rechts dafür.':page==='day'?'Mit „Angekommen“ wandert ein Ort ins Album.':'Notizen bleiben für diese Sitzung erhalten.')
+ scale()
+ if(!gallery)reveal()
+}
+function sheet(device,editMode=false){
+ const item=ideas[demo.index],curr=data('memory'),name=editMode?curr.moment:item.title
+ const overlay=document.createElement('div')
+ overlay.className='shadeX'
+ overlay.innerHTML=`<div class="panelX" role="dialog" aria-label="${name}"><p>${editMode?'Erinnerung · '+curr.momentTime:'Dafür gestimmt · Samstag'}</p><h2>${name}</h2>${editMode?`<textarea maxlength="54" aria-label="Erinnerung">${curr.memoryText}</textarea>`:`<label class="rowx">Beginn <output>${item.time}</output></label><input aria-label="Beginn" type="range" min="660" max="1350" step="15" value="${mins(item.time)}">${demo.plan?`<p>Ersetzt „${demo.plan.title}“ im Tagesplan der Demo.</p>`:''}`}<button class="xprimary">${editMode?'Speichern':'In den Tag einplanen'}</button><button class="xclose">${editMode?'Abbrechen':'Nur abstimmen'}</button></div>`
+ device.append(overlay)
+ document.querySelectorAll('.device').forEach(d=>[...d.children].forEach(child=>{if(child!==overlay)child.inert=true}))
+ document.querySelectorAll('.toolbar,.side,.bottom').forEach(x=>x.inert=true)
+ const input=overlay.querySelector('input,textarea')
+ if(!editMode)input.oninput=()=>overlay.querySelector('output').textContent=count(Math.floor(input.value/60))+':'+count(input.value%60)
+ const finish=save=>{
+ if(editMode){
+ if(save)demo.notes[name]=input.value.trim().replace(/\s+/g,' ')
+ }else{
+ if(save){demo.plan={title:name,time:overlay.querySelector('output').textContent};demo.visits=Math.min(2,demo.visits);page='day';feedback=name+' eingeplant'}
+ advance()
+ }
+ paint()
+ }
+ overlay.querySelector('.xprimary').onclick=()=>finish(true)
+ overlay.querySelector('.xclose').onclick=()=>finish(false)
+ overlay.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();finish(false)}}
+ input.focus({preventScroll:true})
+ if(!reduced.matches)overlay.firstChild.animate([{transform:'translateY(50px)',opacity:.35},{transform:'none',opacity:1}],{duration:245,easing:'cubic-bezier(.15,.8,.25,1)'})
+}
+function advance(){demo.index=(demo.index+1)%3}
+function action(a,device){
+ feedback=''
+ if(pages.includes(a))page=a
+ else if(a==='all'||a==='saved'||a==='single')mode=a
+ else if(a==='compare'){
+ const picks=[...liked]
+ if(mode==='saved'||mode==='all')left=picks[0]||left
+ right=picks.find(i=>i!==left)||(right===left?left%15+1:right)
+ mode=a
+ }
+ else if(a==='next'||a==='prev')left=(left-1+(a==='next'?1:14))%15+1
+ else if(a==='undo'&&demo.votes.length){const v=demo.votes.pop();demo.index=v.index;demo.plan=v.plan;demo.visits=Math.min(demo.visits,demo.plan?3:2);page='idea';feedback='Stimme zurückgenommen'}
+ else if(a==='reset'){demo=initial();page='idea'}
+ else if(a==='edit'){sheet(device||$('.device'),true);return}
+ else if(a==='visit'){if(data('day').next)demo.visits++;page='memory'}
+ paint()
+}
+const labels={left:'Dagegen',right:'Dafür',up:'Später'}
+function vote(card,dir){
+ if(busy)return
+ busy=true
+ const device=card.closest('.device')
+ const complete=()=>{
+ demo.votes.push({index:demo.index,plan:demo.plan})
+ feedback=ideas[demo.index].title+' · '+labels[dir]
+ page='idea'
+ if(dir==='right'){
+ card.style.transform='';busy=false;sheet(device)
+ }else{advance();paint()}
+ }
+ if(reduced.matches)return complete()
+ card.animate([{transform:getComputedStyle(card).transform,opacity:1},{transform:dir==='up'?'translateY(-750px)':`translateX(${dir==='left'?-480:480}px) rotate(${dir==='left'?-13:13}deg)`,opacity:0}],{duration:210,easing:'cubic-bezier(.4,.1,.7,.5)'}).onfinish=complete
+}
+document.addEventListener('click',e=>{
+ if(busy||e.target.closest('.shadeX')||$('.shadeX'))return
+ const b=e.target.closest('button')
+ if(!b)return
+ if(b.dataset.open){left=+b.dataset.open;mode='single';paint();bar.scrollIntoView({block:'start'});return}
+ if(b.dataset.like){
+ const y=+b.dataset.like;liked.has(y)?liked.delete(y):liked.add(y)
+ if(mode==='saved')paint()
+ else{b.setAttribute('aria-pressed',liked.has(y));$('#bar [data-ui=saved] span').textContent=liked.size}
+ return
+ }
+ const a=b.dataset.act||b.dataset.ui
+ if(a)action(a,b.closest('.device'))
+})
+document.addEventListener('change',e=>{
+ const k=e.target.dataset.pick
+ if(!k||busy)return
+ const i=+e.target.value
+ if(k==='left'){if(i===right)right=left;left=i}
+ else{if(i===left)left=right;right=i}
+ paint()
+})
+document.addEventListener('keydown',e=>{
+ if($('.shadeX')||busy||e.repeat)return
+ if(e.key==='Escape'){mode='all';paint();return}
+ const dir={ArrowUp:'up',ArrowLeft:'left',ArrowRight:'right'}[e.key]
+ const card=e.target.closest('[data-swipe]')||(e.target===document.body&&$('.detail [data-swipe]'))
+ if(card&&dir){e.preventDefault();vote(card,dir)}
+})
+board.addEventListener('pointerdown',e=>{
+ const card=e.target.closest('[data-swipe]')
+ if(!card||e.button!==0||busy||drag||$('.shadeX')||e.target.closest('button'))return
+ card.setPointerCapture(e.pointerId)
+ const device=card.closest('.device'),fx=document.createElement('div')
+ fx.className='fx';fx.innerHTML='<b></b>';device.append(fx)
+ drag={card,fx,x:e.clientX,y:e.clientY,id:e.pointerId,scale:device.getBoundingClientRect().width/360}
+})
+board.addEventListener('pointermove',e=>{
+ const d=drag
+ if(!d||d.id!==e.pointerId)return
+ const x=(e.clientX-d.x)/d.scale,y=(e.clientY-d.y)/d.scale,X=Math.abs(x),Y=Math.abs(y)
+ const dir=X>Y*1.35?(x>0?'right':'left'):-y>X*1.35?'up':null
+ const length=dir==='up'?Y:X
+ d.dir=dir&&length>=78?dir:null
+ d.fx.firstChild.textContent=labels[dir]||''
+ d.fx.style.opacity=dir?Math.min(1,length/78):0
+ if(!reduced.matches)d.card.style.transform=`translate(${x*.73}px,${Math.min(28,y*.66)}px) rotate(${x*.03}deg)`
+})
+function end(e){
+ const d=drag
+ if(!d||d.id!==e.pointerId)return
+ drag=null;d.fx.remove()
+ if(e.type==='pointerup'&&d.dir)vote(d.card,d.dir)
+ else{const last=d.card.style.transform;d.card.style.transform='';if(last&&!reduced.matches)d.card.animate([{transform:last},{transform:'none'}],{duration:235,easing:'cubic-bezier(.2,.8,.3,1.2)'})}
+}
+;['pointerup','pointercancel','lostpointercapture'].forEach(k=>board.addEventListener(k,end))
+small.addEventListener('change',paint)
+paint()
+})()
+</script>
+</body></html>

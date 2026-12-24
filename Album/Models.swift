@@ -717,6 +717,7 @@ struct TravelDocument: Codable, Identifiable {
 struct CollaborationState: Codable, Equatable {
     var tripID: UUID
     var inviteToken: String?
+    var requiresInvitation: Bool?
 }
 
 struct AlbumData: Codable {
@@ -788,7 +789,11 @@ enum AlbumMerge {
     }
 
     static func trip(local: TripInfo, remote: TripInfo) -> TripInfo {
-        var merged = remote.updatedAt > local.updatedAt ? remote : local
+        // A newly shared trip and the empty join placeholder can both have no edit timestamp.
+        var placeholder = TripInfo()
+        placeholder.planningSchemaVersion = local.planningSchemaVersion
+        let takeRemote = remote.updatedAt > local.updatedAt || (remote.updatedAt == local.updatedAt && local == placeholder)
+        var merged = takeRemote ? remote : local
         // Expenses and settlements are independent entries. Union them even when
         // another trip field was changed more recently on one device.
         merged.expenses = ledgerUnion(local.expenses, remote.expenses)

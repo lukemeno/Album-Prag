@@ -51,6 +51,17 @@ final class AlbumMotionUITests: XCTestCase {
         let (app, shot) = try launch(["ALBUM_DEMO_INVITE": "failthenok", "ALBUM_DEMO_SENDER": "Mia"], allowEmptyStore: true)
         let card = app.otherElements["Einladungs-Karte"]
         XCTAssertTrue(card.waitForExistence(timeout: 15))
+        let info = app.buttons["invitation-sharing-info"]
+        XCTAssertTrue(info.waitForExistence(timeout: 5))
+        info.tap()
+        let shared = app.staticTexts["invitation-sharing-data"]
+        XCTAssertTrue(shared.waitForExistence(timeout: 5))
+        XCTAssertTrue(shared.label.contains("Buchungscodes"))
+        let device = app.staticTexts["invitation-sharing-device"]
+        XCTAssertTrue(device.exists)
+        XCTAssertTrue(device.label.contains("Supabase"))
+        app.buttons["invitation-sharing-done"].tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
         if reduceMotionRequested {
             let redeem = app.buttons["Einladung einlösen"]
             XCTAssertTrue(redeem.waitForExistence(timeout: 5))
@@ -91,19 +102,16 @@ final class AlbumMotionUITests: XCTestCase {
 
     /// F · Abgleich-Insel: pulsiert während des (simulierten) Abgleichs, wächst mit Neuigkeiten auf, klappt per Tipp zu.
     func testSyncIsland() throws {
-        throw XCTSkip("Die Abgleich-Insel hängt nur noch am alten ReiseView und erscheint in der App nicht. Entscheidung mit Paket 7 (Gruppen).")
-        let (app, shot) = try launch(["ALBUM_DEMO_SYNC": "1"], allowEmptyStore: true)
+        let (app, shot) = try launch(["ALBUM_DEMO_SYNC": "step", "ALBUM_START_TAB": "Heute"], allowEmptyStore: true)
         XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 15))
-        // Der Abgleich beginnt 2 s nach dem Start, die Kapsel pulsiert ab 0,5 s danach und wächst nach 2 s.
-        for index in 0..<12 {
-            let delay = 0.4 * Double(index)
-            DispatchQueue.global().asyncAfter(deadline: .now() + delay) { shot("F-1-pulsiert-\(index)") }
-        }
-        let island = app.descendants(matching: .any).matching(identifier: "Abgleich-Insel").firstMatch
+        let pulse = app.buttons["tageslicht-syncing"]
+        XCTAssertTrue(pulse.waitForExistence(timeout: 8))
+        shot("F-1-pulsiert")
+        pulse.tap()
+        let island = app.buttons["Abgleich-Insel"]
         XCTAssertTrue(island.waitForExistence(timeout: 12))
-        shot("F-2-waechst-0")
-        usleep(250_000); shot("F-2-waechst-1")
-        usleep(900_000); shot("F-3-offen")
+        XCTAssertTrue(pulse.waitForNonExistence(timeout: 3))
+        shot("F-3-offen")
         XCTAssertTrue(island.label.contains("Mia hat 2 Ideen eingeworfen"))
         XCTAssertTrue(island.label.contains("1× Ja"))
         XCTAssertGreaterThanOrEqual(island.frame.height, 44, "Die geöffnete Abgleich-Insel bleibt mindestens 44 Punkte hoch")
@@ -112,10 +120,9 @@ final class AlbumMotionUITests: XCTestCase {
         expandedScreenshot.lifetime = .keepAlways
         add(expandedScreenshot)
         island.tap()
-        usleep(300_000); shot("F-4-zuklappen")
-        sleep(1); shot("F-5-zu")
-        // Zugeklappt reagiert die Kapsel nicht mehr auf Tipps.
-        XCTAssertFalse(island.isHittable)
+        XCTAssertTrue(island.waitForNonExistence(timeout: 4))
+        shot("F-5-zu")
+        XCTAssertTrue(app.buttons["native-tab-plan"].isHittable)
     }
 
     /// B · Foto-Stapel im Ortsdetail: wischen blättert zyklisch, Zähler blättert ohne Geste, Tippen öffnet das Foto groß.
@@ -171,22 +178,31 @@ final class AlbumMotionUITests: XCTestCase {
 
     /// D · Flug wird Bordkarte: Tippen lässt das angeheftete Ticket aufwachsen, Schließen kehrt um.
     func testBoardingPass() throws {
-        let (app, shot) = try launch(["ALBUM_DEMO_MOTION": "1"], allowEmptyStore: true)
+        // Nur die Reise-Fixture setzt neben den Flügen auch den Zeitraum für das Tages-Wallet.
+        let (app, shot) = try launch(["ALBUM_DEMO_TRAVEL": "1", "ALBUM_TODAY": "2026-10-04"], allowEmptyStore: true)
+        continueAfterFailure = false
         XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 15))
-        sleep(4)
-        app.swipeUp(); sleep(1)
+        XCTAssertEqual(app.staticTexts["trip-day-of"].label, "Tag 1 von 6")
+        let toggle = app.buttons["today.wallet.toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 8))
+        for _ in 0..<4 where !toggle.isHittable { app.swipeUp() }
+        toggle.tap()
         let ticket = app.descendants(matching: .any).matching(identifier: "Flug-Ticket").firstMatch
         XCTAssertTrue(ticket.waitForExistence(timeout: 5))
+        XCTAssertTrue(ticket.label.contains("Hinflug") && ticket.label.contains("EW4241"), ticket.label)
+        for _ in 0..<3 where !ticket.isHittable { app.swipeUp(velocity: .slow) }
         shot("D-1-ticket")
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.12) { shot("D-2-waechst") }
         ticket.tap()
         let close = app.buttons["Bordkarte schließen"]
         XCTAssertTrue(close.waitForExistence(timeout: 3))
-        sleep(2); shot("D-3-bordkarte")
+        for _ in 0..<3 where !close.isHittable { app.swipeUp(velocity: .slow) }
+        shot("D-3-bordkarte")
         XCTAssertTrue(app.staticTexts["EW4241"].exists || app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'EW4241'")).firstMatch.exists)
         XCTAssertTrue(app.buttons["Unterlagen öffnen"].exists)
-        close.tap(); sleep(2)
-        XCTAssertFalse(close.exists)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(ticket.label.contains("Hinflug") && ticket.label.contains("EW4241"), ticket.label)
         shot("D-4-zu")
     }
 

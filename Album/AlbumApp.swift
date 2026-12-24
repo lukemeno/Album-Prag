@@ -13,6 +13,15 @@ import UIKit
         URLCache.shared = URLCache(memoryCapacity: 20_000_000, diskCapacity: 100_000_000)
     }
     @State private var library: TripLibrary = AlbumApp.makeLibrary()
+    #if DEBUG
+    @State private var examples: Beispielreisen?
+    @State private var openedExamplesOnLaunch = false
+
+    private func showExamples() {
+        do { examples = try Beispielreisen.make() }
+        catch { library.error = "Die Beispielreisen konnten nicht geladen werden." }
+    }
+    #endif
     @State private var invitation: InvitationRequest?
     @Environment(\.scenePhase) private var scenePhase
     /// Automatisierte und isolierte UI-Tests dürfen weder echte Daten synchronisieren noch Bilder nachladen.
@@ -20,8 +29,24 @@ import UIKit
     private let isIsolatedStoreTest = ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil
     var body: some Scene {
         WindowGroup {
-            AlbumExperienceRoot().environment(library).tint(Stitch.action)
+            AlbumExperienceRoot().modifier(TripDaylightHost()).environment(library)
                 #if DEBUG
+                .accessibilityHidden(examples != nil)
+                .environment(\.openExamples, showExamples)
+                .task {
+                    if !openedExamplesOnLaunch, ProcessInfo.processInfo.arguments.contains("-AlbumBeispielreisen") {
+                        openedExamplesOnLaunch = true
+                        showExamples()
+                    }
+                }
+                .fullScreenCover(item: $examples) { preview in
+                    AlbumExperienceRoot()
+                        .modifier(TripDaylightHost())
+                        .environment(preview.library)
+                        .environment(\.isExampleTrip, true)
+                        .environment(\.openExamples, { examples = nil })
+                        .onDisappear { preview.close() }
+                }
                 .transformEnvironment(\._accessibilityReduceMotion) { value in
                     let isolatedStore = ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil
                     if isolatedStore && ProcessInfo.processInfo.environment["ALBUM_QA_REDUCE_MOTION"] == "1" {
@@ -57,6 +82,7 @@ import UIKit
                 }
                 .onOpenURL { url in
                     if url.isFileURL && url.pathExtension.lowercased() == "pdf" {
+                        if library.activeStore == nil { library.restoreLastOpenedTrip() }
                         do {
                             guard let store = library.activeStore else { library.error = "Öffne zuerst eine Reise."; return }
                             let id = UUID().uuidString
@@ -104,6 +130,7 @@ import UIKit
     }
 
     private func startInvitation(_ url: URL) {
+        guard !library.isManagingAccount else { return }
         invitation = InvitationRequest(sender: nil) {
             do {
                 _ = try await library.joinInvitation(url)
@@ -115,18 +142,25 @@ import UIKit
     }
 
     private func ensureActiveTrip() {
-        guard library.activeStore == nil else { return }
-        if library.restoreLastOpenedTrip() { return }
+        guard !library.isManagingAccount, library.activeStore == nil else { return }
         #if DEBUG
         let environment = ProcessInfo.processInfo.environment
-        guard environment["ALBUM_TEST_STORE"] != nil else { return }
-        // The library flow is the only isolated launch that intentionally
-        // starts without an active trip. All legacy QA slots still exercise
-        // the old single-trip shell, including ALBUM_START_TAB.
-        guard environment["ALBUM_LIBRARY_QA"] != "1",
-              let id = library.createBlankTrip(title: "QA-Reise", destination: "Prag") else { return }
-        _ = library.open(id)
+        if environment["ALBUM_TEST_STORE"] != nil, environment["ALBUM_LIBRARY_QA"] != "1" {
+            if !library.restoreLastOpenedTrip(),
+               let id = library.createBlankTrip(title: "QA-Reise", destination: "Prag") {
+                library.open(id)
+            }
+            return
+        }
         #endif
+        // Nur ein ausstehender Import darf die Reiseübersicht beim Start überspringen.
+        if let context = library.shareInbox.loadContext(),
+           let entry = library.entries.first(where: { $0.id == library.lastOpenedID && $0.albumID == context.albumID }),
+           library.shareInbox.items().contains(where: { $0.tripKey == context.tripKey && $0.state == .pending }) {
+            library.open(entry.id)
+        } else {
+            try? library.shareInbox.clearContext()
+        }
     }
 
     private static func makeLibrary() -> TripLibrary {
@@ -184,6 +218,27 @@ import UIKit
         // install or by a user-created blank trip.
         let hasSpecializedFixture = ["ALBUM_GLOBAL_IMAGE_QA", "ALBUM_AUTO_PHOTO_QA", "ALBUM_AUTO_PHOTO_LIVE_QA", "ALBUM_LIVE_IMAGE_QA", "ALBUM_DISCOVERY_QA", "ALBUM_DISCOVERY_LIVE_QA"].contains { environment[$0] == "1" }
         let emptyPlacesFixture = environment["ALBUM_EMPTY_TEST_STORE"] == "1"
+        if environment["ALBUM_TAGESLICHT_QA"] == "1", store.places.isEmpty {
+            var trip = TripInfo.legacyPrague()
+            trip.hotel = "Hotel an der Moldau"
+            trip.flights = [FlightLeg(direction: .outbound, number: "EW4241", airline: "Eurowings",
+                                      from: "Berlin", to: "Prag", date: "04.10.2026",
+                                      departure: "08:10", arrival: "09:20")]
+            _ = store.updateTrip(trip)
+            let day = TripDay(rawValue: "2026-10-05")
+            let examples: [(String, String?, Double?, Double?)] = [
+                ("Karlsbrücke", "imgPhotoCharlesBridge", 50.0865, 14.4114),
+                ("Altstädter Ring", "imgPhotoOldTown", 50.0875, 14.4213),
+                ("Café Savoy", "imgThumbCafe", 50.0808, 14.4094),
+                ("Letná", "imgPhotoLetna", 50.0966, 14.4165),
+                ("Aussicht", nil, nil, nil)
+            ]
+            store.data.places = examples.enumerated().map { index, item in
+                Place(id: "sun-\(index)", title: item.0, author: "Luke", image: item.1.map { .bundled(name: $0) },
+                      lat: item.2, lng: item.3, franked: true, plannedDate: day, dayOrder: index)
+            }
+            _ = store.persist()
+        }
         if environment["ALBUM_LIBRARY_QA"] != "1" && !emptyPlacesFixture && !hasSpecializedFixture && store.places.isEmpty {
             var trip = TripInfo.legacyPrague()
             trip.title = "Prag"

@@ -28,8 +28,9 @@ struct AssistantView: View {
     /// The action closure is supplied by the root once the revision checked action layer is available.
     var onApplyPlan: (([AssistantDay], AlbumStore) throws -> Void)? = nil
 
-    init(session: AssistantSession, onApplyPlan: (([AssistantDay], AlbumStore) throws -> Void)? = nil) {
+    init(session: AssistantSession, initialDraft: String = "", onApplyPlan: (([AssistantDay], AlbumStore) throws -> Void)? = nil) {
         self.session = session
+        _draft = State(initialValue: initialDraft)
         self.onApplyPlan = onApplyPlan
     }
 
@@ -61,7 +62,7 @@ struct AssistantView: View {
             }
             .background(PaperBackground())
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
-            .navigationTitle("Reise-Assistent")
+            .navigationTitle(AssistantService.isLocal ? "Lokale Reisehilfe" : "Reise-Assistent")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
@@ -69,7 +70,7 @@ struct AssistantView: View {
                     Menu {
                         Button("Vorlieben bearbeiten", systemImage: "heart") { showPreferences = true }
                         Button("Unterhaltung löschen", systemImage: "trash", role: .destructive) { showClearConfirmation = true }
-                    } label: { Image(systemName: "ellipsis.circle") }
+                    } label: { Image(systemName: "ellipsis.circle").frame(width: Stitch.Size.touch, height: Stitch.Size.touch).contentShape(Rectangle()) }
                     .accessibilityLabel("Assistant-Einstellungen")
                 }
             }
@@ -84,32 +85,50 @@ struct AssistantView: View {
                 Button("Abbrechen", role: .cancel) { planToApply = nil; planMessageID = nil }
             } message: { Text("Der Plan wird gegen die aktuelle Reise geprüft und erst jetzt gespeichert.") }
             .confirmationDialog("Unterhaltung löschen?", isPresented: $showClearConfirmation, titleVisibility: .visible) {
-                Button("Löschen", role: .destructive) { session.clear() }
+                Button(session.preferences.isEmpty ? "Unterhaltung löschen" : "Nur Unterhaltung löschen", role: .destructive) { session.clear(keepingPreferences: true) }
+                    .accessibilityIdentifier("assistant-clear-keep-preferences")
+                if !session.preferences.isEmpty {
+                    Button("Unterhaltung und Vorlieben löschen", role: .destructive) { session.clear() }
+                        .accessibilityIdentifier("assistant-clear-all")
+                }
                 Button("Abbrechen", role: .cancel) {}
-            } message: { Text("Deine lokale Unterhaltung und deine persönlichen Vorlieben werden gelöscht.") }
+            } message: { Text(clearMessage) }
         }
         .environment(store)
     }
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text("Womit soll ich helfen?").font(Stitch.Face.display()).foregroundStyle(Stitch.ink)
-            Text("Ich kenne deine Reise, gespeicherte Orte und ausgewählte Unterlagen. Änderungen zeige ich zuerst als Vorschlag.")
-                .font(.body).foregroundStyle(Stitch.inkSoft)
-            HStack(spacing: Stitch.Space.xs) {
-                suggestion("Plane morgen")
-                suggestion("Was passt jetzt?")
+            Text("Womit soll ich helfen?").font(ReiseStil.titel).tracking(-1.5).foregroundStyle(Stitch.ink)
+            if AssistantService.isLocal {
+                Text("Die Reisehilfe nutzt deinen Tagesplan und deine gespeicherten Orte auf diesem iPhone. Sie ruft weder Wetterdaten noch deinen Standort ab.")
+                    .foregroundStyle(Stitch.inkSoft)
+                suggestion("Tagesplan")
+                suggestion("Essen")
+                suggestion("Regenplan")
+            } else {
+                Text("Ich kenne deine Reise, gespeicherte Orte und ausgewählte Unterlagen. Änderungen zeige ich zuerst als Vorschlag.")
+                    .font(.body).foregroundStyle(Stitch.inkSoft)
+                VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                    suggestion("Plane morgen")
+                    suggestion("Was passt jetzt?")
+                }
+                suggestion("Fragen zu Unterlagen")
             }
-            suggestion("Fragen zu Unterlagen")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .stitchCard()
     }
 
+    private var clearMessage: String {
+        let count = session.preferences.count
+        guard count > 0 else { return "Die Unterhaltung verschwindet von diesem iPhone. Das lässt sich nicht rückgängig machen." }
+        return "Die Unterhaltung wird auf diesem iPhone gelöscht. Du kannst deine gespeicherten Vorlieben behalten oder ebenfalls löschen."
+    }
+
     private func suggestion(_ text: String) -> some View {
         Button(text) { draft = text; send() }
-            .buttonStyle(.bordered)
-            .tint(Stitch.action)
+            .buttonStyle(StitchButton(primary: false))
             .accessibilityIdentifier("assistant-suggestion-\(text.replacingOccurrences(of: " ", with: "-"))")
     }
 
@@ -170,7 +189,7 @@ struct AssistantView: View {
                         .accessibilityIdentifier("assistant-save-ideas-status-\(messageID)")
                 }
                 Text("Gespeicherte Orte erscheinen im Ideenstapel.")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(Stitch.inkSoft)
             }
         }
@@ -212,7 +231,7 @@ struct AssistantView: View {
         } label: {
             HStack(alignment: .top, spacing: Stitch.Space.s) {
                 Image(systemName: source.documentID != nil ? "doc.text" : "arrow.up.right.square").foregroundStyle(Stitch.action)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                     Text(source.title).font(.subheadline.weight(.semibold)).foregroundStyle(Stitch.ink)
                     if let quote = source.quote, !quote.isEmpty { Text(quote).font(.footnote).foregroundStyle(Stitch.inkSoft).lineLimit(3) }
                 }
@@ -227,8 +246,8 @@ struct AssistantView: View {
     private func placeCard(_ place: AssistantPlace) -> some View {
         HStack(spacing: Stitch.Space.s) {
             Image(systemName: "mappin.and.ellipse").foregroundStyle(Stitch.action)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(place.title).font(.headline).foregroundStyle(Stitch.ink)
+            VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                Text(place.title).font(Stitch.Face.place(20, relativeTo: .title3)).foregroundStyle(Stitch.ink)
                 if !place.address.isEmpty { Text(place.address).font(.footnote).foregroundStyle(Stitch.inkSoft) }
             }
             Spacer(minLength: 0)
@@ -251,6 +270,7 @@ struct AssistantView: View {
         HStack(spacing: Stitch.Space.s) {
             ProgressView().tint(Stitch.action)
             Text("Ich sehe kurz nach …").font(.subheadline).foregroundStyle(Stitch.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button("Abbrechen") { session.cancel() }.buttonStyle(TextActionButton())
         }
@@ -286,12 +306,16 @@ struct AssistantView: View {
                     .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                     .overlay { RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous).strokeBorder(Stitch.line) }
                     .accessibilityIdentifier("assistant-input")
-                Button { send() } label: { Image(systemName: "arrow.up.circle.fill").font(.title).foregroundStyle(Stitch.action) }
+                Button { send() } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.title).foregroundStyle(Stitch.action)
+                        .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+                        .contentShape(Rectangle())
+                }
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.isLoading)
                     .accessibilityLabel("Senden")
                     .accessibilityIdentifier("assistant-send")
             }
-            HStack {
+            if AssistantService.allowsLocation {
                 Button {
                     Task {
                         let coordinate = await session.useLocation()
@@ -306,7 +330,8 @@ struct AssistantView: View {
                 } label: { Label(locationText ?? "Standort verwenden", systemImage: "location") }
                     .font(.caption)
                     .foregroundStyle(Stitch.inkSoft)
-                Spacer()
+                    .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
+                    .contentShape(Rectangle())
             }
         }
         .padding(.horizontal, Stitch.Space.page)
@@ -318,16 +343,30 @@ struct AssistantView: View {
     private var preferencesSheet: some View {
         NavigationStack {
             List {
-                if session.preferences.isEmpty { Text("Noch keine Vorlieben gemerkt.").foregroundStyle(Stitch.inkSoft) }
-                ForEach(session.preferences, id: \.self) { preference in
-                    HStack {
-                        Text(preference)
-                        Spacer()
-                        Button("Löschen") { session.forget(preference) }.foregroundStyle(Stitch.action)
+                Section {
+                    if session.preferences.isEmpty {
+                        Text("Noch keine Vorlieben gemerkt. Der Assistent fragt, bevor er etwas merkt.")
+                            .foregroundStyle(Stitch.inkSoft)
+                            .listRowBackground(Stitch.card)
                     }
+                    ForEach(session.preferences, id: \.self) { preference in
+                        HStack {
+                            Text(preference).font(Stitch.Face.body).foregroundStyle(Stitch.ink)
+                            Spacer()
+                            Button("Entfernen") { session.forget(preference) }
+                                .buttonStyle(TextActionButton())
+                                .accessibilityLabel("Vorliebe „\(preference)“ entfernen")
+                        }
+                        .listRowBackground(Stitch.card)
+                    }
+                } footer: {
+                    Text("Gemerkte Vorlieben fließen in neue Antworten ein.")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(PaperBackground())
             .navigationTitle("Meine Vorlieben")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { showPreferences = false } } }
         }
         .presentationDetents([.medium, .large])

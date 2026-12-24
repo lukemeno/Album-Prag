@@ -1,0 +1,64 @@
+/* Design-Tokens Album v2. Alabaster und Tinte, Kobalt als einzige Aktionsfarbe. Nacht tauscht nur Werte. */
+@font-face { font-family: 'Instrument Serif'; src: url('/fonts/InstrumentSerif-Regular.ttf') format('truetype'); font-display: block; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Variable.ttf') format('truetype'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Caveat'; src: url('/fonts/Caveat-Variable.ttf') format('truetype'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Fraunces'; src: url('/fonts/Fraunces-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
+
+:root {
+  --serif: 'Instrument Serif', 'Times New Roman', serif;
+  --sans: 'Inter', -apple-system, system-ui, sans-serif;
+  --hand: 'Caveat', cursive;
+  --stamp: 'Fraunces', Georgia, serif;
+
+  --alabaster: #F2EFE7;
+  --alabaster-deep: #E9E4D8;
+  --paper: #FBFAF6;
+  --ink: #15140F;
+  --ink-2: #5A574D;
+  --ink-3: #8F8A7C;
+  --line: rgba(21, 20, 15, 0.09);
+  --line-strong: rgba(21, 20, 15, 0.16);
+  --cobalt: #1B46D1;
+  --cobalt-deep: #12309A;
+  --cobalt-soft: rgba(27, 70, 209, 0.12);
+  --on-cobalt: #FFFFFF;
+  --film: #121110;
+  --lantern: #FFB766;
+
+  --glass: rgba(251, 250, 246, 0.58);
+  --glass-strong: rgba(251, 250, 246, 0.8);
+  --glass-line: rgba(255, 255, 255, 0.72);
+  --glass-shade: rgba(21, 20, 15, 0.08);
+  --glass-dark: rgba(18, 17, 15, 0.42);
+
+  --shadow-1: 0 1px 2px rgba(21, 20, 15, 0.06), 0 4px 14px rgba(21, 20, 15, 0.06);
+  --shadow-2: 0 2px 4px rgba(21, 20, 15, 0.06), 0 14px 34px rgba(21, 20, 15, 0.12);
+  --shadow-3: 0 6px 12px rgba(21, 20, 15, 0.1), 0 30px 60px rgba(21, 20, 15, 0.22);
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --r-s: 10px; --r-m: 16px; --r-l: 24px; --r-xl: 32px;
+  --edge: 20px;
+  --photo-grade: saturate(1.02) contrast(1.02);
+}
+
+[data-theme='night'] {
+  --alabaster: #0D0E11;
+  --alabaster-deep: #08090B;
+  --paper: #17181C;
+  --ink: #EFEBE1;
+  --ink-2: #B1AB9C;
+  --ink-3: #7B7667;
+  --line: rgba(239, 235, 225, 0.1);
+  --line-strong: rgba(239, 235, 225, 0.18);
+  --cobalt: #6684FF;
+  --cobalt-deep: #3F5FE6;
+  --cobalt-soft: rgba(102, 132, 255, 0.16);
+  --glass: rgba(26, 27, 32, 0.56);
+  --glass-strong: rgba(26, 27, 32, 0.82);
+  --glass-line: rgba(255, 255, 255, 0.12);
+  --glass-shade: rgba(0, 0, 0, 0.3);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 14px 34px rgba(0, 0, 0, 0.45);
+  --shadow-3: 0 6px 12px rgba(0, 0, 0, 0.5), 0 30px 60px rgba(0, 0, 0, 0.6);
+  --photo-grade: brightness(0.56) contrast(1.16) saturate(0.72) hue-rotate(-10deg);
+}

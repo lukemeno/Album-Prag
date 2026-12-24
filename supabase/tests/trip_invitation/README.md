@@ -1,0 +1,19 @@
+# R3 · Einladungslink erneuern
+
+## Lokaler Nachweis am 16.12.2026
+
+Aus dem Projektverzeichnis `supabase/tests/trip_invitation/run.sh` aufrufen. Benötigt zsh, PostgreSQL 17 mit pgcrypto und shasum. Der Test erzeugt und entfernt einen eigenen Cluster mit privatem Unix-Socket, synthetischen Konten und vereinfachtem Auth- und Storage-Schema. Er wendet die relevanten Reise-, Kalender-, Gruppen-, Datei- und Löschmigrationen sowie [die neue Migration](../../migrations/20261216000500_trip_invitation.sql) an. Keine externen Dienste, kein Docker, keine echte Sitzung. Die getrennten Anbieter-, Cron- und temporären QA-Migrationen gehören nicht zum Test.
+
+Auf PostgreSQL 17.9 bestanden. Geprüft sind die eigene Rolle, fehlende Identität, Fremdzugriff, abgelaufener Link, direkter Schreibschutz, unveränderte Mitglieder und Revision, normale Updates mit den drei Spalten aus Swift und `sync_trip_v2` für beide Rollen. Drei getrennte Verbindungen belegen, dass eine zweite Erneuerung mit demselben Ausgangswert und ein zeitgleich wartender Beitritt mit dem alten Link scheitern. Ein unabhängiger SHA-256-Abgleich des neuen Tokens ermöglicht den Beitritt. SDK, PostgREST, echte JWTs und laufende Geräte bleiben ungeprüft.
+
+## Vertrag und Anwendung
+
+1. Vor einer freigegebenen Anwendung auf einem isolierten Supabase-Testprojekt die vorhandenen Grants auf `trips`, die bisherigen Definitionen und Rechte von `join_trip_for_user` sowie die Installation von pgcrypto prüfen und sichern. Die Migration als eine Transaktion anwenden. Die bisherigen Rollen benötigen weiterhin SELECT mit RLS. Nur direkte UPDATE-Rechte auf `trips` werden eingegrenzt. Für `authenticated` bleiben `id`, `payload` und `updated_at` beschreibbar. Andere Tabellen und der Dienstzugriff bleiben unverändert.
+2. `trip_invitation_status(p_trip_id uuid)` gibt für die eigene Mitgliedschaft ein einzelnes JSON-Objekt mit `trip_id`, `role`, `invite_token_hash` und `invite_expires_at` zurück. Ohne diese RPC keine Erneuerung anbieten. Nur der Eigentümer soll nach ausdrücklicher Bestätigung den zuvor gelesenen Hash übergeben.
+3. `renew_trip_invitation(p_trip_id uuid, p_expected_hash text)` liefert einmalig `{ "trip_id": "...", "invite_token": "..." }`. Der Token besteht wie bei create-trip aus 32 zufälligen Bytes in Base64url ohne Padding. Gespeichert wird nur sein SHA-256-Hash als kleingeschriebener Hexwert über UTF-8. Die Gültigkeit beträgt 720 Stunden. Token und vollständigen Link nicht protokollieren.
+4. Eigentum wird aus `auth.uid()` und der Mitgliedschaft unter Zeilensperre geprüft. Ohne Berechtigung gilt SQLSTATE `42501`, bei veraltetem Hash `P0001 / ALBUM_INVITATION_CHANGED`. Bei Konflikt oder verlorener Antwort den Status erneut abrufen. Ist der gespeicherte Link überholt, kann nur eine erneute ausdrückliche Bestätigung einen weiteren Link erzeugen. Kein automatischer Versuch.
+5. Die vorhandene Beitrittsfunktion behält ihre Signatur und Dienstrechte. Wer den Beitritt vor der Erneuerung abschließt, bleibt Mitglied. Sobald die Erneuerung zuerst die Zeile sperrt und bestätigt, gilt der alte Link auch für wartende Beitritte nicht mehr. Die Erneuerung entzieht keine Mitgliedschaft.
+
+## Rückfall
+
+Bei einem Fehler vor Abschluss der Migration die Transaktion zurückrollen. Anschließend lässt sich die Funktion unabhängig von der App abschalten, indem eine autorisierte Folgemigration in einer Transaktion beide neuen RPCs zuerst für `authenticated` sperrt und entfernt. Den Schutz der Linkspalten und die Sperre beim Beitritt beibehalten. Ein vollständiger technischer Rückbau benötigt die zuvor gesicherte Funktionsdefinition und Rechteprüfung, da die alten Tabellenrechte Mitgliedern direkte Änderungen der Linkfelder erlaubten. Keine früheren Hashes oder Ablaufzeiten einspielen. Bereits erneuerte Links bleiben gültig, alte bleiben gesperrt. Kein Deployment ausgeführt.

@@ -5,15 +5,30 @@ primary_target: "Album"
 related_targets: []
 ---
 
-# Surface brief: Album App (alle Screens)
-Mode: Operate. Zwei Personen, ein Paar; planen zu Hause, nutzen einhändig in Prag, erinnern danach.
-Constraints: SwiftUI, native Tab-Leiste, Dynamic Type, Bewegung-reduzieren; Installation 2./3.10.2026, Umbau auf Branch design/briefmarke, main bleibt Rückfall.
-Pinned by user (30.09.): Briefmarke statt Kreuzstich; warmes Papier als Grundton; Referenzen Olabode (Stamp/Scrapbook, x.com/Olabodedesigns/status/2103181651631075827) + Karten-/Pins-/Monatsstreifen-Inspo; Figma ist Quelle des Designsystems.
+# Album · Reisen
 
-## Direction contract
-THESIS: Die Reise ist ein Scrapbook: jeder Ort ist eine Briefmarke, aufgeklebt auf ruhiges Papier. Verweigert: Muster-Hintergrund und mehrere gleichzeitige Bildwelten.
-OWN-WORLD: Papier #F5F2EC, weiße Karten (Radius 24, weicher Schatten), Tinte #1C1A17, Rot #B82A24 nur für Aktionen. Fotos als Briefmarken mit gezacktem Pastellrand (Rose, Himmel, Butter, Minze, Flieder, je Kategorie aus fester Palette). Kategorie-Sticker mit weißem Schneiderand, Klebezettel mit Büroklammer und Handschrift (Caveat). SF Pro für alles andere. Höchstens 1–2 Deko-Objekte pro Screen, nie auf Formularen.
-STORY: Ideen einwerfen, als Marken sammeln, gemeinsam aufkleben (Plan), unterwegs sofort finden, danach durchblättern.
-FIRST VIEWPORT: Reise: Titel „Prag“ + Datum links, runde Icon-Knöpfe rechts; darunter Tagesstreifen 4.–9.10. (heute/gewählt breit, senkrechte Beschriftung, Foto des Tages); darunter „Als Nächstes“ als Briefmarke mit Route-Knopf; Flug/Hotel als Ticketkarten. Primäraktion rote Pille im Daumenbereich.
-FORM: Nutzer-festgelegte Richtung (Scrapbook/Briefmarke), gewinnt gegen die Würfel; Challengers (Tensegrity, Tauchgang, PC-98, Telop) abgelehnt. Raise von PC-98: verschlossene Palette, jede Pastellfarbe fest benannt. Seed f6126a77.
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+Aktive Richtung seit 21.12.2026 · Codex mit Sol und Luna
+
+Album begleitet Reisende beim Planen, am Ziel und nach der Rückkehr. Die Oberfläche bleibt auch mit einer leeren Reise oder ohne Verbindung verständlich. Grundlage sind [Reisen](../../Design/Album-Reisen.html) und [DESIGN.md](../../DESIGN.md). In der Reiseübersicht stehen Ortsname und Datum auf dem Panorama. Der Ideenstapel endet mit einer weißen Karte, über die man die Auswahl öffnen oder die letzte Stimme zurücknehmen kann.
+
+## Erste Ansicht
+
+Die Bibliothek öffnet mit breiten Reiseillustrationen und dem Zeitraum. Das Profil ist über die Initialen zugänglich. Im Reisedetail stehen der gewählte Tag und der nächste Halt oder die offenen Ideen im Vordergrund. Ein Tipp auf die Uhr öffnet die Zeitvorschau.
+
+## Bedienung
+
+* **Reise** zeigt Fokuskarte, Zeitstrahl und auffächerbare Unterlagen. Der Besuch lässt sich ziehen oder direkt bestätigen. Ein Speicherfehler lässt den Stopp offen.
+* **Ideen** hält Stapel, Liste und Sammlung erreichbar. Rechts wischen stimmt zu, links lehnt ab, oben verschiebt die Entscheidung für diese Runde. VoiceOver bietet alle drei Aktionen an der Karte. Eine Zustimmung und die Tagesplanung sind getrennte Schritte.
+* **Tag** verbindet Tagesroute, Ortsauswahl und Detailblatt. Ein offener Ideenpunkt auf der Karte öffnet die Wischkarte. Rückkehr und Schließen bewahren den Kontext. Bei fehlenden Koordinaten bleibt eine Lücke.
+* **Album** zeigt vorhandene Erinnerungen. Der Rückblick nutzt belegte Inhalte und bietet manuelles Blättern.
+* Das Dock bleibt im sicheren Bereich. Das Aktionsmenü hat eine kompakte Alternative. Die Insel meldet innerhalb der App, was sich geändert hat.
+
+## Darstellung und Prüfung
+
+Die [Palette](../../Album/Native/TageslichtTheme.swift) folgt im Automatikmodus der Ortszeit. Hell oder Dunkel fixiert die Flächen. Die vier Bereiche verwenden [ReiseStil](../../Album/Native/ReiseStil.swift) mit Inter für Überschriften, Times New Roman für Ortsnamen und nativen Textstilen für Systemelemente. Fotos erhalten eine lesbare Abdunklung. Große Schrift darf die Anordnung ändern. Trefferflächen brauchen mindestens 44 × 44 pt. Bei reduzierter Bewegung bleiben Bestätigung und Rückweg unmittelbar sichtbar.
+
+Für jede Ansicht den Normalfall, fehlende Daten, Ladefehler und Rückkehr prüfen. Dazu gehören Hoch- und Querformat, große Schrift, VoiceOver und die Darstellung im Abendlicht. Verbindlich für konkrete Laufnachweise ist der [Projektfortschritt](../../PROGRESS.md).
+
+## Herkunft
+
+Kreuzstich, das Briefmarkenalbum vom 30.09.2026 und der weiß-grüne Port mit Inter und Lora sind frühere Richtungen. Die damalige Briefmarkenentscheidung bezog sich auf [Olabodes Stamp- und Scrapbook-Referenz](https://x.com/Olabodedesigns/status/2103181651631075827), Karten, Pins und Monatsstreifen sowie Figma „Album Foundations“ (BvFJ4PzwQXAxhPlrEw73rB). Der historische Auswahlstand mit dem Seed `f6126a77` bevorzugte Briefmarke gegenüber Tensegrity, Tauchgang, PC-98 und Telop. Die feste Benennung der damaligen Pastellpalette geht auf PC-98 zurück. Weitere Quellen stehen im Archiv von [DESIGN.md](../../DESIGN.md).

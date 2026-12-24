@@ -4,7 +4,22 @@ import MapKit
 struct TripMapView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.tripClock) private var clock
+    @Environment(\.tageslichtPalette) private var palette
+    var onRainPlan: (() -> Void)? = nil
+    var requestedDay: TripDay? = nil
+    var openIdea: ((String) -> Void)? = nil
     @Namespace private var drawerMorph
+    @State private var selectedDay: TripDay?
+    @State private var routes: [MapDayRoute] = []
+    @State private var routeRevision = 0
+    @State private var drawnDays = Set<TripDay>()
+    @State private var partialLines: [MapDayRoute.Line]?
+    @State private var pendingPins = Set<String>()
+    @State private var drawingTask: Task<Void, Never>?
+    @State private var mapSize = CGSize.zero
     @State private var camera: MapCameraPosition = .automatic
     @State private var visibleRegion: MKCoordinateRegion?
     @State private var selectedID: String?
@@ -21,7 +36,6 @@ struct TripMapView: View {
     @State private var projectedPins: [MapPinProjection] = []
     @State private var projectedFingerprint: [String] = []
     /// Offene oder zugestimmte Idee, die gerade auf der Karte entschieden wird.
-    @State private var ideaToDecide: Place?
     /// Ohne Orte kennt die Reise nur den Zielnamen; die Ortssuche macht daraus einen Kartenausschnitt.
     @State private var destinationRegion: MKCoordinateRegion?
     /// Orte, die schon einmal auf der Karte gelandet sind. Nur neue fallen als Stecknadel.
@@ -40,12 +54,55 @@ struct TripMapView: View {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty || place.title.localizedCaseInsensitiveContains(text) || place.category.localizedCaseInsensitiveContains(text)
     }
-    private var selectedDay: TripDay? { visible.first { $0.id == selectedID }?.plannedDate }
+    private var calendar: TripCalendar { clock?.calendar ?? store.tripCalendar }
+    private var route: MapDayRoute? { routes.first { $0.day == selectedDay } }
 
-    /// Orte eines Tages, verbunden in geplanter Reihenfolge.
-    private var dayThreads: [(day: TripDay, coordinates: [CLLocationCoordinate2D])] {
-        store.tripCalendar.days.map { day in (day, store.plan(for: day).filter { filter.matches($0.category) }.compactMap(\.coordinate)) }
-            .filter { $0.1.count > 1 }
+    private struct RouteInput: Equatable {
+        let calendar: TripCalendar.Snapshot
+        let today: TripDay?
+        let places: [Place]
+        let filter: MapFilter
+        let query: String
+    }
+
+    private var routeInput: RouteInput {
+        RouteInput(calendar: calendar.snapshot, today: calendar.todayInTrip, places: store.franked,
+                   filter: filter, query: query)
+    }
+
+    private func refreshRoutes() {
+        let calendar = self.calendar
+        let days = Set(store.franked.compactMap(\.plannedDate).filter { calendar.contains($0) })
+        routes = days.sorted().compactMap { day in
+            let route = MapDayRoute(day: day, ordered: store.plan(for: day)) {
+                filter.matches($0.category) && matchesQuery($0)
+            }
+            return route.places.isEmpty ? nil : route
+        }
+        let current = store.franked.first { $0.id == selectedID && filter.matches($0.category) && matchesQuery($0) }
+        selectedID = current?.id
+        if let day = current?.plannedDate, days.contains(day) { selectedDay = day }
+        if route == nil {
+            selectedDay = routes.first(where: { $0.day == calendar.todayInTrip })?.day
+                ?? routes.first(where: { !$0.lines.isEmpty })?.day ?? routes.first?.day
+        }
+        lastTappedClusterID = nil
+        routeRevision += 1
+    }
+
+    private func pickDay(_ day: TripDay) {
+        guard day != selectedDay, let route = routes.first(where: { $0.day == day }) else { return }
+        selectedDay = day
+        selectedID = nil
+        if let rect = Self.initialCameraRect(for: route.places.compactMap(\.coordinate)) {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { camera = .rect(rect) }
+        }
+    }
+
+    private var dayCarousel: MapDayCarousel {
+        MapDayCarousel(routes: routes, selectedDay: selectedDay, selectedID: selectedID, calendar: calendar,
+                       root: store.root, onPickDay: pickDay, onShow: show, onDetails: showDetails,
+                       onRainPlan: onRainPlan)
     }
 
     var body: some View {
@@ -66,7 +123,7 @@ struct TripMapView: View {
                 PlacesDrawer(detent: $detent, filter: $filter, query: query, selectedID: $selectedID, selectionRequest: $selectionRequest,
                              coveredHeight: $coveredHeight, coveredWidth: $coveredWidth, namespace: drawerMorph,
                              isLandscape: isLandscape, availableHeight: geo.size.height, availableWidth: geo.size.width,
-                             onShow: show, onDetails: { detail = $0 })
+                             carousel: dayCarousel, onShow: show, onDetails: showDetails)
                     .padding(.horizontal, isLandscape || detent == .full ? 0 : Stitch.Space.page)
                 if detent == .hidden {
                     Button {
@@ -92,10 +149,11 @@ struct TripMapView: View {
                         .stitchElevation(.floating)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(drawerTitle)
+                    .accessibilityLabel("Liste öffnen")
+                    .accessibilityValue(drawerTitle)
                     .accessibilityHint("Öffnet die Ortsliste")
                     .accessibilityIdentifier("map-drawer-reopen")
-                    .padding(.bottom, isLandscape ? 0 : Stitch.Size.button + Stitch.Space.xxl + Stitch.Space.xs)
+                    .padding(.bottom, isLandscape ? 0 : Stitch.Space.m)
                     .padding(.top, isLandscape ? Stitch.Space.s : 0)
                     .padding(.leading, isLandscape ? Stitch.Space.s : 0)
                     .transition(.opacity)
@@ -106,11 +164,7 @@ struct TripMapView: View {
         .navigationTitle("Karte")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $detail) { PlaceDetail(placeID: $0.id) }
-        .sheet(item: $ideaToDecide) { idea in
-            MapIdeaDecision(placeID: idea.id) { detail = $0 }
-                .presentationDetents([.height(260)])
-        }
-        .task(id: store.tripRegionContext.name) { await locateDestinationIfNeeded() }
+        .task(id: store.tripRegionContext) { await locateDestinationIfNeeded() }
         .sheet(item: $clusterSelection) { group in
             ClusterMemberPicker(places: group.places) { place in
                 guard let current = visible.first(where: { $0.id == place.id }) else {
@@ -121,28 +175,36 @@ struct TripMapView: View {
                 select(current)
             }
         }
-        .onChange(of: filter) { _, newFilter in
-            lastTappedClusterID = nil
-            if let selectedID, !store.franked.contains(where: { $0.id == selectedID && newFilter.matches($0.category) }) {
-                self.selectedID = nil
-            }
-        }
+        .onChange(of: routeInput, initial: true) { _, _ in refreshRoutes() }
+        .onChange(of: requestedDay, initial: true) { _, day in if let day { pickDay(day) } }
+        .onChange(of: drawingKey, initial: true) { _, key in beginDrawing(key) }
+        .onDisappear { stopDrawing() }
         .onChange(of: store.places.map(\.id)) { _, ids in
             lastTappedClusterID = nil
             if let detail, !ids.contains(detail.id) { self.detail = nil }
         }
-        .onChange(of: store.data.albumID) { _, _ in resetCameraForTripChange() }
-        .onChange(of: store.tripRegionContext) { _, _ in resetCameraForTripChange() }
+        .onChange(of: store.data.albumID) { _, _ in
+            stopDrawing()
+            drawnDays.removeAll()
+            selectedDay = nil
+            resetCameraForTripChange()
+            refreshRoutes()
+        }
+        .onChange(of: store.tripRegionContext.name) { _, _ in resetCameraForTripChange() }
     }
 
     /// Suchfeld und Filter über der Karte (Figma 05): Tippen filtert Karte und Liste nach Name oder Art.
     private var searchBar: some View {
         HStack(spacing: Stitch.Space.xs) {
-            Image(systemName: "magnifyingglass").font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
+            Image(systemName: "magnifyingglass").font(.body.weight(.semibold)).foregroundStyle(palette.ink)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityHidden(true)
-            TextField("Orte durchsuchen", text: $query)
-                .font(Stitch.Face.body).foregroundStyle(Stitch.ink)
+            TextField("Orte durchsuchen", text: $query,
+                      prompt: Text(dynamicTypeSize.isAccessibilitySize ? "Suche" : "Orte durchsuchen").foregroundColor(palette.secondaryInk))
+                .font(Stitch.Face.body).foregroundStyle(palette.ink)
+                .frame(minHeight: Stitch.Size.touch)
                 .submitLabel(.search)
+                .accessibilityLabel("Orte durchsuchen")
                 .accessibilityIdentifier("map-search")
             Menu {
                 Picker("Filter", selection: $filter) {
@@ -152,7 +214,8 @@ struct TripMapView: View {
                 }
             } label: {
                 Image(systemName: filter == .all ? "slider.horizontal.3" : "line.3.horizontal.decrease.circle.fill")
-                    .font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
+                    .font(.body.weight(.semibold)).foregroundStyle(palette.ink)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
             }
             .accessibilityLabel(filter == .all ? "Filter" : "Filter: \(filter.title)")
@@ -161,8 +224,8 @@ struct TripMapView: View {
         .padding(.leading, Stitch.Space.m)
         .padding(.trailing, Stitch.Space.xxs)
         .frame(minHeight: Stitch.Size.button)
-        .background(Stitch.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(Stitch.line))
+        .background(palette.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(palette.outline))
         .padding(.horizontal, Stitch.Space.page)
         .padding(.top, Stitch.Space.xs)
     }
@@ -175,30 +238,36 @@ struct TripMapView: View {
     private var map: some View {
         MapReader { proxy in
             Map(position: $camera) {
-                ForEach(dayThreads, id: \.day) { thread in
-                    let isSelectedDay = selectedDay == thread.day
-                    MapPolyline(coordinates: thread.coordinates)
-                        .stroke(isSelectedDay ? Stitch.action : Stitch.inkSoft.opacity(0.28),
-                                style: StrokeStyle(lineWidth: isSelectedDay ? 2.5 : 1.5,
-                                                   lineCap: .round, lineJoin: .round,
-                                                   dash: isSelectedDay ? [] : [3, 5]))
+                ForEach(routes) { entry in
+                    let selected = entry.day == selectedDay
+                    ForEach(selected ? partialLines ?? entry.lines : entry.lines) { line in
+                        MapPolyline(coordinates: line.coordinates)
+                            .stroke(selected ? palette.accent : palette.secondaryInk.opacity(0.45),
+                                    style: StrokeStyle(lineWidth: selected ? 4.5 : 1.5, lineCap: .round,
+                                                       lineJoin: .round, dash: selected ? [] : [3, 5]))
+                    }
                 }
                 ForEach(mapPinGroups) { group in
-                    Annotation(group.title, coordinate: group.coordinate, anchor: .bottom) {
+                    Annotation(group.title, coordinate: group.coordinate, anchor: group.anchor) {
                         if let place = group.place {
+                            let number = route?.places.firstIndex(where: { $0.id == place.id }).map { $0 + 1 }
                             Button { select(place) } label: {
                                 StampPin(place: place, root: store.root, selected: selectedID == place.id,
-                                          drops: !landed.contains(place.id) && !reduceMotion) {
-                                    markLanded(place.id)
-                                }
+                                         number: number, pending: pendingPins.contains(place.id))
                             }
                             .buttonStyle(.plain)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel(place.title)
+                            .accessibilityValue(number.map { "Stopp \($0)" } ?? "")
+                            .accessibilityHint("Wählt den Ort in der Liste aus")
+                            .accessibilityAddTraits(selectedID == place.id ? .isSelected : [])
                             .accessibilityIdentifier("map-pin-\(place.id)")
                         } else {
                             Button { handleClusterTap(group) } label: {
                                 StampClusterPin(places: group.places, root: store.root)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("map-cluster-\(group.id)")
                             .accessibilityLabel("\(group.places.count) Orte")
                             .accessibilityHint("Vergrößert die Karte auf diese Orte oder öffnet die Ortsauswahl")
@@ -209,10 +278,16 @@ struct TripMapView: View {
                 ForEach(ideas) { idea in
                     if let coordinate = idea.coordinate {
                         Annotation(idea.title, coordinate: coordinate, anchor: .center) {
-                            Button { ideaToDecide = idea } label: { IdeaDot(place: idea, approved: idea.approvals.contains(store.me)) }
+                            Button {
+                                if let openIdea, store.isOpenForMe(idea) {
+                                    openIdea(idea.id)
+                                } else {
+                                    detail = idea
+                                }
+                            } label: { IdeaDot(place: idea, approved: idea.approvals.contains(store.me)) }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(idea.approvals.contains(store.me) ? "Zugestimmt: \(idea.title)" : "Offene Idee: \(idea.title)")
-                                .accessibilityHint("Entscheiden oder den Ort ansehen")
+                                .accessibilityHint(openIdea != nil && store.isOpenForMe(idea) ? "Öffnet die Wischkarte zum Abstimmen" : "Zeigt den Ort")
                                 .accessibilityIdentifier("map-idea-\(idea.id)")
                         }
                         .annotationTitles(.hidden)
@@ -223,6 +298,9 @@ struct TripMapView: View {
             .onAppear {
                 fitInitialCameraIfNeeded()
                 refreshProjectedPins(using: proxy)
+            }
+            .onMapCameraChange(frequency: .continuous) { _ in
+                if camera.positionedByUser && drawingTask != nil { stopDrawing() }
             }
             .onMapCameraChange(frequency: .onEnd) { context in
                 let region = context.region
@@ -243,12 +321,12 @@ struct TripMapView: View {
                 if changed { visibleRegion = region }
                 refreshProjectedPins(using: proxy)
             }
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                mapSize = size
                 refreshProjectedPins(using: proxy)
             }
             .onChange(of: visibleProjectionFingerprint) { _, _ in
                 fitInitialCameraIfNeeded()
-                if let selectedID, !visible.contains(where: { $0.id == selectedID }) { self.selectedID = nil }
                 refreshProjectedPins(using: proxy)
             }
             .mapControls { MapUserLocationButton(); MapCompass() }
@@ -305,7 +383,15 @@ struct TripMapView: View {
         return clusters.compactMap { cluster in
             let places = cluster.memberIDs.compactMap { placesByID[$0] }
             guard !places.isEmpty else { return nil }
-            return MapPinGroup(places: places)
+            var group = MapPinGroup(places: places)
+            // Bei fast identischen Koordinaten bleibt die gewählte Marke über dem Punkt erreichbar.
+            if places.count > 1, let selected,
+               abs(cluster.center.x - selected.point.x) < 58,
+               (-8...58).contains(cluster.center.y - selected.point.y),
+               cluster.center.y + 64 <= mapSize.height - coveredHeight {
+                group.anchor = .top
+            }
+            return group
         }
         .sorted {
             let leftSelected = $0.places.contains { $0.id == selectedID }
@@ -374,14 +460,10 @@ struct TripMapView: View {
 
     /// Kennt die Reise nur „Prag“, sucht Apples Ortssuche das Ziel einmal; offline bleibt es beim alten Verhalten.
     private func locateDestinationIfNeeded() async {
-        guard store.tripRegionContext.region == nil, let name = store.tripRegionContext.name else { return }
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = name
-        request.resultTypes = .address
-        guard let item = try? await MKLocalSearch(request: request).start().mapItems.first else { return }
-        let center: CLLocationCoordinate2D
-        if #available(iOS 26.0, *) { center = item.location.coordinate } else { center = item.placemark.coordinate }
-        destinationRegion = MKCoordinateRegion(center: center,
+        guard store.tripRegionContext.region == nil,
+              let match = await TripDestinationLookup.shared.resolve(for: store, allowTitle: true),
+              !Task.isCancelled, store.tripRegionContext.region == nil else { return }
+        destinationRegion = MKCoordinateRegion(center: match.coordinate,
                                                span: MKCoordinateSpan(latitudeDelta: 0.12, longitudeDelta: 0.12))
         fitInitialCameraIfNeeded()
     }
@@ -437,32 +519,82 @@ struct TripMapView: View {
         )
     }
 
-    /// Nadel angetippt: Die Liste springt zum Ort und öffnet sich so weit, dass man ihn sieht.
+    private func focus(_ place: Place) {
+        selectedID = place.id
+        if let day = place.plannedDate, calendar.contains(day) { selectedDay = day }
+        selectionRequest += 1
+    }
+
+    private func showDetails(_ place: Place) {
+        focus(place)
+        detail = place
+    }
+
+    /// Die Auswahl eines sichtbaren Pins löst keine zweite Kamerabewegung aus.
     private func select(_ place: Place) {
         withAnimation(reduceMotion ? nil : .snappy) {
-            selectedID = place.id
-            selectionRequest += 1
-            if detent == .collapsed || detent == .hidden { detent = .half }
+            focus(place)
+            if detent == .hidden || (detent == .collapsed && route?.places.contains(where: { $0.id == place.id }) != true) {
+                detent = .half
+            }
         }
     }
 
-    /// Ort in der Liste angetippt: Die Karte fliegt hin, die Liste gibt die Karte frei.
     private func show(_ place: Place) {
-        guard let coordinate = place.coordinate else {
-            detail = place
-            return
-        }
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) {
-            selectedID = place.id
-            selectionRequest += 1
+        guard let coordinate = place.coordinate else { showDetails(place); return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) {
+            focus(place)
             if detent == .full { detent = .half }
             camera = .region(MKCoordinateRegion(center: coordinate, span: .init(latitudeDelta: 0.012, longitudeDelta: 0.012)))
         }
     }
 
-    private var landed: Set<String> { Set(landedRaw.split(separator: ",").map(String.init)) }
-    private func markLanded(_ id: String) {
-        var ids = landed; ids.insert(id); landedRaw = ids.sorted().joined(separator: ",")
+    private struct DrawingKey: Equatable {
+        let day: TripDay?
+        let revision: Int
+        let singles: Set<String>
+        let active: Bool
+        let reduced: Bool
+    }
+
+    private var drawingKey: DrawingKey {
+        let bounds = CGRect(origin: .zero, size: mapSize)
+        let visibleIDs = Set(projectedPins.filter { bounds.contains($0.point) }.map(\.id))
+        let singles = Set(mapPinGroups.compactMap { $0.place?.id }).intersection(visibleIDs)
+        let projected = mapSize != .zero && !projectedPins.isEmpty && projectedFingerprint == visibleProjectionFingerprint
+        return DrawingKey(day: selectedDay, revision: routeRevision, singles: singles,
+                          active: projected && scenePhase == .active && detent != .full, reduced: reduceMotion)
+    }
+
+    private func beginDrawing(_ key: DrawingKey) {
+        stopDrawing()
+        guard key.active, let route else { return }
+        let ordered = route.places.map(\.id).filter { key.singles.contains($0) }
+        let landed = Set(landedRaw.split(separator: ",").map(String.init))
+        let drops = ordered.filter { !landed.contains($0) }
+        if !drops.isEmpty { landedRaw = landed.union(drops).sorted().joined(separator: ",") }
+        let first = !route.lines.isEmpty && drawnDays.insert(route.day).inserted
+        guard !key.reduced, first || !drops.isEmpty else { return }
+        let frames = first ? route.frames() : []
+        guard !frames.isEmpty || !drops.isEmpty else { return }
+        if !frames.isEmpty { partialLines = [] }
+        pendingPins = Set(drops)
+        drawingTask = Task { @MainActor in
+            for index in 0..<12 {
+                do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
+                if !frames.isEmpty { partialLines = frames[index] }
+                let count = (index + 1) * drops.count / 12
+                if count > 0 { pendingPins.subtract(drops.prefix(count)) }
+            }
+            stopDrawing()
+        }
+    }
+
+    private func stopDrawing() {
+        drawingTask?.cancel()
+        drawingTask = nil
+        partialLines = nil
+        pendingPins.removeAll()
     }
 }
 
@@ -481,61 +613,68 @@ enum MapFilter: String, CaseIterable, Identifiable {
     }
 }
 
-/// Ein Ort auf der Karte als kleine Briefmarke mit Foto. Neue Orte fallen auf die Karte und drücken eine kleine Delle in den Plan.
 struct StampPin: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tageslichtPalette) private var palette
     let place: Place
     let root: URL
     let selected: Bool
-    let drops: Bool
-    var onLanded: () -> Void = {}
-    @State private var fallen = false
-    @State private var dent = false
-    @State private var landedTick = 0
+    let number: Int?
+    let pending: Bool
 
     var body: some View {
-        let width: CGFloat = selected ? 52 : 38
-        VStack(spacing: 2) {
-            StampFrame(mat: place.mat, inset: 3, matWidth: 2) {
-                AlbumPhoto(asset: place.displayImage, root: root, thumbnailWidth: 120)
-                    .frame(width: width, height: width * 1.18)
-                    .overlay {
-                        if place.displayImage == nil {
-                            Image(systemName: place.symbol).font(.footnote.weight(.semibold)).foregroundStyle(Stitch.ink)
-                        }
-                    }
-            }
-            Circle().fill(Stitch.action).frame(width: 7, height: 7)
-                .overlay(Circle().strokeBorder(Stitch.card, lineWidth: 1.5))
-        }
-        .background(alignment: .bottom) {
-            Ellipse().fill(.black.opacity(dent ? 0.28 : 0))
-                .frame(width: dent ? 30 : 6, height: dent ? 8 : 2)
-                .blur(radius: 2.5).offset(y: 3)
-        }
-        .offset(y: drops && !fallen ? -140 : 0)
-        .scaleEffect(drops && !fallen ? 1.25 : 1, anchor: .bottom)
-        .opacity(drops && !fallen ? 0 : 1)
-        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.72), value: selected)
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.9), trigger: landedTick)
-        .onAppear {
-            guard drops else { return }
-            // Erst fallen, wenn die Karte steht; mehrere Marken leicht nacheinander.
-            let delay = 0.8 + (place.id.stableTilt + 1) * 0.22
-            withAnimation(.easeIn(duration: 0.34).delay(delay)) { fallen = true } completion: {
-                landedTick += 1
-                withAnimation(.easeOut(duration: 0.18)) { dent = true } completion: {
-                    withAnimation(.easeOut(duration: 0.5)) { dent = false }
-                    onLanded()
+        let width: CGFloat = selected ? 52 : 44
+        let outline = UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 5,
+                                             bottomTrailingRadius: 28, topTrailingRadius: 28)
+        AlbumPhoto(asset: place.displayImage, root: root, thumbnailWidth: 120)
+            .frame(width: width, height: width)
+            .clipShape(Circle())
+            .overlay {
+                if place.displayImage == nil {
+                    Circle().fill(palette.card)
+                        .overlay(Image(systemName: place.symbol).foregroundStyle(palette.ink))
                 }
             }
-        }
-        .accessibilityElement().accessibilityLabel(place.title)
+            .padding(3)
+            .background {
+                outline.fill(selected ? palette.accent : palette.card)
+                    .rotationEffect(.degrees(-45))
+                    .shadow(color: .black.opacity(0.24), radius: 5, y: 3)
+            }
+            .overlay(alignment: .topTrailing) {
+                if let number {
+                    MapNumberBadge(number: number).offset(x: 4, y: -4)
+                }
+            }
+            .padding(.bottom, 8)
+            .offset(y: pending ? -36 : 0)
+            .opacity(pending ? 0 : 1)
+            .animation(reduceMotion || pending ? nil : .spring(response: 0.32, dampingFraction: 0.74), value: pending)
+            .animation(reduceMotion ? nil : .snappy, value: selected)
+    }
+}
+
+private struct MapNumberBadge: View {
+    @Environment(\.tageslichtPalette) private var palette
+    @ScaledMetric(relativeTo: .caption) private var minimum: CGFloat = 22
+    let number: Int
+
+    var body: some View {
+        Text(number.formatted())
+            .font(.system(.caption, design: .rounded, weight: .bold))
+            .foregroundStyle(palette.actionText)
+            .padding(.horizontal, 5)
+            .frame(minWidth: minimum, minHeight: minimum)
+            .fixedSize()
+            .background(palette.accent, in: Capsule())
+            .overlay(Capsule().strokeBorder(palette.card, lineWidth: 1.5))
+            .accessibilityHidden(true)
     }
 }
 
 private struct MapPinGroup: Identifiable {
     let places: [Place]
+    var anchor: UnitPoint = .bottom
 
     var id: String { places.map(\.id).sorted().joined(separator: "|") }
     var title: String { places.count == 1 ? places[0].title : "\(places.count) Orte" }
@@ -591,8 +730,6 @@ private struct ClusterMemberPicker: View {
 struct StampClusterPin: View {
     let places: [Place]
     let root: URL
-    @ScaledMetric(relativeTo: .caption2) private var badgePadding: CGFloat = 5
-    @ScaledMetric(relativeTo: .caption2) private var badgeMinSize: CGFloat = 21
 
     private var featured: [Place] {
         Array(places.sorted { lhs, rhs in
@@ -613,17 +750,7 @@ struct StampClusterPin: View {
                     .rotationEffect(.degrees(3))
                     .offset(x: 2, y: 4)
             }
-            Text("\(places.count)")
-                .font(.system(.caption2, design: .rounded, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .allowsTightening(true)
-                .padding(.horizontal, badgePadding)
-                .frame(minWidth: badgeMinSize, minHeight: badgeMinSize)
-                .background(Circle().fill(Stitch.action))
-                .overlay(Circle().strokeBorder(Stitch.card, lineWidth: 1.5))
-                .offset(x: 5, y: -3)
-                .accessibilityHidden(true)
+            MapNumberBadge(number: places.count).offset(x: 5, y: -3)
         }
         .frame(width: 58, height: 58)
         .accessibilityHidden(true)
@@ -651,6 +778,7 @@ struct PlaceDetail: View {
     @State private var editing = false
     @State private var choosingDay = false
     @State private var galleryOpen = false
+    @Environment(\.dynamicTypeSize) private var type
     @State private var viewing: PhotoView?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var place: Place? { store.places.first { $0.id == placeID } }
@@ -667,13 +795,14 @@ struct PlaceDetail: View {
         NavigationStack {
             if let place {
                 VStack(spacing: 0) {
-                    PlaceSheetHeader(title: place.title, onBack: { dismiss() }, onClose: { dismiss() })
+                    PlaceSheetHeader(title: place.franked ? "Ort" : "Idee", onClose: { dismiss() })
                     ScrollView {
                         VStack(alignment: .leading, spacing: Stitch.Space.m) {
                             hero(place)
                             summaryCard(place)
                             if place.franked {
-                                VisitedTrack(visited: place.visited) { var p = place; p.visited = true; store.upsert(p) }
+                                VisitedTrack(visited: place.visited) { store.markVisited(placeID: place.id) }
+                                    .id(place.id)
                             }
                             if place.photoAssets.count > 1 { photosSection(place) }
                             SectionTitle("Weitere Infos").padding(.top, Stitch.Space.xs)
@@ -689,6 +818,7 @@ struct PlaceDetail: View {
                         .padding(.horizontal, Stitch.Space.page)
                         .padding(.bottom, Stitch.Space.xl)
                     }
+                    .accessibilityIdentifier("place-detail-scroll")
                     .scrollIndicators(.hidden)
                 }
                 .background(PaperBackground())
@@ -716,7 +846,9 @@ struct PlaceDetail: View {
                 }
                 .frame(height: 300)
             } else {
-                PhotoCard(asset: place.displayImage, root: store.root, title: place.title, subtitle: place.category, showsCaption: false).frame(height: 300)
+                Color.clear.aspectRatio(1.7, contentMode: .fit)
+                    .background { ReiseOrtsbild(place: place, root: store.root, width: 1080) }
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             }
         }
         .overlay(alignment: .topLeading) {
@@ -731,12 +863,14 @@ struct PlaceDetail: View {
     /// Karte mit Name, Kategorie und Ort, Herkunft und den vier Kacheln Route, Plan, Teilen, Website.
     private func summaryCard(_ place: Place) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text(place.title).font(Stitch.Face.display(30)).foregroundStyle(Stitch.ink)
+            Text(place.title).font(ReiseStil.ort).tracking(-0.9).foregroundStyle(Stitch.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(([place.category] + facts(place).prefix(1)).joined(separator: " · "))
+            Text(([place.category] + facts(place).prefix(1)).filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
             if let from = authorLine(place) { Text(from).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft) }
-            HStack(spacing: Stitch.Space.xs) {
+            let count = LinkValidation.url(place.sourceURL) == nil ? 3 : 4
+            let columns = type.isAccessibilitySize ? 1 : (type >= .xLarge ? 2 : count)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
                 Button { openWalkingRoute(to: place) } label: { TileFace(title: "Route", symbol: "location") }
                     .buttonStyle(.plain).disabled(place.coordinate == nil).opacity(place.coordinate == nil ? 0.45 : 1)
                     .accessibilityLabel("Route")
@@ -769,8 +903,6 @@ struct PlaceDetail: View {
             Link(destination: url) { TileFace(title: "Website", symbol: "globe") }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Bei \(place.sourceLabel) ansehen")
-        } else {
-            TileFace(title: "Website", symbol: "globe").opacity(0.45).accessibilityHidden(true)
         }
     }
 
@@ -895,7 +1027,7 @@ struct PlaceGallery: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PlaceSheetHeader(title: "Fotos", dark: true, onBack: onClose, onClose: onClose)
+            PlaceSheetHeader(title: "Fotos", dark: true, onClose: onClose)
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.s) {
                     if photos.indices.contains(index) {
@@ -952,53 +1084,5 @@ private struct IdeaDot: View {
         .opacity(approved ? 1 : 0.85)
         .frame(width: 44, height: 44)
         .contentShape(Circle())
-    }
-}
-
-/// Kleines Blatt zum Entscheiden direkt auf der Karte – dieselbe Stimme wie im Ideen-Stapel.
-private struct MapIdeaDecision: View {
-    @Environment(AlbumStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let placeID: String
-    let onDetails: (Place) -> Void
-
-    var body: some View {
-        if let place = store.places.first(where: { $0.id == placeID }) {
-            VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                HStack(spacing: Stitch.Space.s) {
-                    AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 200)
-                        .frame(width: 64, height: 64)
-                        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(place.title).font(Stitch.Face.headline).foregroundStyle(Stitch.ink).lineLimit(2)
-                        Text(place.category).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
-                    }
-                    Spacer(minLength: 0)
-                    Button("Ort ansehen") { dismiss(); onDetails(place) }
-                        .buttonStyle(TextActionButton())
-                }
-                HStack(spacing: Stitch.Space.s) {
-                    choice("Nein", primary: false, id: "map-decide-no") { _ = store.upsert(store.decided(place, approve: false)) }
-                    choice("Offen", primary: false, id: "map-decide-open") {}
-                    choice("Ja", primary: true, id: "map-decide-yes") { _ = store.upsert(store.decided(place, approve: true)) }
-                }
-            }
-            .padding(Stitch.Space.page)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .background(Stitch.paper.ignoresSafeArea())
-        }
-    }
-
-    private func choice(_ title: String, primary: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button { action(); dismiss() } label: {
-            Text(title).font(Stitch.Face.headline)
-                .foregroundStyle(primary ? Stitch.card : Stitch.ink)
-                .frame(maxWidth: .infinity, minHeight: Stitch.Size.button)
-                .background(primary ? Stitch.ink : Stitch.card, in: Capsule())
-                .overlay(Capsule().strokeBorder(Stitch.line, lineWidth: primary ? 0 : 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
     }
 }

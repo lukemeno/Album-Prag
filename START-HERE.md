@@ -1,3 +1,5 @@
+> Veraltet. Für den aktuellen Stand [PROJECT-MAP.md](PROJECT-MAP.md) und den letzten Abschnitt von [PROGRESS.md](PROGRESS.md) lesen.
+
 # Album in einem neuen lokalen Codex-Chat fortsetzen
 
 Projektordner: /Users/alexandergorny/.codex/.chatgpt-projects/g-p-6aabf1a8b2b48191be855674e1d66a30/Album

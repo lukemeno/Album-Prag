@@ -10,13 +10,31 @@ final class AlbumUITests: XCTestCase {
     }
 
     func auditAccessibility(_ app: XCUIApplication, screen: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        let scroll = app.scrollViews.firstMatch
+        let rows: [String: String] = [
+            "Unterlagen": "native-group-documents", "Flüge, Hotel und PDFs": "native-group-documents",
+            "Ausgaben": "native-group-expenses", "Kosten aufteilen": "native-group-expenses",
+            "Fotos": "native-group-memories", "Kamera und Mediathek": "native-group-memories",
+            "Lokale Reisehilfe": "assistant-launch", "Deine Pläne und Orte": "assistant-launch",
+            "Orte vorschlagen": "native-discover",
+            "Reiseplan": "native-open-dayplan", "Tagesplan öffnen": "native-open-dayplan"
+        ]
+        let bounds = ["Reise", "Ideen"].contains(screen) && scroll.exists ? scroll.frame : nil
+        var retry = Set<String>()
         var findings: [String] = []
         var unsuppressedCount = 0
         var auditError: Error?
-        do {
-            try app.performAccessibilityAudit { issue in
+        func record(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
             let element = issue.element
             let suppressed: Bool
+            // The audit samples pixels under the opaque dock even for rows outside the scroll view.
+            // Recheck the affected controls in full view, with no exception on the second pass.
+            if let bounds, issue.compactDescription.hasPrefix("Contrast failed"),
+               let element, let id = rows[element.label], element.frame.maxY > bounds.maxY {
+                retry.insert(id)
+                findings.append("Recheck \(element.label) at \(element.frame), viewport \(bounds)")
+                return true
+            }
             // MapKit owns this required legal link; its compact attribution cannot be resized by the app.
             let mapAttribution = issue.compactDescription.hasPrefix("Hit area is too small")
                 && element?.label == "Rechtl. Informationen"
@@ -44,13 +62,9 @@ final class AlbumUITests: XCTestCase {
             let mapSearchFieldClipping = issue.compactDescription == "Text clipped"
                 && issue.detailedDescription.contains("UIKitTextField")
 
-            // Verified by screenshot at the largest accessibility size: this message wraps and stays complete.
-            let emptyStateMessageWraps = issue.compactDescription == "Text clipped"
-                && element?.label.hasPrefix("Mit dem Zeitraum") == true
-
             suppressed = mapAttribution || measuredHotelContrastFalsePositive || decorativeStamp || collapsedSyncLabel
                 || measuredPaletteContrastFalsePositive || drawerRowGrowsWithDynamicType || drawerRowUnderTabBar
-                || mapSearchFieldClipping || emptyStateMessageWraps
+                || mapSearchFieldClipping
             findings.append("""
             \(issue.compactDescription) [\(String(describing: issue.auditType))] suppressed=\(suppressed)
             Label: \(element?.label ?? "<none>")
@@ -63,9 +77,17 @@ final class AlbumUITests: XCTestCase {
             """)
             if !suppressed { unsuppressedCount += 1 }
             return suppressed
+        }
+        // Dynamic Type verschiebt die sichtbaren Zeilen im Kartenblatt. Den Kontrast
+        // zuerst an der unveränderten Position messen, danach alle weiteren Prüfungen.
+        let passes: [XCUIAccessibilityAuditType] = screen.hasPrefix("Karte") || screen.hasPrefix("Reise")
+            ? [.contrast, .all.subtracting(.contrast)] : [.all]
+        for pass in passes {
+            do {
+                try app.performAccessibilityAudit(for: pass, record)
+            } catch {
+                auditError = error
             }
-        } catch {
-            auditError = error
         }
         if !findings.isEmpty {
             let attachment = XCTAttachment(string: "Screen: \(screen)\n\n" + findings.joined(separator: "\n\n") + "\n\nApp debugDescription:\n" + app.debugDescription)
@@ -74,6 +96,32 @@ final class AlbumUITests: XCTestCase {
             add(attachment)
         }
         if let auditError { throw auditError }
+        if let bounds, !retry.isEmpty {
+            if retry.contains(where: { $0.hasPrefix("native-group-") }), app.buttons["assistant-launch"].exists {
+                retry.insert("assistant-launch")
+            }
+            let controls = retry.sorted().map { app.buttons[$0] }
+            func visible(_ row: XCUIElement) -> Bool {
+                row.exists && row.isHittable && bounds.insetBy(dx: -1, dy: -1).contains(row.frame)
+            }
+            if screen == "Reise", let bottom = controls.map({ $0.frame.maxY }).max() {
+                // Den unteren Eintrag zeigen, ohne die Datumszeile unter die Statusleiste zu schieben.
+                let start = scroll.coordinate(withNormalizedOffset: .init(dx: 0.96, dy: 0.76))
+                let distance = min(bounds.height * 0.55, max(0, bottom - bounds.maxY) + 15)
+                start.press(forDuration: 0.08, thenDragTo: start.withOffset(.init(dx: 0, dy: -distance)),
+                            withVelocity: .slow, thenHoldForDuration: 0.4)
+            }
+            for _ in 0..<4 where !controls.allSatisfy(visible) { scroll.swipeUp() }
+            for row in controls {
+                XCTAssertTrue(visible(row), "Zeile muss für den Kontrasttest vollständig sichtbar sein", file: file, line: line)
+            }
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Kontrast der sichtbaren Aktionen auf " + screen
+            shot.lifetime = .keepAlways
+            add(shot)
+            try auditAccessibility(app, screen: screen + " (gescrollt)", file: file, line: line)
+            scroll.swipeDown()
+        }
         guard unsuppressedCount > 0 else { return }
         XCTFail("Accessibility-Audit auf \(screen): \(unsuppressedCount) Fund(e); Details im Testanhang.", file: file, line: line)
     }
@@ -94,27 +142,29 @@ final class AlbumUITests: XCTestCase {
             let prefix = environment["ALBUM_SHOT_SUFFIX"] ?? ""
             try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(prefix + name + ".png"))
         }
-        let firstDay = app.buttons["Sonntag, 4. Oktober, 2 Orte"]
+        let firstDay = app.buttons["today-day-2026-10-04"]
         XCTAssertTrue(firstDay.waitForExistence(timeout: 15))
+        XCTAssertEqual(firstDay.label, "Sonntag, 4. Oktober, 2 Orte")
         shot("13-tagesauswahl")
         firstDay.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Altstädter Ring'" )).firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Letná'" )).firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Route zu Altstädter Ring"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Route zu Letná"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Route zu Altstädter Ring")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Route zu Letná")).firstMatch.waitForExistence(timeout: 5))
         let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dienstag, 6. Oktober, 1 Ort'" )).firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 5))
         today.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Prager Burg'" )).firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Route zu Prager Burg"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Route zu Prager Burg")).firstMatch.waitForExistence(timeout: 5))
         firstDay.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Altstädter Ring'" )).firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Letná'" )).firstMatch.waitForExistence(timeout: 5))
         app.buttons["native-tab-ideas"].tap()
-        XCTAssertTrue(app.staticTexts["Alles entschieden"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Idee einwerfen"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["native-ideas-first"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Deine erste Idee"].firstMatch.exists)
+        XCTAssertFalse(app.stackCard.exists)
         shot("14-ideen-layout")
-        app.buttons["native-tab-map"].tap()
+        app.openMapFromDay()
         XCTAssertTrue(app.buttons["Tage planen"].waitForExistence(timeout: 5))
         shot("15-karte-layout")
     }
@@ -132,10 +182,30 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(lastDay.isSelected, "Nach der Reise ist der letzte Reisetag vorausgewählt")
         memories.tap()
         XCTAssertTrue(app.navigationBars["Album"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Noch nichts im Album"].exists)
+        XCTAssertTrue(app.staticTexts["Platz für Erinnerungen"].exists)
         app.buttons["Karte öffnen"].tap()
-        XCTAssertTrue(app.buttons["native-tab-map"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["native-tab-map"].isSelected)
+        XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["native-tab-plan"].isSelected)
+        app.buttons["trip-back-library"].tap()
+        XCTAssertTrue(memories.waitForExistence(timeout: 5))
+    }
+
+    func testMapReturnsToEmbeddedAlbum() {
+        let app = XCUIApplication()
+        app.launchEnvironment = [
+            "ALBUM_TEST_STORE": "ui-album-map-" + UUID().uuidString,
+            "ALBUM_MY_NAME": "Luke", "ALBUM_START_TAB": "Album", "ALBUM_EMPTY_TEST_STORE": "1"
+        ]
+        app.launch()
+        let mapButton = app.buttons["Karte öffnen"]
+        XCTAssertTrue(mapButton.waitForExistence(timeout: 12))
+        mapButton.tap()
+        XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 6))
+        let back = app.buttons["trip-back-library"]
+        XCTAssertEqual(back.label, "Zurück zu Album")
+        back.tap()
+        XCTAssertTrue(mapButton.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["native-tab-album"].isSelected)
     }
 
     func testPopulatedTripMemoriesBrowsePhotosAndPlaces() throws {
@@ -211,7 +281,7 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Foto schließen"].waitForExistence(timeout: 5))
         app.buttons["Foto schließen"].tap()
 
-        let noPhotoPlace = app.buttons["Café Savoy, Foto ergänzen"]
+        let noPhotoPlace = app.buttons["Ort ansehen: Café Savoy"]
         XCTAssertTrue(noPhotoPlace.waitForExistence(timeout: 5))
         noPhotoPlace.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Besucht-Spur").firstMatch.waitForExistence(timeout: 5))
@@ -268,10 +338,11 @@ final class AlbumUITests: XCTestCase {
         app.openIdeasArea("Entscheiden")
         XCTAssertTrue(app.stackCard.waitForExistence(timeout: 15))
         XCTAssertTrue(app.stackCard.label.hasPrefix("Karlsbrücke"))
-        app.inboxButton("Nein").tap()
-        XCTAssertTrue(app.staticTexts["Noch 2 Ideen · entscheiden"].waitForExistence(timeout: 5))
+        app.stackCard.swipeLeft()
+        XCTAssertTrue(app.waitForIdeaCount(2))
 
-        app.buttons["native-ideas-list"].tap()
+        app.buttons["native-tab-ideas"].tap()
+        XCTAssertTrue(app.buttons["native-ideas-stack"].waitForExistence(timeout: 5))
         // Die Filter-Chips scrollen waagerecht; „Aussortiert“ steht am Ende.
         app.swipeDown()
         let sortedOut = app.buttons["Aussortiert"]
@@ -283,7 +354,7 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Nichts aussortiert"].waitForExistence(timeout: 5))
 
         app.buttons["native-ideas-stack"].tap()
-        XCTAssertTrue(app.staticTexts["Noch 3 Ideen · entscheiden"].waitForExistence(timeout: 5), "Zurückgeholt liegt sie wieder im Stapel")
+        XCTAssertTrue(app.waitForIdeaCount(3), "Zurückgeholt liegt sie wieder im Stapel")
     }
 
     /// Paket 4: Unterwegs steht „Heute“ oben – mit den Orten des Tages, dem Flug am Flugtag und dem Hotel
@@ -308,7 +379,11 @@ final class AlbumUITests: XCTestCase {
         XCTAssertEqual(arrival.staticTexts["trip-day-of"].label, "Tag 1 von 6")
         XCTAssertTrue(text(arrival, containing: "EW4241").waitForExistence(timeout: 5), "Hinflug am Flugtag in „Heute“")
         XCTAssertFalse(text(arrival, containing: "EW4242").exists, "Rückflug erst am Rückflugtag")
-        XCTAssertTrue(arrival.buttons["today-hotel"].exists, "Hotel am Anreisetag")
+        let wallet = arrival.buttons["today.wallet.toggle"]
+        XCTAssertTrue(wallet.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !wallet.isHittable { arrival.swipeUp() }
+        wallet.tap()
+        XCTAssertTrue(text(arrival, containing: "Urban Crème").waitForExistence(timeout: 5), "Hotel im Wallet am Anreisetag")
         XCTAssertTrue(text(arrival, containing: "Café Savoy").exists, "Der Ort des Tages steht direkt da")
         XCTAssertTrue(arrival.buttons["native-open-dayplan-list"].exists)
         let shot = XCTAttachment(screenshot: arrival.screenshot())
@@ -322,8 +397,8 @@ final class AlbumUITests: XCTestCase {
         XCTAssertEqual(nextDay.staticTexts["trip-day-of"].label, "Tag 2 von 6")
         XCTAssertTrue(nextDay.staticTexts["Noch nichts geplant"].waitForExistence(timeout: 5))
         XCTAssertFalse(text(nextDay, containing: "EW4241").exists, "Kein Ticket an Tagen ohne Flug")
-        XCTAssertFalse(nextDay.buttons["today-hotel"].exists)
-        XCTAssertTrue(nextDay.staticTexts["Noch offen"].firstMatch.exists, "Leere Tage im Streifen heißen „Noch offen“")
+        XCTAssertTrue(text(nextDay, containing: "EW4242").exists, "Das Wallet zeigt den kommenden Rückflug")
+        XCTAssertTrue(nextDay.buttons["today-day-2026-10-05"].label.contains("Noch offen"))
     }
 
     /// Paket 6: Offene Ideen liegen als Punkte auf der Karte; ein Ja dort zählt wie im Stapel.
@@ -333,13 +408,11 @@ final class AlbumUITests: XCTestCase {
         app.launchEnvironment["ALBUM_MY_NAME"] = "Luke"
         app.launchEnvironment["ALBUM_DEMO_INBOX"] = "1"
         app.launch()
-        let mapTab = app.buttons["native-tab-map"]
-        XCTAssertTrue(mapTab.waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons["native-fab"].waitForExistence(timeout: 5), "Außerhalb der Karte bleibt der Fächerknopf")
-        mapTab.tap()
-        XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["native-new-place"].exists, "Im Karten-Tab gibt es kein + mehr")
-        XCTAssertFalse(app.buttons["native-fab"].exists, "Auf der Karte würde der Knopf die Pfeile der Ortsliste verdecken")
+        XCTAssertTrue(app.buttons["native-fab"].waitForExistence(timeout: 15), "Auf der Reiseseite bleibt der Fächerknopf")
+        app.openMapFromDay()
+        XCTAssertFalse(app.buttons["native-fab"].exists, "Der Fächerknopf gehört nur zur Reiseseite")
+        XCTAssertFalse(app.buttons["native-new-place"].exists, "Auf der Karte gibt es kein zusätzliches Plus")
+        XCTAssertTrue(app.buttons["native-tab-ideas"].isHittable, "Das Dock bleibt auf der Karte bedienbar")
 
         let bridge = app.buttons["map-idea-motion-inbox-bridge"]
         XCTAssertTrue(bridge.waitForExistence(timeout: 10), "Offene Idee als Punkt auf der Karte")
@@ -349,16 +422,23 @@ final class AlbumUITests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
         bridge.tap()
-        let yes = app.buttons["map-decide-yes"]
-        XCTAssertTrue(yes.waitForExistence(timeout: 5))
-        yes.tap()
+        let card = app.buttons["native-idea-motion-inbox-bridge"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["map-decide-yes"].exists)
+        card.swipeRight()
+        XCTAssertTrue(app.waitForIdeaCount(2))
+        app.buttons["native-decide-undo"].tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.swipeRight()
+        XCTAssertTrue(app.waitForIdeaCount(2))
+        app.openMapFromDay()
         XCTAssertTrue(app.buttons["map-idea-motion-inbox-bridge"].waitForExistence(timeout: 5))
         let decided = NSPredicate(format: "label == %@", "Zugestimmt: Karlsbrücke")
         expectation(for: decided, evaluatedWith: app.buttons["map-idea-motion-inbox-bridge"])
         waitForExpectations(timeout: 5)
 
         app.buttons["native-tab-ideas"].tap()
-        XCTAssertTrue(app.staticTexts["Noch 2 Ideen · entscheiden"].waitForExistence(timeout: 5), "Das Ja auf der Karte nimmt die Idee aus dem Stapel")
+        XCTAssertTrue(app.waitForIdeaCount(2), "Die vom Kartenpunkt geöffnete Idee wurde per Wischen entschieden")
     }
 
     func testOpenIdeasRemainUndecidedAfterRelaunch() {
@@ -371,9 +451,9 @@ final class AlbumUITests: XCTestCase {
         app.launch()
         app.openIdeasArea("Entscheiden")
         for _ in 0..<3 {
-            let open = app.inboxButton("Offen")
+            let open = app.stackCard
             XCTAssertTrue(open.waitForExistence(timeout: 5))
-            open.tap()
+            open.swipeUp()
         }
         XCTAssertTrue(app.staticTexts["Noch offen"].waitForExistence(timeout: 5))
         app.terminate()
@@ -385,8 +465,7 @@ final class AlbumUITests: XCTestCase {
         reopened.launch()
         reopened.openIdeasArea("Entscheiden")
         XCTAssertTrue(reopened.stackCard.waitForExistence(timeout: 5))
-        XCTAssertTrue(reopened.inboxButton("Offen").exists)
-        XCTAssertFalse(reopened.staticTexts["Alles entschieden"].exists)
+        XCTAssertFalse(reopened.staticTexts["Alle Ideen angesehen"].exists)
     }
 
     func testCreateIdeaAndPersistence() throws {
@@ -394,41 +473,54 @@ final class AlbumUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["ALBUM_TEST_STORE"] = "ui-" + UUID().uuidString
         app.launchEnvironment["ALBUM_MY_NAME"] = "Luke"
+        app.launchEnvironment["ALBUM_DEMO_INBOX"] = "1"
         app.launch()
         try auditAccessibilityWhenEnabled(app, screen: "Reise")
-        XCTAssertTrue(app.buttons["Idee einwerfen"].waitForExistence(timeout: 15))
-        app.buttons["Idee einwerfen"].tap()
+        app.startNewIdeaFromTrip()
         let title = app.textFields["Name der Idee"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         title.tap(); title.typeText("Unser Testcafe")
+        if app.keyboards.firstMatch.exists {
+            // Der Tastaturbereich verdeckt sonst das Adressfeld während der Kontrastmessung.
+            title.typeText("\n")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
+            XCTAssertFalse(app.alerts.firstMatch.exists)
+            XCTAssertEqual(title.value as? String, "Unser Testcafe")
+        }
         try auditAccessibilityWhenEnabled(app, screen: "Idee bearbeiten")
-        app.buttons["Speichern"].tap()
-        app.terminate(); app.launch()
+        app.buttons["PlaceEditor-Save"].tap()
+        XCTAssertTrue(app.buttons["Nach oben einwerfen"].waitForExistence(timeout: 8))
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "ALBUM_DEMO_INBOX")
+        app.launch()
         app.openIdeasArea("Entscheiden")
         try auditAccessibilityWhenEnabled(app, screen: "Ideen")
-        XCTAssertTrue(app.inboxButton("Nein").waitForExistence(timeout: 5))
         let ticket = app.stackCard
         XCTAssertTrue(ticket.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.inboxButton("Offen").exists)
-        app.inboxButton("Offen").tap()
-        XCTAssertTrue(app.buttons["Letzte Entscheidung rückgängig"].waitForExistence(timeout: 5))
-        app.buttons["Letzte Entscheidung rückgängig"].tap()
+        app.stackCard.swipeUp()
+        XCTAssertTrue(app.buttons["native-decide-undo"].waitForExistence(timeout: 5))
+        app.buttons["native-decide-undo"].tap()
         ticket.swipeLeft()
-        XCTAssertTrue(app.buttons["Letzte Entscheidung rückgängig"].waitForExistence(timeout: 5))
-        for _ in 0..<2 { app.inboxButton("Nein").tap() }
+        XCTAssertTrue(app.buttons["native-decide-undo"].waitForExistence(timeout: 5))
+        for expected in ["Café Slavia", "Petřín"] {
+            let next = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'native-idea-' AND label BEGINSWITH %@", expected)).firstMatch
+            XCTAssertTrue(next.waitForExistence(timeout: 6))
+            next.swipeLeft()
+        }
+        let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'native-idea-' AND label BEGINSWITH 'Unser Testcafe'")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 6))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mehr für")).firstMatch.waitForExistence(timeout: 5))
         app.terminate(); app.launch(); app.openIdeasArea("Entscheiden")
+        XCTAssertTrue(saved.waitForExistence(timeout: 6))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mehr für")).firstMatch.waitForExistence(timeout: 5))
-        app.inboxButton("Nein").tap()
-        XCTAssertTrue(app.buttons["Letzte Entscheidung rückgängig"].exists)
-        app.buttons["Letzte Entscheidung rückgängig"].tap()
-        XCTAssertTrue(app.buttons["native-tab-map"].waitForExistence(timeout: 5))
-        app.buttons["native-tab-map"].tap()
-        XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 5))
+        app.stackCard.swipeLeft()
+        XCTAssertTrue(app.buttons["native-decide-undo"].exists)
+        app.buttons["native-decide-undo"].tap()
+        app.openMapFromDay()
         try auditAccessibilityWhenEnabled(app, screen: "Karte")
     }
 
-    /// Briefkasten per Finger: erst zu kurz gezogen (Feder zurück), dann eingeworfen, danach eine zweite Idee per Knopf.
+    /// Briefkasten per Finger: erst zu kurz gezogen (Feder zurück), dann eingeworfen, danach bis zur Auswahl wischen.
     /// Nutzt standardmäßig einen eigens angelegten Wegwerf-Store; `ALBUM_SLOT_STORE` kann ihn gezielt überschreiben.
     /// Mit `ALBUM_SHOT_DIR` liegen Standbilder dort.
     func testLetterSlotThrow() throws {
@@ -443,12 +535,11 @@ final class AlbumUITests: XCTestCase {
         let shots = environment["ALBUM_SHOT_DIR"].map { URL(fileURLWithPath: $0) }
         func shot(_ name: String) { if let shots { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: shots.appendingPathComponent(name + ".png")) } }
         func newIdea(_ name: String) {
-            XCTAssertTrue(app.buttons["Idee einwerfen"].waitForExistence(timeout: 15))
-            app.buttons["Idee einwerfen"].tap()
+            app.startNewIdeaFromTrip()
             let title = app.textFields["Name der Idee"]
             XCTAssertTrue(title.waitForExistence(timeout: 5))
             title.tap(); title.typeText(name)
-            app.buttons["Speichern"].tap()
+            app.buttons["PlaceEditor-Save"].tap()
         }
 
         newIdea("Café Slavia")
@@ -469,7 +560,7 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Eingeworfen"].exists)
         XCTAssertFalse(app.buttons["Eingeworfen"].isEnabled)
         // Danach schließt der Editor wie bisher.
-        XCTAssertTrue(app.buttons["Idee einwerfen"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["native-fab"].waitForExistence(timeout: 6))
 
         // Gleichwertige Schaltfläche: Tippen wirft von selbst ein.
         newIdea("Petřín")
@@ -477,7 +568,7 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         button.tap()
         XCTAssertTrue(app.staticTexts["Liegt bei Ideen"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Idee einwerfen"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["native-fab"].waitForExistence(timeout: 6))
 
         // Beide Ideen sind gespeichert, auch wenn sie nur über die Schaltfläche oder gar nicht eingeworfen wurden.
         app.terminate()
@@ -487,12 +578,13 @@ final class AlbumUITests: XCTestCase {
         reopened.launchEnvironment["ALBUM_EMPTY_TEST_STORE"] = "1"
         reopened.launch()
         reopened.buttons["native-tab-ideas"].tap()
-        // Im Stapel liegt immer nur eine Karte oben; „Offen“ zeigt die nächste.
-        for title in ["Café Slavia", "Petřín"] {
-            let restoredIdea = reopened.stackCard
-            XCTAssertTrue(restoredIdea.waitForExistence(timeout: 5))
-            if !restoredIdea.label.contains(title) { reopened.inboxButton("Offen").tap() }
-            XCTAssertTrue(reopened.stackCard.label.contains(title), "\(title) bleibt nach dem Neustart gespeichert")
+        // Die nächste Karte wird erst nach dem Wisch zum vordersten Bedienelement.
+        for (index, title) in ["Café Slavia", "Petřín"].enumerated() {
+            if index > 0 { reopened.stackCard.swipeUp() }
+            let card = reopened.buttons.matching(NSPredicate(
+                format: "identifier BEGINSWITH 'native-idea-' AND label BEGINSWITH %@", title
+            )).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 5), "\(title) bleibt nach dem Neustart gespeichert")
         }
     }
 
@@ -513,13 +605,13 @@ final class AlbumUITests: XCTestCase {
         ).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 5), "Die konkrete Demo-Idee muss der erste Stapel sein")
 
-        app.inboxButton("Ja").tap()
-        XCTAssertTrue(app.buttons["Letzte Entscheidung rückgängig"].waitForExistence(timeout: 5))
-        app.buttons["Letzte Entscheidung rückgängig"].tap()
+        app.stackCard.swipeRight()
+        XCTAssertTrue(app.buttons["native-decide-undo"].waitForExistence(timeout: 5))
+        app.buttons["native-decide-undo"].tap()
         XCTAssertTrue(title.waitForExistence(timeout: 5), "Undo muss dieselbe Idee zurückbringen")
 
-        app.inboxButton("Ja").tap()
-        XCTAssertTrue(app.buttons["Letzte Entscheidung rückgängig"].waitForExistence(timeout: 5))
+        app.stackCard.swipeRight()
+        XCTAssertTrue(app.buttons["native-decide-undo"].waitForExistence(timeout: 5))
         app.terminate()
 
         let reopened = XCUIApplication()
@@ -555,13 +647,13 @@ final class AlbumUITests: XCTestCase {
 
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 50, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0)
         XCTAssertTrue(title.exists)
-        XCTAssertTrue(app.inboxButton("Ja").exists)
-        XCTAssertFalse(app.buttons["Letzte Entscheidung rückgängig"].exists)
+        XCTAssertFalse(app.buttons["native-decide-yes"].exists)
+        XCTAssertFalse(app.buttons["native-decide-undo"].exists)
 
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -50, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0)
         XCTAssertTrue(title.exists, "Gegenzug unterhalb der Schwelle darf die Idee nicht entscheiden")
-        XCTAssertTrue(app.inboxButton("Nein").exists)
-        XCTAssertFalse(app.buttons["Letzte Entscheidung rückgängig"].exists)
+        XCTAssertFalse(app.buttons["native-decide-no"].exists)
+        XCTAssertFalse(app.buttons["native-decide-undo"].exists)
     }
 
     /// Ideen-Stapel: Auffächern, Anheben mit Neigung, Füllung und Label, Foto im Vollbild, Entscheiden.
@@ -600,14 +692,38 @@ final class AlbumUITests: XCTestCase {
         later(0.25, "B-2a-ziehen"); later(0.45, "B-2b-ziehen")
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 70, dy: 0)), withVelocity: 250, thenHoldForDuration: 1.2)
         XCTAssertTrue(ticket.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Schließen"].exists, "Ein kurzer Zug darf das Detailblatt nicht öffnen")
+        XCTAssertFalse(app.buttons["native-decide-undo"].exists)
         sleep(1)
         // Über der Schwelle: Label rastet ein, beim Loslassen ist „Ja“ entschieden.
         later(1.0, "B-3-eingerastet")
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 140, dy: 0)), withVelocity: 900, thenHoldForDuration: 1.5)
-        XCTAssertTrue(app.buttons["Letzte Entscheidung rückgängig"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["native-decide-undo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.waitForIdeaCount(2))
         sleep(2); shot("B-6-nach-entscheid")
-        app.inboxButton("Nein").tap()
-        XCTAssertTrue(app.buttons["Letzte Entscheidung rückgängig"].waitForExistence(timeout: 5))
+        app.stackCard.swipeLeft()
+        XCTAssertTrue(app.buttons["native-decide-undo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.waitForIdeaCount(1))
+        ticket.swipeRight()
+        let done = app.staticTexts["Alle Ideen angesehen"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Ideen abgeschlossen"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        app.buttons["native-decide-undo"].tap()
+        XCTAssertTrue(ticket.waitForExistence(timeout: 5))
+        ticket.swipeRight()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        app.buttons["native-ideas-list"].tap()
+        XCTAssertTrue(app.buttons["native-ideas-collection"].waitForExistence(timeout: 5))
+        XCTAssertFalse(done.exists)
+        app.buttons["trip-back-library"].tap()
+        XCTAssertTrue(app.staticTexts["Reisen"].waitForExistence(timeout: 5))
+        let library = XCTAttachment(screenshot: app.screenshot())
+        library.name = "Reiseübersicht"
+        library.lifetime = .keepAlways
+        add(library)
     }
 
     /// Namensabfrage mit getipptem Namen; der Screenshot wird dem XCTest-Ergebnis angehängt.
@@ -862,25 +978,32 @@ final class AlbumUITests: XCTestCase {
             sleep(2)
             try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(prefix)\(name).png"))
         }
-        XCTAssertTrue(app.buttons["Idee einwerfen"].firstMatch.waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons["Sonntag, 4. Oktober, 2 Orte"].waitForExistence(timeout: 5))
+        let first = app.buttons["today-day-2026-10-04"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        XCTAssertEqual(first.label, "Sonntag, 4. Oktober, 2 Orte")
         shot("01-reise")
-        XCTAssertTrue(app.buttons["Alle Reiseunterlagen"].waitForExistence(timeout: 5))
-        let ticket = app.buttons["Flug-Ticket"].firstMatch
-        if ticket.exists {
-            ticket.tap()
-            XCTAssertTrue(app.buttons["Bordkarte schließen"].waitForExistence(timeout: 5))
-            shot("02b-bordkarte")
-            app.buttons["Bordkarte schließen"].tap()
-        }
+        first.tap()
+        let wallet = app.buttons["today.wallet.toggle"]
+        XCTAssertTrue(wallet.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !wallet.isHittable { app.swipeUp() }
+        wallet.tap()
+        let ticket = app.descendants(matching: .any)["Flug-Ticket"].firstMatch
+        XCTAssertTrue(ticket.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !ticket.isHittable { app.swipeUp(velocity: .slow) }
+        ticket.tap()
+        let close = app.buttons["Bordkarte schließen"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !close.isHittable { app.swipeUp(velocity: .slow) }
+        shot("02b-bordkarte")
+        close.tap()
 
         app.buttons["native-tab-ideas"].tap()
-        XCTAssertTrue(app.staticTexts["Alles entschieden"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Idee einwerfen"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["native-ideas-first"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Deine erste Idee"].firstMatch.exists)
+        XCTAssertFalse(app.stackCard.exists)
         shot("03-ideen")
 
-        app.buttons["native-tab-map"].tap()
-        XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 5))
+        app.openMapFromDay()
         shot("04-karte")
         let expandDrawer = app.buttons["Liste ausklappen"]
         XCTAssertTrue(expandDrawer.waitForExistence(timeout: 5))
@@ -920,20 +1043,20 @@ final class AlbumUITests: XCTestCase {
         shot("08-vorschlag")
         app.buttons["Abbrechen"].tap()
 
-        app.buttons["Idee einwerfen"].tap(); shot("09-editor-neu")
+        app.buttons["native-tab-ideas"].tap()
+        app.buttons["native-ideas-first"].tap()
+        shot("09-editor-neu")
         XCTAssertTrue(app.buttons["PlaceEditor-Cancel"].waitForExistence(timeout: 5))
         app.buttons["PlaceEditor-Cancel"].tap()
 
-        app.buttons["native-tab-plan"].tap()
-        XCTAssertTrue(app.buttons["Alle Reiseunterlagen"].waitForExistence(timeout: 5))
-        app.buttons["Alle Reiseunterlagen"].tap(); shot("10-unterlagen")
+        app.openTripRow("native-group-documents")
+        shot("10-unterlagen")
         XCTAssertTrue(app.navigationBars["Unterlagen"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Schließen"].waitForExistence(timeout: 5))
         app.buttons["Schließen"].tap()
 
-        let share = app.buttons["Jemanden einladen"].exists ? app.buttons["Jemanden einladen"] : app.buttons["Gemeinsames Album"]
-        XCTAssertTrue(share.firstMatch.waitForExistence(timeout: 5))
-        share.firstMatch.tap(); shot("12-teilen")
+        app.openTripRow("native-group-sharing")
+        shot("12-teilen")
         XCTAssertTrue(app.buttons["Schließen"].waitForExistence(timeout: 5))
         app.buttons["Schließen"].tap()
     }
@@ -1087,7 +1210,7 @@ extension AlbumUITests {
         let chosenCredit = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Foto: \(credit)")).firstMatch
         for _ in 0..<4 where !chosenCredit.isHittable { app.swipeUp() }
         XCTAssertTrue(chosenCredit.exists)
-        app.buttons["Speichern"].tap()
+        app.buttons["PlaceEditor-Save"].tap()
         XCTAssertTrue(app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "Foto: \(credit) · CC BY-SA 4.0"))
             .firstMatch.waitForExistence(timeout: 5))
@@ -1149,7 +1272,7 @@ extension AlbumUITests {
             ownPhoto.tap()
 
             let picker = app.navigationBars["Fotos"]
-            XCTAssertTrue(picker.waitForExistence(timeout: 10), "Der beobachtete native Fotos-Picker muss geöffnet werden")
+            XCTAssertTrue(picker.waitForExistence(timeout: 30), "Der beobachtete native Fotos-Picker muss geöffnet werden")
             let pickerScroll = app.scrollViews["photosView_content_scroll_view"]
             XCTAssertTrue(pickerScroll.waitForExistence(timeout: 5), "Der beobachtete PhotosPicker-ScrollView muss vorhanden sein")
             let assets = pickerScroll.descendants(matching: .image).matching(identifier: "PXGGridLayout-Info")
@@ -1248,7 +1371,7 @@ extension AlbumUITests {
         XCTAssertTrue(ownPhoto.isHittable)
         ownPhoto.tap()
         let picker = app.navigationBars["Fotos"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 10), "Der native Fotos-Picker muss für den Cancel-Test geöffnet werden")
+        XCTAssertTrue(picker.waitForExistence(timeout: 30), "Der native Fotos-Picker muss für den Cancel-Test geöffnet werden")
         let pickerScroll = app.scrollViews["photosView_content_scroll_view"]
         XCTAssertTrue(pickerScroll.waitForExistence(timeout: 5))
         let assets = pickerScroll.descendants(matching: .image).matching(identifier: "PXGGridLayout-Info")
@@ -1329,24 +1452,21 @@ extension AlbumUITests {
         XCTAssertTrue(ownPhoto.isHittable, "Die Editorquelle Eigenes Foto wählen muss hittable sein")
         ownPhoto.tap()
 
-        // PhotosPicker kann je iOS-Version in einem separaten Systemprozess oder als
-        // systemverwaltetes Blatt erscheinen. Erst die beobachtete Hierarchie entscheidet.
+        // Beim ersten Öffnen zeigt iOS zunächst nur „Laden …“. Auf die Bildliste
+        // warten, bevor die Hierarchie des eingebetteten Blatts ausgewertet wird.
+        let pickerVisibleInHost = app.scrollViews["photosView_content_scroll_view"].waitForExistence(timeout: 30)
         let systemCandidates = [
             XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow"),
             XCUIApplication(bundleIdentifier: "com.apple.PhotosUI")
         ]
         var pickerAX = ""
-        for candidate in systemCandidates where candidate.wait(for: .runningForeground, timeout: 4) {
+        for candidate in systemCandidates where !pickerVisibleInHost && candidate.wait(for: .runningForeground, timeout: 4) {
             pickerAX = candidate.debugDescription
             break
         }
-        let hostAX = app.debugDescription
-        let pickerVisibleInHost = hostAX.localizedCaseInsensitiveContains("photos")
-            || hostAX.localizedCaseInsensitiveContains("fotos")
-            || hostAX.localizedCaseInsensitiveContains("photospicker")
         XCTAssertTrue(!pickerAX.isEmpty || pickerVisibleInHost, "Nach Eigenes Foto wählen muss eine beobachtbare native Picker-Hierarchie erscheinen")
 
-        let observedAX = XCTAttachment(string: pickerAX.isEmpty ? hostAX : pickerAX)
+        let observedAX = XCTAttachment(string: pickerAX.isEmpty ? app.debugDescription : pickerAX)
         observedAX.name = "Native PhotosPicker observed AX"
         observedAX.lifetime = .keepAlways
         add(observedAX)
@@ -1361,21 +1481,60 @@ extension AlbumUITests {
 }
 
 extension XCUIApplication {
-    /// Entscheiden passiert im Stapel des Ideen-Tabs: Tab wählen, Reiter „Stapel“.
+    func startNewIdeaFromTrip() {
+        let add = buttons["native-fab"]
+        XCTAssertTrue(add.waitForExistence(timeout: 15))
+        add.tap()
+        let idea = buttons["native-fan-idea"]
+        XCTAssertTrue(idea.waitForExistence(timeout: 6))
+        idea.tap()
+    }
+
+    /// Auf dem Stapel öffnet ein erneutes Tippen auf „Ideen“ die Liste mit der Bereichsauswahl.
     func openIdeasArea(_ area: String, file: StaticString = #filePath, line: UInt = #line) {
         let tab = buttons["native-tab-ideas"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 15), "Fehlt: Ideen-Tab", file: file, line: line)
+        guard tab.waitForExistence(timeout: 15) else {
+            return XCTFail("Fehlt: Ideen-Tab", file: file, line: line)
+        }
         if !tab.isSelected { tab.tap() }
-        let segment = buttons[area == "Sammlung" ? "native-ideas-collection" : "native-ideas-stack"]
-        XCTAssertTrue(segment.waitForExistence(timeout: 5), "Fehlt: \(area)", file: file, line: line)
-        if !segment.isSelected { segment.tap() }
+        let stack = buttons["native-ideas-stack"]
+        if area == "Sammlung" {
+            if !stack.exists { tab.tap() }
+            let collection = buttons["native-ideas-collection"]
+            guard collection.waitForExistence(timeout: 5) else {
+                return XCTFail("Fehlt: Sammlung", file: file, line: line)
+            }
+            if !collection.isSelected { collection.tap() }
+        } else if stack.exists {
+            stack.tap()
+        }
     }
 
     /// Oberste Karte im Ideen-Stapel.
     var stackCard: XCUIElement { buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'native-idea-'")).firstMatch }
 
-    /// Der Karten-Tab hat keine Navigationsleiste mehr; sein Suchfeld zeigt an, dass die Karte offen ist.
+    func waitForIdeaCount(_ count: Int) -> Bool {
+        let remaining = count == 1 ? "Noch 1 Idee" : "Noch \(count) Ideen"
+        let card = NSPredicate(format: "identifier BEGINSWITH 'native-idea-' AND value == %@", remaining + " · entscheiden")
+        return buttons.matching(card).firstMatch.waitForExistence(timeout: 5)
+    }
+
+    /// Das Suchfeld erscheint erst in der vergrößerten Karte.
     var mapScreen: XCUIElement { descendants(matching: .any)["map-search"] }
+
+    func openMapFromDay(file: StaticString = #filePath, line: UInt = #line) {
+        let day = buttons["native-tab-day"]
+        guard day.waitForExistence(timeout: 15) else {
+            return XCTFail("Fehlt: Tag im Dock", file: file, line: line)
+        }
+        day.tap()
+        let preview = buttons["studio-day-map"]
+        guard preview.waitForExistence(timeout: 5) else {
+            return XCTFail("Fehlt: Kartenvorschau im Tagesplan", file: file, line: line)
+        }
+        preview.tap()
+        XCTAssertTrue(mapScreen.waitForExistence(timeout: 5), "Die große Karte muss sich öffnen", file: file, line: line)
+    }
 
     /// Zeile im Reise-Tab (Unterlagen, Fotos, Assistent …): Tab wählen, hinscrollen, tippen.
     func openTripRow(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -1389,8 +1548,5 @@ extension XCUIApplication {
         row.tap()
     }
 
-    /// Entscheidungsknopf unter der Stapelkarte.
-    func inboxButton(_ label: String) -> XCUIElement {
-        buttons[["Ja": "native-decide-yes", "Nein": "native-decide-no", "Offen": "native-decide-open"][label] ?? label]
-    }
+
 }

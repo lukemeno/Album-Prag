@@ -10,39 +10,48 @@ struct TripDocumentsView: View {
     @State private var editing = false
     @State private var extraction: ExtractedTrip?
     private var trip: TripInfo { store.data.trip }
-    private var hasFlights: Bool { !(trip.flights ?? []).isEmpty }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.xl) {
+                    ReiseKontext()
                     section("Anreise") {
                         if let flights = trip.flights, !flights.isEmpty {
                             ForEach(flights) { FlightCard(flight: $0) }
                         } else {
-                            Button { importing = true } label: {
-                                HStack(spacing: Stitch.Space.s) {
-                                    Image(systemName: "airplane").font(.title3).foregroundStyle(Stitch.action)
-                                    VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                                        Text("Noch keine Flüge").font(.headline).foregroundStyle(Stitch.ink)
-                                        Text("Füg deine Buchungsbestätigung als PDF hinzu, dann steht alles hier.")
-                                            .font(.footnote).foregroundStyle(Stitch.inkSoft)
-                                    }
-                                    Spacer(minLength: 0)
-                                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(Stitch.action)
+                            HStack(alignment: .top, spacing: Stitch.Space.s) {
+                                Image(systemName: "airplane").font(.title3).foregroundStyle(Stitch.action)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                                    Text("Noch kein Flug").font(.headline).foregroundStyle(Stitch.ink)
+                                    Text("Füge deine Buchungsbestätigung als PDF hinzu, um Flugdaten zu übernehmen.")
+                                        .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .stitchCard()
                             }
-                            .buttonStyle(.plain)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .stitchCard()
                         }
                     }
 
                     section("Unterkunft") {
                         if let details = trip.hotelDetails {
                             HotelCard(name: details.name ?? trip.hotel, details: details)
+                        } else if trip.hotel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                                Text("Noch keine Unterkunft").font(.headline).foregroundStyle(Stitch.ink)
+                                Text("Hinterlege den Namen und die Adresse eurer Unterkunft.")
+                                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                                Button("Unterkunft ergänzen", systemImage: "bed.double.fill") { editing = true }
+                                    .buttonStyle(StitchButton())
+                                    .accessibilityIdentifier("documents-add-hotel")
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .stitchCard()
                         } else {
                             Label(trip.hotel, systemImage: "bed.double.fill").font(.headline).foregroundStyle(Stitch.ink)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .stitchCard()
                         }
@@ -72,6 +81,7 @@ struct TripDocumentsView: View {
                                         Image(systemName: "doc.text").foregroundStyle(Stitch.ink)
                                             .frame(width: 36, height: 36).background(Stitch.paper, in: Circle())
                                         Text(doc.name).font(.body).foregroundStyle(Stitch.ink).multilineTextAlignment(.leading)
+                                            .lineLimit(2).truncationMode(.middle)
                                         Spacer(minLength: 0)
                                         Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Stitch.inkSoft)
                                     }
@@ -79,14 +89,15 @@ struct TripDocumentsView: View {
                                     .stitchCard()
                                 }
                                 .buttonStyle(.plain)
-                                Button("Auslesen") { extraction = store.extraction(from: doc) }
+                                Button("Übernehmen") { extraction = store.extraction(from: doc) }
                                     .buttonStyle(TextActionButton())
                                     .accessibilityLabel("Flüge und Hotel aus \(doc.name) übernehmen")
                             }
                         }
-                        Button("PDF hinzufügen", systemImage: "plus") { importing = true }
-                            .buttonStyle(StitchButton(primary: !hasFlights))
-                        Text("Das Original bleibt gespeichert. Flüge und Hotel übernimmt Album aus dem Text.")
+                        Button("Buchung als PDF hinzufügen", systemImage: "doc.badge.plus") { importing = true }
+                            .buttonStyle(StitchButton(primary: true))
+                            .accessibilityIdentifier("documents-add-pdf")
+                        Text("Das PDF bleibt erhalten. Du prüfst die erkannten Daten, bevor du sie übernimmst.")
                             .font(.footnote).foregroundStyle(Stitch.inkSoft)
                     }
 
@@ -129,30 +140,71 @@ struct TripDocumentsView: View {
     }
 }
 
+struct LocalBookingPDF {
+    let url: URL
+    let pdf: PDFDocument
+
+    init?(_ document: TravelDocument, in root: URL) {
+        guard TravelDocument.isSafeFilename(document.filename) else { return nil }
+        let file = root.appendingPathComponent(document.filename)
+        guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true,
+              let original = PDFDocument(url: file), !original.isLocked, original.pageCount > 0 else { return nil }
+        url = file
+        pdf = original
+    }
+}
+
 struct DocumentDetail: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let document: TravelDocument
     @State private var showText = false
+    @State private var original: LocalBookingPDF?
+
     var body: some View {
         NavigationStack {
             Group {
                 if showText {
                     ScrollView { Text(document.extractedText.isEmpty ? "Dieses PDF enthält keinen auslesbaren Text. Bitte das Original ansehen." : document.extractedText).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding() }
-                } else { PDFReader(url: store.root.appendingPathComponent(document.filename)) }
-            }.navigationTitle(document.name).navigationBarTitleDisplayMode(.inline)
+                } else if let original {
+                    PDFReader(document: original.pdf)
+                        .accessibilityIdentifier("today.wallet.original")
+                } else {
+                    ContentUnavailableView("Original nicht verfügbar", systemImage: "doc.badge.clock",
+                                           description: Text(store.isShared
+                                                             ? "Verbinde dich mit dem Internet und gleiche die Reise erneut ab."
+                                                             : "Importiere das PDF erneut aus deinen Dateien."))
+                }
+            }
+                .onChange(of: document.id, initial: true) {
+                    original = LocalBookingPDF(document, in: store.root)
+                    showText = false
+                }
+                .navigationTitle(document.name).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
                     ToolbarItem(placement: .primaryAction) { Button(showText ? "Original" : "Als Text") { showText.toggle() } }
-                    ToolbarItem(placement: .bottomBar) { ShareLink(item: store.root.appendingPathComponent(document.filename)) { Label("PDF teilen", systemImage: "square.and.arrow.up") } }
+                    if let original {
+                        ToolbarItem(placement: .bottomBar) { ShareLink(item: original.url) { Label("PDF teilen", systemImage: "square.and.arrow.up") } }
+                    }
                 }
         }
     }
 }
 struct PDFReader: UIViewRepresentable {
-    let url: URL
-    func makeUIView(context: Context) -> PDFView { let view = PDFView(); view.autoScales = true; view.document = PDFDocument(url: url); return view }
-    func updateUIView(_ uiView: PDFView, context: Context) {}
+    let document: PDFDocument
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.document = document
+        return view
+    }
+
+    func updateUIView(_ uiView: PDFView, context: Context) {
+        if uiView.document !== document { uiView.document = document }
+    }
 }
 struct TripEditor: View {
     @Environment(AlbumStore.self) private var store

@@ -69,25 +69,34 @@ struct TripCalendar {
     }
 
     let trip: TripInfo
+    let resolvedTimeZone: TimeZone?
     private let calendar: Calendar
     private let now: () -> Date
 
-    init(trip: TripInfo, now: (() -> Date)? = nil) {
+    init(trip: TripInfo, fallbackTimeZone: TimeZone? = nil, now: (() -> Date)? = nil) {
         self.trip = trip
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "de_DE")
-        calendar.timeZone = TimeZone(identifier: trip.timeZoneIdentifier ?? "") ?? .autoupdatingCurrent
+        resolvedTimeZone = trip.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? fallbackTimeZone
+        calendar.timeZone = resolvedTimeZone ?? .autoupdatingCurrent
         self.calendar = calendar
         if let now {
             self.now = now
         } else {
             #if DEBUG
-            let testNow = Self.debugDate(calendar: calendar)
+            let testNow = Self.debugDate(calendar: calendar, environment: ProcessInfo.processInfo.environment)
             self.now = { testNow ?? Date() }
             #else
             self.now = Date.init
             #endif
         }
+    }
+
+    var timeZone: TimeZone { calendar.timeZone }
+    var currentDate: Date { now() }
+
+    func minute(of date: Date) -> Int {
+        calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
     }
 
     var isValidRange: Bool {
@@ -209,12 +218,22 @@ struct TripCalendar {
     }
 
     #if DEBUG
-    private static func debugDate(calendar: Calendar) -> Date? {
-        guard let rawDate = ProcessInfo.processInfo.environment["ALBUM_TODAY"], let day = TripDay(rawValue: rawDate),
+    static func debugDate(calendar: Calendar, environment: [String: String]) -> Date? {
+        guard let rawDate = environment["ALBUM_TODAY"], let day = TripDay(rawValue: rawDate),
               let year = Int(day.rawValue.prefix(4)), let month = Int(day.rawValue.dropFirst(5).prefix(2)),
               let dayOfMonth = Int(day.rawValue.suffix(2)),
               let date = calendar.date(from: DateComponents(year: year, month: month, day: dayOfMonth)) else { return nil }
-        return calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date)
+        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date)
+        guard environment["ALBUM_TEST_STORE"]?.isEmpty == false,
+              let time = environment["ALBUM_TAGESLICHT_TIME"], time.utf8.count == 5,
+              time.utf8.enumerated().allSatisfy({ index, character in
+                  index == 2 ? character == 58 : (48...57).contains(character)
+              }),
+              let hour = Int(time.prefix(2)), (0..<24).contains(hour),
+              let minute = Int(time.suffix(2)), (0..<60).contains(minute) else { return noon }
+        // Im Frühling zur nächsten gültigen Minute, im Herbst zur ersten Wiederholung.
+        return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: date,
+                             matchingPolicy: .nextTime, repeatedTimePolicy: .first) ?? noon
     }
     #endif
 }

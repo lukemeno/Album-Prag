@@ -11,6 +11,7 @@ struct AlbumPhoto: View {
     var thumbnailWidth: Int? = nil
     /// Blendet den Beschnitt während eines gemeinsamen Übergangs stufenlos in das vollständige Foto über.
     var fitProgress: CGFloat = 0
+    var showsPlaceholder = true
     @State private var preview: UIImage?
     @State private var unavailablePreview: UIImage?
     @State private var unavailablePreviewKey: String?
@@ -110,11 +111,13 @@ struct AlbumPhoto: View {
         if let asset, !asset.bundledName.isEmpty { imageLayers(Image(asset.bundledName), size: size) }
         else { empty }
     }
-    var empty: some View {
-        ZStack {
-            Stitch.paper
-            Image(systemName: "photo").font(.title2).foregroundStyle(Stitch.inkSoft.opacity(0.7))
-                .accessibilityHidden(true)
+    @ViewBuilder var empty: some View {
+        if showsPlaceholder {
+            ZStack {
+                Stitch.paper
+                Image(systemName: "photo").font(.title2).foregroundStyle(Stitch.inkSoft.opacity(0.7))
+                    .accessibilityHidden(true)
+            }
         }
     }
 }

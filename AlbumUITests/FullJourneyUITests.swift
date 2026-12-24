@@ -1,20 +1,28 @@
 import XCTest
 import UIKit
 
-/// End-to-end journeys which cross more than one sheet or tab.  Every test uses
-/// a caller-owned AlbumUITests store; without a prepared slot it skips rather
-/// than opening or mutating the user's normal album.
+/// Die Karten- und Unterlagentests erwarten eine vorbereitete Reise.
+/// Der Rückblick verwendet jeweils einen eigenen isolierten Demo-Store.
 final class FullJourneyUITests: XCTestCase {
     private let wait: TimeInterval = 12
 
-    private func launchFixture(today: String = "2026-10-06", startTab: String = "Reise", demoMemories: Bool = false) throws -> XCUIApplication {
+    private func launchFixture(today: String = "2026-10-06", startTab: String = "Heute",
+                               demoMemories: Bool = false, largeType: Bool = false) throws -> XCUIApplication {
         let environment = ProcessInfo.processInfo.environment
-        guard let configured = environment["ALBUM_JOURNEY_STORE"], configured.hasPrefix("slot-") else {
+        let store: String
+        if demoMemories {
+            store = "slot-journey-memories-\(UUID().uuidString)"
+        } else if let configured = environment["ALBUM_JOURNEY_STORE"], configured.hasPrefix("slot-") {
+            store = configured
+        } else {
             throw XCTSkip("ALBUM_JOURNEY_STORE muss auf einen vorbereiteten slot-Store zeigen")
         }
-        let store = demoMemories ? "slot-journey-memories-\(UUID().uuidString)" : configured
 
         let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        if largeType {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", UIContentSizeCategory.accessibilityExtraExtraExtraLarge.rawValue]
+        }
         app.launchEnvironment["ALBUM_TEST_STORE"] = store
         app.launchEnvironment["ALBUM_MY_NAME"] = "Luke"
         app.launchEnvironment["ALBUM_TODAY"] = today
@@ -45,6 +53,28 @@ final class FullJourneyUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication,
+                        file: StaticString = #filePath, line: UInt = #line) {
+        // Am Seitenrand bleiben die Wischgesten von Fotostapel und Karte unberührt.
+        for _ in 0..<8 where !(element.exists && element.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.35)))
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "Nicht erreichbar: \(element)", file: file, line: line)
+    }
+
+    private func openPlaceEditor(_ app: XCUIApplication) {
+        let edit = app.buttons["Bearbeiten"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        let detail = app.scrollViews["place-detail-scroll"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        for _ in 0..<8 where !edit.isHittable {
+            detail.swipeUp()
+        }
+        XCTAssertTrue(edit.isHittable, "Die Bearbeiten-Aktion muss im Ortsblatt erreichbar sein")
+        edit.tap()
+    }
+
     private func attachAX(_ app: XCUIApplication, name: String) {
         let attachment = XCTAttachment(string: app.debugDescription)
         attachment.name = "\(name)-AX"
@@ -62,7 +92,13 @@ final class FullJourneyUITests: XCTestCase {
         let control = nested.firstMatch
         XCTAssertTrue(control.waitForExistence(timeout: 3), "\(name) muss als echter verschachtelter Switch exponiert sein")
         XCTAssertTrue(control.isHittable, "\(name) muss als echter Switch hittable sein")
-        XCTAssertTrue(toggle.frame.contains(control.frame), "Der echte Switch muss innerhalb der gelabelten Zeile liegen")
+        // Der native Schalter hat unter iOS 27 außen zwei Punkte Überstand plus Pixelrundung.
+        let line = toggle.frame
+        let bounds = control.frame
+        XCTAssertTrue(line.insetBy(dx: -2.5, dy: -0.5).contains(bounds),
+                      "Schalter \(bounds) liegt außerhalb seiner Zeile \(line)")
+        XCTAssertTrue(form.frame.contains(control.frame))
+        XCTAssertLessThan(control.frame.maxY, app.buttons["PlaceEditor-Save"].frame.minY)
         attachAX(app, name: "\(name)-vor-Tap")
         let before = XCTAttachment(screenshot: app.screenshot())
         before.name = "\(name)-vor-Tap"
@@ -81,9 +117,7 @@ final class FullJourneyUITests: XCTestCase {
         defer { restorePortrait() }
         let app = try launchFixture()
 
-        let documents = app.buttons["Alle Reiseunterlagen"]
-        XCTAssertTrue(documents.waitForExistence(timeout: wait))
-        documents.tap()
+        app.openTripRow("today.wallet.documents")
         XCTAssertTrue(app.navigationBars["Unterlagen"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["QA Hotel"].waitForExistence(timeout: 5), "Fixture-Reiseinformationen sind sichtbar")
         XCTAssertTrue(app.staticTexts["Luke"].exists)
@@ -124,8 +158,7 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 5))
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["Alle Reiseunterlagen"].waitForExistence(timeout: 5))
-        app.buttons["Alle Reiseunterlagen"].tap()
+        app.openTripRow("today.wallet.documents")
         XCTAssertTrue(app.navigationBars["Unterlagen"].waitForExistence(timeout: 5))
         app.buttons["Bearbeiten"].tap()
         XCTAssertTrue(app.navigationBars["Reisedaten"].waitForExistence(timeout: 5))
@@ -147,33 +180,35 @@ final class FullJourneyUITests: XCTestCase {
         let qaPlaceRow = app.buttons["place-row-qa-oldtown"]
         let placesList = app.descendants(matching: .any).matching(identifier: "map-places-list").firstMatch
         XCTAssertTrue(placesList.waitForExistence(timeout: 5), "Die benannte Ortsliste muss erreichbar sein")
-        let qaPlaceDetails = app.buttons["Details zu Altstädter Ring"]
+        let qaPlaceDetails = app.buttons["place-details-qa-oldtown"]
         for _ in 0..<8 where !qaPlaceDetails.isHittable { placesList.swipeDown() }
         XCTAssertTrue(qaPlaceRow.waitForExistence(timeout: 8), "Die vorbereitete QA-Ortszeile muss nach dem Rückscrollen erreichbar sein")
         XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 5), "Die Detailaktion der QA-Ortszeile muss erreichbar sein")
+        XCTAssertEqual(qaPlaceDetails.label, "Details zu Altstädter Ring")
         XCTAssertTrue(qaPlaceDetails.isHittable, "Die Detailaktion muss nach dem Rückscrollen sichtbar sein")
         qaPlaceDetails.tap()
-        XCTAssertTrue(app.buttons["Bearbeiten"].waitForExistence(timeout: 5))
 
         // Detail -> editor -> cancel must leave the detail sheet open.
-        app.buttons["Bearbeiten"].tap()
+        openPlaceEditor(app)
         let title = app.textFields["PlaceEditor-Title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         let originalTitle = title.value as? String ?? ""
         title.tap()
         title.typeText(" cancelled")
         app.buttons["PlaceEditor-Cancel"].tap()
-        XCTAssertTrue(app.buttons["Bearbeiten"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Weiter bearbeiten"].waitForExistence(timeout: 5))
+        app.buttons["Verwerfen"].tap()
 
         // Re-open the editor and use the visible toggle to mark visited.
-        app.buttons["Bearbeiten"].tap()
+        openPlaceEditor(app)
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["PlaceEditor-Title"].value as? String, originalTitle, "Abbrechen verwirft die Titeländerung")
         let visited = app.switches["Schon besucht"]
         XCTAssertTrue(visited.waitForExistence(timeout: 5))
         let visitedControl = revealVisitedToggle(app, visited, name: "Besucht aktivieren")
         XCTAssertEqual(visited.value as? String, "0", "Die Fixture startet mit einem unbesuchten Ort")
         XCTAssertEqual(visitedControl.value as? String, "0")
-        visitedControl.tap()
+        visitedControl.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).press(forDuration: 0.18)
         waitForSwitchValue(visitedControl, "1", name: "Besucht wird über den echten Toggle aktiviert")
         XCTAssertEqual(visited.value as? String, "1", "Das äußere AX-Label übernimmt den neuen Zustand")
         let afterActivate = XCTAttachment(screenshot: app.screenshot())
@@ -196,10 +231,11 @@ final class FullJourneyUITests: XCTestCase {
         let relaunchedQAPlaceRow = app.buttons["place-row-qa-oldtown"]
         let relaunchedPlacesList = app.descendants(matching: .any).matching(identifier: "map-places-list").firstMatch
         XCTAssertTrue(relaunchedPlacesList.waitForExistence(timeout: 5), "Die benannte Ortsliste muss nach Relaunch erreichbar sein")
-        let relaunchedQAPlaceDetails = app.buttons["Details zu Altstädter Ring"]
+        let relaunchedQAPlaceDetails = app.buttons["place-details-qa-oldtown"]
         for _ in 0..<8 where !relaunchedQAPlaceDetails.isHittable { relaunchedPlacesList.swipeDown() }
         XCTAssertTrue(relaunchedQAPlaceRow.waitForExistence(timeout: 8), "Nach Relaunch muss dieselbe QA-Ortszeile nach dem Rückscrollen erreichbar sein")
         XCTAssertTrue(relaunchedQAPlaceDetails.waitForExistence(timeout: 5), "Die Detailaktion derselben QA-Ortszeile muss nach Relaunch erreichbar sein")
+        XCTAssertEqual(relaunchedQAPlaceDetails.label, "Details zu Altstädter Ring")
         XCTAssertTrue(relaunchedQAPlaceDetails.isHittable, "Dieselbe Detailaktion muss nach dem Rückscrollen sichtbar sein")
         relaunchedQAPlaceDetails.tap()
         XCTAssertTrue(app.buttons["Bearbeiten"].waitForExistence(timeout: 5))
@@ -208,13 +244,13 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertEqual(persistedTrack.label, "Besucht", "Besucht bleibt nach Relaunch erhalten")
 
         // Explicit undo: inspect the current detail, open editor again, turn it off, save.
-        app.buttons["Bearbeiten"].tap()
+        openPlaceEditor(app)
         let undoVisited = app.switches["Schon besucht"]
         XCTAssertTrue(undoVisited.waitForExistence(timeout: 5))
         let undoControl = revealVisitedToggle(app, undoVisited, name: "Besucht zurücknehmen")
         XCTAssertEqual(undoVisited.value as? String, "1")
         XCTAssertEqual(undoControl.value as? String, "1")
-        undoControl.tap()
+        undoControl.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).press(forDuration: 0.18)
         waitForSwitchValue(undoControl, "0", name: "Rückgängigmachen erfolgt über den aktuellen UI-Zustand")
         XCTAssertEqual(undoVisited.value as? String, "0", "Das äußere AX-Label übernimmt den Undo-Zustand")
         let afterUndo = XCTAttachment(screenshot: app.screenshot())
@@ -242,6 +278,7 @@ final class FullJourneyUITests: XCTestCase {
         let app = try launchFixture(today: "2026-10-10", demoMemories: true)
         let memories = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Album ansehen'" )).firstMatch
         XCTAssertTrue(memories.waitForExistence(timeout: wait))
+        reveal(memories, in: app)
         memories.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Reiseerinnerungen").firstMatch.waitForExistence(timeout: 5))
         for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight, .portrait] {
@@ -257,11 +294,13 @@ final class FullJourneyUITests: XCTestCase {
         let app = try launchFixture(today: "2026-10-10", demoMemories: true)
         let memories = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Album ansehen'" )).firstMatch
         XCTAssertTrue(memories.waitForExistence(timeout: wait))
+        reveal(memories, in: app)
         memories.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Reiseerinnerungen").firstMatch.waitForExistence(timeout: 5))
 
         let stackedPhoto = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Foto von Letná'" )).firstMatch
         XCTAssertTrue(stackedPhoto.waitForExistence(timeout: 5), "Das Demo-Stapelfoto muss im Erinnerungsrückblick erreichbar sein")
+        reveal(stackedPhoto, in: app)
         stackedPhoto.tap()
         let viewerPhoto = app.images["Foto von Letná"]
         XCTAssertTrue(viewerPhoto.waitForExistence(timeout: 5))
@@ -314,6 +353,7 @@ final class FullJourneyUITests: XCTestCase {
 
         // Erinnerungsort öffnen und das verschachtelte Ortsdetail wieder schließen.
         let place = app.buttons["Ort ansehen: Letná"]
+        reveal(place, in: app)
         XCTAssertTrue(place.waitForExistence(timeout: 5))
         place.tap()
         XCTAssertTrue(app.buttons["Bearbeiten"].waitForExistence(timeout: 5))
@@ -327,17 +367,18 @@ final class FullJourneyUITests: XCTestCase {
 
     func testLargeTypeMapAndEditorJourney() throws {
         defer { restorePortrait() }
-        let app = try launchFixture(startTab: "Karte")
+        let app = try launchFixture(startTab: "Karte", largeType: true)
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: wait))
 
+        let placesList = app.descendants(matching: .any).matching(identifier: "map-places-list").firstMatch
+        XCTAssertTrue(placesList.waitForExistence(timeout: 5), "Ortsliste in der halben Ansicht")
+        XCTAssertGreaterThanOrEqual(placesList.frame.height, 100, "Der Kopf muss Platz für die Orte lassen")
         let listToggle = app.buttons["Liste ausklappen"]
         XCTAssertTrue(listToggle.waitForExistence(timeout: 5))
         listToggle.tap()
-        let placesList = app.descendants(matching: .any).matching(identifier: "map-places-list").firstMatch
-        XCTAssertTrue(placesList.waitForExistence(timeout: 5), "Die Kartenliste muss im Large-Type-Lauf benannt erreichbar sein")
+        XCTAssertTrue(placesList.waitForExistence(timeout: 5), "Ortsliste nach dem Ausklappen")
 
-        let headerControls = ["Tage planen", "Ordnen", "Liste schließen"]
-        let qaPlaceDetails = app.buttons["Details zu Altstädter Ring"]
+        let qaPlaceDetails = app.buttons["place-details-qa-oldtown"]
         func revealQADetails(_ phase: String) {
             var trace: [String] = []
             func dragPlaces(by deltaY: CGFloat, viewport: CGRect) {
@@ -387,13 +428,17 @@ final class FullJourneyUITests: XCTestCase {
                 add(screenshot)
             }
             addScreenshot("start")
-            for attempt in 0..<8 where !qaPlaceDetails.isHittable {
+            for attempt in 0..<8 {
+                // Noch nicht geladene Lazy-Zeilen haben weder Rahmen noch Tippfläche.
+                let exists = qaPlaceDetails.exists
+                let hittable = exists && qaPlaceDetails.isHittable
+                if hittable { break }
                 let viewport = placesList.frame
-                let target = qaPlaceDetails.frame
+                let target = exists ? qaPlaceDetails.frame : .null
                 let overlay = app.descendants(matching: .any).matching(identifier: "AdditionalDimmingOverlay").firstMatch
                 let overlayFrame = overlay.exists ? String(describing: overlay.frame) : "absent"
-                trace.append("attempt \(attempt): viewport=\(viewport) target=\(target) exists=\(qaPlaceDetails.exists) hittable=\(qaPlaceDetails.isHittable) overlay=\(overlayFrame)")
-                if qaPlaceDetails.exists {
+                trace.append("attempt \(attempt): viewport=\(viewport) target=\(target) exists=\(exists) hittable=\(hittable) overlay=\(overlayFrame)")
+                if exists {
                     if target.minY < viewport.minY {
                         dragPlaces(by: viewport.minY - target.minY + 12, viewport: viewport)
                         continue
@@ -408,14 +453,14 @@ final class FullJourneyUITests: XCTestCase {
                 let todayHeader = app.staticTexts.matching(
                     NSPredicate(format: "label BEGINSWITH 'Dienstag, 6. Oktober'")
                 ).firstMatch
-                if todayHeader.isHittable {
+                if todayHeader.exists && todayHeader.isHittable {
                     dragPlaces(by: viewport.height * 0.5, viewport: viewport)
                 } else {
                     dragPlaces(by: -(viewport.height * 0.5), viewport: viewport)
                 }
             }
             let finalViewport = placesList.frame
-            let finalTarget = qaPlaceDetails.frame
+            let finalTarget = qaPlaceDetails.exists ? qaPlaceDetails.frame : .null
             trace.append("final: viewport=\(finalViewport) target=\(finalTarget) exists=\(qaPlaceDetails.exists) hittable=\(qaPlaceDetails.isHittable)")
             let traceAttachment = XCTAttachment(string: trace.joined(separator: "\n"))
             traceAttachment.name = "Large-Type-\(phase)-Reveal-Trace"
@@ -433,43 +478,32 @@ final class FullJourneyUITests: XCTestCase {
         ] {
             rotate(app, orientation)
             let compactMenu = app.buttons["Listenaktionen"]
-            if orientation != .portrait && compactMenu.exists {
-                XCTAssertTrue(compactMenu.isHittable, "Listenaktionen muss in \(name) hittable sein")
-                XCTAssertGreaterThanOrEqual(compactMenu.frame.width, 44, "Listenaktionen muss in \(name) mindestens 44pt breit sein")
-                XCTAssertGreaterThanOrEqual(compactMenu.frame.height, 44, "Listenaktionen muss in \(name) mindestens 44pt hoch sein")
-                let compactClose = app.buttons["Liste schließen"]
-                XCTAssertTrue(compactClose.isHittable, "Liste schließen muss in \(name) hittable sein")
-                XCTAssertGreaterThanOrEqual(compactClose.frame.width, 44, "Liste schließen muss in \(name) mindestens 44pt breit sein")
-                XCTAssertGreaterThanOrEqual(compactClose.frame.height, 44, "Liste schließen muss in \(name) mindestens 44pt hoch sein")
-                XCTAssertGreaterThanOrEqual(placesList.frame.height, 100, "Die Large-Type-Liste muss in \(name) sichtbar nutzbare Höhe haben")
-                revealQADetails(name + "-vor-Menue")
-                XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 8), "Die QA-Detailaktion muss in \(name) im gemeinsamen Listen-ScrollView existieren")
-                XCTAssertTrue(qaPlaceDetails.isHittable, "Die QA-Detailaktion muss in \(name) vor dem Menü sichtbar sein")
-                compactMenu.tap()
-                for label in ["Tage planen", "Ordnen"] {
-                    let action = app.buttons[label]
-                    XCTAssertTrue(action.waitForExistence(timeout: 5), "\(label) muss im Landscape-Menü vorhanden sein")
-                    XCTAssertTrue(action.isHittable, "\(label) muss im Landscape-Menü hittable sein")
-                }
-                // Ordnen öffnet keinen zusätzlichen Planer; Menü und Editiermodus bleiben testbar.
-                app.buttons["Ordnen"].tap()
-                XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
-                app.buttons["Fertig"].tap()
-            } else {
-                for label in headerControls {
-                    let control = app.buttons[label]
-                    XCTAssertTrue(control.waitForExistence(timeout: 5), "\(label) muss in \(name) vorhanden sein")
-                    XCTAssertTrue(control.isHittable, "\(label) muss in \(name) hittable sein")
-                    XCTAssertGreaterThanOrEqual(control.frame.width, 44, "\(label) muss in \(name) mindestens 44pt breit sein")
-                    XCTAssertGreaterThanOrEqual(control.frame.height, 44, "\(label) muss in \(name) mindestens 44pt hoch sein")
-                }
+            XCTAssertTrue(compactMenu.waitForExistence(timeout: 5), "Das kompakte Menü bestätigt die Bedienungshilfen-Schriftgröße in \(name)")
+            XCTAssertTrue(compactMenu.isHittable, "Listenaktionen muss in \(name) hittable sein")
+            XCTAssertGreaterThanOrEqual(compactMenu.frame.width, 44, "Listenaktionen muss in \(name) mindestens 44pt breit sein")
+            XCTAssertGreaterThanOrEqual(compactMenu.frame.height, 44, "Listenaktionen muss in \(name) mindestens 44pt hoch sein")
+            let compactClose = app.buttons["Liste schließen"]
+            XCTAssertTrue(compactClose.isHittable, "Liste schließen muss in \(name) hittable sein")
+            XCTAssertGreaterThanOrEqual(compactClose.frame.width, 44, "Liste schließen muss in \(name) mindestens 44pt breit sein")
+            XCTAssertGreaterThanOrEqual(compactClose.frame.height, 44, "Liste schließen muss in \(name) mindestens 44pt hoch sein")
+            XCTAssertGreaterThanOrEqual(placesList.frame.height, 100, "Die Large-Type-Liste muss in \(name) sichtbar nutzbare Höhe haben")
+            revealQADetails(name + "-vor-Menue")
+            XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 8), "Die QA-Detailaktion muss in \(name) im gemeinsamen Listen-ScrollView existieren")
+            XCTAssertTrue(qaPlaceDetails.isHittable, "Die QA-Detailaktion muss in \(name) vor dem Menü sichtbar sein")
+            compactMenu.tap()
+            for label in ["Tage planen", "Ordnen"] {
+                let action = app.buttons[label]
+                XCTAssertTrue(action.waitForExistence(timeout: 5), "\(label) muss im Menü vorhanden sein")
+                XCTAssertTrue(action.isHittable, "\(label) muss im Menü hittable sein")
             }
-            if orientation != .portrait {
-                XCTAssertGreaterThanOrEqual(placesList.frame.height, 100, "Die Large-Type-Liste muss in \(name) sichtbar nutzbare Höhe haben")
-                revealQADetails(name + "-nach-Menue")
-                XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 8), "Die QA-Detailaktion muss in \(name) im gemeinsamen Listen-ScrollView existieren")
-                XCTAssertTrue(qaPlaceDetails.isHittable, "Die QA-Detailaktion muss in \(name) nach begrenztem Rückscrollen sichtbar sein")
-            }
+            // Den Bearbeitungsmodus im selben Blatt öffnen und wieder schließen.
+            app.buttons["Ordnen"].tap()
+            XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
+            app.buttons["Fertig"].tap()
+            XCTAssertGreaterThanOrEqual(placesList.frame.height, 100, "Die Large-Type-Liste muss in \(name) sichtbar nutzbare Höhe haben")
+            revealQADetails(name + "-nach-Menue")
+            XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 8), "Die QA-Detailaktion muss in \(name) im gemeinsamen Listen-ScrollView existieren")
+            XCTAssertTrue(qaPlaceDetails.isHittable, "Die QA-Detailaktion muss in \(name) nach begrenztem Rückscrollen sichtbar sein")
             attachAX(app, name: "Large-Type-\(name)")
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "Large-Type-\(name)"
@@ -479,14 +513,14 @@ final class FullJourneyUITests: XCTestCase {
 
         revealQADetails("Portrait-Editor")
         XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 8), "Die konkrete QA-Detailaktion muss nach dem Listen-Rückscrollen erreichbar sein")
+        XCTAssertEqual(qaPlaceDetails.label, "Details zu Altstädter Ring")
         XCTAssertTrue(qaPlaceDetails.isHittable, "Die konkrete QA-Detailaktion muss sichtbar sein")
         let qaPlaceRow = app.buttons["place-row-qa-oldtown"]
         XCTAssertTrue(qaPlaceRow.waitForExistence(timeout: 8), "Die QA-Zeile muss nach dem gezielten Scrollen exponiert sein")
         XCTAssertTrue(qaPlaceRow.label.contains("Altstädter Ring"), "Der Titel der QA-Zeile muss im AX-Label erreichbar bleiben")
         XCTAssertTrue(qaPlaceRow.label.contains("Sehenswert"), "Die Metadaten der QA-Zeile müssen im AX-Label erreichbar bleiben")
         qaPlaceDetails.tap()
-        XCTAssertTrue(app.buttons["Bearbeiten"].waitForExistence(timeout: 5))
-        app.buttons["Bearbeiten"].tap()
+        openPlaceEditor(app)
         let title = app.textFields["PlaceEditor-Title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertTrue(title.isHittable, "Der Editor-Titel muss in Large Type erreichbar bleiben")

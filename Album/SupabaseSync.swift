@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import PDFKit
 import Supabase
@@ -6,33 +7,47 @@ import UIKit
 enum AlbumSyncError: LocalizedError {
     case missingConfiguration
     case invalidInvitation
+    case invitationOffline
+    case invitationUnavailable
+    case invitationRenewalDenied
+    case invitationChanged
     case missingTrip
     case membershipLost
     case protocolUpgradeRequired
     case syncConflict
-    case tripRemoved
 
     var errorDescription: String? {
         switch self {
         case .missingConfiguration:
             return "Supabase ist noch nicht eingerichtet. Bitte SUPABASE_URL und SUPABASE_ANON_KEY in Config.xcconfig eintragen."
         case .invalidInvitation:
-            return "Dieser Einladungslink ist ungültig oder nicht mehr verfügbar."
+            return "Dieser Einladungslink ist ungültig oder abgelaufen. Bitte lass dir eine neue Einladung schicken."
+        case .invitationOffline:
+            return "Die Einladung konnte nicht geprüft werden. Prüfe deine Internetverbindung und öffne den Link erneut."
+        case .invitationUnavailable:
+            return "Der Beitritt ist gerade nicht möglich. Bitte öffne die Einladung später erneut."
+        case .invitationRenewalDenied:
+            return "Nur die Person, die die gemeinsame Reise erstellt hat, kann den Einladungslink erneuern."
+        case .invitationChanged:
+            return "Der Einladungslink wurde inzwischen erneuert. Bitte prüfe die Einladung noch einmal."
         case .missingTrip:
             return "Die gemeinsame Reise wurde nicht gefunden."
         case .membershipLost:
-            return "Dieses iPhone ist nicht mehr mit der Reise verbunden. Bitte den Einladungslink noch einmal öffnen."
+            return "Dieses iPhone hat keinen Zugriff mehr auf die gemeinsame Reise. Deine lokale Kopie bleibt erhalten. Für einen erneuten Beitritt öffne eine gültige Einladung."
         case .protocolUpgradeRequired:
             return "Diese gemeinsame Reise wurde aktualisiert. Bitte bringe Album auf den neuesten Stand und synchronisiere erneut."
         case .syncConflict:
             return "Ein anderes Gerät hat die gemeinsame Reise gerade geändert. Deine Änderungen sind gespeichert und werden beim nächsten Abgleich übertragen."
-        case .tripRemoved:
-            return "Diese Reise wurde gelöscht oder du bist nicht mehr dabei. Was hier liegt, bleibt auf diesem iPhone, bis du die Reise in der Übersicht löschst."
         }
     }
 }
 
 enum SupabaseConfiguration {
+    // Ein Client pro App-Konfiguration teilt auch die laufende Token-Erneuerung des SDK.
+    // Schwache Werte beenden seine Lebensdauer mit der letzten nutzenden Funktion.
+    @MainActor private static let clients = NSMapTable<NSURL, SupabaseClient>.strongToWeakObjects()
+    @MainActor private static var signIns: [ObjectIdentifier: Task<Session, Error>] = [:]
+
     /// Database coding shared by the production client and live integration tests.
     ///
     /// Supabase's current rows use ISO-8601 strings, while the original seed row
@@ -73,18 +88,48 @@ enum SupabaseConfiguration {
         return SupabaseClientOptions.DatabaseOptions(decoder: decoder)
     }
 
-    static func client(bundle: Bundle = .main) throws -> SupabaseClient {
+    @MainActor static func client(bundle: Bundle = .main) throws -> SupabaseClient {
+        let bundleURL = bundle.bundleURL as NSURL
+        if let client = clients.object(forKey: bundleURL) { return client }
         guard let rawURL = bundle.object(forInfoDictionaryKey: "SupabaseURL") as? String,
               let url = URL(string: rawURL), !rawURL.contains("YOUR_PROJECT"),
               let key = bundle.object(forInfoDictionaryKey: "SupabaseAnonKey") as? String,
               !key.isEmpty, !key.contains("YOUR_PUBLISHABLE_KEY") else {
             throw AlbumSyncError.missingConfiguration
         }
-        return SupabaseClient(
+        let client = SupabaseClient(
             supabaseURL: url,
             supabaseKey: key,
             options: SupabaseClientOptions(db: databaseOptions())
         )
+        clients.setObject(client, forKey: bundleURL)
+        return client
+    }
+
+    @MainActor @discardableResult
+    static func sessionOrSignIn(for client: SupabaseClient) async throws -> Session {
+        try Task.checkCancellation()
+        // Auch ein abgelehnter Refresh kann im SDK als sessionMissing ankommen.
+        let hadSession = client.auth.currentSession != nil
+        do {
+            return try await client.auth.session
+        } catch AuthError.sessionMissing where !hadSession {
+            try Task.checkCancellation()
+            let key = ObjectIdentifier(client)
+            if let pending = signIns[key] {
+                let session = try await pending.value
+                try Task.checkCancellation()
+                return session
+            }
+            // Eine parallele Anmeldung kann seit der ersten Prüfung schon fertig sein.
+            if client.auth.currentSession != nil { return try await client.auth.session }
+            let pending = Task { try await client.auth.signInAnonymously() }
+            signIns[key] = pending
+            defer { signIns[key] = nil }
+            let session = try await pending.value
+            try Task.checkCancellation()
+            return session
+        }
     }
 }
 
@@ -96,7 +141,9 @@ enum SupabaseConfiguration {
     func stopRealtime() async
     func authenticatedUserID() async throws -> String
     func tripRole(tripID: UUID) async throws -> TripMemberRole?
-    func endMembership(tripID: UUID, deleteForEveryone: Bool) async throws
+    func invitationStatus(tripID: UUID) async throws -> TripInvitationStatus
+    func renewInvitation(tripID: UUID, expectedHash: String) async throws -> CollaborationState
+    func endMembership(tripID: UUID, deleteForEveryone: Bool) async throws -> TripLifecycleResponse
 }
 
 @MainActor extension AlbumSyncService {
@@ -108,10 +155,54 @@ enum SupabaseConfiguration {
     func stopRealtime() async {}
 
     func tripRole(tripID: UUID) async throws -> TripMemberRole? { throw AlbumSyncError.missingConfiguration }
-    func endMembership(tripID: UUID, deleteForEveryone: Bool) async throws { throw AlbumSyncError.missingConfiguration }
+    func invitationStatus(tripID: UUID) async throws -> TripInvitationStatus { throw AlbumSyncError.missingConfiguration }
+    func renewInvitation(tripID: UUID, expectedHash: String) async throws -> CollaborationState {
+        throw AlbumSyncError.missingConfiguration
+    }
+    func endMembership(tripID: UUID, deleteForEveryone: Bool) async throws -> TripLifecycleResponse { throw AlbumSyncError.missingConfiguration }
 }
 
 enum TripMemberRole: String, Decodable { case owner, member }
+
+struct TripInvitationStatus: Equatable {
+    let tripID: UUID
+    let role: TripMemberRole
+    let tokenHash: String
+    let expiresAt: Date
+    let supportsRenewal: Bool
+
+    func matches(_ token: String, now: Date = Date()) -> Bool {
+        guard expiresAt > now else { return false }
+        return SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined() == tokenHash
+    }
+}
+
+private struct TripInvitationRow: Decodable {
+    let trip_id: UUID
+    let role: TripMemberRole?
+    let invite_token_hash: String
+    let invite_expires_at: Date
+
+    func status(for tripID: UUID, legacyRole: TripMemberRole? = nil) throws -> TripInvitationStatus {
+        guard trip_id == tripID, let membership = legacyRole ?? role else { throw AlbumSyncError.membershipLost }
+        return TripInvitationStatus(tripID: tripID, role: membership, tokenHash: invite_token_hash,
+                                    expiresAt: invite_expires_at, supportsRenewal: legacyRole == nil)
+    }
+}
+
+struct TripLifecycleResponse: Decodable {
+    enum Status: String, Decodable { case left, deleted, gone }
+    let status: Status
+    var storageCleanup: String? = nil
+
+    var cleanupNotice: String? {
+        guard status != .left, storageCleanup != "complete" else { return nil }
+        if storageCleanup == "incomplete" {
+            return "Die Reise wurde gelöscht. Auf dem Server sind noch Dateien zu bereinigen."
+        }
+        return "Die Reise ist auf dem Server nicht mehr verfügbar. Ob alle zugehörigen Dateien gelöscht wurden, konnte nicht bestätigt werden."
+    }
+}
 
 private struct TripLifecycleRequest: Encodable {
     let tripID: UUID
@@ -621,7 +712,7 @@ private struct V2RevisionCache: Codable {
 #endif
 
     func createTrip(store: AlbumStore) async throws -> CollaborationState {
-        try await ensureSession()
+        try await SupabaseConfiguration.sessionOrSignIn(for: client)
         let response: CreateTripResponse = try await client.functions.invoke("create-trip")
         activeTripID = response.tripID
         let tripRows: [TripRow] = try await client.from("trips").select().eq("id", value: response.tripID).execute().value
@@ -635,19 +726,29 @@ private struct V2RevisionCache: Codable {
     }
 
     func authenticatedUserID() async throws -> String {
-        try await ensureSession()
-        return (try await client.auth.session).user.id.uuidString.lowercased()
+        (try await client.auth.session).user.id.uuidString.lowercased()
     }
 
     func joinTrip(token: String) async throws -> CollaborationState {
         guard token.count >= 32 else { throw AlbumSyncError.invalidInvitation }
-        try await ensureSession()
-        let response: JoinTripResponse = try await client.functions.invoke(
-            "join-trip",
-            options: FunctionInvokeOptions(body: JoinTripRequest(inviteToken: token))
-        )
+        let response: JoinTripResponse
+        do {
+            try await SupabaseConfiguration.sessionOrSignIn(for: client)
+            response = try await client.functions.invoke(
+                "join-trip",
+                options: FunctionInvokeOptions(body: JoinTripRequest(inviteToken: token))
+            )
+        } catch FunctionsError.httpError(let status, _) where [400, 404, 410].contains(status) {
+            throw AlbumSyncError.invalidInvitation
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError {
+            if error.code == .cancelled { throw error }
+            throw AlbumSyncError.invitationOffline
+        } catch {
+            throw AlbumSyncError.invitationUnavailable
+        }
         activeTripID = response.tripID
-        // Beide iPhones merken sich die Einladung, damit eine verlorene Anmeldung wieder beitreten kann.
         return CollaborationState(tripID: response.tripID, inviteToken: token)
     }
 
@@ -663,8 +764,8 @@ private struct V2RevisionCache: Codable {
 
     private func syncPass(store: AlbumStore) async throws {
         guard let collaboration = store.data.collaboration else { throw AlbumSyncError.missingTrip }
-        try await ensureSession()
-        try await ensureMembership(tripID: collaboration.tripID, inviteToken: collaboration.inviteToken)
+        // Nur eine ausdrücklich geöffnete Einladung darf eine Mitgliedschaft herstellen.
+        guard try await tripRole(tripID: collaboration.tripID) != nil else { throw AlbumSyncError.membershipLost }
         activeTripID = collaboration.tripID
 
         let tripRows: [TripRow] = try await client.from("trips")
@@ -677,22 +778,11 @@ private struct V2RevisionCache: Codable {
         let remotePhotos: [TripFeatureRow] = try await client.from("trip_feature_entries").select()
             .eq("trip_id", value: collaboration.tripID).eq("kind", value: "photo").execute().value
 
+        guard store.callbacksActive else { throw CancellationError() }
         recordRevisions(trip: tripRows.first, places: remotePlaces, tripID: collaboration.tripID, store: store)
 
         if let remoteTrip = tripRows.first {
-            let localDate = store.data.trip.updatedAt
-            let localTrip = store.data.trip
-            let mergedTrip = AlbumMerge.trip(local: localTrip, remote: remoteTrip.payload)
-            store.data.trip = mergedTrip
-            let ledgerNeedsUpload = mergedTrip.expenses != remoteTrip.payload.expenses
-                || mergedTrip.settlements != remoteTrip.payload.settlements
-            if ledgerNeedsUpload {
-                // Independent offline ledger entries were unioned into the remote
-                // winner; publish that union without changing scalar LWW fields.
-                store.data.dirty.insert("trip")
-            } else if remoteTrip.updatedAt > localDate {
-                store.data.dirty.remove("trip")
-            }
+            applyTripRow(remoteTrip, store: store)
         }
 
         for row in remotePlaces {
@@ -726,6 +816,17 @@ private struct V2RevisionCache: Codable {
         guard store.persist() else { throw CocoaError(.fileWriteUnknown) }
         try await pushDirty(store: store, tripID: collaboration.tripID)
         guard store.persist() else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    private func applyTripRow(_ row: TripRow, store: AlbumStore) {
+        let merged = AlbumMerge.trip(local: store.data.trip, remote: row.payload)
+        store.data.trip = merged
+        if merged.expenses != row.payload.expenses || merged.settlements != row.payload.settlements {
+            store.data.dirty.insert("trip")
+        } else if merged == row.payload {
+            // A recent server write can still contain an older offline edit.
+            store.data.dirty.remove("trip")
+        }
     }
 
     func startRealtime(onChange: @escaping @MainActor @Sendable () async -> Void) {
@@ -772,45 +873,67 @@ private struct V2RevisionCache: Codable {
         isRealtimeReady = false
     }
 
-    private func ensureSession() async throws {
-        if (try? await client.auth.session) == nil { _ = try await client.auth.signInAnonymously() }
-    }
-
-    /// Geht die anonyme Anmeldung verloren, meldet sich die App neu an und ist dann kein Mitglied mehr:
-    /// Lesen liefert leere Listen, Schreiben scheitert an den Zugriffsregeln. Dann mit der gemerkten Einladung neu beitreten.
-    private func ensureMembership(tripID: UUID, inviteToken: String?) async throws {
-        struct MemberRow: Decodable { let user_id: UUID }
-        let rows: [MemberRow] = try await client.from("trip_members")
-            .select("user_id").eq("trip_id", value: tripID).limit(1).execute().value
-        guard rows.isEmpty else { return }
-        guard let inviteToken, inviteToken.count >= 32 else { throw AlbumSyncError.membershipLost }
-        let response: JoinTripResponse
-        do {
-            response = try await client.functions.invoke(
-                "join-trip",
-                options: FunctionInvokeOptions(body: JoinTripRequest(inviteToken: inviteToken))
-            )
-        } catch FunctionsError.httpError(404, _) {
-            // The invitation no longer resolves: the trip was deleted.
-            throw AlbumSyncError.tripRemoved
-        }
-        guard response.tripID == tripID else { throw AlbumSyncError.membershipLost }
-    }
-
     func tripRole(tripID: UUID) async throws -> TripMemberRole? {
-        struct RoleRow: Decodable { let role: TripMemberRole }
-        try await ensureSession()
-        let me = try await authenticatedUserID()
-        let rows: [RoleRow] = try await client.from("trip_members").select("role")
+        struct RoleRow: Decodable {
+            let trip_id: UUID
+            let user_id: UUID
+            let role: TripMemberRole
+        }
+        let me: UUID
+        do {
+            me = try await client.auth.session.user.id
+        } catch AuthError.sessionMissing {
+            return nil
+        }
+        let rows: [RoleRow] = try await client.from("trip_members").select("trip_id,user_id,role")
             .eq("trip_id", value: tripID).eq("user_id", value: me).limit(1).execute().value
-        return rows.first?.role
+        return rows.first { $0.trip_id == tripID && $0.user_id == me }?.role
+    }
+
+    func invitationStatus(tripID: UUID) async throws -> TripInvitationStatus {
+        do {
+            _ = try await client.auth.session
+            let row: TripInvitationRow = try await client.rpc("trip_invitation_status", params: ["p_trip_id": tripID])
+                .execute().value
+            return try row.status(for: tripID)
+        } catch AuthError.sessionMissing {
+            throw AlbumSyncError.membershipLost
+        } catch let error as PostgrestError where error.code == "42501" {
+            throw AlbumSyncError.membershipLost
+        } catch let error as PostgrestError where error.code == "PGRST202" {
+            // Nur ältere Server ohne Statusfunktion lesen wir direkt über die bestehenden RLS-Regeln.
+            guard let role = try await tripRole(tripID: tripID) else { throw AlbumSyncError.membershipLost }
+            let rows: [TripInvitationRow] = try await client.from("trips")
+                .select("trip_id:id,invite_token_hash,invite_expires_at")
+                .eq("id", value: tripID).limit(1).execute().value
+            guard let row = rows.first else { throw AlbumSyncError.membershipLost }
+            return try row.status(for: tripID, legacyRole: role)
+        }
+    }
+
+    func renewInvitation(tripID: UUID, expectedHash: String) async throws -> CollaborationState {
+        do {
+            _ = try await client.auth.session
+            let params = ["p_trip_id": tripID.uuidString, "p_expected_hash": expectedHash]
+            let response: CreateTripResponse = try await client.rpc("renew_trip_invitation", params: params)
+                .retry(enabled: false).execute().value
+            guard response.tripID == tripID, let url = InvitationLink.make(token: response.inviteToken),
+                  InvitationLink.token(from: url) == response.inviteToken else { throw AlbumSyncError.invalidInvitation }
+            return CollaborationState(tripID: tripID, inviteToken: response.inviteToken)
+        } catch AuthError.sessionMissing {
+            throw AlbumSyncError.membershipLost
+        } catch let error as PostgrestError where error.code == "42501" {
+            throw AlbumSyncError.invitationRenewalDenied
+        } catch let error as PostgrestError where error.code == "P0001" {
+            throw AlbumSyncError.invitationChanged
+        }
     }
 
     /// Owners delete for everyone, members leave. The server answers "gone"
     /// with 200 when the trip no longer exists, so a retry is harmless.
-    func endMembership(tripID: UUID, deleteForEveryone: Bool) async throws {
-        try await ensureSession()
-        try await client.functions.invoke(
+    func endMembership(tripID: UUID, deleteForEveryone: Bool) async throws -> TripLifecycleResponse {
+        _ = try await client.auth.session
+        return try await client.functions.invoke(
             deleteForEveryone ? "delete-trip" : "leave-trip",
             options: FunctionInvokeOptions(body: TripLifecycleRequest(tripID: tripID))
         )
@@ -844,6 +967,7 @@ private struct V2RevisionCache: Codable {
     }
 
     private func pushDirty(store: AlbumStore, tripID: UUID) async throws {
+        guard store.callbacksActive else { throw CancellationError() }
         let isV2Trip = store.data.trip.planningSchemaVersion == 2
         let tripSnapshot = store.data.dirty.contains("trip") ? store.data.trip : nil
         if let snapshot = tripSnapshot, !isV2Trip {
@@ -968,6 +1092,7 @@ private struct V2RevisionCache: Codable {
     }
 
     private func saveRevisionCache(_ cache: V2RevisionCache, tripID: UUID, store: AlbumStore) {
+        guard store.callbacksActive else { return }
         revisionCaches[tripID] = cache
         guard let bytes = try? JSONEncoder().encode(cache) else { return }
         try? bytes.write(to: revisionCacheURL(tripID: tripID, store: store), options: .atomic)
@@ -985,6 +1110,10 @@ private struct V2RevisionCache: Codable {
     }
 
     #if DEBUG
+    func reconcileTripForTesting(store: AlbumStore, remote: TripInfo, tripID: UUID, writtenAt: Date) {
+        applyTripRow(TripRow(id: tripID, payload: remote, updatedAt: writtenAt), store: store)
+    }
+
     func pushDirtyForTesting(store: AlbumStore, tripID: UUID) async throws {
         try await pushDirty(store: store, tripID: tripID)
     }
@@ -1100,6 +1229,7 @@ private struct V2RevisionCache: Codable {
                 let thumbPath = path.replacingOccurrences(of: ".jpg", with: "-thumb.jpg")
                 try await client.storage.from("trip-album").remove(paths: [path, thumbPath])
             }
+            guard store.callbacksActive else { throw CancellationError() }
             guard store.data.tripMemories.contains(where: { $0.id == id }) else { continue }
             let currentToken = store.data.tripMemorySync[id]?.mutationToken
             store.data.tripMemorySync[id] = TripMemorySyncMetadata(serverVersion: row.version, mutationToken: currentToken ?? token)
@@ -1120,6 +1250,7 @@ private struct V2RevisionCache: Codable {
     private func isJPEG(_ data: Data) -> Bool { data.count >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff }
 
     private func applyTripPhotoRow(_ row: TripFeatureRow, store: AlbumStore, tripID: UUID) async throws {
+        guard store.callbacksActive else { throw CancellationError() }
         guard row.kind == "photo", row.id.uuidString.lowercased() == row.payload.id.lowercased(),
               row.ownerID.uuidString.lowercased() == row.payload.authorID.lowercased(),
               row.payload.filename == row.payload.photoFilename,
@@ -1152,6 +1283,7 @@ private struct V2RevisionCache: Codable {
                 let originalState = localFileState(at: originalURL), thumbState = localFileState(at: thumbURL)
                 let originalBytes = try await storageDownloadTransport.download(bucket: "trip-album", path: originalPath)
                 let thumbBytes = try await storageDownloadTransport.download(bucket: "trip-album", path: thumbPath)
+                guard store.callbacksActive else { throw CancellationError() }
                 guard originalBytes.count <= 5_000_000, thumbBytes.count <= 300_000,
                       isJPEG(originalBytes), isJPEG(thumbBytes), UIImage(data: originalBytes) != nil, UIImage(data: thumbBytes) != nil,
                       TripMemoryStorage.digest(originalBytes).caseInsensitiveCompare(photo.sha256) == .orderedSame,
@@ -1233,6 +1365,7 @@ private struct V2RevisionCache: Codable {
         let destination = downloadDestination(for: merged, root: store.root)
         let fileState = localFileState(at: destination)
         let downloaded = try await downloadImageIfNeeded(merged, tripID: tripID, into: store.root, allowRemoteOverwrite: mayRepairCache)
+        guard store.callbacksActive else { throw CancellationError() }
         guard store.data.places.first(where: { $0.id == row.id }) == local,
               store.data.dirty.contains(row.id) == dirty,
               localFileState(at: destination) == fileState else { return }
@@ -1256,6 +1389,7 @@ private struct V2RevisionCache: Codable {
         let destination = store.root.appendingPathComponent(row.filename)
         let fileState = localFileState(at: destination)
         let downloaded = try await downloadDocument(row, into: store.root, allowRemoteOverwrite: mayRepairCache)
+        guard store.callbacksActive else { throw CancellationError() }
         guard encodedEqual(store.data.documents.first(where: { $0.id == row.id }), local),
               store.data.dirty.contains("doc-" + row.id) == dirty,
               localFileState(at: destination) == fileState else { return }

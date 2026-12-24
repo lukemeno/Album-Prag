@@ -3,6 +3,18 @@ import XCTest
 
 @MainActor
 final class TripLibraryTests: XCTestCase {
+    func testIllustratedCardDatesKeepAmbiguousYears() {
+        var trip = TripInfo()
+        XCTAssertNil(ReiseStil.zeitraum(trip))
+        trip.startDate = TripDay(rawValue: "2027-10-07")
+        trip.endDate = TripDay(rawValue: "2027-10-10")
+        XCTAssertEqual(ReiseStil.zeitraum(trip), "7. bis 10. Oktober")
+        XCTAssertEqual(ReiseStil.zeitraum(trip, includeYear: true), "7. bis 10. Oktober 2027")
+        trip.startDate = TripDay(rawValue: "2027-12-30")
+        trip.endDate = TripDay(rawValue: "2028-01-02")
+        XCTAssertEqual(ReiseStil.zeitraum(trip), "30. Dezember 2027 bis 2. Januar 2028")
+    }
+
     @MainActor
     private final class LifecycleService: AlbumSyncService {
         var stopped = false
@@ -18,7 +30,10 @@ final class TripLibraryTests: XCTestCase {
     private final class JoinService: AlbumSyncService {
         final class Behavior {
             let remoteID: UUID
+            var remoteTrip: TripInfo?
             var failNextJoin = false
+            var membershipLost = false
+            var syncRoots: [URL] = []
             var pauseNextJoin = false
             var joinStarted = false
             var pausedJoinCount = 0
@@ -46,7 +61,13 @@ final class TripLibraryTests: XCTestCase {
             }
             return CollaborationState(tripID: behavior.remoteID, inviteToken: token)
         }
-        func sync(store: AlbumStore) async throws {}
+        func sync(store: AlbumStore) async throws {
+            behavior.syncRoots.append(store.root)
+            if behavior.membershipLost { throw AlbumSyncError.membershipLost }
+            if let remote = behavior.remoteTrip {
+                store.data.trip = AlbumMerge.trip(local: store.data.trip, remote: remote)
+            }
+        }
         func startRealtime(onChange: @escaping @MainActor @Sendable () async -> Void) {}
         func authenticatedUserID() async throws -> String { "test-user" }
     }
@@ -73,12 +94,14 @@ final class TripLibraryTests: XCTestCase {
         var syncEntered = false
         var releaseSync = false
         var realtimeStarts = 0
+        var afterResume: ((AlbumStore) -> Void)?
 
         func createTrip(store: AlbumStore) async throws -> CollaborationState { throw AlbumSyncError.missingConfiguration }
         func joinTrip(token: String) async throws -> CollaborationState { throw AlbumSyncError.missingConfiguration }
         func sync(store: AlbumStore) async throws {
             syncEntered = true
             while !releaseSync { await Task.yield() }
+            afterResume?(store)
         }
         func startRealtime(onChange: @escaping @MainActor @Sendable () async -> Void) {
             realtimeStarts += 1
@@ -106,16 +129,38 @@ final class TripLibraryTests: XCTestCase {
     private final class RemovalService: AlbumSyncService {
         var role: TripMemberRole?
         var failEnd = false
+        var response: TripLifecycleResponse?
         var calls: [(UUID, Bool)] = []
         func createTrip(store: AlbumStore) async throws -> CollaborationState { throw AlbumSyncError.missingConfiguration }
         func joinTrip(token: String) async throws -> CollaborationState { throw AlbumSyncError.missingConfiguration }
         func sync(store: AlbumStore) async throws {}
         func startRealtime(onChange: @escaping @MainActor @Sendable () async -> Void) {}
         func tripRole(tripID: UUID) async throws -> TripMemberRole? { role }
-        func endMembership(tripID: UUID, deleteForEveryone: Bool) async throws {
+        func endMembership(tripID: UUID, deleteForEveryone: Bool) async throws -> TripLifecycleResponse {
             if failEnd { throw URLError(.notConnectedToInternet) }
             calls.append((tripID, deleteForEveryone))
+            return response ?? TripLifecycleResponse(status: deleteForEveryone ? .deleted : .left, storageCleanup: "complete")
         }
+    }
+
+    func testOwnerSeesUnconfirmedStorageCleanupWithoutReopeningDeletedTrip() async throws {
+        let service = RemovalService()
+        service.role = .owner
+        service.response = try JSONDecoder().decode(TripLifecycleResponse.self, from: Data(#"{"status":"deleted","storageCleanup":"incomplete"}"#.utf8))
+        let (library, id, _) = try sharedTripLibrary(service)
+        try await library.remove(id, as: .deleteForEveryone)
+        XCTAssertTrue(library.entries.isEmpty)
+        XCTAssertTrue(library.hasDiscardedTrips)
+        XCTAssertTrue(library.error?.contains("noch Dateien") == true)
+        XCTAssertNil(library.activeStore)
+    }
+
+    func testRepeatedDeletionDoesNotTreatMissingReceiptAsProofOfCleanup() throws {
+        let gone = try JSONDecoder().decode(TripLifecycleResponse.self, from: Data(#"{"status":"gone"}"#.utf8))
+        XCTAssertNotNil(gone.cleanupNotice)
+        XCTAssertNotNil(TripLifecycleResponse(status: .gone, storageCleanup: "incomplete").cleanupNotice)
+        XCTAssertNil(TripLifecycleResponse(status: .gone, storageCleanup: "complete").cleanupNotice)
+        XCTAssertNil(TripLifecycleResponse(status: .left).cleanupNotice)
     }
 
     /// One local trip that is linked to a server trip.
@@ -177,6 +222,214 @@ final class TripLibraryTests: XCTestCase {
         XCTAssertFalse(library.entries.contains { $0.id == id })
     }
 
+    func testServerSuccessThenIndexFailureBlocksInvitationAcrossRestartAndAllowsLocalRetry() async throws {
+        for kind in [TripLibrary.Removal.leave, .deleteForEveryone] {
+            let service = RemovalService()
+            let (library, id, remote) = try sharedTripLibrary(service)
+            XCTAssertTrue(library.open(id))
+            let store = try XCTUnwrap(library.activeStore)
+            store.data.collaboration?.inviteToken = String(repeating: "a", count: 32)
+            XCTAssertTrue(store.persist())
+            XCTAssertTrue(library.showLibrary())
+            let file = store.root.appendingPathComponent("album.json")
+            let before = try Data(contentsOf: file)
+            let failing = TripLibrary(root: library.root, legacyRoot: library.legacyRoot, shareInbox: library.shareInbox,
+                                      indexWriter: { _, _ in throw CocoaError(.fileWriteOutOfSpace) },
+                                      syncServiceFactory: { service })
+            do {
+                try await failing.remove(id, as: kind)
+                XCTFail("Der lokale Fehler muss sichtbar bleiben")
+            } catch TripLibrary.RemovalFailure.localAfterServer(let completed) {
+                XCTAssertEqual(completed, kind)
+            }
+            XCTAssertEqual(service.calls.map(\.0), [remote])
+            XCTAssertEqual(try Data(contentsOf: file), before)
+            XCTAssertFalse(failing.open(id))
+            let reopened = TripLibrary(root: library.root, legacyRoot: library.legacyRoot,
+                                       shareInbox: library.shareInbox, syncServiceFactory: { service })
+            XCTAssertFalse(reopened.restoreLastOpenedTrip())
+            XCTAssertFalse(reopened.open(id))
+            let retry = try await reopened.removal(for: id)
+            XCTAssertEqual(retry, .deviceOnly)
+            try await reopened.remove(id, as: retry)
+            XCTAssertTrue(reopened.entries.isEmpty)
+            XCTAssertTrue(reopened.hasDiscardedTrips)
+            XCTAssertEqual(service.calls.count, 1)
+        }
+    }
+
+    func testOnlySuccessfulExplicitRejoinUnlocksRetainedTripWithoutDuplicatingIt() async throws {
+        let service = RemovalService()
+        let (library, id, remote) = try sharedTripLibrary(service)
+        let failing = TripLibrary(root: library.root, legacyRoot: library.legacyRoot, shareInbox: library.shareInbox,
+                                  indexWriter: { _, _ in throw CocoaError(.fileWriteOutOfSpace) },
+                                  syncServiceFactory: { service })
+        do {
+            try await failing.remove(id, as: .leave)
+            XCTFail("Der lokale Fehler muss sichtbar bleiben")
+        } catch TripLibrary.RemovalFailure.localAfterServer(.leave) {}
+        let behavior = JoinService.Behavior(remoteID: remote)
+        let reopened = TripLibrary(root: library.root, legacyRoot: library.legacyRoot, shareInbox: library.shareInbox,
+                                   storeFactory: { path, inbox, publishes in
+                                       let store = AlbumStore(root: path, shareInbox: inbox, publishesShareContext: publishes)
+                                       store.syncService = JoinService(behavior: behavior)
+                                       return store
+                                   })
+        let token = String(repeating: "d", count: 32)
+        let link = try XCTUnwrap(InvitationLink.make(token: token))
+        behavior.failNextJoin = true
+        do {
+            _ = try await reopened.joinInvitation(link)
+            XCTFail("Ungültige Einladung angenommen")
+        } catch AlbumSyncError.invalidInvitation {}
+        XCTAssertFalse(reopened.open(id))
+        let joined = try await reopened.joinInvitation(link)
+        XCTAssertEqual(joined, id)
+        XCTAssertEqual(reopened.entries.map(\.id), [id])
+        XCTAssertEqual(reopened.activeStore?.tripName, "Lissabon")
+        XCTAssertEqual(reopened.activeStore?.data.collaboration?.inviteToken, token)
+    }
+
+    func testFailedLeaveKeepsActiveTripAndInvitationUsable() async throws {
+        let service = RemovalService()
+        service.failEnd = true
+        let (library, id, _) = try sharedTripLibrary(service)
+        XCTAssertTrue(library.open(id))
+        let token = String(repeating: "b", count: 32)
+        library.activeStore?.data.collaboration?.inviteToken = token
+        XCTAssertTrue(library.activeStore?.persist() == true)
+        do {
+            try await library.remove(id, as: .leave)
+            XCTFail("Der fehlgeschlagene Austritt muss gemeldet werden")
+        } catch is URLError {}
+        XCTAssertEqual(library.activeID, id)
+        XCTAssertEqual(library.activeStore?.data.collaboration?.inviteToken, token)
+        XCTAssertFalse(library.hasDiscardedTrips)
+        let reopened = TripLibrary(root: library.root, legacyRoot: library.legacyRoot, shareInbox: library.shareInbox)
+        XCTAssertTrue(reopened.open(id))
+        XCTAssertEqual(reopened.activeStore?.data.collaboration?.inviteToken, token)
+    }
+
+    func testMissingReceiptDoesNotDuplicateOrResurrectLegacyTrip() throws {
+        let root = try temporaryRoot()
+        let folder = root.appendingPathComponent("Library")
+        let legacy = root.appendingPathComponent("Legacy")
+        let inbox = ShareInbox(root: root.appendingPathComponent("Share"))
+        try write(AlbumData(), to: legacy, extraFile: "original.pdf")
+        let library = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+        let id = try XCTUnwrap(library.entries.first?.id)
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("legacy-migration.json"))
+        let reopened = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+        XCTAssertEqual(reopened.entries.map(\.id), [id])
+        XCTAssertTrue(reopened.removeTripFromDevice(id))
+        try reopened.emptyTrash()
+        XCTAssertTrue(TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox).entries.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: legacy.appendingPathComponent("original.pdf")), Data("preserve-me".utf8))
+    }
+
+    func testJoinedTripWithoutReceiptDoesNotSuppressUnrelatedLegacyAlbum() async throws {
+        let root = try temporaryRoot()
+        let folder = root.appendingPathComponent("Library")
+        let legacy = root.appendingPathComponent("Legacy")
+        let inbox = ShareInbox(root: root.appendingPathComponent("Share"))
+        let behavior = JoinService.Behavior(remoteID: UUID())
+        let library = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox,
+                                  storeFactory: { path, inbox, publishes in
+                                      let store = AlbumStore(root: path, shareInbox: inbox, publishesShareContext: publishes)
+                                      store.syncService = JoinService(behavior: behavior)
+                                      return store
+                                  })
+        let link = try XCTUnwrap(InvitationLink.make(token: String(repeating: "a", count: 32)))
+        let joined = try await library.joinInvitation(link)
+        let unrelated = AlbumData()
+        try write(unrelated, to: legacy)
+        XCTAssertTrue(library.removeTripFromDevice(joined))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("legacy-migration.json").path))
+        let reopened = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+        XCTAssertEqual(reopened.entries.map(\.albumID), [unrelated.albumID])
+    }
+
+    func testLegacyTimestampTrashWithOldReceiptCanBePurgedOnlyExplicitly() throws {
+        for hasPlaceholder in [false, true] {
+            let root = try temporaryRoot()
+            let folder = root.appendingPathComponent("Library")
+            let legacy = root.appendingPathComponent("Legacy")
+            let inbox = ShareInbox(root: root.appendingPathComponent("Share"))
+            let original = AlbumData()
+            try write(original, to: legacy, extraFile: "original.pdf")
+            let library = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+            let id = try XCTUnwrap(library.entries.first?.id)
+            let trash = folder.appendingPathComponent("Trash")
+            let archived = trash.appendingPathComponent(id.uuidString + "-1790000000")
+            try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: false)
+            try FileManager.default.moveItem(at: folder.appendingPathComponent("Trips/" + id.uuidString), to: archived)
+            let placeholder = TripLibraryEntry(id: id, albumID: original.albumID, origin: .migrated,
+                                               title: "Nicht verfügbar", unavailableReason: "Die migrierte Reise fehlt.")
+            let index = TripLibraryIndex(entries: hasPlaceholder ? [placeholder] : [])
+            try JSONEncoder().encode(index).write(to: folder.appendingPathComponent("library.json"))
+            let reopened = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+            XCTAssertTrue(reopened.entries.isEmpty)
+            XCTAssertTrue(reopened.hasDiscardedTrips)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: archived.appendingPathComponent("original.pdf").path))
+            try reopened.emptyTrash()
+            XCTAssertFalse(reopened.hasDiscardedTrips)
+            XCTAssertTrue(TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox).entries.isEmpty)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: legacy.appendingPathComponent("original.pdf").path))
+        }
+    }
+
+    func testLinkedTrashCannotReceiveOrPurgeTripFolders() throws {
+        let root = try temporaryRoot()
+        let folder = root.appendingPathComponent("Library")
+        let library = TripLibrary(root: folder, legacyRoot: root.appendingPathComponent("Legacy"),
+                                  shareInbox: ShareInbox(root: root.appendingPathComponent("Share")))
+        let id = try XCTUnwrap(library.createBlankTrip(title: "Porto"))
+        let other = root.appendingPathComponent("Other")
+        let existing = other.appendingPathComponent(UUID().uuidString + "-1790000000")
+        try write(AlbumData(), to: existing, extraFile: "original.pdf")
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("Trash"), withDestinationURL: other)
+        XCTAssertFalse(library.removeTripFromDevice(id))
+        XCTAssertThrowsError(try library.emptyTrash())
+        XCTAssertTrue(library.open(id))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: other.path), [existing.lastPathComponent])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: existing.appendingPathComponent("original.pdf").path))
+    }
+
+    func testAccountDeletionRetainsLocalCopiesAndEditsAndInvalidatesOnlySharedInvitations() throws {
+        let root = try temporaryRoot()
+        let library = TripLibrary(root: root.appendingPathComponent("library"),
+                                  legacyRoot: root.appendingPathComponent("legacy"),
+                                  shareInbox: ShareInbox(root: root.appendingPathComponent("share")))
+        let local = try XCTUnwrap(library.createBlankTrip(title: "Privat"))
+        XCTAssertTrue(library.open(local))
+        let localFile = try XCTUnwrap(library.activeStore?.root.appendingPathComponent("album.json"))
+        let shared = try XCTUnwrap(library.createBlankTrip(title: "Gemeinsam"))
+        XCTAssertTrue(library.open(shared))
+        let original = try Data(contentsOf: localFile)
+        let store = try XCTUnwrap(library.activeStore)
+        let id = UUID()
+        store.data.collaboration = CollaborationState(tripID: id, inviteToken: String(repeating: "a", count: 43))
+        store.data.dirty = ["offline"]
+        store.data.places = [Place(id: "offline", title: "Lokal")]
+        XCTAssertTrue(store.persist())
+        XCTAssertFalse(library.invalidateSharedInvitations())
+        XCTAssertTrue(library.showLibrary())
+        library.isManagingAccount = true
+        XCTAssertFalse(library.restoreLastOpenedTrip())
+        XCTAssertTrue(library.invalidateSharedInvitations())
+        library.isManagingAccount = false
+        XCTAssertEqual(try Data(contentsOf: localFile), original)
+        XCTAssertTrue(library.open(shared))
+        XCTAssertEqual(library.activeStore?.data.collaboration?.tripID, id)
+        XCTAssertNil(library.activeStore?.data.collaboration?.inviteToken)
+        XCTAssertEqual(library.activeStore?.data.collaboration?.requiresInvitation, true)
+        XCTAssertEqual(library.activeStore?.data.dirty, ["offline"])
+        XCTAssertEqual(library.activeStore?.data.places.first?.title, "Lokal")
+        XCTAssertTrue(library.open(local))
+        XCTAssertEqual(library.activeStore?.data.trip.title, "Privat")
+        XCTAssertEqual(library.entries.count, 2)
+    }
+
     func testBlankTripIsTrulyEmptyAndIndependent() throws {
         let root = try temporaryRoot()
         let inboxRoot = root.appendingPathComponent("share")
@@ -197,6 +450,46 @@ final class TripLibraryTests: XCTestCase {
         XCTAssertTrue(library.showLibrary())
         XCTAssertTrue(library.open(second))
         XCTAssertTrue(library.activeStore?.data.places.isEmpty == true)
+    }
+
+    func testPurgeCannotRemoveActiveTripsOrReimportDiscardedLegacyData() throws {
+        let root = try temporaryRoot()
+        let folder = root.appendingPathComponent("Library")
+        let legacy = root.appendingPathComponent("Legacy")
+        let inbox = ShareInbox(root: root.appendingPathComponent("Share"))
+        try write(AlbumData(), to: legacy, extraFile: "images/original.jpg")
+        let library = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+        let old = try XCTUnwrap(library.entries.first?.id)
+        let active = try XCTUnwrap(library.createBlankTrip(title: "Paris"))
+        XCTAssertTrue(library.removeTripFromDevice(old))
+        XCTAssertTrue(library.hasDiscardedTrips)
+        XCTAssertTrue(library.open(active))
+        let reopened = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+        XCTAssertEqual(reopened.entries.map(\.id), [active])
+        XCTAssertTrue(reopened.hasDiscardedTrips)
+        try reopened.emptyTrash()
+        XCTAssertFalse(reopened.hasDiscardedTrips)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("Trash").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: legacy.appendingPathComponent("images/original.jpg").path))
+        let final = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+        XCTAssertEqual(final.entries.map(\.id), [active])
+        XCTAssertTrue(final.open(active))
+        XCTAssertEqual(final.activeStore?.tripName, "Paris")
+    }
+
+    func testRemovalRollsBackWhenIndexWriteFails() throws {
+        let root = try temporaryRoot()
+        let folder = root.appendingPathComponent("Library")
+        let legacy = root.appendingPathComponent("Legacy")
+        let inbox = ShareInbox(root: root.appendingPathComponent("Share"))
+        let library = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+        let id = try XCTUnwrap(library.createBlankTrip(title: "Porto"))
+        let failing = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox,
+                                  indexWriter: { _, _ in throw CocoaError(.fileWriteOutOfSpace) })
+        XCTAssertFalse(failing.removeTripFromDevice(id))
+        XCTAssertFalse(failing.hasDiscardedTrips)
+        XCTAssertTrue(failing.open(id))
+        XCTAssertEqual(failing.activeStore?.tripName, "Porto")
     }
 
     func testMigrationCopiesAlbumFilesAndPreservesLegacy() throws {
@@ -573,6 +866,120 @@ final class TripLibraryTests: XCTestCase {
         XCTAssertEqual(second, first)
         XCTAssertEqual(library.entries.count, 1)
         XCTAssertEqual(library.activeID, first)
+    }
+
+    private func invitationLibrary(root: URL, behavior: JoinService.Behavior) -> TripLibrary {
+        TripLibrary(root: root.appendingPathComponent("library"),
+                    legacyRoot: root.appendingPathComponent("legacy"),
+                    shareInbox: ShareInbox(root: root.appendingPathComponent("share")),
+                    storeFactory: { path, inbox, publishes in
+            let store = AlbumStore(root: path, shareInbox: inbox, publishesShareContext: publishes)
+            store.syncService = JoinService(behavior: behavior)
+            return store
+        })
+    }
+
+    func testJoiningUntouchedTripPreservesItsTitleDestinationAndDates() async throws {
+        let root = try temporaryRoot()
+        let behavior = JoinService.Behavior(remoteID: UUID())
+        let library = invitationLibrary(root: root, behavior: behavior)
+        let ownerID = try XCTUnwrap(library.createBlankTrip(title: "Aprilreise", destination: "Paris",
+                                                           startDate: TripDay(rawValue: "2027-04-01"),
+                                                           endDate: TripDay(rawValue: "2027-04-03")))
+        XCTAssertTrue(library.open(ownerID))
+        let remote = try XCTUnwrap(library.activeStore?.data.trip)
+        XCTAssertEqual(remote.updatedAt, .distantPast)
+        behavior.remoteTrip = remote
+        let link = try XCTUnwrap(InvitationLink.make(token: String(repeating: "a", count: 32)))
+        let joined = try await library.joinInvitation(link)
+        XCTAssertNotEqual(joined, ownerID)
+        XCTAssertTrue(library.showLibrary())
+        XCTAssertTrue(library.open(joined))
+        XCTAssertEqual(library.activeStore?.data.trip, remote)
+
+        var local = remote
+        local.title = "Eigener Titel"
+        XCTAssertEqual(AlbumMerge.trip(local: local, remote: remote), local)
+    }
+
+    func testLateSyncCannotOverwriteRejoinedTripAndPendingChanges() async throws {
+        let root = try temporaryRoot()
+        let behavior = JoinService.Behavior(remoteID: UUID())
+        let library = invitationLibrary(root: root, behavior: behavior)
+        let first = try XCTUnwrap(InvitationLink.make(token: String(repeating: "a", count: 32)))
+        let renewed = try XCTUnwrap(InvitationLink.make(token: String(repeating: "b", count: 32)))
+        let id = try await library.joinInvitation(first)
+        let previous = try XCTUnwrap(library.activeStore)
+        let paused = PausedCallbackService()
+        var staleWrite: Bool?
+        paused.afterResume = { store in
+            store.data.trip.notes = "Verspätete Antwort"
+            staleWrite = store.persist()
+        }
+        previous.syncService = paused
+        let pending = Task { await previous.sync() }
+        defer { paused.releaseSync = true }
+        for _ in 0..<1000 where !paused.syncEntered { await Task.yield() }
+        XCTAssertTrue(paused.syncEntered)
+        XCTAssertTrue(library.showLibrary())
+        let rejoined = try await library.joinInvitation(renewed)
+        XCTAssertEqual(rejoined, id)
+        let fresh = try XCTUnwrap(library.activeStore)
+        XCTAssertFalse(previous === fresh)
+        XCTAssertEqual(previous.root, fresh.root)
+        fresh.data.trip.notes = "Lokale Änderung"
+        fresh.data.dirty = ["trip"]
+        XCTAssertTrue(fresh.persist())
+        paused.releaseSync = true
+        let accepted = await pending.value
+        XCTAssertFalse(accepted)
+        XCTAssertEqual(staleWrite, false)
+        XCTAssertEqual(paused.realtimeStarts, 0)
+        XCTAssertTrue(library.showLibrary())
+        XCTAssertTrue(library.open(id))
+        XCTAssertEqual(library.activeStore?.inviteURL, renewed)
+        XCTAssertEqual(library.activeStore?.data.trip.notes, "Lokale Änderung")
+        XCTAssertEqual(library.activeStore?.data.dirty, ["trip"])
+    }
+
+    func testRejoiningRefreshesTheActiveGrantWithoutReplacingOfflineEdits() async throws {
+        let root = try temporaryRoot()
+        let behavior = JoinService.Behavior(remoteID: UUID())
+        let library = invitationLibrary(root: root, behavior: behavior)
+        let first = try XCTUnwrap(InvitationLink.make(token: String(repeating: "a", count: 32)))
+        let renewed = try XCTUnwrap(InvitationLink.make(token: String(repeating: "b", count: 32)))
+        let id = try await library.joinInvitation(first)
+        let store = try XCTUnwrap(library.activeStore)
+        store.data.places = [Place(id: "offline", title: "Lokal")]
+        store.data.dirty = ["offline"]
+        behavior.membershipLost = true
+        let failed = await store.sync()
+        XCTAssertFalse(failed)
+        XCTAssertNil(store.inviteURL)
+        XCTAssertTrue(library.showLibrary())
+        XCTAssertTrue(library.open(id))
+        let reopened = try XCTUnwrap(library.activeStore)
+        XCTAssertNil(reopened.inviteURL)
+        XCTAssertTrue(reopened.syncStatus.contains("Einladung"))
+        behavior.membershipLost = false
+        let rejoined = try await library.joinInvitation(renewed)
+        XCTAssertEqual(rejoined, id)
+        XCTAssertTrue(library.activeStore === reopened)
+        XCTAssertEqual(behavior.syncRoots.last, reopened.root)
+        XCTAssertEqual(reopened.inviteURL, renewed)
+        XCTAssertEqual(reopened.syncStatus, "Synchronisiert")
+        XCTAssertNil(reopened.error)
+        XCTAssertTrue(library.showLibrary())
+        XCTAssertTrue(library.open(id))
+        XCTAssertEqual(library.activeStore?.inviteURL, renewed)
+        XCTAssertEqual(library.activeStore?.data.places.first?.title, "Lokal")
+        XCTAssertEqual(library.activeStore?.data.dirty, ["offline"])
+        XCTAssertTrue(library.showLibrary())
+        let inactive = try await library.joinInvitation(first)
+        XCTAssertEqual(inactive, id)
+        XCTAssertEqual(library.activeStore?.inviteURL, first)
+        XCTAssertEqual(library.activeStore?.data.places.first?.title, "Lokal")
+        XCTAssertEqual(library.entries.count, 1)
     }
 
     func testFailedPausedInvitationCannotEraseConcurrentSuccessfulJoin() async throws {

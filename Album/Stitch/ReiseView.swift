@@ -50,9 +50,6 @@ struct ReiseView: View {
         }
         .sensoryFeedback(.impact(weight: .light), trigger: refreshed)
         .toolbar { islandItem }
-        #if DEBUG
-        .task { await demoSync() }
-        #endif
         .background(PaperBackground())
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $selected) { PlaceDetail(placeID: $0.id) }
@@ -268,29 +265,6 @@ struct ReiseView: View {
             ToolbarItem(placement: .topBarLeading) { SyncIsland(suppressed: refreshing) }
         }
     }
-
-    #if DEBUG
-    /// `ALBUM_DEMO_SYNC=1|none`: zeigt die Abgleich-Insel mit simulierten Neuigkeiten, ohne zu schreiben oder abzugleichen.
-    private func demoSync() async {
-        guard let mode = ProcessInfo.processInfo.environment["ALBUM_DEMO_SYNC"] else { return }
-        try? await Task.sleep(for: .seconds(2))
-        store.syncing = true
-        try? await Task.sleep(for: .seconds(2))
-        if mode != "none" {
-            var before = store.places
-            if !before.contains(where: \.franked) {
-                before.append(Place(id: "demo-shared", title: "Karlsbrücke", author: store.me,
-                                    franked: true, approvals: [store.me]))
-            }
-            var after = before
-            after.append(Place(title: "Café Savoy", author: "Mia"))
-            after.append(Place(title: "Strahov", author: "Mia"))
-            if let index = after.firstIndex(where: { $0.franked }) { after[index].approvals.append("Mia") }
-            store.syncChange = SyncChange.between(before: before, after: after, me: store.me)
-        }
-        store.syncing = false
-    }
-    #endif
 }
 
 // MARK: Tagesstreifen

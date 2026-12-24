@@ -1,31 +1,18 @@
 import SwiftUI
 import UIKit
 
-/// Welt „Briefmarke“: warmes Papier, Tinte, roter Poststempel. Jeder Ort ist eine Marke mit Pastellrand je Kategorie.
-/// Quelle der Werte: Figma „Briefmarke“. Der Name `Stitch` bleibt aus Gründen der Verträglichkeit; gestickt wird nichts mehr.
+/// Neutrale Grundfarben für Systemblätter und Ansichten ohne Zeitvorschau.
 enum Stitch {
-    // MARK: Farben (Hell / Nacht)
-
-    /// App-Fläche: das warme Papier, auf dem die Marken liegen.
-    static let paper = dynamic(light: (245, 242, 236), dark: (28, 27, 31))
-    /// Karten und Felder: weißes Markenpapier auf der App-Fläche.
-    static let card = dynamic(light: (255, 255, 255), dark: (42, 40, 48))
-    /// Feine Linien und Perforation.
-    static let line = dynamic(light: (230, 224, 214), dark: (58, 56, 66))
-    /// Tinte: Haupttext.
-    static let ink = dynamic(light: (28, 26, 23), dark: (242, 238, 230))
-    /// Zweite Tinte: Nebentext, Hinweise.
-    static let inkSoft = dynamic(light: (107, 100, 90), dark: (181, 174, 163))
-    /// Auswahlfläche (gewählter Tag, gewählter Ort): Himmelblau, im Dunkeln ein gedämpftes Blau.
-    static let selection = dynamic(light: (207, 224, 245), dark: (52, 62, 84))
-    /// Poststempel-Rot als Schrift, Symbol und Linie.
-    static let action = dynamic(light: (184, 42, 36), dark: (245, 122, 108))
-    /// Poststempel-Rot als Fläche; Schrift darauf ist `onAction`.
-    static let actionFill = dynamic(light: (184, 42, 36), dark: (178, 48, 40))
-    /// Schrift und Symbol auf `actionFill`, in beiden Modi weiß.
+    static let paper = ReiseStil.papier
+    static let card = dynamic(light: (255, 255, 255), dark: (17, 22, 40))
+    static let line = dynamic(light: (221, 220, 218), dark: (60, 64, 82))
+    static let ink = ReiseStil.tinte
+    static let inkSoft = ReiseStil.sekundaer
+    static let selection = ReiseStil.auswahl
+    static let action = ReiseStil.link
+    static let actionFill = dynamic(light: (23, 23, 29), dark: (61, 58, 95))
     static let onAction = Color.white
-    /// Hintergrund hinter Vollbildfotos, in beiden Modi dunkel.
-    static let scrim = Color(red: 20 / 255, green: 18 / 255, blue: 16 / 255)
+    static let scrim = rgb(5, 8, 19)
 
     /// Pastellränder der Marken, fest je Kategorie, in beiden Modi gleich. Nie für Schrift.
     enum Stamp {
@@ -59,16 +46,9 @@ enum Stitch {
 
     // MARK: Schrift
 
-    /// Nur SF (System), alles wächst mit Dynamic Type. `size` ist die Grundgröße, `style` die Skalierungsbasis.
     enum Face {
-        /// Ein festes `Font(UIFont)` friert die Größe beim Aufruf ein und gilt für die Bedienhilfe als nicht skalierbar.
-        /// Passt die Grundgröße zum Textstil, nimmt SwiftUI den Stil selbst; sonst skaliert `custom(_:size:relativeTo:)`.
-        /// Ein unbekannter Schriftname fällt dabei auf die Systemschrift (SF) zurück.
         private static func scaled(_ size: CGFloat, _ weight: Font.Weight, _ style: Font.TextStyle) -> Font {
-            if size == UIFont.preferredFont(forTextStyle: style.uiStyle, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize {
-                return .system(style, weight: weight)
-            }
-            return .custom("AlbumSystem", size: size, relativeTo: style).weight(weight)
+            .custom("Inter", size: size, relativeTo: style).weight(weight)
         }
 
         /// Hero-Titel, 34 bold.
@@ -76,15 +56,15 @@ enum Stitch {
         /// Seitentitel, 28 bold.
         static func title(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font { scaled(size, .bold, style) }
         /// Abschnittstitel, 20 semibold.
-        static let section = Font.title3.weight(.semibold)
-        static let headline = Font.headline
-        static let body = Font.body
-        static let subheadline = Font.subheadline
-        static let footnote = Font.footnote
-        static let caption = Font.caption.weight(.medium)
+        static let section = scaled(21, .bold, .title3)
+        static let headline = scaled(17, .semibold, .headline)
+        static let body = scaled(17, .regular, .body)
+        static let subheadline = scaled(15, .regular, .subheadline)
+        static let footnote = scaled(13, .regular, .footnote)
+        static let caption = scaled(12, .medium, .caption)
         /// Ortsname auf Marke und Karte.
-        static func place(_ size: CGFloat = 22, relativeTo style: Font.TextStyle = .title2) -> Font { scaled(size, .semibold, style) }
-        static func wordmark(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font { scaled(size, .bold, style) }
+        static func place(_ size: CGFloat = 22, relativeTo style: Font.TextStyle = .title2) -> Font { TageslichtMetrics.title(size, relativeTo: style) }
+        static func wordmark(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font { TageslichtMetrics.title(size, relativeTo: style) }
         /// Handschriftlicher Zettel, Caveat 24. Solange die Schrift fehlt (Datei nicht im Bundle), fällt sie auf SF kursiv zurück.
         static var note: Font {
             if UIFont(name: "Caveat-Regular", size: 24) != nil { return .custom("Caveat-Regular", size: 24, relativeTo: .title3) }
@@ -106,7 +86,7 @@ enum Stitch {
         static let l: CGFloat = 24
         static let xl: CGFloat = 32
         static let xxl: CGFloat = 48
-        static let page: CGFloat = 16
+        static let page: CGFloat = TageslichtMetrics.page
     }
 
     /// Eckenradien, immer mit kontinuierlicher Kurve. Marken haben fast keine Ecke.
@@ -132,7 +112,7 @@ enum Stitch {
     /// Feste Größen: Tippfläche nach Apple, Hauptknopf, Vorschaubild.
     enum Size {
         static let touch: CGFloat = 44
-        static let button: CGFloat = 52
+        static let button: CGFloat = 55
         static let thumb: CGFloat = 48
     }
 
@@ -146,25 +126,6 @@ enum Stitch {
 
     /// Schattenfarbe: Tinte, in beiden Modi gleich.
     static let shadow = rgb(28, 26, 23)
-}
-
-private extension Font.TextStyle {
-    var uiStyle: UIFont.TextStyle {
-        switch self {
-        case .largeTitle: .largeTitle
-        case .title: .title1
-        case .title2: .title2
-        case .title3: .title3
-        case .headline: .headline
-        case .subheadline: .subheadline
-        case .body: .body
-        case .callout: .callout
-        case .footnote: .footnote
-        case .caption: .caption1
-        case .caption2: .caption2
-        @unknown default: .body
-        }
-    }
 }
 
 // MARK: Flächen
@@ -318,25 +279,27 @@ extension Place {
 
 // MARK: Knöpfe
 
-/// Hauptknopf als rote Pille (Poststempel), Nebenknopf als weiße Pille mit Linie.
+/// Hauptaktion in Tinte, Nebenaktion auf weißer Fläche.
 struct StitchButton: ButtonStyle {
     var primary = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Stitch.Face.subheadline.weight(.semibold))
+        let shape = RoundedRectangle(cornerRadius: Stitch.Size.button / 2, style: .continuous)
+        return configuration.label
+            .font(.custom("Inter", size: 16, relativeTo: .body).weight(.semibold))
             .labelStyle(.titleAndIcon)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Stitch.Space.m)
             .padding(.vertical, Stitch.Space.s)
             .frame(maxWidth: .infinity, minHeight: Stitch.Size.button, alignment: .center)
-            .foregroundStyle(primary ? Stitch.onAction : Stitch.ink)
-            .background(primary ? Stitch.actionFill : Stitch.card, in: Capsule())
-            .overlay(Capsule().strokeBorder(Stitch.line, lineWidth: primary ? 0 : 1))
-            .opacity(enabled ? 1 : 0.45)
-            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.97 : 1)
+            .foregroundStyle(primary ? Stitch.paper : Stitch.ink)
+            .background(primary ? Stitch.ink : Stitch.card, in: shape)
+            .overlay(shape.strokeBorder(Stitch.line, lineWidth: primary ? 0 : 1))
+            .contentShape(shape)
+            .opacity(enabled ? (configuration.isPressed ? 0.82 : 1) : 0.45)
+            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.98 : 1)
             .animation(reduceMotion ? nil : Stitch.Motion.press, value: configuration.isPressed)
     }
 }
@@ -347,6 +310,7 @@ struct HeaderIconButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
             .background(Stitch.card, in: Circle())
             .stitchElevation(.pinned)
@@ -355,7 +319,7 @@ struct HeaderIconButton: ButtonStyle {
     }
 }
 
-/// Stille Textaktion in Poststempel-Rot, 44 hoch.
+/// Textaktion mit mindestens 44 Punkten Höhe.
 struct TextActionButton: ButtonStyle {
     var tint = Stitch.action
     func makeBody(configuration: Configuration) -> some View {
@@ -373,13 +337,21 @@ struct TextActionButton: ButtonStyle {
 struct SectionTitle<Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var type
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        let stacked = type >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 0))
+        return layout {
             Text(title).font(Stitch.Face.section).foregroundStyle(Stitch.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: Stitch.Space.s)
+            if !stacked { Spacer(minLength: Stitch.Space.s) }
             trailing
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

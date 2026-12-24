@@ -1,0 +1,601 @@
+import SwiftUI
+
+enum IdeaChoice: String {
+    case yes = "Dafür", no = "Dagegen", later = "Später"
+
+    static func direction(_ drag: CGSize) -> Self? {
+        let x = drag.width, y = drag.height
+        if abs(x) >= 24, abs(x) > abs(y) * 1.5 { return x > 0 ? .yes : .no }
+        if y <= -24, -y > abs(x) * 1.5 { return .later }
+        return nil
+    }
+
+    func distance(_ drag: CGSize) -> CGFloat {
+        switch self {
+        case .yes: drag.width
+        case .no: -drag.width
+        case .later: -drag.height
+        }
+    }
+
+    func commits(_ drag: CGSize, predicted: CGSize) -> Bool {
+        guard Self.direction(drag) == self, Self.direction(predicted) == self else { return false }
+        let actual = distance(drag)
+        return actual >= 90 || (actual >= 45 && distance(predicted) >= 130)
+    }
+
+    func offset(_ distance: CGFloat) -> CGSize {
+        switch self {
+        case .yes: CGSize(width: distance, height: 0)
+        case .no: CGSize(width: -distance, height: 0)
+        case .later: CGSize(width: 0, height: -distance)
+        }
+    }
+}
+
+struct IdeaDecision {
+    let id: String
+    let choice: IdeaChoice
+    let voter: String
+    let approved: Bool
+    let rejected: Bool
+    let clearedDeferred: Bool
+    let match: String?
+
+    enum Failure: LocalizedError {
+        case expired, save
+        var errorDescription: String? {
+            switch self {
+            case .expired: "Die Idee oder deine Stimme hat sich inzwischen geändert. Bitte prüfe die Liste."
+            case .save: "Die Entscheidung konnte nicht gespeichert werden. Versuche es erneut."
+            }
+        }
+    }
+
+    static func matchTitle(approvals: [String], passedBy: [String], voter: String) -> String? {
+        func key(_ name: String) -> String { name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        let names = Set(approvals.map(key)).subtracting(passedBy.map(key)).subtracting(["", "wir"])
+        guard names.contains(key(voter)), names.count >= 2 else { return nil }
+        return names.count == 2 && !names.contains("ich") ? "Ihr seid beide dafür" : "Gemeinsam dafür"
+    }
+
+    @MainActor static func apply(_ choice: IdeaChoice, to id: String, in store: AlbumStore) throws -> Self {
+        guard !store.loadFailed, let place = store.places.first(where: { $0.id == id }) else { throw Failure.expired }
+        let me = store.me
+        let approved = place.approvals.contains(me)
+        let rejected = place.passedBy.contains(me)
+        var match: String?
+        if choice != .later {
+            let changed = store.decided(place, approve: choice == .yes)
+            guard changed != place else { throw Failure.expired }
+            guard store.upsert(changed) else { throw Failure.save }
+            if choice == .yes, !approved, store.isShared,
+               let saved = store.places.first(where: { $0.id == id }) {
+                match = matchTitle(approvals: saved.approvals, passedBy: saved.passedBy, voter: me)
+            }
+        }
+        return Self(id: id, choice: choice, voter: me, approved: approved, rejected: rejected,
+                    clearedDeferred: choice == .yes && place.deferred, match: match)
+    }
+
+    @MainActor func undo(in store: AlbumStore) throws {
+        guard !store.loadFailed, store.me == voter, var place = store.places.first(where: { $0.id == id }) else { throw Failure.expired }
+        if choice == .later {
+            guard store.isOpenForMe(place) else { throw Failure.expired }
+            return
+        }
+        guard place.approvals.contains(voter) == (choice == .yes),
+              place.passedBy.contains(voter) == (choice == .no) else { throw Failure.expired }
+        place.approvals.removeAll { $0 == voter }
+        place.passedBy.removeAll { $0 == voter }
+        if approved { place.approvals.append(voter) }
+        if rejected { place.passedBy.append(voter) }
+        if clearedDeferred { place.deferred = true }
+        guard store.upsert(place) else { throw Failure.save }
+    }
+}
+
+/// Prüft die Richtung beim Ansetzen. So bleibt der erste Zug zum Lesen beim ScrollView,
+/// während ein neuer Zug am Kartenende die Idee für später zurücklegt.
+@available(iOS 18.0, *)
+private struct PosterPan: UIGestureRecognizerRepresentable {
+    let canReadMore: Bool
+    let changed: (CGSize, CGSize) -> Void
+    let ended: (CGSize, CGSize) -> Void
+    let cancel: () -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var canReadMore = true
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let v = pan.velocity(in: nil)
+            return abs(v.x) > abs(v.y) * 1.5 || (!canReadMore && -v.y > abs(v.x) * 1.5)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            guard let scroll = other.view as? UIScrollView else { return false }
+            return other === scroll.panGestureRecognizer
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        context.coordinator.canReadMore = canReadMore
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.canReadMore = canReadMore
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let p = recognizer.translation(in: nil)
+        let v = recognizer.velocity(in: nil)
+        let delta = CGSize(width: p.x, height: p.y)
+        let predicted = CGSize(width: p.x + 0.18 * v.x, height: p.y + 0.18 * v.y)
+        switch recognizer.state {
+        case .began, .changed: changed(delta, predicted)
+        case .ended: ended(delta, predicted)
+        case .failed, .cancelled: cancel()
+        default: break
+        }
+    }
+}
+
+struct TageslichtIdeaDeck: View {
+    let cards: [Place]
+    let seen: Int
+    let total: Int
+    let height: CGFloat
+    let remainingLabel: String
+    let canReadMore: Bool
+    @Binding var sheet: NativeSheet?
+    let decide: (Place, IdeaChoice) -> Bool
+    @Environment(AlbumStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
+    @AccessibilityFocusState private var focused: Bool
+    @State private var exit: Exit?
+    @State private var leaving = false
+    @GestureState private var trackingDrag = false
+    @State private var drag = DragState()
+    @State private var deckY: CGFloat = 0
+
+    private struct Exit {
+        let place: Place
+        let position: Int
+        let choice: IdeaChoice
+        let start: CGSize
+        let distance: CGFloat
+    }
+
+    private struct DragState {
+        var id: String?
+        var startY: CGFloat = 0
+        var choice: IdeaChoice?
+        var delta = CGSize.zero
+        var armed = false
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .top) {
+                ForEach(cards.reversed()) { place in
+                    let depth = cards.firstIndex { $0.id == place.id } ?? 0
+                    if depth == 0 {
+                        front(place)
+                    } else {
+                        let shift = CGFloat(depth) - progress
+                        IdeaPoster(place: place, position: seen + depth + 1, total: total, height: height, store: store)
+                            .frame(height: height, alignment: .top)
+                            .clipShape(RoundedRectangle(cornerRadius: 29, style: .circular))
+                            .scaleEffect(1 - shift * 0.04)
+                            .offset(y: 12 * shift)
+                            .brightness(-0.12 * shift)
+                            .accessibilityHidden(true)
+                            .allowsHitTesting(false)
+                    }
+                }
+                if let exit {
+                    IdeaPoster(place: exit.place, position: exit.position, total: total, height: height, store: store)
+                        .overlay { stamp(exit.choice) }
+                        .rotationEffect(.degrees(leaving ? Double(exit.choice.offset(15).width) : Double(exit.start.width / 18)))
+                        .offset(leaving ? exit.choice.offset(exit.distance) : exit.start)
+                        .opacity(leaving ? 0 : 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .onAppear {
+                            withAnimation(.easeOut(duration: 0.23)) { leaving = true } completion: {
+                                self.exit = nil
+                                leaving = false
+                            }
+                        }
+                }
+            }
+            .mask { Rectangle().padding(.horizontal, -120) }
+            if !cards.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        Label("Dagegen", systemImage: "arrow.left").fixedSize()
+                        Spacer(minLength: 0)
+                        Label("Später", systemImage: "arrow.up").fixedSize()
+                        Spacer(minLength: 0)
+                        HStack { Text("Dafür"); Image(systemName: "arrow.right") }.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                        Label("Dagegen", systemImage: "arrow.left")
+                        Label("Später", systemImage: "arrow.up")
+                        Label("Dafür", systemImage: "arrow.right")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, Stitch.Space.s)
+                }
+                .font(.custom("Inter", size: 13, relativeTo: .footnote).weight(.medium))
+                .frame(minHeight: 52)
+                .foregroundStyle(ReiseStil.sekundaer)
+                .padding(.horizontal, 4)
+                .accessibilityHidden(true)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { deckY = $0 }
+        .onChange(of: cards.first?.id) { _, _ in
+            drag = DragState()
+            focused = true
+        }
+        .onChange(of: trackingDrag) { _, tracking in
+            if !tracking, drag.id != nil { resetDrag() }
+        }
+        .transaction { if reduceMotion { $0.disablesAnimations = true } }
+        .sensoryFeedback(.selection, trigger: drag.armed) { _, armed in armed }
+        .sensoryFeedback(.impact(weight: .medium), trigger: exit?.place.id) { _, current in current != nil }
+    }
+
+    private var progress: CGFloat {
+        guard !reduceMotion, let choice = drag.choice else { return 0 }
+        return min(1, max(0, choice.distance(drag.delta) / 90))
+    }
+
+    @ViewBuilder private func front(_ place: Place) -> some View {
+        let card = NativeIdeaStackCard(place: place, position: seen + 1, total: total, height: height,
+                            remainingLabel: remainingLabel, store: store, sheet: $sheet,
+                            vote: { commit($0, place) }) {
+            guard drag.id == nil else { return }
+            sheet = .detail(place.id)
+        }
+        .accessibilityFocused($focused)
+        .overlay {
+            if let choice = drag.choice, drag.id == place.id {
+                stamp(choice).opacity(reduceMotion ? 1 : min(1, progress * 1.6))
+            }
+        }
+        .rotationEffect(.degrees(reduceMotion ? 0 : Double(drag.delta.width / 18)), anchor: .bottom)
+        .offset(reduceMotion ? .zero : drag.delta)
+        if canReadMore || type.isAccessibilitySize || height < 375 {
+            if #available(iOS 18.0, *) {
+                card.gesture(PosterPan(canReadMore: canReadMore, changed: { updateDrag(place, $0, $1) },
+                                       ended: { endDrag(place, $0, $1) }, cancel: resetDrag))
+            } else {
+                card.simultaneousGesture(throwGesture(place, minimumDistance: 24))
+            }
+        } else {
+            card.highPriorityGesture(throwGesture(place))
+        }
+    }
+
+    private func stamp(_ choice: IdeaChoice) -> some View {
+        Text(choice.rawValue.uppercased())
+            .font(.title2.bold())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 18).padding(.vertical, 10)
+            .background(.black.opacity(0.75), in: Capsule())
+            .overlay(Capsule().stroke(.white, lineWidth: 2))
+            .rotationEffect(.degrees(reduceMotion ? 0 : -9))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func resetDrag() {
+        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.82)) {
+            drag = DragState()
+        }
+    }
+
+    private func throwGesture(_ place: Place, minimumDistance: CGFloat = 5) -> some Gesture {
+        // Bei überlangen Karten muss der Scrollbereich den vertikalen Zug zuerst erkennen.
+        DragGesture(minimumDistance: minimumDistance, coordinateSpace: .global)
+            .updating($trackingDrag) { _, tracking, _ in tracking = true }
+            .onChanged { updateDrag(place, $0.translation, $0.predictedEndTranslation) }
+            .onEnded { endDrag(place, $0.translation, $0.predictedEndTranslation) }
+    }
+
+    private func updateDrag(_ place: Place, _ delta: CGSize, _ predicted: CGSize) {
+        if drag.id == nil {
+            guard max(abs(delta.width), abs(delta.height)) >= 24 else { return }
+            drag.id = place.id
+            drag.startY = deckY
+            let direction = IdeaChoice.direction(delta)
+            // Ein Wisch nach oben scrollt zuerst bis zum Ende der Karte.
+            drag.choice = direction == .later && canReadMore ? nil : direction
+        }
+        if abs(deckY - drag.startY) > 14 {
+            drag.choice = nil
+            drag.delta = .zero
+            drag.armed = false
+        }
+        guard let choice = drag.choice else { return }
+        drag.delta = choice.offset(max(0, choice.distance(delta)))
+        drag.armed = choice.commits(delta, predicted: predicted)
+    }
+
+    private func endDrag(_ place: Place, _ delta: CGSize, _ predicted: CGSize) {
+        guard drag.id == place.id, abs(deckY - drag.startY) <= 14, let choice = drag.choice,
+              choice.commits(delta, predicted: predicted) else {
+            resetDrag()
+            return
+        }
+        let offset = drag.delta
+        drag = DragState()
+        commit(choice, place, start: offset, projection: choice.distance(predicted))
+    }
+
+    private func commit(_ choice: IdeaChoice, _ place: Place, start: CGSize = .zero, projection: CGFloat = 0) {
+        guard cards.first?.id == place.id, decide(place, choice) else { return }
+        guard !reduceMotion, exit == nil else { return }
+        exit = Exit(place: place, position: seen + 1, choice: choice, start: start, distance: min(1200, max(520, projection)))
+    }
+}
+
+private struct IdeaPill: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.custom("Inter", size: 13, relativeTo: .footnote).weight(.medium))
+            .foregroundStyle(.white)
+            .frame(minHeight: 33)
+            .background(Color(red: 0.094, green: 0.082, blue: 0.2).opacity(0.69), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.14)))
+    }
+}
+
+struct IdeaCounter: View {
+    let position: Int
+    let total: Int
+
+    var body: some View {
+        Text("\(position) von \(total)").monospacedDigit()
+            .lineLimit(1)
+            .padding(.horizontal, 12).padding(.vertical, 5)
+            .modifier(IdeaPill())
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+struct IdeaPoster: View {
+    let place: Place
+    let position: Int
+    let total: Int
+    let height: CGFloat
+    let store: AlbumStore
+    var interactiveCounter = false
+    @Environment(\.dynamicTypeSize) private var type
+
+    private var author: String {
+        let name = place.author.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty || name.lowercased() == "wir" { return "uns" }
+        return name.localizedCaseInsensitiveCompare(store.me) == .orderedSame ? "dir" : name
+    }
+
+    private var initial: String {
+        let name = author == "dir" ? store.me : author
+        return String(name.prefix(1)).uppercased()
+    }
+
+    private var metadata: String {
+        guard let day = place.plannedDate,
+              let stop = store.stops(for: day).first(where: { $0.id == place.id }),
+              let minute = stop.arrivalMinute else { return place.category }
+        return [place.category.nilIfEmpty, SunArcScale.label(minute)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var note: String? { place.note.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
+
+    private var votes: (text: String, approvals: Int, members: Int) {
+        let declined = Set(place.passedBy.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+            .subtracting(["wir", ""])
+        var seen = declined.union(["wir", ""])
+        let names = place.approvals.compactMap { person -> String? in
+            let name = person.trimmingCharacters(in: .whitespacesAndNewlines)
+            return seen.insert(name.lowercased()).inserted ? name : nil
+        }
+        let members = (store.data.trip.travelers ?? []) + [store.me, place.author]
+        for member in members { seen.insert(member.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) }
+        let count = seen.subtracting(["wir", ""]).count
+        let text: String
+        switch names.count {
+        case 0: text = declined.isEmpty ? "Noch keine Stimmen" : "\(declined.count) dagegen"
+        case 1: text = "\(names[0]) ist dafür"
+        case 2: text = "\(names[0]) und \(names[1]) sind dafür"
+        default: text = "\(names.count) sind dafür"
+        }
+        return (text, names.count, count)
+    }
+
+    var spokenLabel: String {
+        [place.title, metadata.nilIfEmpty, "Von \(author)", note, votes.text].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private var caption: some View {
+        let status = votes
+        return VStack(alignment: .leading, spacing: 0) {
+            if !metadata.isEmpty {
+                Text(metadata)
+                    .font(Stitch.Face.footnote.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.9)).lineLimit(2)
+            }
+            Text(place.title)
+                .font(.custom("TimesNewRomanPSMT", size: height < 300 ? 33 : 41, relativeTo: .largeTitle))
+                .tracking(-0.9).lineLimit(type.isAccessibilitySize ? nil : 2)
+                .minimumScaleFactor(0.78)
+                .padding(.top, 6)
+            if let note {
+                Text("„\(note)“")
+                    .font(.custom("Inter", size: 15, relativeTo: .subheadline))
+                    .lineSpacing(3).lineLimit(type.isAccessibilitySize ? nil : 3)
+                    .padding(.top, 9)
+            }
+            Rectangle().fill(.white.opacity(0.31)).frame(height: 1)
+                .padding(.top, 16).padding(.bottom, 13)
+            let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                if (1...8).contains(status.members) {
+                    HStack(spacing: 7) {
+                        ForEach(0..<status.members, id: \.self) { i in
+                            Capsule()
+                                .fill(i < status.approvals ? Color(red: 0.60, green: 0.875, blue: 0.79) : Color.white.opacity(0.27))
+                                .frame(height: 4)
+                        }
+                    }
+                    .frame(width: min(112, CGFloat(status.members * 31 - 7)))
+                }
+                Text(status.text)
+                    .font(.custom("Inter", size: 14, relativeTo: .footnote).weight(.regular))
+                    .foregroundStyle(Color(red: 0.89, green: 0.87, blue: 0.91))
+                    .lineLimit(type.isAccessibilitySize ? nil : 2)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, Stitch.Space.page).padding(.bottom, Stitch.Space.page)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    Text(initial).font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color(white: 0.09))
+                        .frame(width: 24, height: 24)
+                        .background(Color(red: 0.90, green: 0.85, blue: 0.80), in: Circle())
+                    Text("Von \(author)").lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.leading, 5).padding(.trailing, 11)
+                .padding(.vertical, 5)
+                .modifier(IdeaPill())
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                Spacer(minLength: 0)
+                IdeaCounter(position: position, total: total)
+                    .opacity(interactiveCounter ? 0 : 1)
+                    .layoutPriority(1)
+            }
+            .frame(minHeight: 44)
+            .padding(.horizontal, 15)
+            .padding(.top, 10)
+            Spacer(minLength: height < 300 ? 12 : type.isAccessibilitySize ? 48 : 105)
+            caption
+                .background {
+                    if type.isAccessibilitySize || height < 455 {
+                        let ink = Color(red: 0.05, green: 0.05, blue: 0.14)
+                        VStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, ink.opacity(0.74)], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 60)
+                            LinearGradient(colors: [ink.opacity(0.74), .clear], startPoint: .top, endPoint: .bottom)
+                        }
+                        .padding(.top, -60)
+                    }
+                }
+        }
+        .foregroundStyle(.white)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: height, alignment: .bottomLeading)
+        .background {
+            StudioArtwork(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName,
+                          variant: store.motivIndex(for: place))
+                .overlay {
+                    if case .uploaded(let photo) = place.image, photo.generatedSource == nil {
+                        AlbumPhoto(asset: .uploaded(photo), root: store.root, thumbnailWidth: 1000, showsPlaceholder: false)
+                    }
+                }
+                .overlay {
+                    let navy = Color(red: 0.051, green: 0.055, blue: 0.14)
+                    LinearGradient(stops: [
+                        .init(color: .clear, location: type.isAccessibilitySize ? 0.16 : 0.38),
+                        .init(color: navy.opacity(type.isAccessibilitySize ? 0.9 : 0.64), location: type.isAccessibilitySize ? 0.42 : 0.61),
+                        .init(color: navy, location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 29, style: .circular))
+        .contentShape(Rectangle())
+    }
+}
+
+struct IdeaMatch: Identifiable {
+    let id: String
+    let title: String
+}
+
+struct IdeaMatchView: View {
+    let result: IdeaMatch
+    @Environment(AlbumStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var choosing = false
+    @State private var appeared = false
+
+    private var place: Place? { store.places.first { $0.id == result.id } }
+
+    var body: some View {
+        ZStack {
+            if let place {
+                AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 1000)
+                    .background(place.mat)
+                    .overlay(.black.opacity(0.7))
+                    .accessibilityHidden(true)
+                    .ignoresSafeArea()
+            } else { Color.black.ignoresSafeArea() }
+            GeometryReader { bounds in
+                ScrollView {
+                    VStack(spacing: 20) {
+                        if let place {
+                            Image(systemName: "heart.fill")
+                                .font(.system(size: 56))
+                                .scaleEffect(appeared || reduceMotion ? 1 : 0.6)
+                                .accessibilityHidden(true)
+                            Text(result.title).font(.headline)
+                                .accessibilityIdentifier("native-idea-match-title")
+                            Text(place.title)
+                                .font(.custom("TimesNewRomanPSMT", size: 44, relativeTo: .largeTitle))
+                                .lineLimit(3).minimumScaleFactor(0.6)
+                                .accessibilityAddTraits(.isHeader)
+                            if !store.tripCalendar.days.isEmpty && place.plannedDate == nil {
+                                Button("Tag auswählen") { choosing = true }
+                                    .buttonStyle(StitchButton(primary: true))
+                                    .accessibilityIdentifier("native-match-day")
+                            }
+                        } else { Text("Die Idee ist nicht mehr verfügbar.") }
+                        Button("Weiter") { dismiss() }
+                            .font(.headline)
+                            .frame(minWidth: 100, minHeight: 48)
+                            .accessibilityIdentifier("native-match-close")
+                    }
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(24)
+                    .frame(maxWidth: .infinity, minHeight: bounds.size.height)
+                }
+            }
+        }
+        .onAppear { withAnimation(reduceMotion ? nil : .spring(duration: 0.48)) { appeared = true } }
+        .sheet(isPresented: $choosing, onDismiss: { dismiss() }) {
+            if let place {
+                DayChoiceSheet(place: place, store: store) { choosing = false }
+            } else {
+                Button("Schließen") { choosing = false }
+            }
+        }
+    }
+}

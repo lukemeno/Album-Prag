@@ -1,0 +1,859 @@
+import SwiftUI
+import MapKit
+
+enum IdeasMode: Int { case stack, list, collection }
+
+struct NativeIdeasView<Header: View>: View {
+    /// Tab-Kopf; er und der Umschalter sind die feste Einrückung über der Liste.
+    @ViewBuilder var header: Header
+    let onHome: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.verticalSizeClass) private var heightClass
+    @State private var canReadMore = false
+    @Namespace private var readingArea
+    @Environment(AlbumStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Binding var sheet: NativeSheet?
+    @Binding var mode: IdeasMode
+    /// Idee, die von außen (zum Beispiel von der Karte) direkt im Stapel erscheinen soll. Danach wieder nil.
+    @Binding var requestedIdeaID: String?
+    /// Angeforderte Idee steht vorn im Stapel, bis eine Entscheidung fällt.
+    @State private var priorityID: String?
+    @State private var category = "Alle"
+    @State private var skipped = Set<String>()
+    @State private var reviewed = Set<String>()
+    @State private var lastDecision: IdeaDecision?
+    @State private var decisionError: String?
+    @State private var match: IdeaMatch?
+    @State private var shownMatches = Set<String>()
+    @Environment(\.tageslichtPalette) private var palette
+    @State private var discoveryPresented = false
+    @Environment(NewIdeaTracker.self) private var newIdeas: NewIdeaTracker?
+    private let categories = ["Alle", "Essen & Trinken", "Sehenswert", "Aussicht", "Shopping", "Idee"]
+    /// Filter für Ideen, die jemand mit Nein oder Ausblenden aussortiert hat.
+    private let sortedOut = "Aussortiert"
+
+    private var allIdeas: [Place] {
+        // Ungelöste alte Tageszahlen bleiben hier sichtbar, bis jemand ein Datum wählt.
+        let approvedButUnplanned = store.places.filter {
+            $0.plannedDate == nil && $0.approvals.contains(store.me)
+                && !$0.deferred && !$0.passedBy.contains(store.me)
+        }
+        let visibleIDs = Set((store.inbox + store.franked.filter { $0.plannedDate == nil } + approvedButUnplanned).map(\.id))
+        return store.places
+            .filter { visibleIDs.contains($0.id) }
+    }
+
+    private var ideas: [Place] {
+        allIdeas.filter { category == "Alle" || $0.category == category }
+    }
+
+    /// Anzeige: in dieser Sitzung neu gespeicherte Ideen zuerst (neueste oben), danach die Reihenfolge des Stores.
+    private var listIdeas: [Place] {
+        let fresh = newIdeas?.order ?? []
+        guard !fresh.isEmpty else { return ideas }
+        let head = fresh.compactMap { id in ideas.first { $0.id == id } }
+        return head + ideas.filter { !fresh.contains($0.id) }
+    }
+
+    /// Noch nicht entschieden und in dieser Runde nicht auf „Offen“ gelegt. Eine angeforderte Idee kommt nach vorn.
+    private var stack: [Place] {
+        let open = store.inbox.filter { !skipped.contains($0.id) }
+        guard let priorityID else { return open }
+        return open.filter { $0.id == priorityID } + open.filter { $0.id != priorityID }
+    }
+
+    private var subtitle: String {
+        if mode != .collection && hasNoIdeas { return "Noch keine Ideen" }
+        switch mode {
+        case .stack:
+            // Allein gibt es nichts „gemeinsam“ zu entscheiden; erst mit Mitreisenden.
+            let together = store.isShared ? " · gemeinsam entscheiden" : " · entscheiden"
+            return (stack.count == 1 ? "Noch 1 Idee" : "Noch \(stack.count) Ideen") + together
+        case .list:
+            let count = category == sortedOut ? store.deferred.count : ideas.count
+            let amount = count == 1 ? "1 Idee" : "\(count) Ideen"
+            return category == "Alle" || type.isAccessibilitySize ? amount : "\(amount) · \(category)"
+        case .collection:
+            let count = store.collectionPosts.count
+            if count == 0 { return "Links und Notizen zur Reise" }
+            return count == 1 ? "1 Beitrag" : "\(count) Beiträge"
+        }
+    }
+
+    private var hasNoIdeas: Bool { allIdeas.isEmpty && store.deferred.isEmpty }
+
+    init(sheet: Binding<NativeSheet?>, mode: Binding<IdeasMode>, onHome: @escaping () -> Void,
+         requestedIdeaID: Binding<String?>, @ViewBuilder header: () -> Header) {
+        self.onHome = onHome
+        _sheet = sheet
+        _mode = mode
+        _requestedIdeaID = requestedIdeaID
+        self.header = header()
+    }
+
+    var body: some View {
+        Group {
+            if mode != .collection && hasNoIdeas && lastDecision == nil {
+                emptyState
+            } else {
+                ideaBrowser
+            }
+        }
+        .background(ReiseStil.papier.ignoresSafeArea())
+        .alert("Entscheidung nicht möglich", isPresented: Binding(
+            get: { decisionError != nil }, set: { if !$0 { decisionError = nil } }
+        )) {
+            Button("OK") { decisionError = nil }
+        } message: { Text(decisionError ?? "") }
+        .sheet(item: $match) { result in
+            IdeaMatchView(result: result)
+        }
+        .sheet(isPresented: $discoveryPresented) { NativeDiscoveryView() }
+        .onAppear { openRequestedIdea() }
+        .onChange(of: requestedIdeaID) { _, _ in openRequestedIdea() }
+    }
+
+    private var ideaBrowser: some View {
+        GeometryReader { bounds in
+            let viewportHeight = bounds.size.height
+            let viewport = readingArea
+            ScrollViewReader { reader in
+                ScrollView {
+                    if showsCompletion {
+                        completion(in: bounds.size)
+                            .id(viewport)
+                    } else if mode == .stack {
+                        let split = heightClass == .compact && bounds.size.width >= 580 && type < .xxLarge
+                        let reserved: CGFloat = split ? 68 : type.isAccessibilitySize ? 262 : type >= .xxLarge ? 212 : 164
+                        studioStack(height: max(split ? 212 : 280, min(625, viewportHeight - reserved)), split: split)
+                            .id(viewport)
+                            .onGeometryChange(for: Bool.self) { proxy in
+                                proxy.frame(in: .named(viewport)).maxY > viewportHeight + 18
+                            } action: { more in canReadMore = more }
+                    } else {
+                        ideasContent
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+                .coordinateSpace(name: viewport)
+                .refreshable { if mode == .collection { await store.refreshCollectionMetadataIfNeeded(limit: 12, force: true) } }
+                .onChange(of: mode == .stack ? stack.first?.id : nil) { _, next in
+                    if next != nil || showsCompletion { reader.scrollTo(viewport, anchor: .top) }
+                }
+            }
+        }
+    }
+
+    private var ideasContent: some View {
+        // Bei großer Schrift scrollt auch die Bereichsauswahl mit, damit die Ideen Platz haben.
+        LazyVStack(alignment: .leading, spacing: 0, pinnedViews: type.isAccessibilitySize ? [] : [.sectionHeaders]) {
+            header
+            Section {
+                VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                    if mode == .collection {
+                        CollectionFeed { sheet = .collectionComposer }
+                    } else {
+                        undoButton
+                        listContent
+                        actionRows
+                    }
+                }
+                .padding(.horizontal, Stitch.Space.page)
+                .padding(.bottom, Stitch.Space.l)
+            } header: {
+                VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                    Text(subtitle).font(Stitch.Face.subheadline).foregroundStyle(palette.secondaryInk).monospacedDigit()
+                    modeSwitch
+                }
+                .padding(.horizontal, Stitch.Space.page)
+                .padding(.top, Stitch.Space.xs)
+                .padding(.bottom, Stitch.Space.s)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(ReiseStil.papier)
+            }
+        }
+    }
+
+    private var showsCompletion: Bool {
+        mode == .stack && store.inbox.isEmpty && (!hasNoIdeas || lastDecision != nil)
+    }
+
+    private var stackHeader: some View {
+        let subtitle = [destination, ReiseStil.zeitraum(store.data.trip)].compactMap { $0 }.joined(separator: " · ")
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text("Ideen").font(ReiseStil.titel).tracking(-1.9)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                if let last = lastDecision, !showsCompletion {
+                    Button { undo(last) } label: {
+                        Image(systemName: "arrow.uturn.backward")
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Letzte Stimme zurücknehmen")
+                    .accessibilityValue(last.choice.rawValue)
+                    .accessibilityIdentifier("native-decide-undo")
+                } else {
+                    Button { sheet = .sharing } label: {
+                        StudioPeople().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Reisegruppe öffnen")
+                }
+            }
+            let stacked = type >= .xxLarge || heightClass == .compact
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs)) : AnyLayout(HStackLayout(spacing: 4))
+            layout {
+                Button(action: onHome) {
+                    HStack(spacing: 4) {
+                        Text(subtitle).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "chevron.right").font(.caption2)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .foregroundStyle(ReiseStil.sekundaer)
+                .accessibilityHint("Öffnet die Reiseübersicht")
+                .accessibilityIdentifier("trip-back-library")
+                if !stacked { Spacer(minLength: 0) }
+                HStack(spacing: Stitch.Space.s) {
+                    if !showsCompletion && !hasNoIdeas {
+                        Button { mode = .list } label: {
+                            Label("Liste", systemImage: "list.bullet")
+                                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("native-ideas-list")
+                    }
+                    if hasNoIdeas && lastDecision == nil {
+                        Button("Sammlung", systemImage: "tray") { mode = .collection }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("native-ideas-collection")
+                    } else {
+                        Button { sheet = .add(Place(title: "", author: store.me)) } label: {
+                            Image(systemName: "plus").font(.body.weight(.medium))
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Neue Idee")
+                        .accessibilityIdentifier("native-new-place")
+                    }
+                }
+                .fontWeight(.semibold)
+                .foregroundStyle(ReiseStil.link)
+                .fixedSize(horizontal: !type.isAccessibilitySize, vertical: true)
+            }
+            .font(Stitch.Face.footnote)
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, Stitch.Space.xs)
+    }
+
+    private func completion(in size: CGSize) -> some View {
+        let split = heightClass == .compact && size.width >= 580 && type < .xxLarge
+        return Group {
+            if split {
+                HStack(alignment: .top, spacing: Stitch.Space.l) {
+                    stackHeader.frame(width: size.width * 0.3)
+                    completionCard(compact: true)
+                }
+            } else {
+                VStack(spacing: 0) {
+                    stackHeader
+                    Spacer(minLength: Stitch.Space.s)
+                        .frame(maxHeight: Stitch.Space.xxl)
+                    completionCard(compact: false)
+                        .padding(.bottom, Stitch.Space.l)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(ReiseStil.tinte)
+        .padding(.horizontal, Stitch.Space.page)
+        .padding(.vertical, Stitch.Space.xs)
+        .frame(minHeight: size.height, alignment: .top)
+    }
+
+    private func completionCard(compact: Bool) -> some View {
+        VStack(spacing: 0) {
+            if !compact { Spacer(minLength: 0) }
+            finishedPostcards
+                .frame(height: compact ? 64 : 116)
+                .padding(.bottom, compact ? Stitch.Space.s : Stitch.Space.l)
+            VStack(spacing: Stitch.Space.xs) {
+                Text("Alle Ideen angesehen")
+                    .font(Stitch.Face.title(23, relativeTo: .title2)).tracking(-0.9)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Du kannst deine Auswahl jederzeit ändern.")
+                    .font(Stitch.Face.subheadline)
+                    .foregroundStyle(ReiseStil.sekundaer)
+                    .frame(maxWidth: type.isAccessibilitySize || compact ? .infinity : 238)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            if !compact { Spacer(minLength: 0) }
+            VStack(spacing: Stitch.Space.xs) {
+                Button("Auswahl öffnen") {
+                    category = allIdeas.isEmpty && !store.deferred.isEmpty ? sortedOut : "Alle"
+                    mode = .list
+                }
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("native-ideas-list")
+                if let last = lastDecision {
+                    Button { undo(last) } label: {
+                        Label("Letzte Stimme zurücknehmen", systemImage: "arrow.uturn.backward")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TextActionButton())
+                    .accessibilityIdentifier("native-decide-undo")
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, compact ? Stitch.Space.s : Stitch.Space.l)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, Stitch.Space.page)
+        .padding(.top, compact ? Stitch.Space.m : Stitch.Space.xl)
+        .padding(.bottom, lastDecision == nil ? Stitch.Space.l : Stitch.Space.s)
+        .frame(maxWidth: 440)
+        .background(Stitch.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private var finishedPostcards: some View {
+        GeometryReader { proxy in
+            let height = min(proxy.size.height, proxy.size.width / 1.8)
+            ZStack {
+                postcard(variant: 1, height: height * 0.71)
+                    .rotationEffect(.degrees(-14)).offset(x: -height * 0.43)
+                postcard(variant: 2, height: height * 0.71)
+                    .rotationEffect(.degrees(14)).offset(x: height * 0.43)
+                postcard(variant: 0, height: height * 0.82)
+                    .offset(y: -height * 0.05)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func postcard(variant: Int, height: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: height * 0.16, style: .continuous)
+        return StudioArtwork(destination: destination, variant: variant)
+            .frame(width: height * 0.8, height: height)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Stitch.card, lineWidth: 3))
+            .shadow(color: .black.opacity(0.14), radius: 5, y: 3)
+    }
+
+    private var emptyState: some View {
+        TripIntro(title: "Deine erste Idee", message: "Merke dir Orte und Links für deine Reise.", variant: 0,
+                  link: TripIntroLink(title: "Orte entdecken", symbol: "sparkles", identifier: "native-discover") { discoveryPresented = true }) {
+            stackHeader.padding(.horizontal, Stitch.Space.page)
+        } details: {
+            EmptyView()
+        } actions: {
+            Button(type.isAccessibilitySize ? "Idee hinzufügen" : "Erste Idee hinzufügen", systemImage: "plus") { sheet = .add(Place(title: "", author: store.me)) }
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("native-ideas-first")
+        }
+    }
+
+    private var modeSwitch: some View {
+        SegmentPair(titles: ["Stapel", "Liste", "Sammlung"],
+                    identifiers: ["native-ideas-stack", "native-ideas-list", "native-ideas-collection"],
+                    selection: Binding(get: { mode.rawValue }, set: { mode = IdeasMode(rawValue: $0) ?? .stack }))
+    }
+
+    private var destination: String { store.data.trip.destination?.nilIfEmpty ?? store.tripName }
+
+    private func studioStack(height: CGFloat, split: Bool) -> some View {
+        let pending = stack
+        let seen = reviewed.subtracting(pending.map(\.id)).count
+        let layout = split ? AnyLayout(HStackLayout(alignment: .top, spacing: Stitch.Space.l)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        return layout {
+            stackHeader
+                .frame(width: split ? 196 : nil, alignment: .leading)
+                .padding(.top, Stitch.Space.xs).zIndex(1)
+            VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                if !pending.isEmpty {
+                    TageslichtIdeaDeck(cards: Array(pending.prefix(2)), seen: seen, total: seen + pending.count,
+                                       height: height, remainingLabel: subtitle, canReadMore: canReadMore, sheet: $sheet) { place, choice in
+                        guard stack.first?.id == place.id else { return false }
+                        return decide(place, choice)
+                    }
+                    if reduceMotion, let last = lastDecision {
+                        Text("Letzte Entscheidung: \(last.choice.rawValue)")
+                            .font(.footnote).foregroundStyle(ReiseStil.sekundaer)
+                    }
+                } else {
+                    studioEmpty(height: height)
+                }
+            }
+            .padding(.top, split ? Stitch.Space.xs : 0)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(ReiseStil.tinte)
+        .padding(.horizontal, Stitch.Space.page)
+        .padding(.bottom, Stitch.Space.s)
+    }
+
+    private func studioEmpty(height: CGFloat) -> some View {
+        VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                StudioArtwork(destination: destination, variant: 1)
+                    .frame(height: min(height * 0.53, 270))
+                    .clipped()
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("Für später")
+                        .font(.custom("Inter", size: 23, relativeTo: .title2).weight(.bold)).tracking(-0.9)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Die übrigen Ideen warten hier auf deine Stimme.")
+                        .font(.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Ideen noch einmal ansehen") {
+                        withAnimation(reduceMotion ? nil : Stitch.Motion.panel) {
+                            skipped.removeAll()
+                            reviewed.removeAll()
+                            lastDecision = nil
+                        }
+                    }
+                    .buttonStyle(StitchButton(primary: true)).padding(.top, 10)
+                }
+                .padding(20)
+            }
+            .background(Stitch.card, in: RoundedRectangle(cornerRadius: 28))
+            .clipShape(RoundedRectangle(cornerRadius: 28))
+            Button { discoveryPresented = true } label: {
+                Text("Orte vorschlagen").frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .font(.subheadline.weight(.semibold)).foregroundStyle(ReiseStil.link)
+            .accessibilityIdentifier("native-discover")
+            .padding(.horizontal, 8)
+        }
+    }
+
+    @discardableResult private func decide(_ place: Place, _ choice: IdeaChoice) -> Bool {
+        do {
+            let decision = try IdeaDecision.apply(choice, to: place.id, in: store)
+            if mode == .stack { reviewed.insert(place.id) }
+            if choice == .later { skipped.insert(place.id) }
+            else { skipped.remove(place.id) }
+            lastDecision = decision
+            priorityID = nil
+            if let title = decision.match, shownMatches.insert(place.id).inserted {
+                match = IdeaMatch(id: place.id, title: title)
+            }
+            return true
+        } catch {
+            decisionError = error.localizedDescription
+            return false
+        }
+    }
+
+    private func undo(_ last: IdeaDecision) {
+        do {
+            try last.undo(in: store)
+            skipped.remove(last.id)
+            reviewed.remove(last.id)
+            priorityID = last.id
+            lastDecision = nil
+        } catch {
+            if case IdeaDecision.Failure.expired = error { lastDecision = nil }
+            decisionError = error.localizedDescription
+        }
+    }
+
+    /// Öffnet die angeforderte Idee im Stapel. Ist sie nicht mehr offen, bleibt der Stapel unverändert.
+    private func openRequestedIdea() {
+        guard let id = requestedIdeaID else { return }
+        requestedIdeaID = nil
+        guard store.inbox.contains(where: { $0.id == id }) else { return }
+        skipped.remove(id)
+        priorityID = id
+        mode = .stack
+    }
+
+    @ViewBuilder private var undoButton: some View {
+        if let last = lastDecision {
+            Button { undo(last) } label: {
+                Label("Rückgängig", systemImage: "arrow.uturn.backward")
+                    .font(.subheadline.bold()).foregroundStyle(palette.link)
+                    .frame(minHeight: 44)
+            }
+            .accessibilityLabel("Letzte Entscheidung rückgängig")
+            .accessibilityIdentifier("native-decide-undo")
+            if reduceMotion {
+                Text("Letzte Entscheidung: \(last.choice.rawValue)")
+                    .font(.footnote).foregroundStyle(palette.secondaryInk)
+            }
+        }
+    }
+
+    // MARK: Liste (Figma 04)
+
+    @ViewBuilder private var listContent: some View {
+        if type.isAccessibilitySize {
+            Menu {
+                Picker("Kategorie", selection: $category) {
+                    ForEach(categories + [sortedOut], id: \.self) { Text($0) }
+                }
+            } label: {
+                Label(category == "Alle" ? "Alle Kategorien" : category, systemImage: "line.3.horizontal.decrease")
+            }
+            .buttonStyle(StitchButton())
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Stitch.Space.xs) {
+                    ForEach(categories + [sortedOut], id: \.self) { item in
+                        FilterChip(title: item, selected: category == item) { category = item }
+                    }
+                }
+            }
+        }
+        if category == sortedOut {
+            sortedOutContent
+        } else if ideas.isEmpty {
+            EmptyStateCard(symbol: "lightbulb", title: "Noch keine Ideen in dieser Kategorie",
+                           message: "Wähle eine andere Kategorie oder füge eine Idee hinzu.")
+        } else {
+            LazyVStack(spacing: Stitch.Space.s) {
+                ForEach(listIdeas) { place in
+                    NativeIdeaRow(place: place, root: store.root, store: store, sheet: $sheet,
+                                  openStack: {
+                                      skipped.remove(place.id)
+                                      priorityID = place.id
+                                      mode = .stack
+                                  }, vote: { decide(place, $0) })
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var sortedOutContent: some View {
+        let places = store.deferred.sorted { $0.updatedAt > $1.updatedAt }
+        if places.isEmpty {
+            EmptyStateCard(symbol: "tray", title: "Nichts aussortiert",
+                           message: "Hier findest du Ideen, die du abgelehnt oder ausgeblendet hast.")
+        } else {
+            LazyVStack(spacing: Stitch.Space.s) {
+                ForEach(places) { place in
+                    let layout = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+                    layout {
+                        ReiseOrtsbild(place: place, root: store.root)
+                            .frame(width: 56, height: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(place.title).font(Stitch.Face.headline).foregroundStyle(Stitch.ink).lineLimit(2)
+                            Text(place.category).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+                        }
+                        if type < .xxLarge { Spacer(minLength: 0) }
+                        Button("Zurückholen") { withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { store.restoreDeferred(place) } }
+                            .buttonStyle(TextActionButton())
+                            .accessibilityLabel("\(place.title) zurückholen")
+                            .accessibilityIdentifier("restore-dismissed-\(place.id)")
+                    }
+                    .stitchCard(.pinned, padding: Stitch.Space.s)
+                }
+            }
+        }
+    }
+
+    // MARK: Aktionszeilen unter der Liste
+
+    private var actionRows: some View {
+        discoverButton.padding(.top, Stitch.Space.xs)
+    }
+
+    private var discoverButton: some View {
+        Button { discoveryPresented = true } label: {
+            HStack(spacing: Stitch.Space.xs) {
+                Image(systemName: "sparkle.magnifyingglass").accessibilityHidden(true)
+                Text("Orte vorschlagen").font(.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .buttonStyle(StitchButton())
+        .accessibilityIdentifier("native-discover")
+    }
+}
+
+struct NativeIdeaStackCard: View {
+    let place: Place
+    let position: Int
+    let total: Int
+    let height: CGFloat
+    let remainingLabel: String
+    let store: AlbumStore
+    @Binding var sheet: NativeSheet?
+    let vote: (IdeaChoice) -> Void
+    let onOpen: () -> Void
+    @State private var addingDay = false
+    @State private var confirmDelete = false
+
+    var body: some View {
+        let poster = IdeaPoster(place: place, position: position, total: total, height: height,
+                                store: store, interactiveCounter: true)
+        poster
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onOpen)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(poster.spokenLabel)
+            .accessibilityValue(remainingLabel)
+            .accessibilityHint("Öffnet die Ortsdetails")
+            .accessibilityIdentifier("native-idea-\(place.id)")
+            .accessibilityAction { onOpen() }
+            .accessibilityAction(named: "Dafür") { vote(.yes) }
+            .accessibilityAction(named: "Dagegen") { vote(.no) }
+            .accessibilityAction(named: "Später") { vote(.later) }
+        .contextMenu { cardActions }
+        .overlay(alignment: .topTrailing) {
+            Menu { cardActions } label: {
+                IdeaCounter(position: position, total: total)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .padding(.trailing, 15).padding(.top, 10)
+            .accessibilityLabel("Mehr für \(place.title)")
+        }
+        .sheet(isPresented: $addingDay) {
+            DayChoiceSheet(place: place, store: store) { addingDay = false }
+        }
+        .modifier(IdeaDeleteConfirmation(place: place, store: store, isPresented: $confirmDelete))
+    }
+    @ViewBuilder private var cardActions: some View {
+        Button("Auf Tag legen", systemImage: "calendar") { addingDay = true }
+        Button("Bearbeiten", systemImage: "pencil") { sheet = .add(place) }
+        Button("Ausblenden", systemImage: "eye.slash") { store.deferPlace(place) }
+        Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
+    }
+
+}
+
+/// „Löschen“ im Ideen-Menü fragt nach (Figma 36). „Behalten“ lässt die Idee unverändert.
+private struct IdeaDeleteConfirmation: ViewModifier {
+    let place: Place
+    let store: AlbumStore
+    @Binding var isPresented: Bool
+    func body(content: Content) -> some View {
+        content.deleteConfirmation(
+            isPresented: $isPresented, name: place.title,
+            message: store.isShared ? "Die Idee wird für alle Mitreisenden gelöscht." : "Die Idee wird aus dieser Reise gelöscht.",
+            onDelete: { var copy = place; copy.deleted = true; _ = store.upsert(copy) },
+            preview: {
+                ReiseOrtsbild(place: place, root: store.root, width: 800)
+                    .frame(height: 220).frame(maxWidth: .infinity).background(place.mat)
+                    .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+            })
+    }
+}
+
+
+private struct NativeIdeaRow: View {
+    let place: Place
+    let root: URL
+    let store: AlbumStore
+    @Binding var sheet: NativeSheet?
+    @State private var addingDay = false
+    let openStack: () -> Void
+    let vote: (IdeaChoice) -> Void
+    @State private var resolutionCandidates: [PlaceResolutionCandidate]?
+    @State private var imageTask: Task<Void, Never>?
+    @State private var confirmDelete = false
+    @Environment(NewIdeaTracker.self) private var newIdeas: NewIdeaTracker?
+    @Environment(\.dynamicTypeSize) private var type
+
+    private var rowText: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if newIdeas?.order.contains(place.id) == true { NewBadge() }
+            if !place.category.isEmpty {
+                Text(place.category).font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft)
+            }
+            Text(place.title).font(Stitch.Face.place(25)).foregroundStyle(Stitch.ink)
+            Text(status).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+            if !place.sourceURL.isEmpty { Text(place.sourceLabel).font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var rowDetails: some View {
+        Button { sheet = .detail(place.id) } label: {
+            let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                ReiseOrtsbild(place: place, root: root)
+                    .frame(width: 68, height: 76)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                rowText
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(place.title), \(place.category)")
+        .accessibilityValue(status)
+        .accessibilityIdentifier("native-idea-\(place.id)")
+        .accessibilityAction(named: "Dafür") { vote(.yes) }
+        .accessibilityAction(named: "Dagegen") { vote(.no) }
+        .accessibilityAction(named: "Später") { vote(.later) }
+        .contextMenu { rowActions }
+    }
+
+    @ViewBuilder private var rowActions: some View {
+        if store.isOpenForMe(place) {
+            Button("Im Stapel ansehen", systemImage: "rectangle.stack", action: openStack)
+        }
+        Button("Auf Tag legen", systemImage: "calendar") { addingDay = true }
+        Button("Bearbeiten", systemImage: "pencil") { sheet = .add(place) }
+        Button("Ausblenden", systemImage: "eye.slash") { store.deferPlace(place) }
+        Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+            HStack(spacing: 4) {
+                rowDetails
+                Menu { rowActions } label: {
+                    Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Mehr für \(place.title)")
+            }
+            .padding(Stitch.Space.s)
+            .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+            imageStatusControl
+                .sheet(isPresented: Binding(
+                    get: { resolutionCandidates != nil },
+                    set: { if !$0 { resolutionCandidates = nil } }
+                )) {
+                    resolutionSheet
+                }
+        }
+        .sheet(isPresented: $addingDay) {
+            DayChoiceSheet(place: place, store: store) { addingDay = false }
+        }
+        .modifier(IdeaDeleteConfirmation(place: place, store: store, isPresented: $confirmDelete))
+        .onDisappear { imageTask?.cancel() }
+    }
+
+    /// Zeigt den Abstimmungsstand dieser Person. „Beschlossen“ entfällt, weil die Gruppenregel offen ist.
+    private var status: String {
+        let planned = place.plannedDate.map { store.tripCalendar.shortDate($0) }
+        if place.passedBy.contains(store.me) { return "Du bist dagegen" }
+        var parts = [planned].compactMap { $0 }
+        let others = place.approvals.filter { $0 != store.me }
+        switch others.count {
+        case 0: break
+        case 1: parts.append("\(others[0]) ist dafür")
+        default: parts.append("\(others.count) sind dafür")
+        }
+        if place.approvals.contains(store.me) {
+            parts.append("Du bist dafür")
+        } else if store.isOpenForMe(place) {
+            parts.append("Deine Stimme fehlt")
+        }
+        return parts.isEmpty ? "noch offen" : parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder private var imageStatusControl: some View {
+        switch store.placeImageStatus(for: place.id) {
+        case .idle, .ready:
+            EmptyView()
+        case .resolvingPlace:
+            imageStatus("Ort wird gesucht …")
+        case .loadingPhoto:
+            imageStatus("Bild wird gesucht …")
+        case .deferred(let retryAfter):
+            imageStatus("Bildsuche wartet \(Int(retryAfter.rounded())) s …")
+        case .notFound:
+            HStack {
+                imageStatus("Kein passender Treffer")
+                Spacer()
+                editPlaceButton
+            }
+        case .needsReview(let candidates, _):
+            if candidates.isEmpty {
+                HStack {
+                    imageStatus("Ort bitte ergänzen")
+                    Spacer()
+                    editPlaceButton
+                }
+            } else {
+                HStack {
+                    imageStatus("Ort bitte auswählen")
+                    Spacer()
+                    statusAction("Ort auswählen", id: "native-resolve-\(place.id)") { resolutionCandidates = candidates }
+                }
+            }
+        case .failed(let retryable):
+            if retryable {
+                HStack {
+                    imageStatus("Suche fehlgeschlagen")
+                    Spacer()
+                    statusAction("Erneut versuchen", id: "native-retry-image-\(place.id)") { retryImage() }
+                }
+            } else {
+                HStack {
+                    imageStatus("Kein passender Treffer")
+                    Spacer()
+                    editPlaceButton
+                }
+            }
+        }
+    }
+
+    private func imageStatus(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Stitch.inkSoft)
+            .accessibilityIdentifier("native-image-status-\(place.id)")
+    }
+
+    private var editPlaceButton: some View {
+        statusAction("Ort bearbeiten", id: "native-resolve-\(place.id)") { sheet = .add(place) }
+    }
+
+    /// Kleine Textaktion unter der Karte. Die volle Tippfläche liegt im Label, sonst fängt die Karte darüber den Tipp ab.
+    private func statusAction(_ title: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .frame(minHeight: Stitch.Size.touch)
+                .contentShape(Rectangle())
+        }
+        .font(.caption.weight(.semibold))
+        .accessibilityIdentifier(id)
+    }
+
+    private var resolutionSheet: some View {
+        NavigationStack {
+            List(resolutionCandidates ?? []) { candidate in
+                Button {
+                    Task {
+                        await store.acceptPlaceResolution(placeID: place.id, candidate: candidate)
+                        resolutionCandidates = nil
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                        Text(candidate.title).font(.body.weight(.medium)).foregroundStyle(Stitch.ink)
+                        if !candidate.address.isEmpty {
+                            Text(candidate.address).font(.caption).foregroundStyle(Stitch.inkSoft)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("native-resolution-candidate-\(candidate.id)")
+            }
+            .navigationTitle("Ort auswählen")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { resolutionCandidates = nil } } }
+        }
+    }
+
+    private func retryImage() {
+        imageTask?.cancel()
+        imageTask = Task { await store.refreshPlaceImage(id: place.id, force: true) }
+    }
+
+}
