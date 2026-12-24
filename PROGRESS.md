@@ -572,3 +572,14 @@ Mac entsperrt. Root hat Stadtsuche Prag/Q1085, 13 reale Katalogorte, sichtbar ge
 - Nachtrag: Unterdomains wie `nas.fritz.box` sowie die Endungen `.nas` und `.ip` sind ebenfalls gesperrt. `AlbumTests` danach 332 Tests, 8 übersprungen, 0 rot; ein Lauf davor brach ohne Fehlermeldung bei `testPlaceCandidatesKeepLandmarksAndRejectBroadCityText` ab, die Wiederholung lief durch.
 - Offen: Namen, die auf private IPs zeigen (`192.168.1.1.nip.io`), bräuchten einen Proxy. `LPMetadataProvider` folgt eigenen Weiterleitungen, wenn ein Server ihm anders antwortet als `URLSession`. iOS-Verhalten bei lokalen Adressen nicht auf einem Gerät geprüft. Rohe ausländische Endungen wie `пример.рф` entfernt der Server, die `xn--`-Form bleibt.
 - 08.11.2026 Nachtrag: Orts- und Sammlungsbilder laden über `RemoteImageLoader` mit `PublicRedirectGuard`, nicht mehr über `AsyncImage` (`5faf01c`). Mit `main` zusammengeführt; zweite Migration weiterhin nicht in Produktion.
+
+## 22.12.2026 – Zehn Designrichtungen zur Auswahl (Branch `t3/app-visual-redesign`)
+- Ziel: neues Aussehen für die App. Vorgaben des Nutzers: passt wirklich zu Reisen, clean, vor allem für Frauen, funktioniert für jedes Reiseziel (Prag ist nur Beispiel). Das Perlen-Konzept in `Design/Band/` ist verworfen.
+- Ergebnis: `Design/Varianten/` mit zehn bedienbaren HTML-Prototypen, `uebersicht.html` (alle nebeneinander) und `QUELLEN.md` (Bildnachweise). Globus und Fenster zur Stadt nutzen dort Systemschriften, weil Apple-Schriften nicht ins Repo gehören.
+- Geprüft im Headless-Chrome: Entscheiden bei 360 px und freies Reiseziel „Oma in Husum“. Nicht auf einem iPhone. `design-gates` lief nur für die Postkarten.
+- Am Swift-Code wurde nichts geändert, nichts committet.
+- Entscheidung des Nutzers am 22.12.2026: Koffer und Weitwinkel (im Prototyp „Fenster zur Stadt“) werden beide als fertige App gebaut.
+- Basis dafür: Branch `design/basis-2026-12-22`. Er enthält eine Momentaufnahme des uncommitteten Haupt-Checkouts, ohne `Design/album-v2`. Simulator-Bau samt Testzielen darauf bestanden, Tests dort nicht gelaufen.
+- Zwei T3-Threads mit eigenem Worktree: „Album · Koffer“ auf `design/koffer`, „Album · Weitwinkel“ auf `design/weitwinkel`. Gemeinsamer Auftrag und Abnahme in `Design/Varianten/AUFTRAG-NATIV.md`.
+- Entscheidung am 22.12.2026 (Claude, auf Rückfrage aus Weitwinkel): `Place` bekommt in beiden Branches ein optionales Feld `plannedMinute` für feste Uhrzeiten (Minuten seit Mitternacht, Ortszeit). Bei nil wird `null` gesendet, weil `sync_trip_v2` unbekannte Schlüssel sonst behält. Keine Migration. Ob die Produktion dieselbe Funktion hat, ist nicht geprüft.
+- Nächster Schritt: Ergebnisse beider Threads selbst prüfen (Diff, Bau, Tests, Bilder), Lücken zurückgeben.
