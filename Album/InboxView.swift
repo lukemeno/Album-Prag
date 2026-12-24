@@ -639,41 +639,50 @@ struct PhotoViewer: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let full = CGRect(x: 0, y: 0, width: geo.size.width, height: min(geo.size.height * 0.72, geo.size.width * 1.3))
-                .offsetBy(dx: 0, dy: geo.size.height * 0.46 - min(geo.size.height * 0.72, geo.size.width * 1.3) / 2)
-            let t = reduceMotion ? 1 : open * (1 - 0.5 * shrink)
-            let mix = { (a: CGFloat, b: CGFloat) in a + (b - a) * t }
-            ZStack {
-                Stitch.scrim.opacity(reduceMotion ? open : t)
-                AlbumPhoto(asset: asset, root: root, fitProgress: fitProgress)
-                    .frame(width: mix(source.width, full.width), height: mix(source.height, full.height))
-                    .position(x: mix(source.midX, full.midX) + pull.width * open, y: mix(source.midY, full.midY) + pull.height * open)
-                    .opacity(reduceMotion ? open : 1)
-                    .gesture(reduceMotion ? nil : drag)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Foto von \(place.title)").accessibilityAddTraits(.isImage)
-
-                VStack {
-                    HStack {
-                        Spacer()
-                        Button { close() } label: { Image(systemName: "xmark") }
-                            .buttonStyle(HeaderIconButton())
-                            .accessibilityLabel("Foto schließen")
-                    }
-                    Spacer()
-                    if case .external(let image) = asset {
-                        Text("Foto: \(image.credit)\(image.licenseName.map { " · \($0)" } ?? "")")
-                            .font(.caption).foregroundStyle(Stitch.onAction.opacity(0.85)).multilineTextAlignment(.center)
-                    }
+        ZStack {
+            GeometryReader { geo in
+                let full = CGRect(x: 0, y: 0, width: geo.size.width, height: min(geo.size.height * 0.72, geo.size.width * 1.3))
+                    .offsetBy(dx: 0, dy: geo.size.height * 0.46 - min(geo.size.height * 0.72, geo.size.width * 1.3) / 2)
+                let t = reduceMotion ? 1 : open * (1 - 0.5 * shrink)
+                let mix = { (a: CGFloat, b: CGFloat) in a + (b - a) * t }
+                ZStack {
+                    Stitch.scrim.opacity(reduceMotion ? open : t)
+                    AlbumPhoto(asset: asset, root: root, fitProgress: fitProgress)
+                        .frame(width: mix(source.width, full.width), height: mix(source.height, full.height))
+                        .position(x: mix(source.midX, full.midX) + pull.width * open, y: mix(source.midY, full.midY) + pull.height * open)
+                        .opacity(reduceMotion ? open : 1)
+                        .gesture(reduceMotion ? nil : drag)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Foto von \(place.title)").accessibilityAddTraits(.isImage)
                 }
-                .safeAreaPadding()
-                .padding(Stitch.Space.page)
-                .opacity(Double(open * (1 - shrink)))
+                .frame(width: geo.size.width, height: geo.size.height)
             }
-            .frame(width: geo.size.width, height: geo.size.height)
+            .ignoresSafeArea()
+
+            // Außerhalb des bildschirmfüllenden Rahmens, damit X und Bildnachweis die sichere Fläche achten.
+            VStack {
+                HStack {
+                    Spacer()
+                    Button { close() } label: {
+                        Image(systemName: "xmark").font(.body.bold())
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .frame(width: 44, height: 44)
+                            .background(.white.opacity(0.16), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.white)
+                    .accessibilityLabel("Foto schließen")
+                }
+                Spacer()
+                if case .external(let image) = asset {
+                    Text("Foto: \(image.credit)\(image.licenseName.map { " · \($0)" } ?? "")")
+                        .font(.caption).foregroundStyle(Stitch.onAction.opacity(0.85)).multilineTextAlignment(.center)
+                }
+            }
+            .padding(Stitch.Space.page)
+            .opacity(Double(open * (1 - shrink)))
         }
-        .ignoresSafeArea()
+        .statusBarHidden()
         .presentationBackground(.clear)
         .onAppear {
             withAnimation(reduceMotion ? Stitch.Motion.reducedFade : .spring(response: 0.42, dampingFraction: 0.86)) { open = 1 }

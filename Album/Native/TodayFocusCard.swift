@@ -48,7 +48,7 @@ struct TodayFocusCard: View {
     private func photo(_ stop: PlanStop) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if confirmed == nil {
-                Text(live ? "Als Nächstes" : previewingTime ? "Zeitvorschau" : "Erster Halt")
+                Text(live ? (stop.isRunning(at: plan.defaultMinute) ? "Jetzt" : "Als Nächstes") : previewingTime ? "Zeitvorschau" : "Erster Halt")
                     .font(Stitch.Face.footnote.weight(.semibold))
                     .padding(.horizontal, Stitch.Space.s)
                     .padding(.vertical, Stitch.Space.xs)

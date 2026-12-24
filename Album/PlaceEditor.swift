@@ -245,9 +245,20 @@ struct PlaceEditor: View {
                     .font(.footnote).foregroundStyle(Stitch.inkSoft)
             }
             LabeledFieldBox(label: "Kategorie") {
-                Picker("Kategorie", selection: $place.category) { ForEach(categoryOptions, id: \.self) { Text(categoryTitle($0)) } }
-                    .pickerStyle(.menu).labelsHidden().tint(Stitch.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Eigenes Label: der Picker im Menüstil rückt sonst weiter ein als die Felder darüber.
+                Menu {
+                    Picker("Kategorie", selection: $place.category) { ForEach(categoryOptions, id: \.self) { Text(categoryTitle($0)) } }
+                } label: {
+                    HStack {
+                        Text(categoryTitle(place.category))
+                        Spacer()
+                        Image(systemName: "chevron.up.chevron.down").font(.footnote).accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Stitch.ink)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Kategorie")
+                .accessibilityValue(categoryTitle(place.category))
             }
             LabeledFieldBox(label: "Was gefällt dir daran?") {
                 TextField("Was möchtet ihr dort erleben?", text: $place.note, axis: .vertical)

@@ -130,15 +130,8 @@ struct TripMemoriesView: View {
             .toolbar {
                 if !embedded && !dynamicTypeSize.isAccessibilitySize {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button { dismiss() } label: {
-                            Text("Fertig")
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(ReiseStil.tinte)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .tint(ReiseStil.tinte)
+                        Button("Fertig") { dismiss() }
+                            .tint(ReiseStil.tinte)
                     }
                 }
             }

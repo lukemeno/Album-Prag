@@ -777,10 +777,11 @@ private struct PlaceRow: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// „Sehenswert · vormittags · bis 18:00“ – nur was stimmt; Unbekanntes bleibt weg.
+    /// „Sehenswert · 10:06 · bis 18:00“ – nur was stimmt; Unbekanntes bleibt weg.
     private var meta: String {
         var parts = [place.category]
-        if !stop.slot.isEmpty { parts.append(stop.slot) }
+        if let minute = stop.arrivalMinute { parts.append(SunArcScale.label(minute)) }
+        else if !stop.slot.isEmpty { parts.append(stop.slot) }
         if let note = stop.note { parts.append(note) } else if let hint = closingHint { parts.append(hint) }
         return parts.joined(separator: " · ")
     }

@@ -78,8 +78,11 @@ struct AlbumExperienceRoot: View {
             if let store = library.activeStore {
                 if showingTrip {
                     VStack(spacing: 0) {
+                        // Auf der Reise zeigt die Fokuskarte denselben Halt, dort keine Pille.
                         TageslichtIsland(state: island, suppressed: overlayBlocked || clipboardOffer,
-                                         showPreview: false, allowFixture: true)
+                                         showPreview: false, showStop: section != .plan,
+                                         floatsMessages: true, allowFixture: true)
+                            .zIndex(1)
                         if clipboardOffer && !overlayBlocked {
                             NativeClipboardNote(onPaste: pasteClipboard, onDismiss: { clipboardOffer = false })
                                 .padding(.top, Stitch.Space.s)
@@ -320,7 +323,8 @@ enum NativeTripSection: String, CaseIterable, Identifiable {
         switch self {
         case .plan: "book.closed"
         case .ideas: "rectangle.portrait.on.rectangle.portrait.angled"
-        case .day, .map: "map"
+        case .day: "calendar.day.timeline.left"
+        case .map: "map"
         case .album: "photo"
         }
     }

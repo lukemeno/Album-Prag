@@ -465,8 +465,8 @@ struct TripCreateView: View {
                 Text(city.isEmpty ? "Wohin geht’s?" : city)
                     .font(Stitch.Face.place(37, relativeTo: .largeTitle)).tracking(-0.9)
                     .lineLimit(2).minimumScaleFactor(0.75)
-                if includeDates {
-                    Text(startDate..<max(startDate, endDate), format: .interval.day().month(.wide).year())
+                if includeDates, let periodLabel {
+                    Text(periodLabel)
                         .font(Stitch.Face.footnote.weight(.medium))
                 }
             }
@@ -478,6 +478,13 @@ struct TripCreateView: View {
         .accessibilityHidden(true)
     }
 
+    private var periodLabel: String? {
+        var trip = TripInfo()
+        trip.startDate = tripDay(startDate)
+        trip.endDate = tripDay(max(startDate, endDate))
+        return ReiseStil.zeitraum(trip, includeYear: true)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -486,13 +493,17 @@ struct TripCreateView: View {
                     .listRowBackground(Color.clear)
                 Section {
                     if editing {
-                        TextField("Name der Reise", text: $title)
-                            .accessibilityIdentifier("trip-create-title")
+                        labeled("Name der Reise") {
+                            TextField("Name der Reise", text: $title)
+                                .accessibilityIdentifier("trip-create-title")
+                        }
                     }
-                    TextField(editing ? "Reiseziel" : "Wohin geht’s?", text: $destination)
-                        .textContentType(.addressCity)
-                        .submitLabel(.done)
-                        .accessibilityIdentifier("trip-create-destination")
+                    labeled(editing ? "Reiseziel" : nil) {
+                        TextField(editing ? "Reiseziel" : "Wohin geht’s?", text: $destination)
+                            .textContentType(.addressCity)
+                            .submitLabel(.done)
+                            .accessibilityIdentifier("trip-create-destination")
+                    }
                 }
                 .listRowBackground(Stitch.card)
                 Section("Zeitraum") {
@@ -549,6 +560,15 @@ struct TripCreateView: View {
                 }
             }
             .discardGuard(hasChanges: hasChanges, isPresented: $confirmDiscard) { dismiss() }
+        }
+    }
+
+    /// Beim Bearbeiten sind Name und Ziel oft gleich; die Beschriftung sagt, welches Feld welches ist.
+    private func labeled(_ label: String?, @ViewBuilder field: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // Für VoiceOver trägt das Feld selbst schon denselben Namen.
+            if let label { Text(label).font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft).accessibilityHidden(true) }
+            field()
         }
     }
 

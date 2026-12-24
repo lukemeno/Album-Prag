@@ -35,7 +35,8 @@ targets:
         CFBundleDisplayName: Album
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de]
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: LaunchPaper
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown

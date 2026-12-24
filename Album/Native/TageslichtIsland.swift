@@ -1,5 +1,11 @@
 import SwiftUI
 
+extension PlanStop {
+    func isRunning(at minute: Int) -> Bool {
+        arrivalMinute.map { $0 <= minute && minute < $0 + (durationMinutes ?? 1) } ?? false
+    }
+}
+
 struct TageslichtStopSummary: Equatable {
     let title: String
     let time: String
@@ -23,7 +29,7 @@ struct TageslichtStopSummary: Equatable {
             time = "In \(arrival - minute) Min."
             detail = "Geplant für \(SunArcScale.label(arrival)) Uhr"
         } else {
-            time = "Als Nächstes"
+            time = stop?.isRunning(at: minute) == true ? "Jetzt" : "Als Nächstes"
             detail = arrival.map { "Geplant für \(SunArcScale.label($0)) Uhr" } ?? stop?.slot ?? ""
         }
         let visited = plan.stops.filter(\.place.visited).count
@@ -51,6 +57,9 @@ struct TageslichtIsland: View {
     let state: TageslichtIslandState
     let suppressed: Bool
     var showPreview = true
+    var showStop = true
+    /// Meldungen legen sich über die Seite, statt sie nach unten zu schieben.
+    var floatsMessages = false
     var allowFixture = false
 
     @Environment(AlbumStore.self) private var store
@@ -74,42 +83,23 @@ struct TageslichtIsland: View {
         return stop
     }
 
+    private var hasNotice: Bool { message != nil || (!suppressed && pulse) }
+
     var body: some View {
         VStack(spacing: 0) {
-            if let message {
-                Button { dismiss(message) } label: {
-                    Label(message.text, systemImage: sync?.id == message.id ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill")
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 8)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+            if floatsMessages {
+                capsule { stopPill }
+                    .opacity(hasNotice ? 0 : 1)
+                    .frame(maxWidth: .infinity)
+                    .overlay(alignment: .top) {
+                        capsule { notice }.fixedSize(horizontal: false, vertical: true)
+                    }
+            } else {
+                capsule {
+                    if hasNotice { notice } else { stopPill }
                 }
-                .accessibilityLabel(message.text)
-                .accessibilityHint("Zum Schließen tippen")
-                .accessibilityIdentifier(message.identifier)
-                .accessibilityFocused($focused)
-                .id(message.id)
-            } else if !suppressed && pulse {
-                #if DEBUG
-                if fixture == "step" {
-                    Button {
-                        demoSyncing = false
-                        simulateChange()
-                    } label: { syncingLabel }
-                    .accessibilityIdentifier("tageslicht-syncing")
-                } else { syncingLabel }
-                #else
-                syncingLabel
-                #endif
-            } else if !suppressed, let stop {
-                nextStop(stop)
             }
         }
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(.white)
-        .buttonStyle(.plain)
-        .background(.black, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .padding(.horizontal, 14)
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.84), value: message?.id)
         .animation(reduceMotion ? nil : .smooth(duration: 0.26), value: expanded)
         .onChange(of: suppressed) { if suppressed { expanded = false } }
@@ -135,6 +125,48 @@ struct TageslichtIsland: View {
         #if DEBUG
         .task { if allowFixture { await simulateSyncIfRequested() } }
         #endif
+    }
+
+    private func capsule<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(spacing: 0, content: content)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.white)
+            .buttonStyle(.plain)
+            .background(.black, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .padding(.horizontal, 14)
+    }
+
+    @ViewBuilder private var stopPill: some View {
+        if showStop, !suppressed, let stop { nextStop(stop) }
+    }
+
+    @ViewBuilder private var notice: some View {
+        if let message {
+            Button { dismiss(message) } label: {
+                Label(message.text, systemImage: sync?.id == message.id ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill")
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(message.text)
+            .accessibilityHint("Zum Schließen tippen")
+            .accessibilityIdentifier(message.identifier)
+            .accessibilityFocused($focused)
+            .id(message.id)
+        } else if !suppressed && pulse {
+            #if DEBUG
+            if fixture == "step" {
+                Button {
+                    demoSyncing = false
+                    simulateChange()
+                } label: { syncingLabel }
+                .accessibilityIdentifier("tageslicht-syncing")
+            } else { syncingLabel }
+            #else
+            syncingLabel
+            #endif
+        }
     }
 
     private var syncingLabel: some View {

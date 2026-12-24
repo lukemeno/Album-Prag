@@ -67,7 +67,7 @@ struct TripRecapSnapshot: Identifiable {
 
     init(recap: AlbumRecap, title: String, calendar: TripCalendar, available: (Photo) -> Bool = { _ in true }) {
         self.title = title
-        dates = calendar.rangeLabel(wideMonth: true, includeYear: true)
+        dates = ReiseStil.zeitraum(calendar.trip, includeYear: true)
         dayCount = calendar.days.count
         let places = recap.days.flatMap(\.places)
         let memories = recap.days.flatMap(\.photos) + recap.otherPhotos

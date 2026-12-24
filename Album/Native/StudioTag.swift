@@ -5,7 +5,6 @@ struct StudioTag: View {
     @Binding var sheet: NativeSheet?
     let selection: TodaySelection
     let onHome: () -> Void
-    let openIdeas: () -> Void
     let openMap: () -> Void
 
     @Environment(AlbumStore.self) private var store
@@ -31,7 +30,7 @@ struct StudioTag: View {
                     let route = split ? AnyLayout(HStackLayout(alignment: .top, spacing: Stitch.Space.m)) : AnyLayout(VStackLayout(spacing: Stitch.Space.m))
                     route {
                         routePreview(day: day, stops: stops)
-                        timeline(stops)
+                        timeline(day: day, stops)
                     }
                     Button("Tag bearbeiten", systemImage: "pencil") { sheet = .dayPlan(day) }
                         .buttonStyle(StitchButton(primary: true))
@@ -180,15 +179,37 @@ struct StudioTag: View {
         .accessibilityIdentifier("studio-day-map")
     }
 
-    private var addPlace: some View {
-        Button("Ort ergänzen", action: openIdeas)
-            .font(.custom("Inter", size: 16, relativeTo: .body).weight(.semibold))
-            .foregroundStyle(ReiseStil.link)
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("studio-day-add")
+    /// Offene Ideen oder ein neuer Ort, in beiden Fällen für den gewählten Tag.
+    private func addPlace(on day: TripDay) -> some View {
+        let newPlace = {
+            var place = Place(title: "", author: store.me)
+            place.plannedDate = day
+            place.franked = true
+            place.planningSchemaVersion = 2
+            sheet = .add(place)
+        }
+        return Group {
+            if store.inbox.isEmpty {
+                Button("Ort ergänzen", action: newPlace)
+            } else {
+                Menu("Ort ergänzen") {
+                    Button("Neuer Ort", systemImage: "plus", action: newPlace)
+                    Section("Offene Ideen") {
+                        ForEach(store.inbox) { idea in
+                            Button(idea.title) { store.assign(idea, toDate: day) }
+                        }
+                    }
+                }
+            }
+        }
+        .font(.custom("Inter", size: 16, relativeTo: .body).weight(.semibold))
+        .foregroundStyle(ReiseStil.link)
+        .tint(ReiseStil.link)
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("studio-day-add")
     }
 
-    private func timeline(_ stops: [PlanStop]) -> some View {
+    private func timeline(day: TripDay, _ stops: [PlanStop]) -> some View {
         let next = stops.first { !$0.place.visited }?.id
         let compact = type >= .xxLarge
         let layout = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs)) : AnyLayout(HStackLayout())
@@ -197,7 +218,7 @@ struct StudioTag: View {
                 Text("Eure Route").font(.custom("Inter", size: 24, relativeTo: .title2).weight(.bold)).tracking(-0.6)
                     .accessibilityAddTraits(.isHeader)
                 if !compact { Spacer() }
-                addPlace
+                addPlace(on: day)
             }
             if stops.isEmpty {
                 Text("Dieser Tag ist noch frei. Fügt einen Ort hinzu oder lasst euch eine Route vorschlagen.")
@@ -209,8 +230,9 @@ struct StudioTag: View {
                 let time = stop.arrivalMinute.map(SunArcScale.label) ?? stop.slot.capitalized
                 let isNext = next == stop.id
                 let leg = stop.walkingMinutes.map { "ca. \($0) Min. zu Fuß" }
-                let state = place.visited ? "Besucht" : [isNext ? "Als Nächstes" : place.category, leg]
-                    .compactMap { $0?.nilIfEmpty }.joined(separator: " · ")
+                let walk = isNext ? stop.walkingMinutes.map { "\($0) Min. zu Fuß" } : leg
+                let state = place.visited ? "Besucht" : [isNext ? "Als Nächstes" : place.category, walk]
+                    .compactMap { $0?.nilIfEmpty }.joined(separator: isNext ? "\n" : " · ")
                 Button { sheet = .detail(stop.id) } label: {
                     HStack(alignment: .top, spacing: Stitch.Space.xs) {
                         if !compact {

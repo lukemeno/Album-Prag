@@ -138,8 +138,9 @@ public struct NativeExpensesView: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                         Text(expense.title).font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
-                        Text("\(expense.payer) bezahlt · \(expense.participants.count) Beteiligte")
+                        Text("\(expense.payer) · für \(expense.participants.count)")
                             .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                            .accessibilityLabel("\(expense.payer) bezahlt · \(expense.participants.count) Beteiligte")
                     }
                     Spacer(minLength: 0)
                     Text(money(expense.amountCents))

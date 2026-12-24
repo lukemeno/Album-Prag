@@ -27,7 +27,7 @@ struct NativeHomeView: View {
 
     private var tripDateLabel: String {
         let calendar = store.tripCalendar
-        if let range = calendar.rangeLabel(wideMonth: true, includeYear: true) { return range }
+        if let range = ReiseStil.zeitraum(calendar.trip, includeYear: true) { return range }
         return calendar.trip.startDate == nil && calendar.trip.endDate == nil
             ? "Reisedaten noch offen"
             : "Reisezeitraum prüfen"
@@ -122,11 +122,13 @@ struct NativeTripExperience: View {
     @State private var todaySelection = TodaySelection()
     @Environment(\.tripClock) private var tripClock
     @Environment(\.isExampleTrip) private var isExampleTrip
+    /// Höhe des Verlaufs über dem Dock; die Tabs halten ihre festen Knöpfe darüber.
+    private let dockFade: CGFloat = 24
 
     /// Kontext des KI-Untermenüs: Reise, heutiger Reisetag und Anzahl der geplanten Orte.
     private var fanContext: String {
         let calendar = store.tripCalendar
-        guard let day = calendar.todayInTrip else { return [store.tripName, calendar.rangeLabel()].compactMap { $0 }.joined(separator: " · ") }
+        guard let day = calendar.todayInTrip else { return [store.tripName, ReiseStil.zeitraum(store.data.trip)].compactMap { $0 }.joined(separator: " · ") }
         let count = store.plan(for: day).count
         return "\(store.tripName) · \(calendar.weekday(day)), \(calendar.shortDate(day)) · \(count == 1 ? "1 Ort" : "\(count) Orte")"
     }
@@ -157,15 +159,17 @@ struct NativeTripExperience: View {
                 NativeTripView(sheet: $sheet, onAssistant: onAssistant, onNativeShare: onNativeShare,
                                onHome: onHome, selection: todaySelection,
                                openIdeas: { ideasMode = store.inbox.isEmpty ? .list : .stack; section = .ideas })
+                    .safeAreaPadding(.bottom, dockFade)
                     .toolbar(.hidden, for: .tabBar)
                     .tag(NativeTripSection.plan)
                 NativeIdeasView(sheet: $sheet, mode: $ideasMode, onHome: onHome,
                                 requestedIdeaID: $requestedIdeaID) { tabHeader(.ideas) }
+                    .safeAreaPadding(.bottom, dockFade)
                     .toolbar(.hidden, for: .tabBar)
                     .tag(NativeTripSection.ideas)
                 StudioTag(sheet: $sheet, selection: todaySelection, onHome: onHome,
-                          openIdeas: { ideasMode = store.inbox.isEmpty ? .list : .stack; section = .ideas },
                           openMap: { section = .map })
+                    .safeAreaPadding(.bottom, dockFade)
                     .toolbar(.hidden, for: .tabBar)
                     .tag(NativeTripSection.day)
                 TripMapView(onRainPlan: { onAssistant(NativeFABAction.rainPrompt) },
@@ -176,17 +180,27 @@ struct NativeTripExperience: View {
                                 section = .ideas
                             })
                     .safeAreaInset(edge: .top, spacing: 0) { tabHeader(.map) }
+                    .safeAreaPadding(.bottom, dockFade)
                     .toolbar(.hidden, for: .tabBar)
                     .tag(NativeTripSection.map)
                 VStack(spacing: 0) {
                     tabHeader(.album)
                     TripMemoriesView(embedded: true, onPhotos: { sheet = .memories }, openMap: { section = .map })
                 }
+                .safeAreaPadding(.bottom, dockFade)
                 .toolbar(.hidden, for: .tabBar)
                 .tag(NativeTripSection.album)
             }
             .accessibilityHidden(fanOpen)
             .background(Stitch.paper.ignoresSafeArea())
+            // Weicher Übergang zum Dock statt harter Schnittkante.
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [ReiseStil.papier.opacity(0), ReiseStil.papier],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: dockFade)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
             .overlay {
                 ZStack {
                     if fanOpen {
@@ -544,11 +558,13 @@ struct NativeTripView: View {
                 if let focus, !focus.place.note.isEmpty {
                     NoteSlip(text: focus.place.note).padding(.leading, Stitch.Space.l)
                 }
-                Button { sheet = .dayPlan(plan.day) } label: {
-                    Label("Reihenfolge ändern", systemImage: "arrow.up.arrow.down")
+                if stops.count > 1 {
+                    Button { sheet = .dayPlan(plan.day) } label: {
+                        Label("Reihenfolge ändern", systemImage: "arrow.up.arrow.down")
+                    }
+                    .buttonStyle(StitchButton())
+                    .accessibilityIdentifier("native-open-dayplan-list")
                 }
-                .buttonStyle(StitchButton())
-                .accessibilityIdentifier("native-open-dayplan-list")
             }
         }
     }
@@ -771,7 +787,7 @@ struct NativeTimelineRow: View {
         .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.card).strokeBorder(isNext ? Stitch.line : .clear, lineWidth: 1))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(number). \(stop.place.title), \(stop.slot)")
+        .accessibilityLabel("\(number). \(stop.place.title), \(stop.arrivalMinute.map(SunArcScale.label) ?? stop.slot.capitalized)")
     }
 
     private func moveButton(up: Bool, action: @escaping () -> Void) -> some View {

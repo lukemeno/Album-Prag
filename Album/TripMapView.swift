@@ -109,7 +109,7 @@ struct TripMapView: View {
         GeometryReader { geo in
             let isLandscape = geo.size.width > geo.size.height
             ZStack(alignment: isLandscape ? .topLeading : .bottom) {
-                map
+                mapStage
                     // Das Kartenfenster folgt dem eingerasteten Blattrand; im Querformat bleibt rechts Kartenfläche frei.
                     .safeAreaPadding(.bottom, isLandscape ? 0 : min(coveredHeight, geo.size.height * 0.5))
                     .safeAreaPadding(.leading, isLandscape ? min(coveredWidth, geo.size.width * 0.5) : 0)
@@ -160,11 +160,16 @@ struct TripMapView: View {
                 }
             }
         }
+        .background(ReiseStil.papier.ignoresSafeArea())
         .preference(key: AssistantBottomClearanceKey.self, value: coveredHeight)
         .navigationTitle("Karte")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $detail) { PlaceDetail(placeID: $0.id) }
-        .task(id: store.tripRegionContext) { await locateDestinationIfNeeded() }
+        .task(id: store.tripRegionContext) {
+            fitInitialCameraIfNeeded()
+            await locateDestinationIfNeeded()
+        }
+        .onChange(of: (visible + ideas).map(\.id)) { _, _ in fitInitialCameraIfNeeded() }
         .sheet(item: $clusterSelection) { group in
             ClusterMemberPicker(places: group.places) { place in
                 guard let current = visible.first(where: { $0.id == place.id }) else {
@@ -235,6 +240,16 @@ struct TripMapView: View {
         return count == 1 ? "1 Ort" : "\(count) Orte"
     }
 
+    /// MapKit nie ohne Ausschnitt zeigen: Sonst wählt es selbst einen nach dem Land des Geräts.
+    @ViewBuilder private var mapStage: some View {
+        if hasAutoFittedCamera {
+            map
+        } else {
+            StudioArtwork(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName, variant: 1)
+                .onAppear { fitInitialCameraIfNeeded() }
+        }
+    }
+
     private var map: some View {
         MapReader { proxy in
             Map(position: $camera) {
@@ -242,9 +257,8 @@ struct TripMapView: View {
                     let selected = entry.day == selectedDay
                     ForEach(selected ? partialLines ?? entry.lines : entry.lines) { line in
                         MapPolyline(coordinates: line.coordinates)
-                            .stroke(selected ? palette.accent : palette.secondaryInk.opacity(0.45),
-                                    style: StrokeStyle(lineWidth: selected ? 4.5 : 1.5, lineCap: .round,
-                                                       lineJoin: .round, dash: selected ? [] : [3, 5]))
+                            .stroke(selected ? ReiseStil.link : ReiseStil.link.opacity(0.35),
+                                    style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round, dash: [1, 7]))
                     }
                 }
                 ForEach(mapPinGroups) { group in
@@ -265,6 +279,7 @@ struct TripMapView: View {
                         } else {
                             Button { handleClusterTap(group) } label: {
                                 StampClusterPin(places: group.places, root: store.root)
+                                    .environment(store)
                             }
                             .buttonStyle(.plain)
                             .accessibilityElement(children: .combine)
@@ -295,10 +310,7 @@ struct TripMapView: View {
                 }
             }
             .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
-            .onAppear {
-                fitInitialCameraIfNeeded()
-                refreshProjectedPins(using: proxy)
-            }
+            .onAppear { refreshProjectedPins(using: proxy) }
             .onMapCameraChange(frequency: .continuous) { _ in
                 if camera.positionedByUser && drawingTask != nil { stopDrawing() }
             }
@@ -326,7 +338,6 @@ struct TripMapView: View {
                 refreshProjectedPins(using: proxy)
             }
             .onChange(of: visibleProjectionFingerprint) { _, _ in
-                fitInitialCameraIfNeeded()
                 refreshProjectedPins(using: proxy)
             }
             .mapControls { MapUserLocationButton(); MapCompass() }
@@ -451,14 +462,16 @@ struct TripMapView: View {
             hasAutoFittedCamera = true
             visibleRegion = region
             camera = .region(region)
-        } else if let destinationRegion {
+        } else if let region = destinationRegion ?? clock?.destination.map({
+            MKCoordinateRegion(center: $0, span: MKCoordinateSpan(latitudeDelta: 0.12, longitudeDelta: 0.12))
+        }) {
             hasAutoFittedCamera = true
-            visibleRegion = destinationRegion
-            camera = .region(destinationRegion)
+            visibleRegion = region
+            camera = .region(region)
         }
     }
 
-    /// Kennt die Reise nur „Prag“, sucht Apples Ortssuche das Ziel einmal; offline bleibt es beim alten Verhalten.
+    /// Kennt die Reise nur „Prag“, sucht Apples Ortssuche das Ziel einmal; offline bleibt die Illustration stehen.
     private func locateDestinationIfNeeded() async {
         guard store.tripRegionContext.region == nil,
               let match = await TripDestinationLookup.shared.resolve(for: store, allowTitle: true),
@@ -475,9 +488,6 @@ struct TripMapView: View {
         clusterSelection = nil
         lastTappedClusterID = nil
         destinationRegion = nil
-        if visible.isEmpty && store.tripRegionContext.region == nil {
-            camera = .automatic
-        }
         fitInitialCameraIfNeeded()
     }
 
@@ -643,7 +653,7 @@ struct StampPin: View {
             }
             .overlay(alignment: .topTrailing) {
                 if let number {
-                    MapNumberBadge(number: number).offset(x: 4, y: -4)
+                    MapNumberBadge(text: number.formatted()).offset(x: 4, y: -4)
                 }
             }
             .padding(.bottom, 8)
@@ -657,10 +667,10 @@ struct StampPin: View {
 private struct MapNumberBadge: View {
     @Environment(\.tageslichtPalette) private var palette
     @ScaledMetric(relativeTo: .caption) private var minimum: CGFloat = 22
-    let number: Int
+    let text: String
 
     var body: some View {
-        Text(number.formatted())
+        Text(text)
             .font(.system(.caption, design: .rounded, weight: .bold))
             .foregroundStyle(palette.actionText)
             .padding(.horizontal, 5)
@@ -741,33 +751,30 @@ struct StampClusterPin: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             if featured.count > 1 {
-                stamp(featured[0], size: 31)
+                stamp(featured[0], size: 39)
                     .rotationEffect(.degrees(-7))
                     .offset(x: -7, y: 6)
             }
             if let front = featured.last {
-                stamp(front, size: 34)
+                stamp(front, size: 42)
                     .rotationEffect(.degrees(3))
                     .offset(x: 2, y: 4)
             }
-            MapNumberBadge(number: places.count).offset(x: 5, y: -3)
         }
         .frame(width: 58, height: 58)
+        .overlay(alignment: .bottom) {
+            MapNumberBadge(text: "\(places.count) Orte")
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        }
         .accessibilityHidden(true)
     }
 
     private func stamp(_ place: Place, size: CGFloat) -> some View {
-        StampFrame(mat: place.mat, inset: 2, matWidth: 2) {
-            AlbumPhoto(asset: place.displayImage, root: root, thumbnailWidth: 96)
-                .frame(width: size, height: size * 1.16)
-                .overlay {
-                    if place.displayImage == nil {
-                        Image(systemName: place.symbol)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(Stitch.ink)
-                    }
-                }
-        }
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return ReiseOrtsbild(place: place, root: root, width: 96)
+            .frame(width: size, height: size)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Stitch.card, lineWidth: 2))
     }
 }
 
@@ -777,11 +784,16 @@ struct PlaceDetail: View {
     var placeID: String
     @State private var editing = false
     @State private var choosingDay = false
-    @State private var galleryOpen = false
+    @State private var gallery: GalleryStart?
     @Environment(\.dynamicTypeSize) private var type
     @State private var viewing: PhotoView?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var place: Place? { store.places.first { $0.id == placeID } }
+
+    /// Die Galerie öffnet bei diesem Foto.
+    private struct GalleryStart: Identifiable {
+        let id: Int
+    }
 
     /// Ein Foto des Stapels im Vollbild, mit dem Rahmen, aus dem es wächst.
     private struct PhotoView: Identifiable {
@@ -827,8 +839,8 @@ struct PlaceDetail: View {
                 .sheet(isPresented: $choosingDay) {
                     DayChoiceSheet(place: place, store: store) { choosingDay = false }
                 }
-                .fullScreenCover(isPresented: $galleryOpen) {
-                    PlaceGallery(place: place, root: store.root) { galleryOpen = false }
+                .fullScreenCover(item: $gallery) { start in
+                    PlaceGallery(place: place, root: store.root, index: start.id) { gallery = nil }
                 }
                 .fullScreenCover(item: $viewing) { PhotoViewer(place: place, root: store.root, source: $0.source, photo: $0.photo) }
             }
@@ -909,14 +921,14 @@ struct PlaceDetail: View {
     private func photosSection(_ place: Place) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
             SectionTitle(title: "Fotos") {
-                Button("Alle ansehen") { galleryOpen = true }
+                Button("Alle ansehen") { gallery = GalleryStart(id: 0) }
                     .buttonStyle(TextActionButton())
                     .accessibilityIdentifier("place-detail-gallery")
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Stitch.Space.xs) {
-                    ForEach(Array(place.photoAssets.enumerated()), id: \.offset) { _, asset in
-                        Button { galleryOpen = true } label: {
+                    ForEach(Array(place.photoAssets.enumerated()), id: \.offset) { offset, asset in
+                        Button { gallery = GalleryStart(id: offset) } label: {
                             AlbumPhoto(asset: asset, root: store.root, thumbnailWidth: 300)
                                 .frame(width: 116, height: 100)
                                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
@@ -1021,7 +1033,14 @@ struct PlaceGallery: View {
     let place: Place
     let root: URL
     let onClose: () -> Void
-    @State private var index = 0
+    @State private var index: Int
+
+    init(place: Place, root: URL, index: Int = 0, onClose: @escaping () -> Void) {
+        self.place = place
+        self.root = root
+        self.onClose = onClose
+        _index = State(initialValue: index)
+    }
 
     private var photos: [PlaceImageAsset] { place.photoAssets.isEmpty ? (place.displayImage.map { [$0] } ?? []) : place.photoAssets }
 
