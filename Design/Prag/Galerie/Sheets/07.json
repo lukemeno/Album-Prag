@@ -1,0 +1,13 @@
+{
+  "thesis": "Ein Retro-Reiseplakat in Terrakotta, Pfirsich und Creme auf Büttenpapier. Die Karlsbrücke liegt im Abendlicht, die rote Tram setzt den einzigen satten Akzent. Eine Glaslupe sitzt über der Tagesleiste und vergrößert die Fünf, ein Sonnenbogen darunter zeigt die Tageszeit als Lauf der Sonne. Die Liste mit kleinen Vignetten wirkt wie gedruckt, nicht wie ein Display.",
+  "action": "Sonnenbogen. Die Sonne wird am Bogen entlang gezogen und die Lupe folgt ihr von Tag zu Tag.",
+  "frames": [
+    "Die Linse steht am Morgen links.",
+    "Die Sonne erreicht den Scheitel. Das Licht wird kühler.",
+    "Am Abend liegt die Linse am rechten Rand."
+  ],
+  "timing": "Nachlauf der Lupe 250 ms, Rastung 160 ms, Haptik zeitgleich mit dem Einrasten, Listenwechsel 280 ms.",
+  "detail": "Beim Loslassen springt die Tagesliste zum passenden Block. Der Karten-Button in Rot zoomt auf die Stopps des gewählten Tages.",
+  "reduced": "Ein Tipp auf eine Uhrzeit setzt die Linse direkt an die gewünschte Stelle. Das neue Licht blendet in 120 ms ein.",
+  "layers": "Büttenpapier mit Rand, Plakatbild mit Brücke und Tram, Titel Prag in Serif, Tagesleiste mit Zahlen, Sonnenbogen mit Sonne, Glaslupe, Liste mit Vignetten, roter Karten-Button"
+}

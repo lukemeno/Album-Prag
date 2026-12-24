@@ -356,7 +356,7 @@ struct PlaceEditor: View {
     @ViewBuilder
     private var locationSearchAndImageControls: some View {
         locationSearchField
-        if let searchError { Text(searchError).font(.footnote).foregroundStyle(Stitch.action) }
+        if let searchError { Text(searchError).font(.footnote).foregroundStyle(Stitch.warning) }
         if !results.isEmpty {
             Text("Treffer").font(Stitch.Face.section).foregroundStyle(Stitch.ink).padding(.top, Stitch.Space.xxs)
             ForEach(Array(results.enumerated()), id: \.offset) { _, item in locationResultRow(item) }

@@ -179,6 +179,24 @@ import UIKit
         // Debug builds are also installed on real devices; QA fixtures may only touch an isolated test store.
         guard environment["ALBUM_TEST_STORE"] != nil else { return }
         let root = store.root
+        if environment["ALBUM_GUIDE_QA"] == "1" {
+            store.openingHoursResolver = { _ in nil }
+            if store.places.isEmpty {
+                var trip = TripInfo.legacyPrague()
+                trip.title = "Prag"
+                trip.endDate = TripDay(rawValue: "2026-10-07")
+                _ = store.updateTrip(trip)
+                let first = TripInfo.legacyPragueStart
+                let second = TripDay(rawValue: "2026-10-05")
+                store.data.places = [
+                    Place(id: "guide-bridge", title: "Karlsbrücke", category: "Sehenswert", image: .bundled(name: "imgPhotoCharlesBridge"), lat: 50.0865, lng: 14.4114, franked: true, plannedDate: first, dayOrder: 0),
+                    Place(id: "guide-square", title: "Altstädter Ring", category: "Sehenswert", image: .bundled(name: "imgPhotoOldTown"), lat: 50.0875, lng: 14.4213, franked: true, plannedDate: first, dayOrder: 1),
+                    Place(id: "guide-cafe", title: "Café Slavia", category: "Essen & Trinken", image: .bundled(name: "imgThumbCafe"), lat: 50.0817, lng: 14.4125, franked: true, plannedDate: first, dayOrder: 2),
+                    Place(id: "guide-park", title: "Letná-Park", category: "Natur", image: .bundled(name: "imgPhotoLetna"), lat: 50.0966, lng: 14.4165, franked: true, plannedDate: second, dayOrder: 0)
+                ]
+                _ = store.persist()
+            }
+        }
         // The card-first shell is an explicit compatibility fixture for the
         // older native-port UI tests only. It is never created in a normal
         // install or by a user-created blank trip.

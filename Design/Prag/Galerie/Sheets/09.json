@@ -1,0 +1,13 @@
+{
+  "thesis": "Das Motiv ist ein bordeauxroter Lederpass mit Goldprägung und Guilloche-Rahmen. Die obere Hälfte bleibt Einband mit Schwalbe und Stich der Brücke und die untere öffnet sich als Visumsseite. Violette Stempel ersetzen Icons und das holografische Siegel ist der einzige schillernde Punkt. Gold wirkt kostbar, weil es nur an Rand, Titel und Siegel sitzt.",
+  "action": "Die Visumsseite am Eselsohr nach oben aufblättern, sodass die Reisetage und die Stempelliste erscheinen.",
+  "frames": [
+    "Der goldene Einband bleibt fest.",
+    "Der Schatten wandert mit dem Falz.",
+    "Der nächste Tag trägt einen violetten Stempel."
+  ],
+  "timing": "Die Seite hebt sich in 0,5 Sekunden an der Falz mit zwei Grad Überschwingen. Die Stempel fallen mit 0,09 Sekunden Abstand je 0,22 Sekunden von 1,15 auf 1,0 und das Siegel führt einen Glanzstreifen in 0,6 Sekunden.",
+  "detail": "Das Siegel kippt mit dem Finger bis 18 Grad und federt beim Loslassen zurück, ein Tipp auf einen Stempel öffnet das Detailblatt. Zweite Perspektive zur Lesbarkeit. Gold auf Bordeaux verliert in kleinen Größen Kontrast, daher steht Gold nur für Titel und Siegel und alle Labels stehen in Creme mit geprüftem Kontrast.",
+  "reduced": "Die neue Seite blendet in 250 ms ein. Alle Stempel erscheinen gleichzeitig, die Goldprägung bleibt ruhig.",
+  "layers": "Ledergrund mit Naht, Einband mit Goldprägung, Guilloche Rahmen mit Brückenstich, Schwalbe, Visumsseite, Tagesleiste, Eintragsliste, Stempel, holografisches Siegel"
+}

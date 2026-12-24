@@ -118,6 +118,7 @@ struct NativeTripExperience: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var section: NativeTripSection
+    @Binding var collapsed: Bool
     @Binding var sheet: NativeSheet?
     let namespace: Namespace.ID
     let onHome: () -> Void
@@ -137,9 +138,7 @@ struct NativeTripExperience: View {
 
     private func tabHeader(_ tab: NativeTripSection) -> some View {
         let collecting = tab == .ideas && ideasMode == .collection
-        // Unterwegs trägt der Kopf den Reisenamen; darunter steht nur noch, welcher Reisetag es ist.
-        let title = tab == .plan && store.tripCalendar.phase == .during ? store.tripName : tab.rawValue
-        return TabHeader(title: title,
+        return TabHeader(title: tab.rawValue,
                   onBack: onHome,
                   onAdd: tab != .ideas ? nil : { sheet = collecting ? .collectionComposer : .add(Place(title: "", author: store.me)) },
                   addLabel: collecting ? "Sammeln" : "Neue Idee") {
@@ -161,11 +160,10 @@ struct NativeTripExperience: View {
         // Der Kopf hängt an jedem Tab selbst: TabView gibt die Kopf-Einrückung nicht an seine Tabs weiter.
         // Auch das Ausblenden der System-Leiste wirkt nur am Inhalt der Tabs, nicht am TabView.
         TabView(selection: $section) {
-            NativeTripView(sheet: $sheet, onAssistant: onAssistant, onNativeShare: onNativeShare)
-                .safeAreaInset(edge: .top, spacing: 0) { tabHeader(.plan) }
+            NativeTripView(sheet: $sheet, collapsed: $collapsed, namespace: namespace, onHome: onHome, onAssistant: onAssistant, onNativeShare: onNativeShare)
                 .toolbar(.hidden, for: .tabBar)
                 .tag(NativeTripSection.plan)
-            NativeIdeasView(sheet: $sheet, mode: $ideasMode, header: { tabHeader(.ideas) })
+            NativeIdeasView(namespace: namespace, sheet: $sheet, mode: $ideasMode, header: { tabHeader(.ideas) })
                 .toolbar(.hidden, for: .tabBar)
                 .tag(NativeTripSection.ideas)
             TripMapView().ignoresSafeArea(edges: .bottom)
@@ -175,6 +173,17 @@ struct NativeTripExperience: View {
         }
         .accessibilityHidden(fanOpen)
         .background(Stitch.paper.ignoresSafeArea())
+        .overlay(alignment: .bottom) {
+            if section != .map {
+                let base = Stitch.paper
+                LinearGradient(colors: [.clear, base.opacity(0.94), base],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 110)
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .overlay {
             ZStack {
                 if fanOpen {
@@ -201,16 +210,18 @@ struct NativeTripExperience: View {
                     }
                 }, onOpenStateChanged: onFanOpenChanged)
                 .padding(.trailing, Stitch.Space.m)
-                .padding(.bottom, 92)
+                .padding(.bottom, 10)
             }
         }
         .onChange(of: fanOpen) { _, isOpen in onFanOpenChanged(isOpen) }
     }
 }
 
-/// Tab-Leiste: eine weiße Kapsel mit drei Tabs. Der gewählte Tab ist eine Tintenfläche mit Kartenschrift.
+/// Der aktive Tab bleibt beim Einklappen an derselben Stelle in der Leiste.
 struct NativeTripPillBar: View {
     @Binding var selection: NativeTripSection
+    let compact: Bool
+    @Namespace private var indicator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         HStack(spacing: Stitch.Space.xxs) {
@@ -220,21 +231,28 @@ struct NativeTripPillBar: View {
                 } label: {
                     VStack(spacing: 2) {
                         Image(systemName: item.icon).font(.system(size: 17, weight: .semibold))
-                        Text(item.rawValue).font(Stitch.Face.caption)
+                        if !compact { Text(item.rawValue).font(Stitch.Face.caption) }
                     }
-                    .foregroundStyle(selection == item ? Stitch.card : Stitch.inkSoft)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(selection == item ? Stitch.ink : .clear, in: Capsule())
+                    .foregroundStyle(selection == item ? Stitch.midnight : .white.opacity(0.82))
+                    .frame(maxWidth: .infinity, minHeight: compact ? 44 : 52)
+                    .background {
+                        if selection == item {
+                            RoundedRectangle(cornerRadius: 32).fill(Stitch.sun).matchedGeometryEffect(id: "tab", in: indicator)
+                        }
+                    }
                     .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(JournalPress())
+                .accessibilityLabel(item.rawValue)
                 .accessibilityIdentifier(item.accessibilityID)
                 .accessibilityAddTraits(selection == item ? .isSelected : [])
             }
         }
         .padding(Stitch.Space.xxs)
-        .background(Stitch.card, in: Capsule())
+        .background(Stitch.midnight, in: RoundedRectangle(cornerRadius: 32))
+        .overlay(RoundedRectangle(cornerRadius: 32).strokeBorder(.white.opacity(0.12)))
         .stitchElevation(.floating)
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -245,11 +263,33 @@ struct NativeTripPillBar: View {
 struct NativeTripView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(TripLibrary.self) private var library
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var removalRequest: TripLibraryEntry?
     @Binding var sheet: NativeSheet?
+    @Binding var collapsed: Bool
+    let namespace: Namespace.ID
+    let onHome: () -> Void
     let onAssistant: (String?) -> Void
     let onNativeShare: () -> Void
+    @GestureState(resetTransaction: Transaction(animation: Stitch.Motion.panel)) private var dayDrag: CGFloat = 0
     @State private var chosenDay: TripDay?
+
+    private var tripStatus: String {
+        if let index = today.flatMap({ calendar.days.firstIndex(of: $0) }) {
+            return "Tag \(index + 1) von \(calendar.days.count)"
+        }
+        if let days = calendar.daysUntilStart, days > 0 {
+            return days == 1 ? "Morgen geht’s los" : "In \(days) Tagen"
+        }
+        return calendar.phase == .after ? "Rückblick" : "In Planung"
+    }
+
+    private func cover(top: CGFloat, width: CGFloat) -> some View {
+        PosterTrip(title: store.tripName, subtitle: heroSubtitle, top: top, width: width, namespace: namespace,
+                   day: Binding(get: { day }, set: { chosenDay = $0 }),
+                   openPlan: { sheet = .dayPlan(day) })
+            .matchedGeometryEffect(id: library.activeID, in: namespace)
+    }
 
     private var calendar: TripCalendar { store.tripCalendar }
     private var today: TripDay? { calendar.todayInTrip }
@@ -261,10 +301,6 @@ struct NativeTripView: View {
     private var stops: [PlanStop] {
         guard let day else { return [] }
         return store.stops(for: day)
-    }
-    private var heroAsset: PlaceImageAsset? {
-        store.franked.first(where: { $0.displayImage != nil })?.displayImage
-            ?? store.places.first(where: { $0.displayImage != nil })?.displayImage
     }
     private var heroSubtitle: String {
         var parts = [calendar.rangeLabel(wideMonth: true)].compactMap { $0 }
@@ -285,44 +321,106 @@ struct NativeTripView: View {
     private var flights: [FlightLeg] { store.data.trip.flights ?? [] }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Stitch.Space.xl) {
-                if calendar.phase == .during {
-                    // Unterwegs zählt „wohin jetzt?“: kleiner Kopf, dann Heute, das große Titelfoto erst danach wieder.
+        GeometryReader { frame in
+            let top = frame.safeAreaInsets.top
+            ScrollView {
+                VStack(spacing: 0) {
+                    cover(top: top, width: frame.size.width)
+                        .onGeometryChange(for: Bool.self) { proxy in
+                            proxy.frame(in: .named("travel-scroll")).maxY < top + 92
+                        } action: { compact in
+                            guard compact != collapsed else { return }
+                            withAnimation(reduceMotion ? nil : Stitch.Motion.press) { collapsed = compact }
+                        }
                     VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                        compactHeader
-                        todaySection
-                    }
-                    planCard
-                    crewRow
-                } else {
-                    VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                        hero
+                        if store.hasPendingScreenshot {
+                            Button { sheet = .magicImport } label: {
+                                Label("Orte im geteilten Bild erkennen", systemImage: "text.viewfinder")
+                            }.buttonStyle(StitchButton(primary:true)).accessibilityIdentifier("import-shared-image")
+                        }
                         if calendar.phase == .after { memoriesEntry }
-                        crewRow
-                        if calendar.days.isEmpty { whenCard } else { planCard }
+                        if calendar.phase == .during {
+                            adventureLink
+                            RainSuggestion(sheet:$sheet, ask:onAssistant)
+                        }
+                        if calendar.days.isEmpty {
+                            whenCard
+                        } else {
+                            dayPage
+                        }
+                        HStack {
+                            Text("Mitreisende").font(Stitch.Face.headline)
+                            Spacer()
+                            crewRow
+                        }
+                        if calendar.phase == .before { documentsSection }
+                        moreCard
+                        WeatherControl()
+                        syncLine
                     }
-                    if !calendar.days.isEmpty { todaySection }
-                    documentsSection
+                    .frame(maxWidth: 620, alignment: .leading)
+                    .padding(.horizontal, Stitch.Space.page)
+                    .padding(.top, 14)
+                    .padding(.bottom, 112)
+                    .frame(maxWidth: .infinity)
+                    .animation(reduceMotion ? nil : Stitch.Motion.press, value: day)
                 }
-                moreCard
-                syncLine
             }
-            .padding(.horizontal, Stitch.Space.page)
-            .padding(.top, Stitch.Space.xs)
-            .padding(.bottom, 128)
+            .coordinateSpace(name: "travel-scroll")
+            .scrollIndicators(.hidden)
+            .overlay(alignment: .top) { navigation(top: top) }
+            .ignoresSafeArea(edges: .top)
         }
-        .scrollIndicators(.hidden)
         .background(Stitch.paper.ignoresSafeArea())
         .tripRemoval(request: $removalRequest)
     }
 
+    private func navigation(top: CGFloat) -> some View {
+        HStack(spacing: Stitch.Space.s) {
+            Button(action: onHome) { chromeIcon("chevron.left") }
+                .buttonStyle(JournalPress())
+                .accessibilityLabel("Deine Reisen")
+                .accessibilityIdentifier("trip-back-library")
+            Group {
+                if collapsed {
+                    Text(store.tripName).font(Stitch.Face.section).lineLimit(1)
+                } else {
+                    phaseBadge.font(Stitch.Face.footnote.weight(.bold)).lineLimit(1)
+                        .padding(.horizontal, 14).frame(minHeight: 32)
+                        .foregroundStyle(Stitch.midnight)
+                        .background(Color.white.opacity(0.91), in: Capsule())
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .allowsHitTesting(false)
+            tripMenu
+        }
+        .foregroundStyle(Stitch.ink)
+        .padding(.horizontal, Stitch.Space.page)
+        .padding(.vertical, Stitch.Space.xs)
+        .padding(.top, top)
+        .background { if collapsed { Rectangle().fill(.regularMaterial) } }
+    }
+
+    private func chromeIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.body.weight(.semibold))
+            .foregroundStyle(collapsed ? Stitch.ink : Stitch.midnight)
+            .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+            .background(collapsed ? Color.clear : Color.white.opacity(0.91), in: Circle())
+            .overlay(Circle().strokeBorder(.white.opacity(collapsed ? 0 : 0.38), lineWidth: 0.8))
+            .contentShape(Circle())
+    }
+
     // MARK: Kopf der Reise
 
-    /// „…“ der Reise: nur Einstellungen; die Wege zu Unterlagen, Ausgaben, Fotos und Assistent sind die Zeilen.
     private var tripMenu: some View {
         Menu {
-            // Nur Einstellungen der Reise; Wege zu Unterlagen, Ausgaben, Fotos und Assistent sind die Zeilen unten.
+            Section {
+                Button("Unterwegs", systemImage: "location.north.circle") { sheet = .adventure }.accessibilityIdentifier("open-adventure")
+                Button("Ideen erkennen", systemImage: "text.viewfinder") { sheet = .magicImport }.accessibilityIdentifier("open-magic-import")
+                Button("Travel Match", systemImage: "heart.circle") { sheet = .travelMatch }.accessibilityIdentifier("open-matches")
+                Button("Reisefilm", systemImage: "film") { sheet = .tripFilm }.accessibilityIdentifier("open-film")
+            }
             Button("Reise bearbeiten", systemImage: "pencil") { sheet = .editTrip(focusDates: false) }
                 .accessibilityIdentifier("trip-edit")
             Button(store.isShared ? "Reise löschen oder verlassen" : "Reise löschen", systemImage: "trash", role: .destructive) {
@@ -335,24 +433,9 @@ struct NativeTripView: View {
                     .accessibilityIdentifier("qa-native-share")
             }
 #endif
-        } label: { HeaderIconLabel(symbol: "ellipsis") }
+        } label: { chromeIcon("ellipsis") }
             .accessibilityLabel("Mehr")
             .accessibilityIdentifier("trip-more-menu")
-    }
-
-    /// Unterwegs statt des großen Titelfotos: welcher Reisetag es ist und das „…“ der Reise (der Name steht im Kopf).
-    private var compactHeader: some View {
-        HStack(alignment: .center, spacing: Stitch.Space.s) {
-            VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                if let index = today.flatMap({ calendar.days.firstIndex(of: $0) }) {
-                    Text("Tag \(index + 1) von \(calendar.days.count)")
-                        .font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft).monospacedDigit()
-                        .accessibilityIdentifier("trip-day-of")
-                }
-            }
-            Spacer(minLength: Stitch.Space.xs)
-            tripMenu
-        }
     }
 
     /// Nach Reiseende: Einstieg ins Album (TripMemoriesView), mit denselben Zahlen wie das Album selbst.
@@ -362,8 +445,8 @@ struct NativeTripView: View {
                                     photos: recap.days.reduce(recap.otherPhotos.count) { $0 + $1.photos.count })
         return Button { sheet = .recap } label: {
             HStack(spacing: Stitch.Space.s) {
-                Image(systemName: "photo.stack").font(.body.weight(.semibold)).foregroundStyle(Stitch.Stamp.ink)
-                    .frame(width: 40, height: 40).background(Stitch.Stamp.rose, in: Circle())
+                Image(systemName: "photo.stack").font(.title2).foregroundStyle(Stitch.action)
+                    .frame(width: 44, height: 44).background(Stitch.selection, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Album ansehen").font(Stitch.Face.headline).foregroundStyle(Stitch.ink)
                     Text(summary).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
@@ -373,9 +456,8 @@ struct NativeTripView: View {
             }
             .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
             .contentShape(Rectangle())
-            .stitchCard()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(JournalPress())
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Album ansehen")
@@ -390,47 +472,33 @@ struct NativeTripView: View {
         return "\(placeCount) · \(photoCount)"
     }
 
-    private var hero: some View {
-        ZStack(alignment: .bottomLeading) {
-            AlbumPhoto(asset: heroAsset, root: store.root, thumbnailWidth: 900)
-            PhotoTextScrim()
-            VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                Text(store.tripName).font(Stitch.Face.display()).foregroundStyle(Stitch.onAction)
-                    .lineLimit(2).minimumScaleFactor(0.7)
-                Text(heroSubtitle).font(Stitch.Face.subheadline).foregroundStyle(Stitch.onAction.opacity(0.92))
-                    .monospacedDigit()
-            }
-            .padding(Stitch.Space.m)
+    @ViewBuilder private var phaseBadge: some View {
+        if today != nil {
+            Text(tripStatus).accessibilityIdentifier("trip-day-of")
+        } else {
+            Text(tripStatus)
         }
-        .frame(height: 284)
-        .background(Stitch.Stamp.sky)
-        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-        .overlay(alignment: .topTrailing) { tripMenu.padding(Stitch.Space.s) }
-        .accessibilityElement(children: .contain)
     }
 
-    /// Der eine Eingang für Personen: wer dabei ist, und „+ Einladen“ zum Teilen der Reise.
     private var crewRow: some View {
         Button { sheet = .sharing } label: {
-            HStack(spacing: Stitch.Space.s) {
-                HStack(spacing: -Stitch.Space.xs) {
-                    ForEach(Array(travelers.prefix(4)), id: \.self) { name in
-                        Text(String(name.prefix(2)).uppercased())
-                            .font(Stitch.Face.footnote.weight(.semibold)).foregroundStyle(Stitch.Stamp.ink)
-                            .frame(width: Stitch.Size.button - Stitch.Space.xs, height: Stitch.Size.button - Stitch.Space.xs)
-                            .background(Stitch.Stamp.sky, in: Circle())
-                            .overlay(Circle().strokeBorder(Stitch.paper, lineWidth: 2))
-                    }
+            HStack(spacing: -7) {
+                ForEach(Array(travelers.prefix(3).enumerated()), id: \.element) { index, name in
+                    let initials = name.split(separator: " ").prefix(2).compactMap(\.first)
+                    Text(String(initials).uppercased())
+                        .font(Stitch.Face.caption.weight(.semibold))
+                        .foregroundStyle(Stitch.Stamp.ink)
+                        .frame(width: 34, height: 34)
+                        .background([Stitch.sun, Stitch.Stamp.sky, Stitch.Stamp.rose][index], in: Circle())
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
                 }
-                Label("Einladen", systemImage: "plus")
-                    .font(Stitch.Face.headline).foregroundStyle(Stitch.ink)
-                    .frame(maxWidth: .infinity, minHeight: Stitch.Size.button)
-                    .background(Stitch.card, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Stitch.line))
+                Image(systemName: "plus").font(.subheadline.weight(.semibold))
+                    .frame(width: 34, height: 34).background(.white, in: Circle())
+                    .foregroundStyle(Stitch.scrim)
             }
-            .contentShape(Rectangle())
+            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(JournalPress())
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Personen: \(travelers.map { $0 == store.me ? "\($0), du" : $0 }.joined(separator: ", "))")
@@ -440,35 +508,13 @@ struct NativeTripView: View {
 
     // MARK: Reiseplan
 
-    private var planCard: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Button { sheet = .dayPlan } label: {
-                HStack {
-                    Text("Reiseplan").font(Stitch.Face.section).foregroundStyle(Stitch.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: Stitch.Space.s)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
-                }
-                .frame(minHeight: Stitch.Size.touch)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Reiseplan, Tagesplan öffnen")
-            .accessibilityIdentifier("native-open-dayplan")
-            if calendar.days.isEmpty {
-                Text("Noch kein Reisezeitraum").font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
-            } else {
-                NativeDayTiles(selection: Binding(get: { day }, set: { chosenDay = $0 }))
-            }
-        }
-        .stitchCard()
-    }
-
     /// Ohne Zeitraum gibt es weder Reiseplan noch „Heute“; eine Karte fragt danach statt zwei leerer.
     private var whenCard: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.m) {
-            EmptyStateCard(symbol: "calendar.badge.plus", title: "Wann fahrt ihr?",
-                           message: "Mit dem Zeitraum entsteht euer Reiseplan, Tag für Tag.")
+            Text("Wann fahrt ihr?").font(Stitch.Face.title(26)).foregroundStyle(Stitch.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text("Mit einem Zeitraum könnt ihr eure Ideen auf die Reisetage verteilen.")
+                .font(Stitch.Face.body).lineSpacing(3).foregroundStyle(Stitch.inkSoft)
             Button("Zeitraum festlegen", systemImage: "calendar") { sheet = .editTrip(focusDates: true) }
                 .buttonStyle(StitchButton(primary: true))
                 .accessibilityIdentifier("native-set-dates")
@@ -479,21 +525,64 @@ struct NativeTripView: View {
 
     // MARK: Heute
 
+    private func adjacentDay(_ dx: CGFloat) -> TripDay? {
+        guard let day, let index = calendar.days.firstIndex(of: day) else { return nil }
+        let next = index + (dx < 0 ? 1 : -1)
+        return calendar.days.indices.contains(next) ? calendar.days[next] : nil
+    }
+
+    private var dayPage: some View {
+        let travel = adjacentDay(dayDrag) == nil ? dayDrag * 0.12 : dayDrag * 0.54
+        return ZStack(alignment: .topLeading) {
+            todaySection
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .id(day)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.975, anchor: .topLeading)))
+        }
+        .offset(x: reduceMotion ? 0 : min(90, max(-90, travel)))
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 14)
+            .updating($dayDrag) { value, state, _ in
+                if abs(value.translation.width) > abs(value.translation.height) * 1.5 {
+                    state = value.translation.width
+                }
+            }
+            .onEnded { value in
+                let dx = value.translation.width
+                guard abs(dx) > abs(value.translation.height) * 1.5, abs(dx) > 24,
+                      abs(dx) > 62 || abs(value.predictedEndTranslation.width) > 110,
+                      let next = adjacentDay(dx) else { return }
+                chosenDay = next
+            }, isEnabled: calendar.days.count > 1)
+    }
+
     private var todaySection: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            SectionTitle(title: heading) {
-                if !stops.isEmpty {
+            if stops.isEmpty {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(heading).font(Stitch.Face.section).foregroundStyle(Stitch.ink)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("Noch nichts geplant").font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
+                    }
+                    Spacer(minLength: 0)
+                    Button { sheet = .add(Place(title: "", author: store.me)) } label: {
+                        Image(systemName: "lightbulb").font(.body.weight(.semibold))
+                            .frame(width: 44, height: 44)
+                            .background(Stitch.sun.opacity(0.35), in: Circle())
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(JournalPress())
+                    .foregroundStyle(Stitch.ink)
+                    .accessibilityLabel("Idee einwerfen")
+                }
+                if let day { dayDocuments(day) }
+            } else {
+                SectionTitle(title: heading) {
                     Text(stops.count == 1 ? "1 Ort" : "\(stops.count) Orte").font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
                         .monospacedDigit()
                 }
-            }
-            if let day { dayDocuments(day) }
-            if stops.isEmpty {
-                EmptyStateCard(symbol: "calendar.badge.plus", title: "Noch nichts geplant",
-                               message: "Stimmt eine Idee ab oder fügt einen Ort hinzu.")
-                Button("Idee einwerfen", systemImage: "plus") { sheet = .add(Place(title: "", author: store.me)) }
-                    .buttonStyle(StitchButton(primary: true))
-            } else {
+                if let day { dayDocuments(day) }
                 // Alle Orte des Tages direkt, wie im Tagesplan; der nächste offene ist hervorgehoben.
                 let next = stops.first { !$0.place.visited }
                 ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
@@ -511,7 +600,7 @@ struct NativeTripView: View {
                 if let next, !next.place.note.isEmpty {
                     NoteSlip(text: next.place.note).padding(.leading, Stitch.Space.l)
                 }
-                Button { sheet = .dayPlan } label: {
+                Button { sheet = .dayPlan(day) } label: {
                     Label("Reihenfolge ändern", systemImage: "arrow.up.arrow.down")
                 }
                 .buttonStyle(StitchButton())
@@ -577,21 +666,53 @@ struct NativeTripView: View {
 
     // MARK: Weitere Bereiche (früher „Gruppe“)
 
+    private var adventureLink: some View {
+        let next = today.flatMap { store.stops(for:$0).first { !$0.place.visited && !AdventurePlanner.isLodging($0.place) } }
+        return Button { sheet = .adventure } label: {
+            HStack(spacing: Stitch.Space.m) {
+                Image(systemName: "location.north.fill").font(.title3)
+                    .frame(width: 44, height: 44).background(.white.opacity(0.18), in: Circle())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Unterwegs").font(.headline)
+                    Text(next.map { $0.slot + " · " + $0.place.title } ?? "Treffpunkt, Tickets und Tipps in der Nähe")
+                        .font(.subheadline).lineLimit(2)
+                }
+                Spacer(minLength: 4)
+                Image(systemName:"arrow.up.right").font(.headline)
+            }
+            .padding(Stitch.Space.m)
+            .foregroundStyle(.white)
+            .background(Stitch.midnight, in: RoundedRectangle(cornerRadius: 24))
+        }.buttonStyle(JournalPress()).accessibilityIdentifier("today-adventure")
+    }
+
     private var moreCard: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ActionRow(title: "Unterlagen", subtitle: "Flüge, Hotel und PDFs", symbol: "doc.text", mat: Stitch.Stamp.sky) { sheet = .documents }
-                .accessibilityIdentifier("native-group-documents")
+            JournalEyebrow("Reiseordner").foregroundStyle(Stitch.inkSoft)
+                .padding(.bottom, Stitch.Space.s)
+            folderRow("Unterlagen", symbol: "doc.text", id: "native-group-documents") { sheet = .documents }
             rule
-            ActionRow(title: "Ausgaben", subtitle: "Gemeinsame Reisekosten", symbol: "eurosign.circle", mat: Stitch.Stamp.butter) { sheet = .expenses }
-                .accessibilityIdentifier("native-group-expenses")
+            folderRow("Ausgaben", symbol: "eurosign.circle", id: "native-group-expenses") { sheet = .expenses }
             rule
-            ActionRow(title: "Fotos", subtitle: "Kamera und Mediathek", symbol: "photo.stack", mat: Stitch.Stamp.rose) { sheet = .memories }
-                .accessibilityIdentifier("native-group-memories")
+            folderRow("Fotos", symbol: "photo.stack", id: "native-group-memories") { sheet = .memories }
             rule
-            ActionRow(title: "Reise-Assistent", subtitle: "Fragen und echte Vorschläge", symbol: "sparkles", mat: Stitch.Stamp.lilac) { onAssistant(nil) }
-                .accessibilityIdentifier("assistant-launch")
+            folderRow("Reisefilm", symbol: "film", id: "native-trip-film") { sheet = .tripFilm }
+            rule
+            folderRow("Reise-Assistent", symbol: "sparkles", id: "assistant-launch") { onAssistant(nil) }
         }
-        .stitchCard()
+    }
+
+    private func folderRow(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: Stitch.Space.m) {
+                Image(systemName: symbol).frame(width: 24).foregroundStyle(Stitch.action)
+                Text(title).font(Stitch.Face.body.weight(.medium)).foregroundStyle(Stitch.ink)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.medium)).foregroundStyle(Stitch.inkSoft)
+            }
+            .frame(minHeight: 60).contentShape(Rectangle())
+        }
+        .buttonStyle(JournalPress()).accessibilityIdentifier(id)
     }
 
     private var rule: some View { Rectangle().fill(Stitch.line).frame(height: 1) }
@@ -606,153 +727,245 @@ struct NativeTripView: View {
     }
 }
 
-/// Tageskacheln im Reiseplan: Datum, Foto des Tages, erster Ort. Gewählt ist die Kachel in Himmelblau.
 struct NativeDayTiles: View {
     @Environment(AlbumStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selection: TripDay?
     private var calendar: TripCalendar { store.tripCalendar }
+    @Namespace private var dayIndicator
+    private let tileGap: CGFloat = 4
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var visibleSlots: Int {
+        typeSize.isAccessibilitySize ? 3 : 6
+    }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: Stitch.Space.xs) {
-                ForEach(calendar.days) { value in tile(value) }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: tileGap) {
+                    ForEach(Array(calendar.days.enumerated()), id: \.element) { index, value in
+                        tile(value, index: index)
+                            .id(value)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.viewAligned)
+            .onAppear {
+                scroll(to: selection ?? calendar.todayInTrip ?? calendar.days.first, using: proxy, animated: false)
+            }
+            .onChange(of: selection) { _, value in
+                scroll(to: value, using: proxy, animated: true)
             }
         }
+        .frame(minHeight: 64)
+        .animation(reduceMotion ? nil : Stitch.Motion.press, value: selection)
+        .sensoryFeedback(.selection, trigger: selection)
         .accessibilityLabel("Reisetage")
     }
 
-    /// „4. OKT“: Tag und Monat kurz, wie auf der Kachel in Figma.
-    private func shortLabel(_ value: TripDay) -> String {
-        calendar.shortDate(value).uppercased()
+    private func scroll(to day: TripDay?, using proxy: ScrollViewProxy, animated: Bool) {
+        guard let day else { return }
+        let animation: Animation? = reduceMotion || !animated ? nil : Stitch.Motion.press
+        withAnimation(animation) { proxy.scrollTo(day, anchor: .center) }
     }
 
-    private func tile(_ value: TripDay) -> some View {
-        let places = store.plan(for: value)
+    private func tile(_ value: TripDay, index: Int) -> some View {
+        let count = store.plan(for: value).count
         let selected = selection == value
-        let cover = places.first { $0.displayImage != nil }
+        let showMonth = value.dayOfMonth == 1 && index != 0
+        let chosen = Stitch.midnight
+        let foreground = selected ? chosen : Stitch.ink
+        let secondary = selected ? chosen : Stitch.inkSoft
+
         return Button { selection = value } label: {
-            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text(shortLabel(value))
-                    .font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft).monospacedDigit()
+            VStack(spacing: 0) {
+                Text(showMonth ? monthLabel(value) : calendar.weekday(value).replacingOccurrences(of: ".", with: "").uppercased())
+                    .font(Stitch.Face.caption)
+                    .foregroundStyle(secondary)
                     .lineLimit(1)
-                Group {
-                    if let cover {
-                        AlbumPhoto(asset: cover.displayImage, root: store.root, thumbnailWidth: 240)
-                    } else {
-                        // Ohne Foto kein Bild-Platzhalter: ein leerer Tag lädt mit + zum Planen ein, ein Ort zeigt sein Symbol.
-                        Stitch.Stamp.sky.opacity(0.5)
-                            .overlay { Image(systemName: places.first?.symbol ?? "plus").foregroundStyle(Stitch.inkSoft) }
-                    }
-                }
-                    .frame(width: 80, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: Stitch.Space.s, style: .continuous))
-                // Leere Tage sind „noch offen“, nicht „frei“; volle zeigen den ersten Ort und wie viele dazukommen.
-                HStack(spacing: Stitch.Space.xxs) {
-                    Text(places.first?.title ?? "Noch offen")
-                        .font(Stitch.Face.subheadline).foregroundStyle(places.isEmpty ? Stitch.inkSoft : Stitch.ink)
-                        .lineLimit(1)
-                    if places.count > 1 {
-                        Text("+\(places.count - 1)").font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft).monospacedDigit()
-                    }
+                    .minimumScaleFactor(0.75)
+                Text("\(value.dayOfMonth)")
+                    .font(Stitch.Face.display(23))
+                    .foregroundStyle(foreground)
+                    .monospacedDigit()
+                Circle()
+                    .fill(selected ? chosen : Stitch.signal)
+                    .frame(width: 4, height: 4)
+                    .padding(.top, 3)
+                    .opacity(count > 0 ? 1 : 0)
+            }
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .padding(.horizontal, Stitch.Space.xxs)
+            .contentShape(Rectangle())
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .fill(Stitch.sun)
+                        .matchedGeometryEffect(id: "selected-day", in: dayIndicator)
                 }
             }
-            .padding(Stitch.Space.xs)
-            .frame(width: 96, alignment: .leading)
-            .background(selected ? Stitch.selection : Stitch.paper, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(JournalPress())
+        .frame(minHeight: Stitch.Size.touch)
+        .containerRelativeFrame(.horizontal, count: visibleSlots, span: 1, spacing: tileGap)
         .accessibilityLabel(calendar.dayTitle(value))
+        .accessibilityValue(count == 0 ? "Noch offen" : (count == 1 ? "1 Ort" : "\(count) Orte"))
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func monthLabel(_ value: TripDay) -> String {
+        calendar.shortDate(value)
+            .split(separator: " ")
+            .dropFirst()
+            .joined(separator: " ")
+            .uppercased()
     }
 }
 
-// MARK: Tagesplan (Figma 02)
+// MARK: Tagesplan
 
 struct NativeDayPlanView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var chosenDay: TripDay?
-    @State private var detailID: String?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var chosenDay:TripDay?
+    @State private var detailID:PlanDetailID?
     @State private var proposing = false
+    @State private var discovering = false
     @State private var adding = false
+    @State private var showMap = false
 
-    private var calendar: TripCalendar { store.tripCalendar }
-    private var today: TripDay? { calendar.todayInTrip }
-    private var day: TripDay? {
-        if let chosenDay, calendar.contains(chosenDay) { return chosenDay }
-        return today ?? calendar.days.first
+    init(initialDay: TripDay? = nil) {
+        _chosenDay = State(initialValue:initialDay)
     }
-    private var stops: [PlanStop] {
-        guard let day else { return [] }
-        return store.stops(for: day)
-    }
-    private var subtitle: String {
-        guard let day else { return "Noch kein Reisezeitraum" }
-        var text = calendar.dayTitle(day)
-        if let index = calendar.days.firstIndex(of: day) { text += " · Tag \(index + 1) von \(calendar.days.count)" }
-        return text
+
+    private var calendar:TripCalendar { store.tripCalendar }
+
+    private func itinerary() -> [GuideDay] {
+        let dates = calendar.days
+        let planned = Dictionary(grouping:store.franked,by:\.plannedDate)
+        let windows = DayPlanGenerator.windows(flights:store.data.trip.flights ?? [],calendar:calendar)
+        let origin = store.hotelCoordinate
+        return dates.map { day in
+            guard let window = windows[day], let bucket = planned[day] else { return GuideDay(date:day,stops:[]) }
+            let ordered = bucket.sorted { ($0.dayOrder ?? .max,$0.title) < ($1.dayOrder ?? .max,$1.title) }
+            return GuideDay(date:day,stops:DayPlanGenerator.timeline(ordered,day:day,window:window,start:origin,calendar:calendar))
+        }
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Stitch.Space.l) {
-                    VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                        Text(subtitle).font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft).monospacedDigit()
-                    }
-                    if !calendar.days.isEmpty {
-                        NativeDayTiles(selection: Binding(get: { day }, set: { chosenDay = $0 })).stitchCard()
-                    }
-                    Text(day == today ? "Heute in \(store.tripName)" : (day.map(calendar.dayTitle) ?? "Noch kein Reisezeitraum"))
-                        .font(Stitch.Face.section).foregroundStyle(Stitch.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    if stops.isEmpty {
-                        EmptyStateCard(symbol: "calendar.badge.plus", title: "Noch nichts geplant",
-                                       message: "Stimmt eine Idee ab oder lasst einen Tag vorschlagen.")
-                    } else {
-                        let next = stops.first(where: { !$0.place.visited })
-                        VStack(spacing: Stitch.Space.s) {
-                            ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
-                                // Gehzeit nur zwischen zwei Orten: der Mittelpunkt der Reise ist kein echter Startpunkt.
-                                let previous = index == 0 ? nil : stops[index - 1].place.coordinate
-                                let walkingMinutes = previous.flatMap { origin in
-                                    stop.place.coordinate.map { DayPlanGenerator.walkingMinutes(DayPlanGenerator.distance(origin, $0)) }
-                                }
-                                NativeTimelineRow(number: index + 1, stop: stop, root: store.root, walkingMinutes: walkingMinutes,
-                                                  isNext: stop.id == next?.id,
-                                                  onOpen: { detailID = stop.place.id },
-                                                  onVisited: { var copy = stop.place; copy.visited = true; _ = store.upsert(copy) },
-                                                  onRoute: { openWalkingRoute(to: stop.place) })
+        let days = itinerary()
+        let current = days.first { $0.date == (chosenDay ?? calendar.todayInTrip) } ?? days.first
+        let pictures = current?.stops.map(\.place) ?? []
+        let hasRoute = days.contains { !$0.located.isEmpty }
+        let selected = Binding<TripDay?>(get:{ current?.date },set:{chosenDay = $0})
+        return NavigationStack {
+            ScrollViewReader { reader in
+                ScrollView {
+                    LazyVStack(alignment:.leading,spacing:0,pinnedViews:.sectionHeaders) {
+                        GuideHero(title:store.tripName,caption:calendar.rangeLabel(wideMonth:true) ?? "Reisedaten noch offen",
+                                  places:pictures,map:hasRoute ? { showMap = true } : nil)
+                        if let current {
+                            Section {
+                                dailyPlan(current).id(current.date)
+                            } header: {
+                                GuideDates(days:days,calendar:calendar,includeAll:false,selection:selected)
+                                    .background(GuideStyle.canvas).id("days")
                             }
+                        } else {
+                            GuideBlank(symbol:"calendar",title:"Wann geht’s los?",
+                                       detail:"Trage unter „Reise bearbeiten“ einen Zeitraum ein. Dann kannst du die einzelnen Tage planen.")
+                                .padding(20)
                         }
+                    }.frame(maxWidth:620).padding(.bottom,20)
+                }
+                .scrollIndicators(.hidden)
+                .onChange(of:chosenDay) { _,_ in
+                    withAnimation(reduced ? nil : Stitch.Motion.press) { reader.scrollTo("days",anchor:.top) }
+                }
+            }
+            .background(GuideBackdrop())
+            .safeAreaInset(edge:.bottom,spacing:0) {
+                if !days.isEmpty {
+                    let ready = store.franked.contains { $0.category != "Unterkunft" && $0.coordinate != nil }
+                    GuideAction(title:ready ? "Route vorschlagen" : "Orte entdecken",icon:ready ? "wand.and.stars" : "safari") {
+                        if ready { proposing = true } else { discovering = true }
                     }
-                    Button("Automatischen Plan vorschlagen", systemImage: "wand.and.stars") { proposing = true }
-                        .buttonStyle(StitchButton(primary: true))
-                        .accessibilityIdentifier("native-dayplan-propose")
+                        .accessibilityIdentifier(ready ? "native-dayplan-propose" : "guide-discover")
+                        .frame(maxWidth:620).padding(.horizontal,20).padding(.vertical,10)
+                        .frame(maxWidth:.infinity).background(.regularMaterial)
                 }
-                .padding(.horizontal, Stitch.Space.page)
-                .padding(.top, Stitch.Space.xs)
-                .padding(.bottom, Stitch.Space.xl)
             }
-            .scrollIndicators(.hidden)
-            .background(Stitch.paper.ignoresSafeArea())
-            .navigationTitle("Tagesplan")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationTitle("Tagesplan").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Neue Idee", systemImage: "plus") { adding = true }
-                }
+                ToolbarItem(placement:.cancellationAction) { Button("Schließen",systemImage:"xmark") { dismiss() } }
+                ToolbarItem(placement:.primaryAction) { Button("Neue Idee",systemImage:"plus") { adding = true } }
             }
-            .sheet(isPresented: $proposing) { DayPlanPreview() }
-            .sheet(isPresented: $adding) { PlaceEditor(place: Place(title: "", author: store.me)) }
-            .sheet(item: Binding(get: { detailID.map(PlanDetailID.init) }, set: { detailID = $0?.id })) { PlaceDetail(placeID: $0.id) }
-        }
-        .tint(Stitch.ink)
+            .accessibilityHidden(proposing || showMap || discovering || adding || detailID != nil)
+            .sheet(isPresented:$discovering) { NativeDiscoveryView() }
+            .sheet(isPresented:$showMap) { GuideMapView(days:days,calendar:calendar,initial:current?.date) }
+            .sheet(isPresented:$proposing) {
+                DayPlanPreview { date in if let date { chosenDay = date } }
+            }
+            .sheet(isPresented:$adding) { PlaceEditor(place:Place(title:"",author:store.me)) }
+            .sheet(item:$detailID) { PlaceDetail(placeID:$0.id) }
+        }.tint(GuideStyle.accent)
     }
 
-    private struct PlanDetailID: Identifiable { let id: String }
+    private func dailyPlan(_ current:GuideDay) -> some View {
+        VStack(alignment:.leading,spacing:14) {
+            GuideHeading(section:current,calendar:calendar)
+            if current.stops.isEmpty {
+                GuideBlank(symbol:"sun.horizon.fill",title:"Noch nichts geplant",
+                           detail:store.places.isEmpty ? "Entdeckt Orte für eure Reise oder legt mit dem Plus oben einen Ort an." : "Plant eine Idee mit dem Plus ein. Für einen Routenvorschlag braucht ihr einen eingeplanten Ort mit Kartenposition.")
+                suggestions(current.date)
+            } else {
+                GuideRoute(section:current,open:{ detailID = PlanDetailID(id:$0.id) },visit:{ place in
+                    var copy = place
+                    copy.visited = true
+                    withAnimation(reduced ? Stitch.Motion.reducedFade : Stitch.Motion.press) { _ = store.upsert(copy) }
+                })
+                Text("Geh- und Besuchszeiten sind geschätzt.").font(.footnote).foregroundStyle(GuideStyle.muted)
+            }
+        }
+        .padding(.horizontal,20).padding(.top,12)
+        .transition(.opacity)
+    }
+
+    @ViewBuilder private func suggestions(_ day:TripDay) -> some View {
+        let free = store.franked.filter { $0.plannedDate == nil && $0.day == nil && $0.category != "Unterkunft" && !$0.visited }
+        let candidates = free.isEmpty ? store.places.filter { !$0.franked && !$0.deferred && !$0.visited && $0.category != "Unterkunft" } : free
+        if !candidates.isEmpty {
+            Text(free.isEmpty ? "Aus euren Ideen" : "Noch ohne Tag")
+                .font(.system(.title3,design:.rounded,weight:.bold)).foregroundStyle(GuideStyle.ink).padding(.top,6)
+            ForEach(candidates.prefix(4)) { place in
+                HStack(spacing:10) {
+                    Button { detailID = PlanDetailID(id:place.id) } label: {
+                        HStack(spacing:12) {
+                            GuidePhoto(place:place,root:store.root,side:54)
+                            VStack(alignment:.leading,spacing:3) {
+                                Text(place.title).font(.system(.headline,design:.rounded,weight:.bold)).foregroundStyle(GuideStyle.ink)
+                                Text(place.category).font(.footnote).foregroundStyle(GuideStyle.muted)
+                            }.frame(maxWidth:.infinity,alignment:.leading)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(JournalPress())
+                    Button { store.assign(place,toDate:day) } label: {
+                        Image(systemName:"plus").font(.headline).frame(width:44,height:44)
+                            .background(GuideStyle.tint,in:Circle())
+                    }.accessibilityLabel("\(place.title) für \(calendar.dayTitle(day)) einplanen")
+                        .accessibilityIdentifier("guide-add-\(place.id)")
+                }
+            }
+        }
+    }
+
+    private struct PlanDetailID:Identifiable { let id:String }
 }
+
 
 struct NativeNextStopCard: View {
     let stop: PlanStop
@@ -858,8 +1071,20 @@ struct NativeTimelineRow: View {
 
 enum IdeasMode: Int { case stack, list, collection }
 
+/// Lokale Plakatfarben des Ideen-Stapels: Mitternachtstinte, Elfenbein, Zinnober und sparsam helles Buttergelb.
+private enum IdeaDeck {
+    static let midnight = Color(red: 0.035, green: 0.055, blue: 0.125)
+    static let ivory = Color(red: 0.980, green: 0.957, blue: 0.902)
+    static let vermilion = Color(red: 0.925, green: 0.263, blue: 0.157)
+    static let radius: CGFloat = 14
+
+    /// Eine gemeinsame Höhe für Karte und Folgekarten, damit der Stapel auf dem iPhone ohne Scrollen passt.
+    static func height(_ container: CGFloat) -> CGFloat { min(560, max(340, container * 0.54)) }
+}
+
 struct NativeIdeasView<Header: View>: View {
-    /// Tab-Kopf; er und der Umschalter sind die feste Einrückung über der Liste.
+    let namespace: Namespace.ID
+    /// Der Tab-Kopf kommt aus der übergeordneten Album-Hülle und bleibt der einzige große Seitenkopf.
     @ViewBuilder var header: Header
     @Environment(AlbumStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -871,6 +1096,8 @@ struct NativeIdeasView<Header: View>: View {
     @State private var lastDecision: (previous: Place, wasOpen: Bool)?
     @State private var dragX: CGFloat = 0
     @State private var swipeArmed = false
+    /// Größte Stapelhöhe dieser Runde: Grundlage für den Filmzähler „03 / 12“.
+    @State private var deckHigh = 0
     /// Wischen und Tippen liegen auf derselben Karte; nach einem Wischen öffnet der Tipp nicht die Details.
     @State private var swipedRecently = false
     private let swipeThreshold: CGFloat = 110
@@ -892,7 +1119,7 @@ struct NativeIdeasView<Header: View>: View {
             .filter { category == "Alle" || $0.category == category }
     }
 
-    /// Anzeige: in dieser Sitzung neu gespeicherte Ideen zuerst (neueste oben), danach die Reihenfolge des Stores.
+    /// Anzeige: in dieser Sitzung neu gespeicherte Ideen zuerst, danach die Reihenfolge des Stores.
     private var listIdeas: [Place] {
         let fresh = newIdeas?.order ?? []
         guard !fresh.isEmpty else { return ideas }
@@ -907,7 +1134,6 @@ struct NativeIdeasView<Header: View>: View {
         if mode != .collection && hasNoIdeas { return "Noch keine Ideen" }
         switch mode {
         case .stack:
-            // Allein gibt es nichts „gemeinsam“ zu entscheiden; erst mit Mitreisenden.
             let together = store.isShared ? " · gemeinsam entscheiden" : " · entscheiden"
             return (stack.count == 1 ? "Noch 1 Idee" : "Noch \(stack.count) Ideen") + together
         case .list:
@@ -918,10 +1144,11 @@ struct NativeIdeasView<Header: View>: View {
         }
     }
 
-    /// Noch gar keine Ideen: Stapel und Liste zeigen den Leerzustand; der Umschalter bleibt, damit die Sammlung erreichbar ist.
+    /// Noch gar keine Ideen: Stapel und Liste zeigen den Leerzustand; die Sammlung bleibt erreichbar.
     private var hasNoIdeas: Bool { ideas.isEmpty && store.inbox.isEmpty && category == "Alle" }
 
-    init(sheet: Binding<NativeSheet?>, mode: Binding<IdeasMode>, @ViewBuilder header: () -> Header) {
+    init(namespace: Namespace.ID, sheet: Binding<NativeSheet?>, mode: Binding<IdeasMode>, @ViewBuilder header: () -> Header) {
+        self.namespace = namespace
         _sheet = sheet
         _mode = mode
         self.header = header()
@@ -929,107 +1156,191 @@ struct NativeIdeasView<Header: View>: View {
 
     var body: some View {
         ScrollView {
-            // Der Kopf scrollt mit der Liste weg; Untertitel und Umschalter bleiben oben stehen. So wechselt Stapel/Liste
-            // ohne Scrollen, und die Liste behält ihre Position (Beta-Test 4).
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 header
                 Section {
-                        VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                            switch mode {
-                            case .collection: CollectionFeed { sheet = .collectionComposer }
-                            case _ where hasNoIdeas: emptyState
-                            case .stack: stackContent; actionRows
-                            case .list: listContent; actionRows
-                            }
+                    VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                        Text(subtitle)
+                            .font(Stitch.Face.footnote)
+                            .foregroundStyle(Stitch.inkSoft)
+                            .monospacedDigit()
+                            .accessibilityAddTraits(.isHeader)
+                        switch mode {
+                        case .collection:
+                            CollectionFeed { sheet = .collectionComposer }
+                        case _ where hasNoIdeas:
+                            emptyState
+                        case .stack:
+                            stackContent
+                        case .list:
+                            listContent
                         }
-                        .padding(.horizontal, Stitch.Space.page)
-                        .padding(.bottom, 128)
-                    } header: {
-                        VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                            Text(subtitle).font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft).monospacedDigit()
-                            SegmentPair(titles: ["Stapel", "Liste", "Sammlung"],
-                                        identifiers: ["native-ideas-stack", "native-ideas-list", "native-ideas-collection"],
-                                        selection: Binding(get: { mode.rawValue }, set: { mode = IdeasMode(rawValue: $0) ?? .stack }))
-                        }
-                        .padding(.horizontal, Stitch.Space.page)
-                        .padding(.top, Stitch.Space.xs)
-                        .padding(.bottom, Stitch.Space.s)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Stitch.paper)
                     }
+                    .padding(.horizontal, Stitch.Space.page)
+                    // Freiraum für den überlagerten Reise-Dock; die letzte Zeile bleibt vollständig erreichbar.
+                    .padding(.bottom, 136)
+                } header: {
+                    VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                        ViewThatFits(in: .horizontal) {
+                            ideaActions
+                            ideaActions.labelStyle(.iconOnly)
+                        }
+                        SegmentPair(
+                            titles: ["Stapel", "Liste", "Sammlung"],
+                            identifiers: ["native-ideas-stack", "native-ideas-list", "native-ideas-collection"],
+                            selection: Binding(get: { mode.rawValue }, set: { mode = IdeasMode(rawValue: $0) ?? .stack })
+                        )
+                    }
+                    .padding(.horizontal, Stitch.Space.page)
+                    .padding(.top, Stitch.Space.xs)
+                    .padding(.bottom, Stitch.Space.m)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Stitch.paper)
+                }
             }
         }
         .scrollIndicators(.hidden)
-        .refreshable { if mode == .collection { await store.refreshCollectionMetadataIfNeeded(limit: 12, force: true) } }
+        .refreshable {
+            if mode == .collection {
+                await store.refreshCollectionMetadataIfNeeded(limit: 12, force: true)
+            }
+        }
         .background(Stitch.paper.ignoresSafeArea())
         .sheet(isPresented: $discoveryPresented) { NativeDiscoveryView() }
     }
 
-    // MARK: Leer (Figma 32)
+    // MARK: Leerzustand
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.m) {
-            EmptyStateCard(symbol: "tray", title: "Noch keine Ideen",
-                           message: "Kopiere einen Link oder füge einen Ort hinzu. Eure Ideen sammeln sich hier.")
-            Button("Erste Idee einwerfen") { sheet = .add(Place(title: "", author: store.me)) }
-                .buttonStyle(StitchButton(primary: true))
-            actionRows
+            EmptyStateCard(
+                symbol: "sparkles",
+                title: "Wo wollt ihr hin?",
+                message: "Füge einen Ort oder einen Link hinzu. Dann könnt ihr gemeinsam abstimmen."
+            )
+            Button("Erste Idee einwerfen") {
+                sheet = .add(Place(title: "", author: store.me))
+            }
+            .buttonStyle(StitchButton(primary: true))
         }
     }
 
-    // MARK: Stapel (Figma 03)
+    // MARK: Stapel
 
     @ViewBuilder private var stackContent: some View {
         if let top = stack.first {
-            NativeIdeaStackCard(place: top, root: store.root, store: store, sheet: $sheet) {
-                if swipedRecently { swipedRecently = false } else { sheet = .detail(top.id) }
-            }
-                .id(top.id)
-                .overlay(alignment: dragX > 0 ? .topLeading : .topTrailing) { swipeLabel }
-                .offset(x: dragX)
-                .rotationEffect(.degrees(Double(dragX) / 24), anchor: .bottom)
-                .simultaneousGesture(swipe(top), isEnabled: !reduceMotion)
-                .sensoryFeedback(.selection, trigger: swipeArmed)
-                .transition(reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 0.96).combined(with: .opacity), removal: .opacity))
-            HStack(spacing: Stitch.Space.s) {
-                decision("Nein", primary: false, id: "native-decide-no") { decide(top, approve: false) }
-                decision("Offen", primary: false, id: "native-decide-open") {
-                    lastDecision = (top, true)
-                    withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { _ = skipped.insert(top.id) }
+            let next = stack.dropFirst().first
+            let third = stack.dropFirst(2).first
+            let revealProgress = reduceMotion ? CGFloat.zero : min(abs(dragX) / swipeThreshold, 1)
+            let total = max(deckHigh, stack.count)
+
+            VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                ZStack(alignment: .top) {
+                    if third != nil {
+                        RoundedRectangle(cornerRadius: IdeaDeck.radius, style: .continuous)
+                            .fill(IdeaDeck.midnight.opacity(0.55))
+                            .containerRelativeFrame(.vertical) { height, _ in IdeaDeck.height(height) }
+                            .scaleEffect(0.88 + 0.06 * revealProgress, anchor: .bottom)
+                            .offset(y: 20 - 9 * revealProgress)
+                            .accessibilityHidden(true)
+                            .allowsHitTesting(false)
+                    }
+                    if let next {
+                        nextDeckPreview(next, progress: revealProgress)
+                            .id(next.id)
+                            .scaleEffect(0.94 + (0.06 * revealProgress), anchor: .bottom)
+                            .rotationEffect(.degrees(reduceMotion ? 0 : 1.6 * Double(1 - revealProgress)), anchor: .bottom)
+                            .offset(y: 11 - (11 * revealProgress))
+                            .accessibilityHidden(true)
+                            .allowsHitTesting(false)
+                    }
+
+                    NativeIdeaStackCard(
+                        place: top, root: store.root, store: store, sheet: $sheet,
+                        position: total - stack.count + 1, total: total,
+                        dragX: dragX, threshold: swipeThreshold,
+                        onNo: { decide(top, approve: false) },
+                        onOpenLater: {
+                            lastDecision = (top, true)
+                            withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { _ = skipped.insert(top.id) }
+                        },
+                        onYes: { decide(top, approve: true) }
+                    ) {
+                        if swipedRecently {
+                            swipedRecently = false
+                        } else {
+                            sheet = .stackDetail(top.id)
+                        }
+                    }
+                    .albumSource("idea-" + top.id, in: namespace, enabled: !reduceMotion)
+                    .id(top.id)
+                    .offset(x: dragX)
+                    .rotationEffect(.degrees(Double(dragX) / 24), anchor: .bottom)
+                    .simultaneousGesture(swipe(top), isEnabled: !reduceMotion)
+                    .sensoryFeedback(.selection, trigger: swipeArmed)
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .asymmetric(insertion: .scale(scale: 0.96).combined(with: .opacity), removal: .opacity)
+                    )
                 }
-                decision("Ja", primary: true, id: "native-decide-yes") { decide(top, approve: true) }
+                // Die sichtbare Kante der Folgekarten gehört zum Stapel; sie nimmt der obersten Karte keine Trefferfläche.
+                .padding(.bottom, Stitch.Space.m)
+                // Fast randlos: der Stapel nutzt die Seitenränder der Seite bis auf einen schmalen Steg.
+                .padding(.horizontal, -Stitch.Space.xs)
+
+                HStack(alignment: .center, spacing: Stitch.Space.s) {
+                    Image(systemName: reduceMotion ? "hand.tap" : "arrow.left.and.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Stitch.action)
+                        .accessibilityHidden(true)
+                    Text(reduceMotion ? "Tippe auf das Foto, um den Ort anzusehen." : "Wische nach rechts für Ja, nach links für Nein.")
+                        .font(Stitch.Face.footnote)
+                        .foregroundStyle(Stitch.inkSoft)
+                    Spacer(minLength: Stitch.Space.xs)
+                    undoButton
+                }
             }
-            HStack {
-                Text(reduceMotion ? "Tippe auf das Foto, um den Ort anzusehen."
-                                  : "Wische nach rechts für Ja, nach links für Nein.")
-                    .font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
-                Spacer(minLength: Stitch.Space.xs)
-                undoButton
-            }
+            .onAppear { deckHigh = max(deckHigh, stack.count) }
+            .onChange(of: stack.count) { _, count in deckHigh = count == 0 ? 0 : max(deckHigh, count) }
         } else if skipped.isEmpty {
-            EmptyStateCard(symbol: "checkmark.circle", title: "Alles entschieden",
-                           message: "Neue Ideen erscheinen hier. In der Liste siehst du alle Orte.")
+            EmptyStateCard(symbol: "checkmark.circle", title: "Alles entschieden", message: "Neue Ideen erscheinen hier. In der Liste siehst du alle Orte.")
             undoButton
         } else {
-            // Nur „Offen“ gelegt: nichts ist entschieden, die Ideen bleiben für später.
-            EmptyStateCard(symbol: "clock", title: "Noch offen",
-                           message: "Diese Ideen bleiben offen. Ihr könnt jederzeit neu entscheiden.")
-            Button("Weitersehen") { withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { skipped.removeAll(); lastDecision = nil } }
-                .buttonStyle(StitchButton(primary: true))
+            EmptyStateCard(symbol: "clock", title: "Noch offen", message: "Diese Ideen bleiben offen. Ihr könnt jederzeit neu entscheiden.")
+            Button("Weitersehen") {
+                withAnimation(reduceMotion ? nil : Stitch.Motion.panel) {
+                    skipped.removeAll()
+                    lastDecision = nil
+                }
+            }
+            .buttonStyle(StitchButton(primary: true))
             undoButton
         }
     }
 
-    private func decision(_ title: String, primary: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(Stitch.Face.headline)
-                .foregroundStyle(primary ? Stitch.card : Stitch.ink)
-                .frame(maxWidth: .infinity, minHeight: Stitch.Size.button)
-                .background(primary ? Stitch.ink : Stitch.card, in: Capsule())
-                .overlay(Capsule().strokeBorder(Stitch.line, lineWidth: primary ? 0 : 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
+    /// Die Folgekarte liegt abgedunkelt hinter der obersten und wird beim Wischen hell; ihr Titel taucht mit auf.
+    private func nextDeckPreview(_ place: Place, progress: CGFloat) -> some View {
+        IdeaDeck.midnight
+            .overlay {
+                if let image = place.displayImage {
+                    AlbumPhoto(asset: image, root: store.root, thumbnailWidth: 640)
+                } else {
+                    JournalCover(seed: place.title)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                Text(place.title)
+                    .font(Stitch.Face.display(34))
+                    .foregroundStyle(IdeaDeck.ivory)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                    .padding(Stitch.Space.l)
+                    .opacity(progress)
+            }
+            .overlay(IdeaDeck.midnight.opacity(0.62 * (1 - progress)))
+            .containerRelativeFrame(.vertical) { height, _ in IdeaDeck.height(height) }
+            .clipShape(RoundedRectangle(cornerRadius: IdeaDeck.radius, style: .continuous))
     }
 
     private func decide(_ place: Place, approve: Bool) {
@@ -1044,19 +1355,25 @@ struct NativeIdeasView<Header: View>: View {
         if let last = lastDecision {
             Button {
                 withAnimation(reduceMotion ? nil : Stitch.Motion.panel) {
-                    if last.wasOpen { skipped.remove(last.previous.id) } else { _ = store.upsert(last.previous) }
+                    if last.wasOpen {
+                        skipped.remove(last.previous.id)
+                    } else {
+                        _ = store.upsert(last.previous)
+                    }
                 }
                 lastDecision = nil
-            } label: { Label("Rückgängig", systemImage: "arrow.uturn.backward") }
-                .buttonStyle(TextActionButton())
-                .accessibilityLabel("Letzte Entscheidung rückgängig")
-                .accessibilityIdentifier("native-decide-undo")
+            } label: {
+                Label("Rückgängig", systemImage: "arrow.uturn.backward")
+            }
+            .buttonStyle(TextActionButton())
+            .accessibilityLabel("Letzte Entscheidung rückgängig")
+            .accessibilityIdentifier("native-decide-undo")
         }
     }
 
     /// Waagerechtes Wischen entscheidet; erst deutlich waagerechte Bewegungen zählen, damit Scrollen frei bleibt.
     private func swipe(_ place: Place) -> some Gesture {
-        DragGesture(minimumDistance: 24)
+        DragGesture(minimumDistance: 13)
             .onChanged { value in
                 guard abs(value.translation.width) > abs(value.translation.height) * 1.6 || dragX != 0 else { return }
                 dragX = value.translation.width
@@ -1064,32 +1381,25 @@ struct NativeIdeasView<Header: View>: View {
                 let armed = abs(dragX) >= swipeThreshold
                 if armed != swipeArmed { swipeArmed = armed }
             }
-            .onEnded { _ in
+            .onEnded { value in
                 defer {
                     swipeArmed = false
                     // Der Tipp der Karte kommt kurz nach dem Loslassen; danach wieder normal öffnen.
-                    Task { @MainActor in try? await Task.sleep(for: .milliseconds(350)); swipedRecently = false }
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(100))
+                        swipedRecently = false
+                    }
                 }
-                if dragX >= swipeThreshold { decide(place, approve: true) }
-                else if dragX <= -swipeThreshold { decide(place, approve: false) }
-                else { withAnimation(Stitch.Motion.panel) { dragX = 0 } }
+                let flick = abs(dragX) > 46 && value.velocity.width * dragX > 0 && abs(value.velocity.width) > 650
+                if abs(dragX) >= swipeThreshold || flick {
+                    decide(place, approve: dragX > 0)
+                } else {
+                    withAnimation(reduceMotion ? nil : Stitch.Motion.decisionReturn) { dragX = 0 }
+                }
             }
     }
 
-    @ViewBuilder private var swipeLabel: some View {
-        if dragX != 0 {
-            Text(dragX > 0 ? "Ja" : "Nein")
-                .font(Stitch.Face.headline)
-                .foregroundStyle(dragX > 0 ? Stitch.card : Stitch.ink)
-                .padding(.horizontal, Stitch.Space.m).padding(.vertical, Stitch.Space.xs)
-                .background(dragX > 0 ? Stitch.ink : Stitch.card, in: Capsule())
-                .opacity(min(abs(dragX) / swipeThreshold, 1))
-                .padding(Stitch.Space.m)
-                .accessibilityHidden(true)
-        }
-    }
-
-    // MARK: Liste (Figma 04)
+    // MARK: Liste
 
     @ViewBuilder private var listContent: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -1098,15 +1408,18 @@ struct NativeIdeasView<Header: View>: View {
                     FilterChip(title: item, selected: category == item) { category = item }
                 }
             }
+            .padding(.vertical, Stitch.Space.xxs)
         }
+
         if category == sortedOut {
             sortedOutContent
         } else if ideas.isEmpty {
-            EmptyStateCard(symbol: "lightbulb", title: "Noch keine Ideen in dieser Kategorie",
-                           message: "Wähle eine andere Kategorie oder wirf eine neue Idee ein.")
+            EmptyStateCard(symbol: "lightbulb", title: "Noch keine Ideen in dieser Kategorie", message: "Wähle eine andere Kategorie oder wirf eine neue Idee ein.")
         } else {
-            LazyVStack(spacing: Stitch.Space.s) {
-                ForEach(listIdeas) { place in NativeIdeaRow(place: place, root: store.root, store: store, sheet: $sheet) }
+            LazyVStack(spacing: 0) {
+                ForEach(listIdeas) { place in
+                    NativeIdeaRow(place: place, root: store.root, store: store, sheet: $sheet)
+                }
             }
         }
     }
@@ -1114,122 +1427,374 @@ struct NativeIdeasView<Header: View>: View {
     @ViewBuilder private var sortedOutContent: some View {
         let places = store.deferred.sorted { $0.updatedAt > $1.updatedAt }
         if places.isEmpty {
-            EmptyStateCard(symbol: "tray", title: "Nichts aussortiert",
-                           message: "Ideen, zu denen du Nein sagst, findest du hier wieder.")
+            EmptyStateCard(symbol: "tray", title: "Nichts aussortiert", message: "Ideen, zu denen ihr Nein sagt, findest du hier wieder.")
         } else {
-            LazyVStack(spacing: Stitch.Space.s) {
+            LazyVStack(spacing: 0) {
                 ForEach(places) { place in
                     HStack(spacing: Stitch.Space.s) {
-                        AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 160)
-                            .frame(width: 56, height: 56)
-                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous))
+                        AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 240)
+                            .frame(width: 76, height: 76)
+                            .background(place.mat)
+                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                             .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                             Text(place.title).font(Stitch.Face.headline).foregroundStyle(Stitch.ink).lineLimit(2)
                             Text(place.category).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
                         }
                         Spacer(minLength: 0)
-                        Button("Zurückholen") { withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { store.restoreDeferred(place) } }
-                            .buttonStyle(TextActionButton())
-                            .accessibilityLabel("\(place.title) zurückholen")
-                            .accessibilityIdentifier("restore-dismissed-\(place.id)")
+                        Button("Zurückholen") {
+                            withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { store.restoreDeferred(place) }
+                        }
+                        .buttonStyle(TextActionButton())
+                        .accessibilityLabel("\(place.title) zurückholen")
+                        .accessibilityIdentifier("restore-dismissed-\(place.id)")
                     }
-                    .stitchCard(.pinned, padding: Stitch.Space.s)
+                    .padding(.vertical, Stitch.Space.s)
+                    .overlay(alignment: .bottom) { Rectangle().fill(Stitch.line).frame(height: 1).opacity(0.65) }
                 }
             }
         }
     }
 
-    // MARK: Aktionszeilen unter der Liste
-
-    private var actionRows: some View {
-        VStack(spacing: Stitch.Space.s) {
-            Button { discoveryPresented = true } label: { Label("Orte vorschlagen", systemImage: "sparkle.magnifyingglass") }
-                .buttonStyle(StitchButton())
-                .accessibilityIdentifier("native-discover")
+    private var ideaActions: some View {
+        HStack(spacing: 10) {
+            Button { discoveryPresented = true } label: {
+                Label("Entdecken", systemImage: "safari.fill")
+            }
+            .accessibilityHint("Orte passend zu eurer Reise vorschlagen")
+            .accessibilityIdentifier("native-discover")
+            Spacer(minLength: 0)
+            Button { sheet = .magicImport } label: {
+                Label("Import", systemImage: "text.viewfinder")
+            }
+            .accessibilityLabel("Ideen aus Link, Text oder Screenshot erkennen")
+            .accessibilityIdentifier("ideas-import")
+            Spacer(minLength: 0)
+            Button { sheet = .travelMatch } label: {
+                Label("Matches", systemImage: "heart.circle.fill")
+            }
+            .accessibilityIdentifier("ideas-matches")
         }
-        .padding(.top, Stitch.Space.xs)
+        .font(.system(.subheadline, design: .rounded, weight: .bold))
+        .buttonStyle(IdeaActionStyle())
+    }
+
+    private struct IdeaActionStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+                .opacity(configuration.isPressed ? 0.6 : 1)
+        }
     }
 }
 
-/// Oberste Karte des Stapels (Figma 03): großes Foto, Name, „Art · von Name“, Mehr-Menü oben rechts.
+/// Oberste Karte des Stapels: ein Filmbild nahe am Rand mit Plakattypografie, Bildzähler und eingelassener Entscheidungsleiste.
 private struct NativeIdeaStackCard: View {
     let place: Place
     let root: URL
     let store: AlbumStore
     @Binding var sheet: NativeSheet?
+    let position: Int
+    let total: Int
+    let dragX: CGFloat
+    let threshold: CGFloat
+    let onNo: () -> Void
+    let onOpenLater: () -> Void
+    let onYes: () -> Void
     let onOpen: () -> Void
     @State private var addingDay = false
     @State private var confirmDelete = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .caption) private var barHeight: CGFloat = 88
 
     private var byline: String {
         let from = place.author.localizedCaseInsensitiveCompare("Wir") == .orderedSame ? nil : "von \(place.author)"
         return [place.category, from].compactMap { $0 }.joined(separator: " · ")
     }
 
+    private var intent: CGFloat { min(abs(dragX) / threshold, 1) }
+    private var yesProgress: CGFloat { dragX > 0 ? intent : 0 }
+    private var noProgress: CGFloat { dragX < 0 ? intent : 0 }
+
     var body: some View {
-        Button(action: onOpen) {
-            ZStack(alignment: .bottomLeading) {
-                AlbumPhoto(asset: place.displayImage, root: root, thumbnailWidth: 900)
-                    .background(place.mat)
-                    .overlay {
-                        if place.displayImage == nil { Image(systemName: place.symbol).font(.largeTitle).foregroundStyle(Stitch.ink) }
-                    }
-                PhotoTextScrim()
-                VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                    Text(place.title).font(Stitch.Face.display()).foregroundStyle(Stitch.onAction)
-                        .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
-                    Text(byline).font(Stitch.Face.subheadline).foregroundStyle(Stitch.onAction.opacity(0.92))
-                }
-                .padding(Stitch.Space.m)
+        ZStack {
+            Button(action: onOpen) { poster }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(place.title), \(place.category)")
+                .accessibilityHint("Öffnet die Ortsdetails")
+                .accessibilityIdentifier("native-idea-\(place.id)")
+
+            VStack(spacing: 0) {
+                topBar
+                Spacer(minLength: 0)
+                actionBar
             }
-            .frame(height: 380)
-            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(place.title), \(place.category)")
-        .accessibilityHint("Öffnet die Ortsdetails")
-        .accessibilityIdentifier("native-idea-\(place.id)")
-        .overlay(alignment: .topTrailing) {
-            Menu {
-                Button("Für mich", systemImage: "checkmark") {
-                    _ = store.upsert(store.decided(place, approve: true))
-                }
-                Button("Auf Tag legen", systemImage: "calendar") { addingDay = true }
-                Button("Bearbeiten", systemImage: "pencil") { sheet = .add(place) }
-                Button("Ausblenden", systemImage: "eye.slash") { store.deferPlace(place) }
-                Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
-            } label: { HeaderIconLabel(symbol: "ellipsis") }
-                .padding(Stitch.Space.s)
-                .accessibilityLabel("Mehr für \(place.title)")
-        }
+        .frame(maxWidth: .infinity)
+        .containerRelativeFrame(.vertical) { height, _ in IdeaDeck.height(height) }
+        .clipShape(RoundedRectangle(cornerRadius: IdeaDeck.radius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: IdeaDeck.radius, style: .continuous))
         .stitchElevation(.pinned)
         .sheet(isPresented: $addingDay) {
             DayChoiceSheet(place: place, store: store) { addingDay = false }
         }
         .modifier(IdeaDeleteConfirmation(place: place, store: store, isPresented: $confirmDelete))
     }
+
+    // MARK: Plakat
+
+    private var poster: some View {
+        IdeaDeck.midnight
+            .overlay {
+                Group {
+                    if let image = place.displayImage {
+                        AlbumPhoto(asset: image, root: root, thumbnailWidth: 1200)
+                    } else {
+                        JournalCover(seed: place.title)
+                    }
+                }
+                // Leichte Parallaxe: das Bild wandert beim Wischen ein Stück gegen die Karte.
+                .scaleEffect(reduceMotion ? 1 : 1.07)
+                .offset(x: reduceMotion ? 0 : -dragX * 0.07)
+            }
+            .overlay { gradient }
+            .overlay { swipeTint }
+            .overlay(alignment: .bottomLeading) { typography }
+            .overlay(alignment: dragX > 0 ? .topLeading : .topTrailing) { swipeStamp }
+            .clipped()
+    }
+
+    /// Kalibrierter Verlauf: oben ein Hauch für Zähler und Menü, in der Mitte frei, unten tiefes Mitternachtsblau für Schrift und Leiste.
+    private var gradient: some View {
+        let large = dynamicTypeSize.isAccessibilitySize
+        return LinearGradient(stops: [
+            .init(color: IdeaDeck.midnight.opacity(0.55), location: 0),
+            .init(color: IdeaDeck.midnight.opacity(0), location: 0.2),
+            .init(color: IdeaDeck.midnight.opacity(large ? 0.5 : 0), location: large ? 0.2 : 0.38),
+            .init(color: IdeaDeck.midnight.opacity(0.66), location: 0.66),
+            .init(color: IdeaDeck.midnight.opacity(0.95), location: 1)
+        ], startPoint: .top, endPoint: .bottom)
+        .accessibilityHidden(true)
+    }
+
+    private var typography: some View {
+        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.xs) {
+                Rectangle().fill(IdeaDeck.vermilion).frame(width: 9, height: 9)
+                Text(byline.uppercased())
+                    .font(Stitch.Face.caption)
+                    .tracking(1.4)
+                    .foregroundStyle(Stitch.sun)
+                    .lineLimit(2)
+            }
+            Text(place.title)
+                .font(Stitch.Face.display(40))
+                .foregroundStyle(IdeaDeck.ivory)
+                .lineLimit(3)
+                .minimumScaleFactor(0.55)
+                .multilineTextAlignment(.leading)
+        }
+        .padding(.horizontal, Stitch.Space.l)
+        .padding(.bottom, barHeight + Stitch.Space.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
+    // MARK: Live-Entscheidung beim Wischen
+
+    @ViewBuilder private var swipeTint: some View {
+        if dragX != 0 {
+            LinearGradient(
+                colors: [(dragX > 0 ? Stitch.sun : IdeaDeck.vermilion).opacity(0.5 * intent), .clear],
+                startPoint: dragX > 0 ? .trailing : .leading,
+                endPoint: .center
+            )
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var swipeStamp: some View {
+        if dragX != 0 {
+            let yes = dragX > 0
+            Text(yes ? "JA" : "NEIN")
+                .font(Stitch.Face.display(44))
+                .tracking(2)
+                .foregroundStyle(yes ? Stitch.sun : IdeaDeck.vermilion)
+                .padding(.horizontal, Stitch.Space.s)
+                .padding(.vertical, Stitch.Space.xxs)
+                .overlay(Rectangle().strokeBorder(yes ? Stitch.sun : IdeaDeck.vermilion, lineWidth: 3))
+                .rotationEffect(.degrees(yes ? -9 : 9))
+                .scaleEffect(0.88 + 0.12 * intent)
+                .opacity(intent)
+                .padding(.top, 76)
+                .padding(.horizontal, Stitch.Space.l)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    // MARK: Zähler und Menü
+
+    private var topBar: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.xxs) {
+                    Text(String(format: "%02d", position))
+                        .font(Stitch.Face.display(28, relativeTo: .title2))
+                        .foregroundStyle(IdeaDeck.ivory)
+                    Text("/ " + String(format: "%02d", total))
+                        .font(Stitch.Face.caption)
+                        .foregroundStyle(IdeaDeck.ivory.opacity(0.7))
+                }
+                .monospacedDigit()
+                filmTicks
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Idee \(position) von \(total)")
+            .accessibilityIdentifier("native-idea-counter")
+
+            Spacer(minLength: Stitch.Space.s)
+
+            Menu {
+                Button("Für mich", systemImage: "checkmark") { _ = store.upsert(store.decided(place, approve: true)) }
+                Button("Auf Tag legen", systemImage: "calendar") { addingDay = true }
+                Button("Bearbeiten", systemImage: "pencil") { sheet = .add(place) }
+                Button("Ausblenden", systemImage: "eye.slash") { store.deferPlace(place) }
+                Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(IdeaDeck.ivory)
+                    .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+                    .background(IdeaDeck.midnight.opacity(0.5), in: Circle())
+                    .overlay(Circle().strokeBorder(IdeaDeck.ivory.opacity(0.3), lineWidth: 1))
+            }
+            .accessibilityLabel("Mehr für \(place.title)")
+        }
+        .padding(.horizontal, Stitch.Space.m)
+        .padding(.top, Stitch.Space.s)
+    }
+
+    /// Schmale Filmleiste: ein Strich je Idee, der aktuelle länger und in Butter.
+    private var filmTicks: some View {
+        let count = min(max(total, 1), 12)
+        let current = total <= 12 || total < 2
+            ? max(position - 1, 0)
+            : Int((Double(position - 1) / Double(total - 1) * Double(count - 1)).rounded())
+        return HStack(spacing: 3) {
+            ForEach(0..<count, id: \.self) { index in
+                Capsule()
+                    .fill(index == current ? Stitch.sun : IdeaDeck.ivory.opacity(index < current ? 0.7 : 0.3))
+                    .frame(width: index == current ? 18 : 6, height: 3)
+            }
+        }
+        .animation(reduceMotion ? nil : Stitch.Motion.press, value: current)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Entscheidungsleiste
+
+    private var actionBar: some View {
+        HStack(spacing: 0) {
+            IdeaDeckAction(kind: .no, progress: noProgress, identifier: "native-decide-no", action: onNo)
+            IdeaDeckAction(kind: .open, progress: 0, identifier: "native-decide-open", action: onOpenLater)
+            IdeaDeckAction(kind: .yes, progress: yesProgress, identifier: "native-decide-yes", action: onYes)
+        }
+        .padding(.horizontal, Stitch.Space.s)
+        .padding(.vertical, Stitch.Space.xs)
+        .overlay(alignment: .top) {
+            Rectangle().fill(IdeaDeck.ivory.opacity(0.22)).frame(height: 1).padding(.horizontal, Stitch.Space.m)
+        }
+    }
 }
 
-/// „Löschen“ im Ideen-Menü fragt nach (Figma 36). „Behalten“ lässt die Idee unverändert.
+/// Ein Knopf der Entscheidungsleiste. Beim Wischen füllt sich der passende Knopf live; Ja in Butter, Nein in Zinnober.
+private struct IdeaDeckAction: View {
+    enum Kind { case no, open, yes }
+    let kind: Kind
+    let progress: CGFloat
+    let identifier: String
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var title: String { kind == .no ? "Nein" : kind == .open ? "Offen" : "Ja" }
+    private var symbol: String { kind == .no ? "xmark" : kind == .open ? "clock" : "checkmark" }
+    private var hint: String {
+        kind == .no ? "Sortiert die Idee aus" : kind == .open ? "Lässt die Idee vorerst offen" : "Übernimmt die Idee für mich"
+    }
+    private var tint: Color { kind == .no ? IdeaDeck.vermilion : Stitch.sun }
+    private var idleStroke: Color { kind == .yes ? Stitch.sun.opacity(0.85) : IdeaDeck.ivory.opacity(0.5) }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: Stitch.Space.xxs) {
+                Image(systemName: symbol)
+                    .font(.body.weight(.bold))
+                    .foregroundStyle(iconColor)
+                    .frame(width: Stitch.Size.touch + 4, height: Stitch.Size.touch + 4)
+                    .background(Circle().fill(tint.opacity(progress)))
+                    .overlay(Circle().strokeBorder(progress > 0.05 ? tint : idleStroke, lineWidth: 1.5))
+                    .scaleEffect(1 + 0.2 * progress)
+                Text(title)
+                    .font(Stitch.Face.caption)
+                    .tracking(0.8)
+                    .foregroundStyle(IdeaDeck.ivory.opacity(0.9))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: Stitch.Size.button)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(IdeaDeckPress(reduceMotion: reduceMotion))
+        .animation(reduceMotion ? nil : Stitch.Motion.press, value: progress >= 1)
+        .accessibilityLabel(title)
+        .accessibilityHint(hint)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private var iconColor: Color {
+        if progress > 0.6 { return kind == .no ? IdeaDeck.ivory : IdeaDeck.midnight }
+        return kind == .yes ? Stitch.sun : IdeaDeck.ivory
+    }
+}
+
+private struct IdeaDeckPress: ButtonStyle {
+    let reduceMotion: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .animation(reduceMotion ? nil : Stitch.Motion.press, value: configuration.isPressed)
+    }
+}
+
+/// „Löschen“ im Ideen-Menü fragt nach. „Behalten“ lässt die Idee unverändert.
 private struct IdeaDeleteConfirmation: ViewModifier {
     let place: Place
     let store: AlbumStore
     @Binding var isPresented: Bool
+
     func body(content: Content) -> some View {
         content.deleteConfirmation(
-            isPresented: $isPresented, name: place.title,
+            isPresented: $isPresented,
+            name: place.title,
             message: "Die Idee verschwindet auch auf dem anderen iPhone.",
             onDelete: { var copy = place; copy.deleted = true; _ = store.upsert(copy) },
             preview: {
                 AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 800)
-                    .frame(height: 220).frame(maxWidth: .infinity).background(place.mat)
-                    .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-            })
+                    .frame(height: 220)
+                    .frame(maxWidth: .infinity)
+                    .background(place.mat)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+        )
     }
 }
-
 
 private struct NativeIdeaRow: View {
     let place: Place
@@ -1241,20 +1806,40 @@ private struct NativeIdeaRow: View {
     @State private var imageTask: Task<Void, Never>?
     @State private var confirmDelete = false
     @Environment(NewIdeaTracker.self) private var newIdeas: NewIdeaTracker?
+
     var body: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
             Button { sheet = .detail(place.id) } label: {
-                HStack(spacing: Stitch.Space.s) {
-                    AlbumPhoto(asset: place.displayImage, root: root, thumbnailWidth: 160)
-                        .frame(width: 66, height: 66)
+                HStack(alignment: .top, spacing: Stitch.Space.s) {
+                    AlbumPhoto(asset: place.displayImage, root: root, thumbnailWidth: 320)
+                        .frame(width: 88, height: 96)
                         .background(place.mat)
-                        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(place.title).font(Stitch.Face.headline).foregroundStyle(Stitch.ink).lineLimit(2)
-                        Text([place.category, status].joined(separator: " · ")).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
-                        if !place.sourceURL.isEmpty { Text(place.sourceLabel).font(Stitch.Face.caption).foregroundStyle(Stitch.inkSoft) }
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                        Text(place.title)
+                            .font(Stitch.Face.place(22))
+                            .foregroundStyle(Stitch.ink)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.78)
+                        Text(place.category)
+                            .font(Stitch.Face.caption)
+                            .foregroundStyle(Stitch.action)
+                            .lineLimit(1)
+                        Text(status)
+                            .font(Stitch.Face.footnote)
+                            .foregroundStyle(Stitch.inkSoft)
+                            .lineLimit(1)
+                        if !place.sourceURL.isEmpty {
+                            Label(place.sourceLabel, systemImage: "link")
+                                .font(Stitch.Face.caption)
+                                .foregroundStyle(Stitch.inkSoft)
+                                .lineLimit(1)
+                        }
                     }
-                    Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
                     Menu {
                         Button("Für mich", systemImage: "checkmark") { approve() }
                         Button("Auf Tag legen", systemImage: "calendar") { addingDay = true }
@@ -1262,14 +1847,16 @@ private struct NativeIdeaRow: View {
                         Button("Ausblenden", systemImage: "eye.slash") { store.deferPlace(place) }
                         Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     } label: {
-                        Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Stitch.ink).frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+                        Image(systemName: "ellipsis")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Stitch.ink)
+                            .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityLabel("Mehr für \(place.title)")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Stitch.Space.s)
-                .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-                .stitchElevation(.pinned)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(place.title), \(place.category)")
@@ -1278,6 +1865,7 @@ private struct NativeIdeaRow: View {
                 Button("Für mich", systemImage: "checkmark", action: approve)
                 Button("Ausblenden", systemImage: "eye.slash") { store.deferPlace(place) }
             }
+
             imageStatusControl
                 .sheet(isPresented: Binding(
                     get: { resolutionCandidates != nil },
@@ -1286,13 +1874,17 @@ private struct NativeIdeaRow: View {
                     resolutionSheet
                 }
         }
-        .sheet(isPresented: $addingDay) {
-            DayChoiceSheet(place: place, store: store) { addingDay = false }
+        .padding(.vertical, Stitch.Space.m)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Stitch.line).frame(height: 1).opacity(0.65)
         }
         .overlay(alignment: .topLeading) {
             if newIdeas?.order.contains(place.id) == true {
-                NewBadge().padding(Stitch.Space.xs)
+                NewBadge().padding(.top, Stitch.Space.s).padding(.leading, Stitch.Space.s)
             }
+        }
+        .sheet(isPresented: $addingDay) {
+            DayChoiceSheet(place: place, store: store) { addingDay = false }
         }
         .modifier(IdeaDeleteConfirmation(place: place, store: store, isPresented: $confirmDelete))
         .onDisappear { imageTask?.cancel() }
@@ -1316,20 +1908,20 @@ private struct NativeIdeaRow: View {
         case .notFound:
             HStack {
                 imageStatus("Kein passender Treffer")
-                Spacer()
+                Spacer(minLength: Stitch.Space.xs)
                 editPlaceButton
             }
         case .needsReview(let candidates, _):
             if candidates.isEmpty {
                 HStack {
                     imageStatus("Ort bitte ergänzen")
-                    Spacer()
+                    Spacer(minLength: Stitch.Space.xs)
                     editPlaceButton
                 }
             } else {
                 HStack {
                     imageStatus("Ort bitte auswählen")
-                    Spacer()
+                    Spacer(minLength: Stitch.Space.xs)
                     statusAction("Ort auswählen", id: "native-resolve-\(place.id)") { resolutionCandidates = candidates }
                 }
             }
@@ -1337,13 +1929,13 @@ private struct NativeIdeaRow: View {
             if retryable {
                 HStack {
                     imageStatus("Suche fehlgeschlagen")
-                    Spacer()
+                    Spacer(minLength: Stitch.Space.xs)
                     statusAction("Erneut versuchen", id: "native-retry-image-\(place.id)") { retryImage() }
                 }
             } else {
                 HStack {
                     imageStatus("Kein passender Treffer")
-                    Spacer()
+                    Spacer(minLength: Stitch.Space.xs)
                     editPlaceButton
                 }
             }
@@ -1352,7 +1944,7 @@ private struct NativeIdeaRow: View {
 
     private func imageStatus(_ text: String) -> some View {
         Text(text)
-            .font(.caption)
+            .font(Stitch.Face.caption)
             .foregroundStyle(Stitch.inkSoft)
             .accessibilityIdentifier("native-image-status-\(place.id)")
     }
@@ -1361,14 +1953,16 @@ private struct NativeIdeaRow: View {
         statusAction("Ort bearbeiten", id: "native-resolve-\(place.id)") { sheet = .add(place) }
     }
 
-    /// Kleine Textaktion unter der Karte. Die volle Tippfläche liegt im Label, sonst fängt die Karte darüber den Tipp ab.
+    /// Die volle Tippfläche liegt im Label, damit Retry/Ortswahl auch bei großen Texten sicher erreichbar bleiben.
     private func statusAction(_ title: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
+                .font(Stitch.Face.caption.weight(.semibold))
                 .frame(minHeight: Stitch.Size.touch)
                 .contentShape(Rectangle())
         }
-        .font(.caption.weight(.semibold))
+        .buttonStyle(.plain)
+        .foregroundStyle(Stitch.action)
         .accessibilityIdentifier(id)
     }
 
@@ -1382,9 +1976,9 @@ private struct NativeIdeaRow: View {
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                        Text(candidate.title).font(.body.weight(.medium)).foregroundStyle(Stitch.ink)
+                        Text(candidate.title).font(Stitch.Face.body.weight(.semibold)).foregroundStyle(Stitch.ink)
                         if !candidate.address.isEmpty {
-                            Text(candidate.address).font(.caption).foregroundStyle(Stitch.inkSoft)
+                            Text(candidate.address).font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1393,7 +1987,11 @@ private struct NativeIdeaRow: View {
                 .accessibilityIdentifier("native-resolution-candidate-\(candidate.id)")
             }
             .navigationTitle("Ort auswählen")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { resolutionCandidates = nil } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { resolutionCandidates = nil }
+                }
+            }
         }
     }
 
@@ -1408,8 +2006,7 @@ private struct NativeIdeaRow: View {
     }
 }
 
-/// Tag wählen (Figma 17): Name des Ortes, Frage, Karte mit den Reisetagen (Häkchen am gewählten), „Noch offen lassen“.
-/// Ein Tipp auf einen Tag übernimmt ihn sofort und schließt das Blatt.
+
 struct DayChoiceSheet: View {
     let place: Place
     let store: AlbumStore
@@ -1515,11 +2112,13 @@ struct NativeArcFAB: View {
                 }
             }
             Button(action: buttonTap) {
-                Image(systemName: mode == .closed ? "sparkles" : "xmark")
+                Image(systemName: "plus")
+                    .rotationEffect(.degrees(mode == .closed ? 0 : 135))
+                    .animation(reduceMotion ? nil : Stitch.Motion.panel, value: mode)
                     .font(.title3.weight(.semibold))
                     .frame(width: 56, height: 56)
-                    .foregroundStyle(Stitch.card)
-                    .background(Stitch.ink, in: Circle())
+                    .foregroundStyle(Color.white)
+                    .background(Stitch.signal, in: RoundedRectangle(cornerRadius: 28))
                     .stitchElevation(.floating)
                     .contentShape(Circle())
             }

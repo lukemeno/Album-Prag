@@ -1,0 +1,13 @@
+{
+  "thesis": "Ein Regenfenster im Nachtzug rahmt das Telefon wie ein Blick aus dem Abteil. Kühles Stahlblau trifft warmes Messing, die Karlsbrücke glänzt nass im Laternenlicht. Das Messing-Fallblatt mit den Tagen 4 bis 9 ist der einzige harte Körper im Bild, darunter zieht eine goldene Zeitachse über eine dunkle Karte. Warm gegen kalt führt das Auge von der Brücke zum aktiven Tag und weiter zur Route.",
+  "action": "Fallblatt. Ein Wisch über das Zählwerk klappt die Ziffern Blatt für Blatt auf den gewählten Tag.",
+  "frames": [
+    "Das Zählwerk steht still, die Fünf leuchtet in Messing, Regen perlt am Fenster.",
+    "Der Finger zieht nach oben, die Blätter klappen mit jedem Tag über eine Raste und geben kurzen Widerstand.",
+    "Die neue Zahl federt leicht über und setzt sich, die Goldlinie und der Kartenpunkt ziehen nach."
+  ],
+  "timing": "Rastung 180 ms mit Ease-out, Überschwinger 220 ms, Haptik im Moment des Einrastens, Nachziehen von Zeitachse und Karte 300 ms.",
+  "detail": "Die aktive Tageszahl führt die Goldlinie und setzt den Punkt auf der Karte. Der runde Karten-Button öffnet die Route genau dieses Tages.",
+  "reduced": "Das Fallblatt wird zu einem ruhigen Auswahlfeld ohne Klappen und ohne Überschwinger. Die Haptik pro Tag bleibt, die Karte blendet in 120 ms um.",
+  "layers": "Zugfenster mit Regentropfen, Stahlrahmen und Sitzbank im Hintergrund, Brückenbild bei Regen, Messing-Fallblatt mit Tagen, Goldlinie der Zeitachse, dunkle Stadtkarte, Karten-Button in Gold"
+}

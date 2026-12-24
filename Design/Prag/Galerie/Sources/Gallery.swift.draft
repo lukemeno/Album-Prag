@@ -1,0 +1,140 @@
+import SwiftUI
+import MapKit
+
+let names = ["Fahrkarten","Nachtzug","Riso-Atlas","Papiertheater","Scrapbook","Aquarell","Lichtwechsel","Liniennetz","Reisepass","Sternenkarte"]
+let hints = ["Ticket nach unten abreißen","Über die Fallblätter wischen","Farben seitlich auseinanderziehen","Kulissen zur Seite schieben","Foto auf ein Datum ziehen","Route von links nach rechts malen","Sonne über den Himmel ziehen","Auf der Linie zum nächsten Halt fahren","Seite nach links umblättern","Den Ring zum Wunschdatum drehen"]
+let stops = ["Karlsbrücke","Prager Burg","Café Louvre","Altstädter Ring","Petřín","Nationalmuseum","Kampa","Vyšehrad"]
+let points = [(50.0865,14.4114),(50.0909,14.4005),(50.0821,14.4188),(50.0875,14.4213),(50.0835,14.3951),(50.0792,14.4308),(50.0839,14.4081),(50.0648,14.4178)]
+func asset(_ i:Int)->String { String(format:"%02d",i+1) }
+extension Color {
+    init(rgb:Int) { self.init(red:Double(rgb>>16)/255,green:Double((rgb>>8)&255)/255,blue:Double(rgb&255)/255) }
+}
+@main struct Gallery: App {
+    @State private var path = [Int]()
+    var body: some Scene {
+        WindowGroup {
+            NavigationStack(path:$path) {
+                ScrollView {
+                    LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:22) {
+                        ForEach(0..<10) { i in
+                            NavigationLink(value:i) {
+                                VStack(alignment:.leading) {
+                                    Image(asset(i)+".jpeg").resizable().scaledToFit().clipShape(.rect(cornerRadius:13))
+                                    Text(asset(i)+"  "+names[i]).font(.subheadline.bold()).minimumScaleFactor(0.65).lineLimit(1)
+                                }
+                            }.buttonStyle(.plain)
+                        }
+                    }.padding()
+                }.navigationTitle("Prag · 10 Studien")
+                .navigationDestination(for:Int.self) { i in Study(i:i).id(i) }
+                .onAppear {
+                    if path.isEmpty,let n=Int(ProcessInfo.processInfo.environment["STUDY"] ?? ""),names.indices.contains(n){path=[n]}
+                }
+            }
+        }
+    }
+}
+
+struct Study: View {
+    let i:Int
+    @Environment(\.accessibilityReduceMotion) var reduce
+    @Environment(\.dismiss) var dismiss
+    @State var day=1, stop=0
+    @State var done=Set<Int>()
+    @State var route=false, original=false
+    @State var drag=CGSize.zero
+    @State var fraction=0.25
+    @State var painting=false
+    @State var assigned:Int?
+    @Namespace var ns
+    var dark:Bool { [1,9].contains(i) }
+    var bg:Color { Color(rgb:[0xf6efda,0x0b1626,0xfff9f0,0xf6e6cd,0xe7d2ac,0xfffcf4,0xffeed1,0xffffff,0xfaf0d9,0x10182f][i]) }
+    var ink:Color {Color(rgb:[0x174742,0xffd697,0x232080,0x473025,0x34281a,0x243546,0x512617,0x161511,0x581e32,0xffe6ae][i])}
+    var accent:Color { Color(rgb:[0xb13422,0xffb348,0xe32277,0x146356,0x163c87,0x246ca0,0xb63418,0xe32d15,0x653c77,0xf8cb71][i]) }
+    var font:Font.Design { [2,7].contains(i) ? .default : i==1 ? .monospaced : .serif }
+    var motion:Animation { reduce ? .easeOut(duration:0.14) : .spring(duration:0.48,bounce:0.2) }
+    var places:[Int] { (0..<3).map{(day+7+$0)%8} }
+    func select(_ d:Int) {withAnimation(motion){day=(d+6)%6;stop=0;fraction=0.25}}
+    var body: some View {
+        VStack(spacing:0){
+            HStack {
+                Button {dismiss()} label:{Image(systemName:"square.grid.2x2").frame(width:44,height:44)}.accessibilityLabel("Galerie")
+                Spacer()
+                Text("ALBUM   /   "+asset(i)).font(.caption.bold()).tracking(3)
+                Spacer()
+                Button {original=true} label:{Image(systemName:"photo").frame(width:44,height:44)}.accessibilityLabel("Vorlage")
+            }.padding(.horizontal,12)
+            ScrollView {
+                VStack(spacing:12){
+                    Text("Prag").font(.system(size:62,weight:[2,7].contains(i) ? .black : .medium,design:font)).italic(i==2 || i==5).frame(maxWidth:.infinity,alignment:[2,4,7,8].contains(i) ? .leading : .center).padding(.horizontal,24)
+                    hero.frame(height:235).zIndex(1)
+                    days.padding(.horizontal,14)
+                    Text(hints[i]).font(.footnote.weight(.medium)).multilineTextAlignment(.center)
+                    schedule.padding(.horizontal,22)
+                    Button {route=true} label:{Label("Route auf der Karte",systemImage:"map").font(.subheadline.bold()).padding(.horizontal,22).frame(height:46).background(ink,in:Capsule()).foregroundStyle(bg)}
+                }.padding(.bottom,24)
+            }
+        }.buttonStyle(.plain).foregroundStyle(ink).background(bg.ignoresSafeArea()).toolbar(.hidden,for:.navigationBar)
+        .preferredColorScheme(dark ? .dark : .light)
+        .sensoryFeedback(.selection,trigger:day).sensoryFeedback(.selection,trigger:stop).sensoryFeedback(.impact(weight:.medium),trigger:done)
+        .sheet(isPresented:$original){Image(asset(i)+".jpeg").resizable().scaledToFit().presentationDragIndicator(.visible)}
+        .sheet(isPresented:$route){
+            let coords=places.map{CLLocationCoordinate2D(latitude:points[$0].0,longitude:points[$0].1)}
+            Map {
+                MapPolyline(coordinates:coords).stroke(accent,lineWidth:4)
+                ForEach(0..<3){n in
+                    Annotation(stops[places[n]],coordinate:coords[n]){
+                        Button {stop=n} label:{Text("\(n+1)").bold().padding(10).background(stop==n ? accent:ink,in:Circle()).foregroundStyle(bg)}
+                    }
+                }
+            }.safeAreaInset(edge:.bottom){Button("Zurück · "+stops[places[stop]]){route=false}.buttonStyle(.borderedProminent).padding()}.presentationDragIndicator(.visible)
+        }
+    }
+    var days:some View {
+        HStack(spacing:4){
+            ForEach(0..<6){ d in
+                Button{ select(d) } label:{
+                    VStack(spacing:3){
+                        Text(["SO","MO","DI","MI","DO","FR"][d]).font(.caption2.weight(.medium))
+                        Text("\(d+4)").font(.system(size:21,weight:.bold,design:font))
+                    }.frame(maxWidth:.infinity).frame(height:55)
+                    .foregroundStyle(day==d ? bg:ink)
+                    .background {
+                        if day==d { RoundedRectangle(cornerRadius:[7,9].contains(i) ? 27:4).fill(accent).matchedGeometryEffect(id:"date",in:ns) }
+                        else if [0,1,3,8].contains(i) {RoundedRectangle(cornerRadius:4).stroke(ink.opacity(0.35))}
+                    }
+                    .overlay{if i==1 {Rectangle().fill(bg.opacity(0.85)).frame(height:2)}}
+                    .rotation3DEffect(.degrees(i==1 && !reduce && d==day ? min(80,drag.width*0.7):0),axis:(1,0,0))
+                    .overlay(alignment:.bottom){if assigned==d {Circle().fill(.orange).frame(width:6)}}
+                }.accessibilityLabel("\(d+4). Oktober").accessibilityAddTraits(d==day ? .isSelected:[])
+            }
+        }
+    }
+    var schedule:some View {
+        VStack(spacing:0){
+            ForEach(0..<3){ n in
+                let token=day*10+n
+                HStack(spacing:12){
+                    Button {
+                        withAnimation(motion){stop=n;fraction=[0.25,0.5,0.9][n]}
+                    } label:{
+                        HStack(spacing:12){
+                            Text(["09:00","11:00","15:00"][n]).monospacedDigit().font(.subheadline.bold())
+                            ZStack{
+                                Rectangle().fill(accent.opacity(0.6)).frame(width:i==7 ? 5:1,height:58).offset(y:n==0 ? 29:n==2 ? -29:0)
+                                Circle().fill(bg).stroke(accent,lineWidth:2).frame(width:13)
+                                if n==stop {Circle().fill(accent).frame(width:17).matchedGeometryEffect(id:"station",in:ns)}
+                            }.frame(width:18)
+                            Text(stops[places[n]]).font(.system(size:20,weight:n==stop ? .bold:.regular,design:font)).lineLimit(1).minimumScaleFactor(0.7)
+                            Spacer(minLength:0)
+                        }.contentShape(Rectangle())
+                    }
+                    Button {withAnimation(motion){if !done.insert(token).inserted{done.remove(token)}}} label:{
+                        Image(systemName:done.contains(token) ? "checkmark.seal.fill":"circle.dashed").font(.title2).foregroundStyle(accent).rotationEffect(.degrees(done.contains(token) ? -16:0)).frame(width:44,height:44)
+                    }.accessibilityLabel(done.contains(token) ? "Besuch zurücknehmen":"Als besucht markieren")
+                }
+            }
+        }.id(day).transition(reduce ? .opacity:.move(edge:.trailing).combined(with:.opacity))
+        .gesture(DragGesture(minimumDistance:12).onChanged{v in if i==7 {stop=min(2,max(0,Int(v.location.y/58)))}})
+    }
+}

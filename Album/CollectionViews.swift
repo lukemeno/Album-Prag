@@ -109,7 +109,7 @@ struct CollectionComposer: View {
                     TextField("https://…", text: $url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("Collection-URL")
                     TextField("Nachricht", text: $text, axis: .vertical).lineLimit(3...8).accessibilityIdentifier("Collection-Message")
                 }
-                if let error { Text(error).foregroundStyle(Stitch.action).font(.footnote) }
+                if let error { Text(error).foregroundStyle(Stitch.warning).font(.footnote) }
             }
             .scrollContentBackground(.hidden).background(PaperBackground())
             .navigationTitle("Sammeln")
@@ -208,7 +208,7 @@ struct CollectionDetailView: View {
                         }
                         HStack { TextField("Kommentar", text: $comment).accessibilityIdentifier("Collection-Comment"); Button("Senden") { addComment() }.accessibilityIdentifier("Collection-Comment-Send").disabled(comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
                     }
-                    if let error { Text(error).foregroundStyle(Stitch.action).font(.footnote) }
+                    if let error { Text(error).foregroundStyle(Stitch.warning).font(.footnote) }
                 }
                 .padding(Stitch.Space.page)
             }

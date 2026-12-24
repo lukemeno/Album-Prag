@@ -1,0 +1,13 @@
+{
+  "thesis": "Das Motiv ist ein Papiertheater aus drei bis vier Schnittebenen. Brücke, Türme, Häuser und Wasser liegen als Terrakotta, Creme und Türkis hintereinander mit weichem Schlagschatten. Tage sind Karteireiter, Einträge gestanzte Karten mit Perforation. Die Tiefe liegt im Schatten und im Abstand der Lagen und nicht im Glanz.",
+  "action": "Das Bild beim Scrollen parallax staffeln und beim Antippen eines Tages die Reiter wie Karton nach vorn klappen.",
+  "frames": [
+    "Die Fünf steht vorn.",
+    "Die Brücke gleitet vor der Häuserzeile.",
+    "Die Sechs hebt sich aus dem Register."
+  ],
+  "timing": "Der Reiter hebt sich um 6 Punkt in 0,42 Sekunden mit sanfter Feder, während die Bildlage 24 Punkt seitlich wandert. Beim Scrollen laufen die Lagen im Verhältnis 1 zu 0,6 zu 0,3. Die Karten steigen 16 Punkt von unten und staffeln sich mit 0,07 Sekunden Abstand.",
+  "detail": "Die Papierscheibe Karte dreht sich in 0,36 Sekunden um 90 Grad und klappt das Kartenpanel als Scherenschnitt auf. Zweite Perspektive zur Umsetzung. Jede Lage braucht 8 Punkt Überstand, sonst reißen beim schnellen Wischen Lücken an den Kanten auf, und die Schatten werden vorberechnet.",
+  "reduced": "Die Lagen bleiben fest. Der gewählte Reiter wechselt nur Höhe und Schattenstärke per Überblendung in 0,2 Sekunden.",
+  "layers": "Terrakotta Grund, Wasser, Hintergrundhäuser, Turm und Uhrturm, Brücke mit Figuren, Vordergrundbäume, Reiterleiste, Eintragskarten, Papierscheibe Karte"
+}

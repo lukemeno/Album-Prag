@@ -5,6 +5,7 @@ final class NativeShareUITests: XCTestCase {
     private let sharedURL = "https://example.com/album-qa-share"
 
     func testNativeShareCancelSaveAndReactivationAreExactlyOnce() throws {
+        continueAfterFailure = false
         let store = "slot-native-share-\(UUID().uuidString)"
         let marker = XCTAttachment(string: "native-share-v6-host-dismiss; ALBUM_TEST_STORE=\(store); URL=\(sharedURL)")
         marker.name = "Native share test revision"
@@ -46,7 +47,8 @@ final class NativeShareUITests: XCTestCase {
             var tries = 0
             while !collection.isHittable && tries < 6 { app.swipeUp(); tries += 1 }
             collection.tap()
-            XCTAssertTrue(app.navigationBars["Sammlung"].waitForExistence(timeout: 8))
+            let summary = app.staticTexts.matching(NSPredicate(format:"label ENDSWITH 'der Gruppe'")).firstMatch
+            XCTAssertTrue(summary.waitForExistence(timeout: 8))
         }
 
         func returnToTravel() {
@@ -120,7 +122,7 @@ final class NativeShareUITests: XCTestCase {
         XCTAssertTrue(cancel.waitForExistence(timeout: 12), "Die echte Share-Extension muss ihren Abbrechen-Button exponieren")
         cancel.tap()
         closeNativeShareSheetIfPresent()
-        XCTAssertTrue(shareButton().waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["trip-more-menu"].waitForExistence(timeout: 8))
 
         openCollection()
         XCTAssertEqual(
@@ -142,12 +144,13 @@ final class NativeShareUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 12), "Die echte Share-Extension muss den Save-Button exponieren")
         save.tap()
         closeNativeShareSheetIfPresent()
-        XCTAssertTrue(shareButton().waitForExistence(timeout: 12), "Nach dem Speichern muss die Haupt-App wieder aktiv sein")
+        XCTAssertTrue(app.buttons["trip-more-menu"].waitForExistence(timeout: 12), "Nach dem Speichern muss die Haupt-App wieder aktiv sein")
 
         openCollection()
         let posts = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'Collection-Post-'"))
         XCTAssertEqual(posts.count, 1, "Ein erfolgreicher Native-Share darf genau einen lokalen Sammlungspost erzeugen")
-        XCTAssertTrue(app.staticTexts["example.com"].waitForExistence(timeout: 5), "Der synthetische QA-Link muss im importierten Post sichtbar sein")
+        let link = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS 'example.com'")).firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 5), "Der synthetische QA-Link muss im importierten Post sichtbar sein")
 
         app.terminate()
         app.launch()

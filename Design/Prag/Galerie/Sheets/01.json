@@ -1,0 +1,13 @@
+{
+  "thesis": "Die Seite ist ein cremefarbenes Fahrkartenpapier mit türkiser Guilloche und Perforation. Das Rot bleibt dem Tramstempel und dem gewählten Tag vorbehalten. Der aufgerollte Eckenwurf legt das Papier als Material offen und trennt Kopf und Tagesliste. Rot wird so zum einzigen Signal und der Stempel liest sich als Beleg.",
+  "action": "Die Papierecke der Fahrkarte rechts unten mit dem Daumen diagonal nach links oben abziehen und den Tag entwerten.",
+  "frames": [
+    "Der Kontrollabschnitt sitzt links an der Lochreihe.",
+    "Die Rückseite wirft einen schmalen Schatten.",
+    "Unter der Lasche erscheint der gestempelte Halt."
+  ],
+  "timing": "Die Ecke rollt in 0,62 Sekunden mit weicher Feder auf und folgt beim Ziehen dem Finger. Der Stempel fällt nach 0,14 Sekunden in 0,18 Sekunden auf den Tag und federt von 1,12 auf 1,0 nach. Die Einträge staffeln sich mit 0,06 Sekunden Abstand.",
+  "detail": "Ein Tipp auf den Karte-Knopf dreht die Fahrkarte um 8 Grad, der Schatten wächst und nach 0,24 Sekunden öffnet sich das Kartenblatt. Zweite Perspektive zur Umsetzung. Die Rückseite der Rolle braucht eine eigene Textur mit gespiegelter Guilloche, sonst wirkt sie wie ein Renderfehler. Die Ecke muss mindestens 44 Punkt groß tippbar sein.",
+  "reduced": "Ein Tipp auf die Lasche zeigt den Halt mit seinem roten Stempel. Die Papierrolle entfällt.",
+  "layers": "Hintergrund Türkis, Papiergrund mit Körnung, Guilloche und Perforation, Eintragsliste, Fahrkartenbild mit aufgerollter Ecke, Tramstempel in Rot, Karte-Knopf als Siegel"
+}

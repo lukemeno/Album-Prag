@@ -8,6 +8,7 @@ struct AlbumExperienceRoot: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var tripCardNamespace
+    @State private var collapsed = false
     @State private var showingTrip = false
     @State private var section: NativeTripSection = .plan
     @State private var sheet: NativeSheet?
@@ -58,7 +59,7 @@ struct AlbumExperienceRoot: View {
         ZStack(alignment: .bottom) {
             if let store = library.activeStore {
                 if showingTrip {
-                    NativeTripExperience(section: $section, sheet: $sheet,
+                    NativeTripExperience(section: $section, collapsed: $collapsed, sheet: $sheet,
                                          namespace: tripCardNamespace,
                                          onHome: { closeTrip() },
                                          onAssistant: { prompt in openAssistant(prompt) },
@@ -69,20 +70,27 @@ struct AlbumExperienceRoot: View {
                                          },
                                          onFanOpenChanged: { fanOpen = $0 })
                         .environment(store)
-                        .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.965, anchor: .top).combined(with: .opacity))
                 } else {
                     NativeHomeView(namespace: tripCardNamespace,
-                                   openTrip: { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.32)) { showingTrip = true } },
+                                   openTrip: { withAnimation(reduceMotion ? nil : Stitch.Motion.page) { showingTrip = true } },
                                    openLibrary: { _ = library.showLibrary() })
                         .environment(store)
                         .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
                 }
             } else {
-                TripLibraryView().environment(library)
+                TripLibraryView(namespace: tripCardNamespace) { id in
+                    if library.open(id) { showingTrip = true }
+                }
+                .environment(library)
+                .transition(.opacity)
             }
 
             if library.activeStore != nil && showingTrip {
-                NativeTripPillBar(selection: $section)
+                NativeTripPillBar(selection: $section, compact: collapsed && section == .plan)
+                    .frame(maxWidth: collapsed && section == .plan ? 194 : 420)
+                    .padding(.trailing, section == .map ? 0 : 68)
+                    .opacity(fanOpen ? 0 : 1)
                     .padding(.horizontal, Stitch.Space.page)
                     .padding(.bottom, Stitch.Space.xs)
                     .accessibilityHidden(fanOpen)
@@ -99,7 +107,16 @@ struct AlbumExperienceRoot: View {
                     switch route {
                     case .add(let place): PlaceEditor(place: place)
                     case .detail(let id): PlaceDetail(placeID: id)
-                    case .dayPlan: NativeDayPlanView()
+                    case .stackDetail(let id):
+                        PlaceDetail(placeID: id)
+                            .albumZoom("idea-" + id, in: tripCardNamespace, enabled: !reduceMotion)
+                    case .dayPlan(let day):
+                        NativeDayPlanView(initialDay: day)
+                            .albumZoom("plan", in: tripCardNamespace, enabled: !reduceMotion)
+                    case .magicImport: MagicImportView()
+                    case .adventure: AdventureView()
+                    case .travelMatch: TravelMatchView()
+                    case .tripFilm: TripFilmView()
                     case .documents: TripDocumentsView()
                     case .sharing: AlbumSettings()
                     case .name: NamePrompt()
@@ -141,7 +158,18 @@ struct AlbumExperienceRoot: View {
                 }
                 .environment(store)
                 .environment(newIdeas)
+                .tint(Stitch.action)
+                .presentationDragIndicator(.visible)
             }
+        }
+        .modifier(DestinationForecast(destination: library.activeStore?.data.trip.destination ?? ""))
+        .modifier(TripLiveBridge())
+        .onOpenURL { url in
+            guard url.scheme == "album", url.host == "live", let store = library.activeStore,
+                  url.lastPathComponent == store.data.albumID, sheet == nil else { return }
+            showingTrip = true
+            section = .plan
+            sheet = store.data.documents.isEmpty ? .adventure : .documents
         }
         .onAppear {
             if library.activeStore == nil {
@@ -164,6 +192,7 @@ struct AlbumExperienceRoot: View {
             if phase == .background { library.refreshActiveEntry() }
         }
         .onChange(of: library.activeID) { _, _ in
+            collapsed = false
             // View-local assistant/discovery/sheet state must not leak across trips.
             assistantSession?.cancel()
             assistantSession = nil
@@ -213,8 +242,10 @@ struct AlbumExperienceRoot: View {
     }
 
     private func closeTrip() {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) { showingTrip = false }
-        _ = library.showLibrary()
+        withAnimation(reduceMotion ? Stitch.Motion.reducedFade : Stitch.Motion.page) {
+            showingTrip = false
+            _ = library.showLibrary()
+        }
     }
 
     private var explicitQAName: Bool {
@@ -269,12 +300,17 @@ enum NativeTripSection: String, CaseIterable, Identifiable {
 }
 
 enum NativeSheet: Identifiable {
-    case add(Place), detail(String), dayPlan, documents, sharing, name, extraction(ExtractedTrip), assistant, expenses, memories, cameraMemories, recap, collectionComposer, addExpense, editTrip(focusDates: Bool)
+    case adventure, magicImport, travelMatch, tripFilm
+    case add(Place), detail(String), stackDetail(String), dayPlan(TripDay?), documents, sharing, name, extraction(ExtractedTrip), assistant, expenses, memories, cameraMemories, recap, collectionComposer, addExpense, editTrip(focusDates: Bool)
     var id: String {
         switch self {
         case .add(let place): "add-\(place.id)"
-        case .detail(let id): "detail-\(id)"
+        case .detail(let id), .stackDetail(let id): "detail-\(id)"
         case .dayPlan: "day-plan"
+        case .magicImport: "magic-import"
+        case .adventure: "adventure"
+        case .travelMatch: "travel-match"
+        case .tripFilm: "trip-film"
         case .documents: "documents"
         case .sharing: "sharing"
         case .name: "name"

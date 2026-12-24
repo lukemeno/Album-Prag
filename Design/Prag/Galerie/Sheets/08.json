@@ -1,0 +1,13 @@
+{
+  "thesis": "Streng gerastertes Plakat im Stil eines Liniennetzplans mit Rot, Gelb und Schwarz auf Weiß. Die Skyline wird ab dem Fluss zu Netzlinien. Die Tagesliste ist eine Linie mit Stationspunkten, an der Karlsbrücke zweigt eine Linie als Lichtspur ab.",
+  "action": "Stationspunkt. Wer eine Station antippt oder zieht, bewegt einen weißen Punkt entlang der Linie, Abzweige färben sich in der Linienfarbe und der Zug hinterlässt eine Lichtspur.",
+  "frames": [
+    "Die Linie ruht, alle Stationen sitzen auf dem Raster.",
+    "Der Punkt fährt an, die Lichtspur zieht und Abzweige schalten um.",
+    "Der Punkt rastet in der Station ein, ein Ring bestätigt die Ankunft."
+  ],
+  "timing": "Punktfahrt 600 ms ease-in-out, Abzweig 120 ms vorlaufend, Stationspuls 300 ms, Lichtspur klingt in 240 ms ab.",
+  "detail": "Im Titelbild leuchtet die zugehörige Netzlinie auf und die Karte öffnet sich aus dem roten Knopf als Liniennetz. Die Datumsleiste schaltet den ganzen Netzplan um. Rigid Tap bei Ankunft, Auswahlhaptik beim Antippen einer Station.",
+  "reduced": "Der Punkt springt ohne Fahrt und Spur zur Station, der Ring blendet in 120 ms ein. Linienfarben wechseln ohne Bewegung.",
+  "layers": "Raster, Skyline, Netzlinien im Titelbild, Tageslinie, Stationspunkte, Lichtspur, Text, Kartenknopf"
+}

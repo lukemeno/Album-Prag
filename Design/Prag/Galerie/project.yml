@@ -1,0 +1,38 @@
+name: AlbumGalerie
+targets:
+  AlbumGalerie:
+    type: application
+    platform: iOS
+    deploymentTarget: '17.0'
+    sources:
+      - path: Sources
+        excludes: ["*.draft"]
+      - Art
+      - Layers
+      - path: Scenes
+        includes: ["*.jpg"]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: de.album.prag.galerie
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+      SWIFT_VERSION: 5.0
+      TARGETED_DEVICE_FAMILY: '1'
+  GalerieTests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: '17.0'
+    sources: [Tests]
+    dependencies:
+      - target: AlbumGalerie
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: de.album.prag.galerie.tests
+      GENERATE_INFOPLIST_FILE: YES
+      TEST_TARGET_NAME: AlbumGalerie
+schemes:
+  AlbumGalerie:
+    build:
+      targets:
+        AlbumGalerie: all
+    test:
+      targets: [GalerieTests]

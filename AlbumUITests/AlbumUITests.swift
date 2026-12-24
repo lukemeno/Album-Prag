@@ -323,7 +323,9 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(nextDay.staticTexts["Noch nichts geplant"].waitForExistence(timeout: 5))
         XCTAssertFalse(text(nextDay, containing: "EW4241").exists, "Kein Ticket an Tagen ohne Flug")
         XCTAssertFalse(nextDay.buttons["today-hotel"].exists)
-        XCTAssertTrue(nextDay.staticTexts["Noch offen"].firstMatch.exists, "Leere Tage im Streifen heißen „Noch offen“")
+        let monday = nextDay.buttons["Montag, 5. Oktober"]
+        XCTAssertTrue(monday.isSelected)
+        XCTAssertEqual(monday.value as? String, "Noch offen", "Der leere Tag meldet seinen Status im Kalender")
     }
 
     /// Paket 6: Offene Ideen liegen als Punkte auf der Karte; ein Ja dort zählt wie im Stapel.

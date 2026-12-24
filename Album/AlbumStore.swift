@@ -35,6 +35,7 @@ private struct PlaceResolutionSnapshot: Equatable {
     /// Was der letzte Abgleich von anderen gebracht hat; die Abgleich-Insel zeigt es kurz.
     var syncChange: SyncChange?
     var shareQueueRevision = 0
+    private(set) var hasPendingScreenshot = false
     var shareQueueError: String?
     let root: URL
     let shareInbox: ShareInbox
@@ -406,6 +407,7 @@ private struct PlaceResolutionSnapshot: Equatable {
     func drainShareQueue() {
         let inbox = shareInbox
         let queued = inbox.items()
+        hasPendingScreenshot = false
         shareQueueError = nil
         guard let context = inbox.loadContext() else {
             if !queued.isEmpty { shareQueueError = ShareInboxError.missingContext.localizedDescription; error = shareQueueError }
@@ -426,6 +428,10 @@ private struct PlaceResolutionSnapshot: Equatable {
             // A single app-group inbox can contain items for another trip.
             // Leave those entries untouched until that trip becomes active.
             guard item.tripKey == context.tripKey else { continue }
+            if MagicImportShareFiles.hasImage(id:item.id, inbox:inbox) {
+                hasPendingScreenshot = true
+                continue
+            }
             do {
                 if let url = item.url {
                     _ = try addCollectionPost(text: "", url: url, caption: item.payload, deterministicID: item.id)
@@ -750,7 +756,7 @@ private struct PlaceResolutionSnapshot: Equatable {
     /// Optionale Startkoordinate aus dem tatsächlichen Reiseziel, ohne Prag-Fallback.
     var hotelCoordinate: CLLocationCoordinate2D? { tripAnchorCoordinate }
 
-    private func currentDayPlan(keepAssigned: Bool) -> DayPlanProposal {
+    func currentDayPlan(keepAssigned: Bool) -> DayPlanProposal {
         var proposal = DayPlanGenerator.plan(places: franked, hotel: hotelCoordinate, flights: data.trip.flights ?? [],
                                              calendar: tripCalendar, keepAssigned: keepAssigned)
         proposal.sourceAlbumID = data.albumID

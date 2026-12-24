@@ -1,31 +1,23 @@
 import SwiftUI
 import UIKit
 
-/// Welt „Briefmarke“: warmes Papier, Tinte, roter Poststempel. Jeder Ort ist eine Marke mit Pastellrand je Kategorie.
-/// Quelle der Werte: Figma „Briefmarke“. Der Name `Stitch` bleibt aus Gründen der Verträglichkeit; gestickt wird nichts mehr.
+/// Gemeinsame Farben und Schriften für Reiseübersicht, Planung und Unterlagen.
 enum Stitch {
-    // MARK: Farben (Hell / Nacht)
-
-    /// App-Fläche: das warme Papier, auf dem die Marken liegen.
-    static let paper = dynamic(light: (245, 242, 236), dark: (28, 27, 31))
-    /// Karten und Felder: weißes Markenpapier auf der App-Fläche.
-    static let card = dynamic(light: (255, 255, 255), dark: (42, 40, 48))
-    /// Feine Linien und Perforation.
-    static let line = dynamic(light: (230, 224, 214), dark: (58, 56, 66))
-    /// Tinte: Haupttext.
-    static let ink = dynamic(light: (28, 26, 23), dark: (242, 238, 230))
-    /// Zweite Tinte: Nebentext, Hinweise.
-    static let inkSoft = dynamic(light: (107, 100, 90), dark: (181, 174, 163))
-    /// Auswahlfläche (gewählter Tag, gewählter Ort): Himmelblau, im Dunkeln ein gedämpftes Blau.
-    static let selection = dynamic(light: (207, 224, 245), dark: (52, 62, 84))
-    /// Poststempel-Rot als Schrift, Symbol und Linie.
-    static let action = dynamic(light: (184, 42, 36), dark: (245, 122, 108))
-    /// Poststempel-Rot als Fläche; Schrift darauf ist `onAction`.
-    static let actionFill = dynamic(light: (184, 42, 36), dark: (178, 48, 40))
-    /// Schrift und Symbol auf `actionFill`, in beiden Modi weiß.
+    static let midnight = rgb(18, 34, 51)
+    static let signal = rgb(234, 69, 37)
+    static let sun = rgb(255, 215, 91)
+    static let paper = dynamic(light: (251, 248, 239), dark: (15, 23, 37))
+    static let card = dynamic(light: (255, 255, 255), dark: (28, 39, 55))
+    static let line = dynamic(light: (224, 221, 209), dark: (61, 74, 88))
+    static let ink = dynamic(light: (19, 34, 51), dark: (251, 248, 239))
+    static let inkSoft = dynamic(light: (78, 90, 103), dark: (194, 203, 213))
+    static let selection = dynamic(light: (236, 233, 221), dark: (49, 64, 80))
+    static let destructiveFill = rgb(174, 42, 37)
+    static let warning = dynamic(light: (174, 42, 37), dark: (255, 145, 128))
+    static let action = ink
+    static let actionFill = dynamic(light: (18, 34, 51), dark: (56, 83, 106))
     static let onAction = Color.white
-    /// Hintergrund hinter Vollbildfotos, in beiden Modi dunkel.
-    static let scrim = Color(red: 20 / 255, green: 18 / 255, blue: 16 / 255)
+    static let scrim = rgb(8, 21, 37)
 
     /// Pastellränder der Marken, fest je Kategorie, in beiden Modi gleich. Nie für Schrift.
     enum Stamp {
@@ -59,32 +51,25 @@ enum Stitch {
 
     // MARK: Schrift
 
-    /// Nur SF (System), alles wächst mit Dynamic Type. `size` ist die Grundgröße, `style` die Skalierungsbasis.
     enum Face {
-        /// Ein festes `Font(UIFont)` friert die Größe beim Aufruf ein und gilt für die Bedienhilfe als nicht skalierbar.
-        /// Passt die Grundgröße zum Textstil, nimmt SwiftUI den Stil selbst; sonst skaliert `custom(_:size:relativeTo:)`.
-        /// Ein unbekannter Schriftname fällt dabei auf die Systemschrift (SF) zurück.
-        private static func scaled(_ size: CGFloat, _ weight: Font.Weight, _ style: Font.TextStyle) -> Font {
-            if size == UIFont.preferredFont(forTextStyle: style.uiStyle, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize {
-                return .system(style, weight: weight)
-            }
-            return .custom("AlbumSystem", size: size, relativeTo: style).weight(weight)
+        static func display(_ size: CGFloat = 34, relativeTo style: Font.TextStyle = .largeTitle) -> Font {
+            .custom("AvenirNext-Bold", size: size, relativeTo: style)
         }
-
-        /// Hero-Titel, 34 bold.
-        static func display(_ size: CGFloat = 34, relativeTo style: Font.TextStyle = .largeTitle) -> Font { scaled(size, .bold, style) }
-        /// Seitentitel, 28 bold.
-        static func title(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font { scaled(size, .bold, style) }
-        /// Abschnittstitel, 20 semibold.
-        static let section = Font.title3.weight(.semibold)
-        static let headline = Font.headline
-        static let body = Font.body
-        static let subheadline = Font.subheadline
-        static let footnote = Font.footnote
-        static let caption = Font.caption.weight(.medium)
-        /// Ortsname auf Marke und Karte.
-        static func place(_ size: CGFloat = 22, relativeTo style: Font.TextStyle = .title2) -> Font { scaled(size, .semibold, style) }
-        static func wordmark(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font { scaled(size, .bold, style) }
+        static func title(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font {
+            display(size, relativeTo: style)
+        }
+        static let section = display(22, relativeTo: .title3)
+        static let headline = Font.custom("Inter-Regular", size: 17, relativeTo: .headline).weight(.semibold)
+        static let body = Font.custom("Inter-Regular", size: 16, relativeTo: .body)
+        static let subheadline = Font.custom("Inter-Regular", size: 15, relativeTo: .subheadline)
+        static let footnote = Font.custom("Inter-Regular", size: 13, relativeTo: .footnote)
+        static let caption = Font.custom("Inter-Regular", size: 12, relativeTo: .caption).weight(.medium)
+        static func place(_ size: CGFloat = 22, relativeTo style: Font.TextStyle = .title2) -> Font {
+            display(size, relativeTo: style)
+        }
+        static func wordmark(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font {
+            .custom("Lora-Regular", size: size, relativeTo: style).weight(.bold)
+        }
         /// Handschriftlicher Zettel, Caveat 24. Solange die Schrift fehlt (Datei nicht im Bundle), fällt sie auf SF kursiv zurück.
         static var note: Font {
             if UIFont(name: "Caveat-Regular", size: 24) != nil { return .custom("Caveat-Regular", size: 24, relativeTo: .title3) }
@@ -106,14 +91,15 @@ enum Stitch {
         static let l: CGFloat = 24
         static let xl: CGFloat = 32
         static let xxl: CGFloat = 48
-        static let page: CGFloat = 16
+        static let page: CGFloat = 20
+        static let chapter: CGFloat = 40
     }
 
     /// Eckenradien, immer mit kontinuierlicher Kurve. Marken haben fast keine Ecke.
     enum Radius {
         static let photo: CGFloat = 4
         static let small: CGFloat = 16
-        static let card: CGFloat = 24
+        static let card: CGFloat = 20
         static let floating: CGFloat = 32
         /// Alte Namen der Aufrufer; zeigen auf `photo` und `small`.
         static let stamp: CGFloat = photo
@@ -138,33 +124,15 @@ enum Stitch {
 
     /// Gemeinsame Bewegungswerte. Besondere Choreografien behalten ihre eigenen Schwellen und Beats.
     enum Motion {
-        static let press = Animation.spring(response: 0.25, dampingFraction: 0.7)
-        static let panel = Animation.spring(response: 0.42, dampingFraction: 0.88)
-        static let decisionReturn = Animation.spring(response: 0.4, dampingFraction: 0.72)
+        static let press = Animation.spring(duration: 0.21, bounce: 0.10)
+        static let page = panel
+        static let panel = Animation.spring(duration: 0.39, bounce: 0.06)
+        static let decisionReturn = Animation.spring(duration: 0.46, bounce: 0.24)
         static let reducedFade = Animation.easeInOut(duration: 0.2)
     }
 
     /// Schattenfarbe: Tinte, in beiden Modi gleich.
-    static let shadow = rgb(28, 26, 23)
-}
-
-private extension Font.TextStyle {
-    var uiStyle: UIFont.TextStyle {
-        switch self {
-        case .largeTitle: .largeTitle
-        case .title: .title1
-        case .title2: .title2
-        case .title3: .title3
-        case .headline: .headline
-        case .subheadline: .subheadline
-        case .body: .body
-        case .callout: .callout
-        case .footnote: .footnote
-        case .caption: .caption1
-        case .caption2: .caption2
-        @unknown default: .body
-        }
-    }
+    static let shadow = rgb(29, 26, 21)
 }
 
 // MARK: Flächen
@@ -318,12 +286,14 @@ extension Place {
 
 // MARK: Knöpfe
 
-/// Hauptknopf als rote Pille (Poststempel), Nebenknopf als weiße Pille mit Linie.
+/// Die destruktive Rolle hat Vorrang vor der primären Akzentfarbe.
 struct StitchButton: ButtonStyle {
     var primary = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
+        let destructive = configuration.role == .destructive
+        let fill = destructive ? Stitch.destructiveFill : (primary ? Stitch.actionFill : Stitch.card)
         configuration.label
             .font(Stitch.Face.subheadline.weight(.semibold))
             .labelStyle(.titleAndIcon)
@@ -332,9 +302,9 @@ struct StitchButton: ButtonStyle {
             .padding(.horizontal, Stitch.Space.m)
             .padding(.vertical, Stitch.Space.s)
             .frame(maxWidth: .infinity, minHeight: Stitch.Size.button, alignment: .center)
-            .foregroundStyle(primary ? Stitch.onAction : Stitch.ink)
-            .background(primary ? Stitch.actionFill : Stitch.card, in: Capsule())
-            .overlay(Capsule().strokeBorder(Stitch.line, lineWidth: primary ? 0 : 1))
+            .foregroundStyle(primary || destructive ? Stitch.onAction : Stitch.ink)
+            .background(fill, in: Capsule())
+            .overlay(Capsule().strokeBorder(Stitch.line, lineWidth: primary || destructive ? 0 : 1))
             .opacity(enabled ? 1 : 0.45)
             .scaleEffect(!reduceMotion && configuration.isPressed ? 0.97 : 1)
             .animation(reduceMotion ? nil : Stitch.Motion.press, value: configuration.isPressed)
@@ -355,12 +325,12 @@ struct HeaderIconButton: ButtonStyle {
     }
 }
 
-/// Stille Textaktion in Poststempel-Rot, 44 hoch.
+/// Textaktion mit mindestens 44 Punkten Höhe.
 struct TextActionButton: ButtonStyle {
     var tint = Stitch.action
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Stitch.Face.subheadline.weight(.semibold)).foregroundStyle(tint)
+            .font(Stitch.Face.subheadline.weight(.semibold)).foregroundStyle(configuration.role == .destructive ? Stitch.warning : tint)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch, alignment: .center)

@@ -1,0 +1,13 @@
+{
+  "thesis": "Eine nachtblaue Sternenkarte mit Goldlinien füllt Hintergrund und Bildschirm, die Prager Silhouette trägt Sternbilder wie Lichterketten. Ein Messingring sitzt auf einem Bogen aus Tagen 4 bis 9 und wirkt wie ein astronomisches Instrument. Unter dem Bogen verbinden Sternbild-Linien die drei Stopps zu einer Route am Himmel. Gold auf Mitternachtsblau hält das Bild ruhig und festlich.",
+  "action": "Messingring. Der Ring wird über den Bogen gedreht und rastet auf dem gewählten Tag ein.",
+  "frames": [
+    "Der Ring umfasst die Fünf, die Sterne glimmen leise und die Route ruht.",
+    "Der Finger dreht den Ring über den Bogen, jeder Tag rastet mit leichtem Widerstand ein.",
+    "Der Ring läuft mit Restschwung aus, die Sternbild-Linien leuchten auf und der passende Block der Liste hebt sich ab."
+  ],
+  "timing": "Restschwung 600 ms mit Ease-out, Rastung 140 ms, Haptik beim Einrasten, Aufleuchten der Linien 350 ms.",
+  "detail": "Die Sternbild-Linien der Route leuchten beim Drehen kurz auf und die Tagesliste hebt den passenden Block hervor. Der Karten-Button in Messing fokussiert die Sternbild-Route.",
+  "reduced": "Der Ring springt ohne Restschwung auf den Tag. Die Sterne blenden in 120 ms ein und die Linien bleiben ruhig.",
+  "layers": "Sternenkarte mit Goldlinien als Hintergrund, Nachthimmel mit Sternen und Titel Prag, Silhouette der Brücke mit Sternbildern, Bogen mit Tagesziffern, Messingring, Sternbild-Route mit Stopps, Karten-Button in Messing"
+}

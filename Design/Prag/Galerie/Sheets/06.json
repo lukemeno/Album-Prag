@@ -1,0 +1,13 @@
+{
+  "thesis": "Aquarell auf Büttenpapier mit Ocker und Blau, nassen Rändern und Spritzern. Die Illustration verläuft ohne harte Kante in den Hintergrund. Die Programmpunkte sind helle Farbflecken, ein blauer Pinselzug läuft quer über Karlsbrücke und Burg und trägt die Aufmerksamkeit.",
+  "action": "Pinselroute. Der Finger malt einen blauen Pinselzug von Punkt zu Punkt, der Farbfleck der erreichten Zeile saugt die Farbe auf und wird kräftiger.",
+  "frames": [
+    "Das Papier ist trocken, die Flecken liegen blass.",
+    "Der Pinsel zieht eine nasse Linie, Pigment läuft an den Rändern aus.",
+    "Die Route trocknet, die Zeilen färben sich ein und ein paar Tropfen bleiben stehen."
+  ],
+  "timing": "Strich 900 ms ease-in-out, Stationen je 120 ms versetzt, Ausbluten 500 ms, Tropfen 300 ms später.",
+  "detail": "Beim Tagwechsel läuft ein Wasserfleck über das Titelbild und färbt es neu ein. Der Kartenknopf ist ein Farbtropfen, der sich zur Karte ausbreitet. Leichtes Ticken, sobald der Strich eine Station erreicht.",
+  "reduced": "Die Route erscheint als fester blauer Strich mit weicher Kante ohne Ausbluten. Zeilen wechseln per Kreuzblende in 150 ms.",
+  "layers": "Büttenpapier, Hintergrundflecken, Illustration, Zeilenflecken, Pinselroute, Tropfen, Text, Kartentropfen"
+}

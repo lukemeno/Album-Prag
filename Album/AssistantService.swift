@@ -181,6 +181,7 @@ private struct AssistantAPIError: Decodable { let error: String; let code: Strin
         }
     }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard continuation != nil else { return }
         if manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse { manager.startUpdatingLocation() }
         else if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted { continuation?.resume(returning: nil); continuation = nil }
     }

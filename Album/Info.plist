@@ -52,10 +52,16 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Album darf die Kamera verwenden, um eigene Reiseerinnerungen zu speichern.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Album kann auf Wunsch die Gehzeit ab deinem Standort berechnen und Orte in der Nähe finden.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>SupabaseAnonKey</key>
 	<string>$(SUPABASE_ANON_KEY)</string>
 	<key>SupabaseURL</key>
 	<string>$(SUPABASE_URL)</string>
+	<key>TravelMatchGuestPageURL</key>
+	<string>$(TRAVEL_MATCH_GUEST_PAGE_URL)</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Fraunces-SemiBold.ttf</string>

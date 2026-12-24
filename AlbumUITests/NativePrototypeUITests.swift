@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class NativePrototypeUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
@@ -112,6 +113,231 @@ final class NativePrototypeUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(credit.waitForExistence(timeout: 10), app.debugDescription)
         capture(live ? "live-automatic-photo-after-relaunch" : "automatic-photo-after-relaunch")
+    }
+
+    func testImportAndAdventureFromTrip() {
+        let app = launch()
+        tap("native-trip-prag", in: app)
+        tap("native-tab-ideas", in: app)
+        tap("ideas-import", in: app)
+        XCTAssertTrue(app.navigationBars["Ideen erkennen"].waitForExistence(timeout: 8))
+        tap("magic-import-close", in: app)
+        tap("native-tab-plan", in: app)
+        tap("trip-more-menu", in: app)
+        app.descendants(matching:.any).matching(NSPredicate(format:"label == %@", "Unterwegs")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Unterwegs"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["adventure-live"].waitForExistence(timeout: 8))
+        capture("unterwegs")
+        tap("adventure-dismiss", in: app)
+    }
+
+    func testDestinationWeatherWithConsent() throws {
+        guard ProcessInfo.processInfo.environment["ALBUM_TRIP_DEVICE_QA"] == "1" else {
+            throw XCTSkip("Nur für den isolierten Test von Wetter und Live-Aktivität")
+        }
+        let app = launch()
+        tap("native-trip-prag", in: app)
+        tap("native-tab-plan", in: app)
+        func setWeather(_ enabled:Bool) {
+            let action = app.buttons[enabled ? "destination-weather-on" : "destination-weather-off"]
+            let reverse = app.buttons[enabled ? "destination-weather-off" : "destination-weather-on"]
+            if reverse.exists { return }
+            for _ in 0..<8 {
+                if action.isHittable, action.frame.maxY < app.frame.height - 110 { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(action.isHittable)
+            action.tap()
+            XCTAssertTrue(reverse.waitForExistence(timeout:6))
+        }
+        setWeather(false)
+        setWeather(true)
+        let forecast = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "°C")).firstMatch
+        let received = forecast.waitForExistence(timeout:25)
+        setWeather(false)
+        XCTAssertTrue(received)
+    }
+
+    func testLockScreenWithConsent() throws {
+        guard ProcessInfo.processInfo.environment["ALBUM_TRIP_DEVICE_QA"] == "1" else {
+            throw XCTSkip("Nur für den isolierten Test der Live-Aktivität")
+        }
+        let app = launch()
+        tap("native-trip-prag", in: app)
+        tap("native-tab-plan", in: app)
+        tap("trip-more-menu", in: app)
+        app.descendants(matching:.any).matching(NSPredicate(format:"label == %@", "Unterwegs")).firstMatch.tap()
+        tap("adventure-live", in: app)
+        let consent = app.buttons["Einblenden"].firstMatch
+        XCTAssertTrue(consent.waitForExistence(timeout:5))
+        consent.tap()
+        let live = app.buttons["adventure-live"]
+        XCTAssertTrue(live.wait(for: \.label, toEqual: "Live-Aktivität beenden", timeout: 8))
+        live.tap()
+        XCTAssertTrue(live.wait(for: \.label, toEqual: "Auf dem Sperrbildschirm", timeout: 8))
+        tap("adventure-dismiss", in: app)
+    }
+
+    func testGuideProposalMapDraftCancelAndApply() {
+        let app = XCUIApplication()
+        app.launchEnvironment = ["ALBUM_TEST_STORE": "slot-guide-" + UUID().uuidString,
+                                 "ALBUM_MY_NAME": "Alex", "ALBUM_TODAY": "2026-10-04", "ALBUM_GUIDE_QA": "1"]
+        app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+        tap("native-open-dayplan", in: app)
+        let bridge = app.buttons["guide-stop-guide-bridge"]
+        XCTAssertTrue(bridge.waitForExistence(timeout: 8))
+        capture("tagesplan")
+        tap("native-dayplan-propose", in: app)
+        XCTAssertTrue(app.buttons["day-plan-apply"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.navigationBars["Vorschlag"].exists)
+        capture("vorschlag")
+        let draft = app.scrollViews["day-plan-preview-list"]
+        draft.buttons["guide-map"].tap()
+        tap("Nächster Ort", in: app)
+        XCTAssertTrue(app.buttons["guide-map-close"].waitForExistence(timeout: 4))
+        capture("routenkarte")
+        tap("guide-map-close", in: app)
+        draft.buttons["guide-stop-guide-bridge"].tap()
+        XCTAssertTrue(app.buttons["draft-move-2026-10-05"].waitForExistence(timeout: 4))
+        capture("verschieben")
+        tap("draft-move-2026-10-05", in: app)
+        XCTAssertTrue(app.buttons["guide-stop-guide-park"].waitForExistence(timeout: 5))
+        capture("entwurf")
+        tap("Abbrechen", in: app)
+        XCTAssertTrue(app.buttons["native-dayplan-propose"].waitForExistence(timeout: 5))
+        XCTAssertTrue(bridge.exists)
+        tap("native-dayplan-propose", in: app)
+        XCTAssertTrue(draft.buttons["guide-stop-guide-bridge"].waitForExistence(timeout: 5))
+        draft.buttons["guide-stop-guide-bridge"].tap()
+        tap("draft-move-2026-10-05", in: app)
+        tap("day-plan-apply", in: app)
+        XCTAssertTrue(app.buttons["native-dayplan-propose"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["guide-stop-guide-park"].exists)
+        XCTAssertTrue(bridge.exists)
+        tap("guide-day-2026-10-04", in: app)
+        XCTAssertTrue(bridge.waitForNonExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+        tap("native-open-dayplan", in: app)
+        tap("guide-day-2026-10-05", in: app)
+        XCTAssertTrue(bridge.waitForExistence(timeout: 5))
+    }
+
+    func testGuideStartingFromIdeas() {
+        let app = XCUIApplication()
+        app.launchEnvironment = ["ALBUM_TEST_STORE": "slot-guide-" + UUID().uuidString,
+                                 "ALBUM_MY_NAME": "Alex", "ALBUM_TODAY": "2026-10-04", "ALBUM_QA_REDUCE_MOTION": "1"]
+        app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+        tap("native-open-dayplan", in: app)
+        XCTAssertTrue(app.buttons["guide-discover"].waitForExistence(timeout: 5))
+        capture("erster-tag")
+        tap("guide-add-example-letna", in: app)
+        XCTAssertTrue(app.buttons["guide-stop-example-letna"].waitForExistence(timeout: 5))
+        tap("native-dayplan-propose", in: app)
+        XCTAssertTrue(app.buttons["day-plan-apply"].waitForExistence(timeout: 5))
+        tap("Abbrechen", in: app)
+    }
+
+    func testGuideAssistantItinerary() {
+        let app = XCUIApplication()
+        app.launchEnvironment = ["ALBUM_TEST_STORE": "slot-guide-" + UUID().uuidString,
+                                 "ALBUM_MY_NAME": "Alex", "ALBUM_TODAY": "2026-10-04", "ALBUM_GUIDE_QA": "1",
+                                 "ALBUM_ASSISTANT_FIXTURE": #"{"protocol_version":2,"answer":"Vom Altstädter Ring geht es zur Moldau. Im Café Slavia habt ihr einen Blick auf den Fluss.","sources":[],"places":[],"plan":[{"date":"2026-10-05","place_ids":["guide-square","guide-bridge","guide-cafe"],"note":"Für den Spaziergang lohnt sich ein früher Start."}],"preferences":[]}"#]
+        app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+        app.openTripRow("assistant-launch")
+        XCTAssertTrue(app.buttons["assistant-suggestion-Plane-morgen"].waitForExistence(timeout: 5))
+        capture("assistent")
+        tap("assistant-suggestion-Plane-morgen", in: app)
+        XCTAssertTrue(app.buttons["Plan prüfen und übernehmen"].waitForExistence(timeout: 8))
+        capture("assistent-route")
+        app.buttons["Plan prüfen und übernehmen"].tap()
+        XCTAssertTrue(app.alerts["Plan übernehmen?"].waitForExistence(timeout: 4))
+        app.alerts.buttons["Abbrechen"].tap()
+    }
+
+    func testPosterMatchesFilmAndMuseum() {
+        let app = XCUIApplication()
+        app.launchEnvironment = ["ALBUM_TEST_STORE": "slot-world-" + UUID().uuidString,
+                                 "ALBUM_MY_NAME": "Alex", "ALBUM_TODAY": "2026-09-11"]
+        app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+        let title = app.staticTexts["trip-poster-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        XCTAssertEqual(title.label, "Prag")
+        capture("store-poster")
+        tap("trip-more-menu", in: app)
+        app.descendants(matching:.any).matching(NSPredicate(format:"label == %@", "Travel Match")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Travel Match"].waitForExistence(timeout: 6))
+        capture("store-match")
+        app.buttons["Fertig"].tap()
+        tap("trip-more-menu", in: app)
+        app.descendants(matching:.any).matching(NSPredicate(format:"label == %@", "Reisefilm")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Reisefilm"].waitForExistence(timeout: 6))
+        app.buttons["Schließen"].tap()
+        tap("trip-back-library", in: app)
+        tap("library-museum", in: app)
+        XCTAssertTrue(app.navigationBars["Reisemuseum"].waitForExistence(timeout: 6))
+        let trip = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Prag")).firstMatch
+        XCTAssertTrue(trip.waitForExistence(timeout: 8))
+        capture("store-museum")
+    }
+
+    func testPosterIgnoresLegacyStyleAndKeepsDay() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment = ["ALBUM_TEST_STORE": "slot-print-" + UUID().uuidString,
+                                 "ALBUM_MY_NAME": "Alex", "ALBUM_TODAY": "2026-09-11"]
+        app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-album.tripStyle", "transit"]
+        app.launch()
+        let title = app.staticTexts["trip-poster-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 25))
+        XCTAssertEqual(title.label, "Prag")
+        let retired = ["miniature-preview", "miniature-spin", "miniature-zoom", "miniature-close",
+                       "miniature-scene", "trip-style-picker", "switch-cover-art"]
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", retired)).firstMatch.exists)
+        let monday = app.buttons["Montag, 5. Oktober"]
+        XCTAssertTrue(monday.waitForExistence(timeout: 6))
+        let plan = app.buttons["native-open-dayplan"]
+        let dates = app.staticTexts["4.–9. Oktober · 6 Tage"].firstMatch
+        XCTAssertTrue(dates.exists)
+        XCTAssertEqual(title.frame.midX, app.frame.midX, accuracy: 3)
+        XCTAssertEqual(dates.frame.midX, app.frame.midX, accuracy: 3)
+        XCTAssertLessThan(title.frame.midY, dates.frame.minY)
+        XCTAssertLessThanOrEqual(dates.frame.minY - title.frame.maxY, 12)
+        XCTAssertGreaterThan(plan.frame.minY - dates.frame.maxY, app.frame.width * 0.62)
+        XCTAssertLessThanOrEqual(plan.frame.maxY, monday.frame.minY + 2)
+        XCTAssertLessThan(monday.frame.minY - plan.frame.maxY, 18)
+        let poster = app.screenshot()
+        let attachment = XCTAttachment(screenshot: poster)
+        attachment.name = "native-reiseplakat"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        try assertTramVisible(poster, edge: (plan.frame.minY - app.frame.minY) / app.frame.height)
+        monday.tap()
+        XCTAssertTrue(monday.isSelected)
+        tap("native-open-dayplan", in: app)
+        XCTAssertTrue(app.buttons["guide-day-2026-10-05"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["guide-day-2026-10-05"].isSelected)
+    }
+
+    // Compare the broad red tram stripe, away from the red sun and system controls.
+    // Downsampling keeps the check independent of pixel density and exact anti-aliasing.
+    private func assertTramVisible(_ screenshot: XCUIScreenshot, edge: CGFloat) throws {
+        let image = try XCTUnwrap(screenshot.image.cgImage)
+        let bottom = CGFloat(image.height) * edge
+        let band = CGRect(x: 0, y: bottom * 0.78, width: CGFloat(image.width), height: bottom * 0.19)
+        let tram = try XCTUnwrap(image.cropping(to: band))
+        let context = try XCTUnwrap(CGContext(data: nil, width: 48, height: 12, bitsPerComponent: 8,
+                                             bytesPerRow: 48 * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(tram, in: CGRect(x: 0, y: 0, width: 48, height: 12))
+        let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        let red = (0..<(48 * 12)).filter { i in
+            pixels[4 * i] > 160 && pixels[4 * i + 1] < 102 && pixels[4 * i + 2] < 85
+        }
+        XCTAssertGreaterThan(red.count, 38, "Die rote Straßenbahn fehlt am unteren Rand des Prag-Plakats.")
     }
 
     func testHomeAndTripTabs() {
@@ -295,6 +521,7 @@ final class NativePrototypeUITests: XCTestCase {
         tap("native-trip-prag", in: app)
         tap("native-tab-ideas", in: app)
         tap("native-discover", in: app)
+        capture("entdecken")
         tap("discovery-interest-architecture", in: app)
         tap("discovery-search-cities", in: app)
         tap("discovery-city-Q1085", in: app)

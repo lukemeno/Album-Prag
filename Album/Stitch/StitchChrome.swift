@@ -49,31 +49,38 @@ struct TabHeader<Trailing: View>: View {
     }
 }
 
-/// Zwei gleich breite Pillen als Umschalter (Stapel | Liste). Die gewählte ist Tinte mit Kartenschrift.
 struct SegmentPair: View {
     let titles: [String]
     let identifiers: [String]
     @Binding var selection: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var underline
 
     var body: some View {
-        HStack(spacing: Stitch.Space.s) {
+        HStack(spacing: 0) {
             ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
                 Button {
                     withAnimation(reduceMotion ? nil : Stitch.Motion.press) { selection = index }
                 } label: {
                     Text(title)
-                        .font(Stitch.Face.headline)
-                        .foregroundStyle(selection == index ? Stitch.card : Stitch.ink)
-                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.button)
-                        .background(selection == index ? Stitch.ink : Stitch.card, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Stitch.line, lineWidth: selection == index ? 0 : 1))
+                        .font(Stitch.Face.subheadline.weight(.semibold))
+                        .foregroundStyle(selection == index ? Stitch.action : Stitch.inkSoft)
+                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
+                        .contentShape(Rectangle())
+                        .overlay(alignment: .bottom) {
+                            if selection == index {
+                                Capsule().fill(Stitch.action).frame(height: 2)
+                                    .matchedGeometryEffect(id: "active", in: underline)
+                            }
+                        }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(JournalPress())
                 .accessibilityIdentifier(identifiers[index])
                 .accessibilityAddTraits(selection == index ? .isSelected : [])
             }
         }
+        .background(alignment: .bottom) { Rectangle().fill(Stitch.line).frame(height: 1) }
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -187,13 +194,13 @@ struct DeleteConfirmSheet<Preview: View>: View {
             VStack(spacing: Stitch.Space.m) {
                 preview
                 VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                    Image(systemName: "trash").font(.title2).foregroundStyle(Stitch.action).accessibilityHidden(true)
+                    Image(systemName: "trash").font(.title2).foregroundStyle(Stitch.warning).accessibilityHidden(true)
                     Text(title).font(Stitch.Face.section).foregroundStyle(Stitch.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text(message).font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Löschen", action: onDelete)
+                    Button("Löschen", role: .destructive, action: onDelete)
                         .buttonStyle(StitchButton(primary: true))
                         .accessibilityIdentifier("delete-confirm")
                     Button("Behalten", action: onKeep)

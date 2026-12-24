@@ -1,0 +1,13 @@
+{
+  "thesis": "Zweifarbiger Risodruck mit Magenta und Ultramarin auf Papierweiß. Raster, Körnung und Farbverlauf des Hintergrunds tragen die Fläche, der Schriftzug Prag sitzt mit sichtbarem Versatz der beiden Druckfarben. Das Aktivband der Karlsbrücke ist ein Streifen der gleichen Farben, der aus dem Telefon ragt und im Raster ausläuft.",
+  "action": "Druckversatz. Wer den Tag wechselt oder eine Zeile antippt, schiebt die Magentaplatte um wenige Punkte gegen die Blauplatte und lässt sie einrasten. Das Band wandert als Druckstreifen zur gewählten Zeile.",
+  "frames": [
+    "Beide Farbplatten liegen fast deckungsgleich, das Raster ruht.",
+    "Der Finger zieht, Magenta löst sich von Blau und das Band gleitet mit Rasterrand zur Zeile.",
+    "Die Platten rasten ein, ein leichter Versatz bleibt als Handschrift des Drucks."
+  ],
+  "timing": "Versatz-Einschub 180 ms ease-out, Balken 240 ms, Einrasten 180 ms, Rasterrauschen nur während der Bewegung.",
+  "detail": "Der runde Kartenknopf trägt einen rosa Schatten als Gegenplatte. Beim Antippen deckt sich der Schatten mit dem Knopf und die Karte schiebt sich als Blaudruck von unten herein. Leichter Impact beim Antippen des Kartenknopfs, der Balken bleibt haptisch still.",
+  "reduced": "Kein Gleiten und kein Versatz. Das Band springt per Kreuzblende in 120 ms zur Zeile, der feste Mikroversatz von 2 pt bleibt als statischer Look.",
+  "layers": "Papierkorn, Magentaplatte, Blauplatte, Rasterebene, Illustration, Textebene, Aktivband, Kartenknopf"
+}

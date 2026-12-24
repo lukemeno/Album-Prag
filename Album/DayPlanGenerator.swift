@@ -6,6 +6,7 @@ struct PlanStop: Identifiable, Equatable {
     var place: Place
     var slot: String
     var note: String?
+    var arrivalMinute: Int? = nil
     var id: String { place.id }
 }
 
@@ -179,7 +180,7 @@ enum DayPlanGenerator {
                 }
             }
             defer { clock += visitMinutes(place) }
-            return PlanStop(place: place, slot: slot(clock), note: note)
+            return PlanStop(place: place, slot: slot(clock), note: note, arrivalMinute: clock)
         }
     }
 

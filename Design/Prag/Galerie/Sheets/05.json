@@ -1,0 +1,13 @@
+{
+  "thesis": "Scrapbook auf Kraftpapier mit Sofortbild, Klebestreifen, Briefmarken und Handschrift. Das Datumsband besteht aus einzelnen Zetteln, der fünfte ist blau eingekreist. Das Café Louvre liegt als schräges Foto über der Notiz zur Burg und verdeckt sie teilweise, so wirkt die Seite gebraucht und gewachsen.",
+  "action": "Foto versetzen. Wer das Sofortbild anfasst, hebt es vom Papier, kann es verschieben und drehen, beim Loslassen fällt es mit neuem Winkel und Schatten zurück.",
+  "frames": [
+    "Alle Zettel kleben still, kleine Schatten liegen flach.",
+    "Das Foto hebt sich, wirft einen weichen Schatten und folgt dem Finger mit leichter Drehung.",
+    "Es landet an neuer Stelle, die darunterliegende Notiz wird sichtbar und lesbar."
+  ],
+  "timing": "Anheben 120 ms, Drag-Rotation 350 ms Feder, Rückkehr in die Ruhelage 400 ms, Winkel höchstens 6 Grad.",
+  "detail": "Ein Tipp auf einen Datumszettel dreht den blauen Kringel per Stiftzug auf den neuen Tag, der Stapel darunter wechselt durch Umblättern. Der Kartenknopf ist ein Siegel, das beim Antippen gestempelt wird. Weicher Impact beim Aufnehmen des Fotos, leichtes Einrasten beim Loslassen.",
+  "reduced": "Foto antippen, dann das Zieldatum wählen. Der Abzug erscheint direkt an der neuen Position.",
+  "layers": "Kraftpapier, Notizzettel, Briefmarken, Klebestreifen, Sofortbild, Handschrift, Kringel, Siegelknopf"
+}

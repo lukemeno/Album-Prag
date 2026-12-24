@@ -11,6 +11,8 @@ struct AssistantBottomClearanceKey: PreferenceKey {
 struct AssistantView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var session: AssistantSession
     @State private var draft = ""
     @State private var showClearConfirmation = false
@@ -25,6 +27,9 @@ struct AssistantView: View {
     @State private var savedIdeaCounts: [String: String] = [:]
     @FocusState private var inputFocused: Bool
 
+    private var transitionAnimation: Animation? { reduceMotion ? nil : Stitch.Motion.panel }
+    private var canSend: Bool { session.canSend && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     /// The action closure is supplied by the root once the revision checked action layer is available.
     var onApplyPlan: (([AssistantDay], AlbumStore) throws -> Void)? = nil
 
@@ -37,7 +42,7 @@ struct AssistantView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: Stitch.Space.m) {
+                    LazyVStack(alignment: .leading, spacing: Stitch.Space.l) {
                         if session.messages.isEmpty { welcome }
                         ForEach(session.messages) { message in
                             messageView(message)
@@ -48,18 +53,25 @@ struct AssistantView: View {
                         Color.clear.frame(height: 4).id("assistant-end")
                     }
                     .padding(.horizontal, Stitch.Space.page)
-                    .padding(.top, Stitch.Space.s)
-                    .padding(.bottom, Stitch.Space.s)
+                    .padding(.top, Stitch.Space.m)
+                    .foregroundStyle(GuideStyle.ink)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: session.messages.count) { _, _ in
-                    withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("assistant-end", anchor: .bottom) }
+                    guard let message = session.messages.last else { return }
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) {
+                        if message.role == "assistant" {
+                            proxy.scrollTo(message.id, anchor: .top)
+                        } else {
+                            proxy.scrollTo("assistant-end", anchor: .bottom)
+                        }
+                    }
                 }
-                .onChange(of: session.isLoading) { _, loading in
-                    if loading { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("assistant-end", anchor: .bottom) } }
+                .onChange(of: session.lastError) { _, error in
+                    if error != nil { proxy.scrollTo("assistant-end", anchor: .bottom) }
                 }
             }
-            .background(PaperBackground())
+            .background(GuideBackdrop())
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .navigationTitle("Reise-Assistent")
             .navigationBarTitleDisplayMode(.inline)
@@ -92,117 +104,269 @@ struct AssistantView: View {
     }
 
     private var welcome: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text("Womit soll ich helfen?").font(Stitch.Face.display()).foregroundStyle(Stitch.ink)
-            Text("Ich kenne deine Reise, gespeicherte Orte und ausgewählte Unterlagen. Änderungen zeige ich zuerst als Vorschlag.")
-                .font(.body).foregroundStyle(Stitch.inkSoft)
-            HStack(spacing: Stitch.Space.xs) {
-                suggestion("Plane morgen")
-                suggestion("Was passt jetzt?")
+        VStack(alignment: .leading, spacing: 16) {
+            GuideHero(title: store.tripName, caption: "Womit soll ich helfen?", places: [], map: nil)
+                .padding(.horizontal, -Stitch.Space.page)
+            Text("Ich kenne deine gespeicherten Orte und ausgewählte Unterlagen. Du entscheidest, ob du einen Tagesplan übernimmst.")
+                .foregroundStyle(GuideStyle.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                suggestion("Plane morgen", symbol: "calendar")
+                rule.padding(.leading, 40)
+                suggestion("Was passt jetzt?", symbol: "location")
+                rule.padding(.leading, 40)
+                suggestion("Fragen zu Unterlagen", symbol: "doc.text")
             }
-            suggestion("Fragen zu Unterlagen")
+            .padding(.horizontal, 16)
+            .background(GuideStyle.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(.top, 8)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .stitchCard()
     }
 
-    private func suggestion(_ text: String) -> some View {
-        Button(text) { draft = text; send() }
-            .buttonStyle(.bordered)
-            .tint(Stitch.action)
-            .accessibilityIdentifier("assistant-suggestion-\(text.replacingOccurrences(of: " ", with: "-"))")
+    private var rule: some View {
+        Rectangle().fill(GuideStyle.rule).frame(height: 1).accessibilityHidden(true)
+    }
+
+    private func suggestion(_ text: String, symbol: String) -> some View {
+        Button {
+            draft = text
+            send()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).frame(width: 28).foregroundStyle(GuideStyle.accent)
+                Text(text).font(.system(.headline))
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right").font(.subheadline.weight(.semibold)).foregroundStyle(GuideStyle.muted)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, 16)
+            .frame(minHeight: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(JournalPress())
+        .accessibilityLabel(text)
+        .accessibilityIdentifier("assistant-suggestion-\(text.replacingOccurrences(of: " ", with: "-"))")
     }
 
     @ViewBuilder private func messageView(_ message: AssistantMessage) -> some View {
-        VStack(alignment: message.role == "user" ? .trailing : .leading, spacing: Stitch.Space.xs) {
+        if message.role == "user" {
             Text(message.text)
-                .font(.body)
-                .foregroundStyle(message.role == "user" ? .white : Stitch.ink)
                 .textSelection(.enabled)
-                .padding(.horizontal, Stitch.Space.m)
-                .padding(.vertical, Stitch.Space.s)
-                .background(message.role == "user" ? Stitch.actionFill : Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-                .overlay { if message.role != "user" { RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous).strokeBorder(Stitch.line) } }
-                .frame(maxWidth: .infinity, alignment: message.role == "user" ? .trailing : .leading)
-            if let reply = message.reply, message.role == "assistant" { replyCards(reply, messageID: message.id) }
-        }
-        .frame(maxWidth: .infinity, alignment: message.role == "user" ? .trailing : .leading)
-    }
-
-    @ViewBuilder private func replyCards(_ reply: AssistantReply, messageID: String) -> some View {
-        if !reply.sources.isEmpty {
-            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text("Quellen").font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
-                ForEach(reply.sources) { source in
-                    sourceButton(source)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(GuideStyle.night, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .padding(.leading, typeSize.isAccessibilitySize ? 0 : 32)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        } else {
+            VStack(alignment: .leading, spacing: 24) {
+                Text(message.text)
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let reply = message.reply, message.role == "assistant" {
+                    if !reply.plan.isEmpty { planSection(reply.plan, messageID: message.id) }
+                    if !reply.places.isEmpty { placeSection(reply.places, messageID: message.id) }
+                    if !reply.preferences.isEmpty { preferenceSection(reply.preferences) }
+                    if !reply.sources.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            sectionLabel("Quellen")
+                            ForEach(reply.sources) { source in sourceButton(source) }
+                        }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        if !reply.places.isEmpty {
-            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text("Orte zum Prüfen").font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
-                ForEach(reply.places) { place in placeCard(place) }
-                Button {
-                    let result = store.saveAssistantIdeas(reply.places)
-                    if result.added + result.restored == 0 && result.existing == 0 {
-                        savedIdeaCounts[messageID] = "Speichern fehlgeschlagen. Bitte erneut versuchen."
-                    } else {
-                        var parts: [String] = []
-                        if result.added > 0 { parts.append("\(result.added) hinzugefügt") }
-                        if result.restored > 0 { parts.append("\(result.restored) wieder geöffnet") }
-                        if result.existing > 0 { parts.append("\(result.existing) schon vorhanden") }
-                        savedIdeaCounts[messageID] = parts.joined(separator: " · ")
-                    }
-                } label: {
-                    Label("Alle als Ideen speichern", systemImage: "tray.and.arrow.down")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(StitchButton(primary: true))
-                .accessibilityIdentifier("assistant-save-all-ideas-\(messageID)")
-                if let status = savedIdeaCounts[messageID] {
-                    Text(status)
-                        .font(.caption)
-                        .foregroundStyle(status.hasPrefix("Speichern fehlgeschlagen") ? Stitch.action : Stitch.inkSoft)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("assistant-save-ideas-status-\(messageID)")
-                }
-                Text("Gespeicherte Orte erscheinen im Ideenstapel.")
-                    .font(.caption2)
-                    .foregroundStyle(Stitch.inkSoft)
+    }
+
+    private func sectionLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.system(.subheadline, weight: .bold))
+            .foregroundStyle(GuideStyle.accent)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func planSection(_ days: [AssistantDay], messageID: String) -> some View {
+        let applied = session.canUndo(messageID: messageID)
+        return VStack(alignment: .leading, spacing: 16) {
+            sectionLabel("Planvorschlag")
+            ForEach(days.indices, id: \.self) { index in
+                if index > 0 { rule }
+                dayRoute(days[index])
             }
-        }
-        if !reply.plan.isEmpty {
-            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text("Planvorschlag").font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
-                ForEach(reply.plan) { day in planCard(day) }
-                Button("Plan prüfen und übernehmen") {
-                    planMessageID = messageID
-                    planToApply = reply.plan
-                }.buttonStyle(StitchButton(primary: true))
-                if session.canUndo(messageID: messageID) {
+            if applied {
+                adaptiveRow {
+                    Label("Plan übernommen", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
                     Button("Rückgängig") {
                         do { try session.undo(messageID: messageID) }
                         catch { session.lastError = error.localizedDescription }
-                    }.buttonStyle(TextActionButton())
-                }
-            }
-        }
-        if !reply.preferences.isEmpty {
-            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text("Als persönliche Vorliebe merken?").font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
-                ForEach(reply.preferences, id: \.self) { preference in
-                    HStack {
-                        Text(preference).font(.subheadline).foregroundStyle(Stitch.ink)
-                        Spacer()
-                        Button("Merken") { session.remember(preference) }.buttonStyle(TextActionButton())
                     }
-                    .stitchCard()
+                    .buttonStyle(TextActionButton(tint: GuideStyle.accent))
+                }
+            } else {
+                Button("Plan prüfen und übernehmen") {
+                    planMessageID = messageID
+                    planToApply = days
+                }
+                .buttonStyle(StitchButton(primary: true))
+            }
+        }
+        .animation(transitionAnimation, value: applied)
+    }
+
+    private func dayRoute(_ day: AssistantDay) -> some View {
+        let title = day.date.map(store.tripCalendar.dayTitle) ?? day.day.map { "Alter Reisetag \($0)" } ?? "Reisetag"
+        let places = store.places
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(.title2, weight: .bold))
+                .tracking(-0.5)
+                .accessibilityAddTraits(.isHeader)
+            if !day.note.isEmpty {
+                Text(day.note).font(.subheadline).foregroundStyle(GuideStyle.muted)
+            }
+            VStack(spacing: 0) {
+                ForEach(day.placeIDs.indices, id: \.self) { index in
+                    let place = places.first { $0.id == day.placeIDs[index] }
+                    routeStop(place, number: index + 1, last: index + 1 == day.placeIDs.count)
                 }
             }
         }
+    }
+
+    private func routeStop(_ place: Place?, number: Int, last: Bool) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(number)")
+                .font(.system(.subheadline, weight: .bold).monospacedDigit())
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+                .foregroundStyle(number == 1 ? GuideStyle.night : GuideStyle.ink)
+                .frame(width: 32, height: 32)
+                .background(number == 1 ? GuideStyle.sun : GuideStyle.tint, in: Circle())
+                .padding(.top, 8)
+            placeDescription(place?.title ?? "Ort nicht mehr verfügbar", detail: place?.address.nilIfEmpty ?? place?.category ?? "")
+            if !typeSize.isAccessibilitySize { photo(place) }
+        }
+        .padding(.vertical, 8)
+        .background(alignment: .topLeading) {
+            if !last {
+                Rectangle().fill(GuideStyle.accent.opacity(0.28))
+                    .frame(width: 2)
+                    .padding(.leading, 15)
+                    .offset(y: 32)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func photo(_ place: Place?) -> some View {
+        if let asset = place?.displayImage {
+            AssistantThumbnail(asset: asset, root: store.root)
+        }
+    }
+
+    private func placeDescription(_ title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(.headline, weight: .bold))
+            if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(GuideStyle.muted) }
+        }
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func placeSection(_ places: [AssistantPlace], messageID: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionLabel("Orte zum Prüfen")
+            VStack(spacing: 0) {
+                ForEach(places.indices, id: \.self) { index in
+                    if index > 0 { rule }
+                    placeRow(places[index])
+                }
+            }
+            Button {
+                saveIdeas(places, messageID: messageID)
+            } label: {
+                Label("Alle als Ideen speichern", systemImage: "tray.and.arrow.down")
+            }
+            .buttonStyle(StitchButton(primary: true))
+            .accessibilityIdentifier("assistant-save-all-ideas-\(messageID)")
+            if let status = savedIdeaCounts[messageID] {
+                Text(status)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(status.hasPrefix("Speichern fehlgeschlagen") ? Stitch.warning : GuideStyle.accent)
+                    .accessibilityIdentifier("assistant-save-ideas-status-\(messageID)")
+            } else {
+                Text("Gespeicherte Orte erscheinen im Ideenstapel.")
+                    .font(.footnote)
+                    .foregroundStyle(GuideStyle.muted)
+            }
+        }
+        .animation(transitionAnimation, value: savedIdeaCounts[messageID])
+    }
+
+    private func placeRow(_ suggestion: AssistantPlace) -> some View {
+        let place = suggestion.existingID.flatMap { id in store.places.first { $0.id == id } }
+        return Button {
+            prepare(suggestion)
+        } label: {
+            adaptiveRow {
+                HStack(spacing: 12) {
+                    if !typeSize.isAccessibilitySize { photo(place) }
+                    placeDescription(suggestion.title, detail: suggestion.address)
+                }
+                Text("Prüfen")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GuideStyle.accent)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .padding(.vertical, 12)
+            .multilineTextAlignment(.leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(JournalPress())
+    }
+
+    private func saveIdeas(_ places: [AssistantPlace], messageID: String) {
+        let result = store.saveAssistantIdeas(places)
+        if result.added + result.restored == 0 && result.existing == 0 {
+            savedIdeaCounts[messageID] = "Speichern fehlgeschlagen. Bitte erneut versuchen."
+        } else {
+            var parts: [String] = []
+            if result.added > 0 { parts.append("\(result.added) hinzugefügt") }
+            if result.restored > 0 { parts.append("\(result.restored) wieder geöffnet") }
+            if result.existing > 0 { parts.append("\(result.existing) schon vorhanden") }
+            savedIdeaCounts[messageID] = parts.joined(separator: " · ")
+        }
+    }
+
+    private func adaptiveRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout { content() }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func preferenceSection(_ preferences: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionLabel("Als persönliche Vorliebe merken?")
+            ForEach(preferences, id: \.self) { preference in
+                adaptiveRow {
+                    Text(preference).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                    if session.preferences.contains(preference) {
+                        Label("Gemerkt", systemImage: "checkmark")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(GuideStyle.accent)
+                    } else {
+                        Button("Merken") { session.remember(preference) }
+                            .buttonStyle(TextActionButton(tint: GuideStyle.accent))
+                    }
+                }
+            }
+        }
+        .animation(transitionAnimation, value: session.preferences)
     }
 
     private func sourceButton(_ source: AssistantSource) -> some View {
@@ -210,109 +374,108 @@ struct AssistantView: View {
             if let documentID = source.documentID, let document = store.data.documents.first(where: { $0.id == documentID }) { selectedDocument = document }
             else if let url = source.url.flatMap(LinkValidation.url) { UIApplication.shared.open(url) }
         } label: {
-            HStack(alignment: .top, spacing: Stitch.Space.s) {
-                Image(systemName: source.documentID != nil ? "doc.text" : "arrow.up.right.square").foregroundStyle(Stitch.action)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(source.title).font(.subheadline.weight(.semibold)).foregroundStyle(Stitch.ink)
-                    if let quote = source.quote, !quote.isEmpty { Text(quote).font(.footnote).foregroundStyle(Stitch.inkSoft).lineLimit(3) }
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: source.documentID != nil ? "doc.text" : "arrow.up.right.square")
+                    .foregroundStyle(GuideStyle.accent)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(source.title).font(.subheadline.weight(.semibold))
+                    if let quote = source.quote, !quote.isEmpty {
+                        Text(quote).font(.footnote).foregroundStyle(GuideStyle.muted).lineLimit(3)
+                    }
                 }
-                Spacer(minLength: 0)
             }
-            .stitchCard()
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(JournalPress())
         .disabled(source.documentID != nil && !store.data.documents.contains { $0.id == source.documentID })
     }
 
-    private func placeCard(_ place: AssistantPlace) -> some View {
-        HStack(spacing: Stitch.Space.s) {
-            Image(systemName: "mappin.and.ellipse").foregroundStyle(Stitch.action)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(place.title).font(.headline).foregroundStyle(Stitch.ink)
-                if !place.address.isEmpty { Text(place.address).font(.footnote).foregroundStyle(Stitch.inkSoft) }
-            }
-            Spacer(minLength: 0)
-            Button("Prüfen") { prepare(place) }.buttonStyle(TextActionButton())
-        }
-        .stitchCard()
-    }
-
-    private func planCard(_ day: AssistantDay) -> some View {
-        let names = day.placeIDs.compactMap { id in store.places.first(where: { $0.id == id })?.title }
-        return VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            Text(day.date.map(store.tripCalendar.dayTitle) ?? day.day.map { "Alter Reisetag \($0)" } ?? "Reisetag").font(.headline).foregroundStyle(Stitch.ink)
-            Text(names.isEmpty ? day.note : names.joined(separator: " · ")).font(.subheadline).foregroundStyle(Stitch.ink)
-            if !day.note.isEmpty && !names.isEmpty { Text(day.note).font(.footnote).foregroundStyle(Stitch.inkSoft) }
-        }
-        .stitchCard()
-    }
-
     private var loading: some View {
-        HStack(spacing: Stitch.Space.s) {
-            ProgressView().tint(Stitch.action)
-            Text("Ich sehe kurz nach …").font(.subheadline).foregroundStyle(Stitch.inkSoft)
-            Spacer()
-            Button("Abbrechen") { session.cancel() }.buttonStyle(TextActionButton())
+        adaptiveRow {
+            HStack(spacing: 12) {
+                ProgressView().tint(GuideStyle.accent)
+                Text("Ich sehe kurz nach …").font(.subheadline).foregroundStyle(GuideStyle.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Abbrechen") { session.cancel() }.buttonStyle(TextActionButton(tint: GuideStyle.accent))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func errorView(_ error: String) -> some View {
         HStack(alignment: .top, spacing: Stitch.Space.s) {
-            Image(systemName: "wifi.exclamationmark").foregroundStyle(Stitch.action)
+            Image(systemName: "wifi.exclamationmark").foregroundStyle(Stitch.warning)
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text(error).font(.subheadline).foregroundStyle(Stitch.ink)
-                HStack(spacing: Stitch.Space.s) {
-                    Button("Erneut versuchen") { session.retry() }.buttonStyle(TextActionButton())
-                    Text("Verlauf bleibt offline verfügbar.").font(.caption).foregroundStyle(Stitch.inkSoft)
-                }
+                Text(error).font(.subheadline)
+                Text("Verlauf bleibt offline verfügbar.").font(.footnote).foregroundStyle(GuideStyle.muted)
+                Button("Erneut versuchen") { session.retry() }.buttonStyle(TextActionButton(tint: GuideStyle.accent))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .stitchCard()
     }
 
     private var composer: some View {
-        VStack(spacing: Stitch.Space.xs) {
-            HStack(spacing: Stitch.Space.s) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .bottom, spacing: 8) {
                 TextField("Nachricht …", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .textInputAutocapitalization(.sentences)
                     .focused($inputFocused)
                     .submitLabel(.send)
                     .onSubmit(send)
-                    .padding(.horizontal, Stitch.Space.s)
-                    .padding(.vertical, Stitch.Space.xs)
-                    .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous).strokeBorder(Stitch.line) }
+                    .foregroundStyle(GuideStyle.ink)
+                    .tint(GuideStyle.accent)
+                    .padding(.leading, 16)
+                    .padding(.vertical, 12)
                     .accessibilityIdentifier("assistant-input")
-                Button { send() } label: { Image(systemName: "arrow.up.circle.fill").font(.title).foregroundStyle(Stitch.action) }
-                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.isLoading)
-                    .accessibilityLabel("Senden")
-                    .accessibilityIdentifier("assistant-send")
+                Button { send() } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(canSend ? .white : GuideStyle.muted)
+                        .frame(width: 36, height: 36)
+                        .background(canSend ? GuideStyle.night : GuideStyle.tint, in: Circle())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(JournalPress())
+                .disabled(!canSend)
+                .animation(transitionAnimation, value: canSend)
+                .accessibilityLabel("Senden")
+                .accessibilityIdentifier("assistant-send")
             }
-            HStack {
-                Button {
-                    Task {
-                        let coordinate = await session.useLocation()
-                        await MainActor.run {
-                            let tripRegion = store.tripRegionContext.region
-                            location = coordinate ?? tripRegion?.center
-                            locationText = coordinate != nil ? "Aktueller Standort"
-                                : tripRegion == nil ? "Kein Standort ausgewählt"
-                                : "Reiseziel verwenden"
-                        }
-                    }
-                } label: { Label(locationText ?? "Standort verwenden", systemImage: "location") }
-                    .font(.caption)
-                    .foregroundStyle(Stitch.inkSoft)
-                Spacer()
+            .padding(.trailing, 4)
+            .padding(.vertical, 4)
+            .background(GuideStyle.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .strokeBorder(inputFocused ? GuideStyle.accent : GuideStyle.ink.opacity(0.12))
             }
+            .animation(transitionAnimation, value: inputFocused)
+            Button {
+                Task {
+                    let coordinate = await session.useLocation()
+                    let tripRegion = store.tripRegionContext.region
+                    location = coordinate ?? tripRegion?.center
+                    locationText = coordinate != nil ? "Aktueller Standort"
+                        : tripRegion == nil ? "Kein Standort ausgewählt"
+                        : "Reiseziel verwenden"
+                }
+            } label: {
+                Label(locationText ?? "Standort verwenden", systemImage: location == nil ? "location" : "location.fill")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(location == nil ? GuideStyle.muted : GuideStyle.accent)
+                    .padding(.horizontal, 8)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(JournalPress())
+            .animation(transitionAnimation, value: locationText)
         }
         .padding(.horizontal, Stitch.Space.page)
         .padding(.top, Stitch.Space.s)
-        .padding(.bottom, Stitch.Space.xs)
-        .background(.ultraThinMaterial)
+        .background(GuideStyle.canvas)
     }
 
     private var preferencesSheet: some View {
@@ -323,7 +486,7 @@ struct AssistantView: View {
                     HStack {
                         Text(preference)
                         Spacer()
-                        Button("Löschen") { session.forget(preference) }.foregroundStyle(Stitch.action)
+                        Button("Löschen") { session.forget(preference) }.foregroundStyle(Stitch.warning)
                     }
                 }
             }
@@ -334,6 +497,7 @@ struct AssistantView: View {
     }
 
     private func send() {
+        guard canSend else { return }
         let text = draft
         draft = ""
         inputFocused = false
@@ -357,6 +521,41 @@ struct AssistantView: View {
                 if let onApplyPlan { try onApplyPlan(plan, store) }
                 else { try await session.applyPlan(plan, messageID: messageID) }
             } catch { session.lastError = error.localizedDescription }
+        }
+    }
+}
+
+/// Der Verlauf zeigt nur vorhandene Fotos und löst keine Bildsuche aus.
+private struct AssistantThumbnail: View {
+    let asset: PlaceImageAsset
+    let root: URL
+    @State private var thumbnail: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let thumbnail {
+                Image(uiImage: thumbnail)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 56, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+        .accessibilityHidden(true)
+        .task(id: asset) {
+            thumbnail = nil
+            let image: UIImage?
+            switch asset {
+            case .bundled(let name):
+                image = UIImage(named: name)
+            case .uploaded(let file) where file.generatedSource == nil && file.hasSafeID:
+                let url = PlaceImageStorage.localURL(for: file, root: root)
+                image = UIImage(contentsOfFile: url.path)
+            default:
+                return
+            }
+            let preview = await image?.byPreparingThumbnail(ofSize: CGSize(width: 240, height: 240))
+            if !Task.isCancelled { thumbnail = preview }
         }
     }
 }

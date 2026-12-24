@@ -317,7 +317,7 @@ private struct NativeExpenseEditor: View {
                         .accessibilityIdentifier("expense-add-person")
                     }
                 }
-                if let error { Text(error).font(.footnote).foregroundStyle(Stitch.action) }
+                if let error { Text(error).font(.footnote).foregroundStyle(Stitch.warning) }
             }
             .scrollContentBackground(.hidden).background(PaperBackground())
             .navigationTitle(initialExpense == nil ? "Ausgabe hinzufügen" : "Ausgabe bearbeiten")
@@ -372,7 +372,7 @@ private struct NativeSettlementView: View {
                     .frame(minHeight: Stitch.Size.touch)
                     .stitchCard(padding: Stitch.Space.s)
                 }
-                if let error { Text(error).font(.footnote).foregroundStyle(Stitch.action) }
+                if let error { Text(error).font(.footnote).foregroundStyle(Stitch.warning) }
                 Spacer()
             }
             .padding(Stitch.Space.page)

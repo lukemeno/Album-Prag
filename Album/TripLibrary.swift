@@ -86,6 +86,10 @@ struct LegacyMigrationReceipt: Codable, Equatable {
     @ObservationIgnored private let fileManager: FileManager
     @ObservationIgnored private var readOnlyIndex = false
     @ObservationIgnored private var indexLastOpenedID: UUID?
+    /// Covers are deliberately an in-memory cache. The library overview must
+    /// not construct an AlbumStore (or start image loading) merely to render a
+    /// card, and the index schema remains metadata-only.
+    @ObservationIgnored private var coversByEntryID: [UUID: LibraryCover] = [:]
 
     private var indexURL: URL { root.appendingPathComponent("library.json") }
     private var receiptURL: URL { root.appendingPathComponent("legacy-migration.json") }
@@ -252,6 +256,7 @@ struct LegacyMigrationReceipt: Codable, Equatable {
             }
         }
         entries.remove(at: index)
+        coversByEntryID.removeValue(forKey: id)
         if indexLastOpenedID == id { indexLastOpenedID = nil }
         return persistIndex()
     }
@@ -261,6 +266,16 @@ struct LegacyMigrationReceipt: Codable, Equatable {
     func refreshEntries() {
         rebuildIfNeeded()
         persistIndex()
+    }
+
+    /// Returns a previously scanned, local cover for a library entry.
+    ///
+    /// This is intentionally a synchronous lookup only. Remote and link
+    /// preview assets are excluded while scanning, so rendering a library card
+    /// cannot fetch an arbitrary URL or read a file synchronously.
+    func cover(for entry: TripLibraryEntry) -> LibraryCover? {
+        guard entries.contains(where: { $0.id == entry.id && $0.unavailableReason == nil }) else { return nil }
+        return coversByEntryID[entry.id]
     }
 
     func refreshActiveEntry() {
@@ -277,6 +292,7 @@ struct LegacyMigrationReceipt: Codable, Equatable {
         entry.lastOpenedAt = Date()
         entry.unavailableReason = nil
         entries[index] = entry
+        updateCover(for: id, places: store.data.places, root: store.root)
         persistIndex()
     }
 
@@ -350,6 +366,8 @@ struct LegacyMigrationReceipt: Codable, Equatable {
 
     private func rebuildIfNeeded() {
         let scanned = scanFolders()
+        let scannedIDs = Set(scanned.map(\.id))
+        coversByEntryID = coversByEntryID.filter { scannedIDs.contains($0.key) }
         var byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
         for entry in scanned {
             if let old = byID[entry.id], old.unavailableReason != nil { continue }
@@ -618,7 +636,43 @@ struct LegacyMigrationReceipt: Codable, Equatable {
         guard let urls = try? fileManager.contentsOfDirectory(at: tripsURL, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles) else { return [] }
         return urls.compactMap { url in
             guard let id = UUID(uuidString: url.lastPathComponent), let data = loadAlbum(at: url) else { return nil }
+            updateCover(for: id, places: data.places, root: url)
             return makeEntry(id: id, origin: .migrated, data: data)
+        }
+    }
+
+    private func updateCover(for id: UUID, places: [Place], root: URL) {
+        // Keep the same candidate precedence as NativeTripView: franked
+        // places first, then all places. Safety is applied to that selected
+        // asset afterwards; an unsafe candidate simply means no cover.
+        let visible = places.filter { !$0.deleted }
+        let candidate = visible.filter(\.franked).first(where: { $0.displayImage != nil })?.displayImage
+            ?? visible.first(where: { $0.displayImage != nil })?.displayImage
+        coversByEntryID[id] = trustedCover(for: candidate, root: root)
+    }
+
+    /// Only assets that AlbumPhoto can render without a network request are
+    /// eligible. Uploaded photos are constrained to the app-owned images
+    /// directory and safe IDs; generated map/look-around snapshots are not
+    /// actual photos and would otherwise trigger their own deferred loader.
+    private func trustedCover(for asset: PlaceImageAsset?, root: URL) -> LibraryCover? {
+        guard let asset else { return nil }
+        switch asset {
+        case .bundled(let name):
+            guard !name.isEmpty,
+                  !name.unicodeScalars.contains(where: { $0 == "/" || $0 == "\\" || CharacterSet.controlCharacters.contains($0) }) else { return nil }
+            return LibraryCover(asset: asset, root: root)
+        case .uploaded(let image):
+            guard image.generatedSource == nil, image.hasSafeID else { return nil }
+            let rootURL = root.standardizedFileURL.resolvingSymlinksInPath()
+            let imagesURL = rootURL.appendingPathComponent("images", isDirectory: true)
+            let localURL = PlaceImageStorage.localURL(for: image, root: root)
+                .standardizedFileURL.resolvingSymlinksInPath()
+            let prefix = imagesURL.path.hasSuffix("/") ? imagesURL.path : imagesURL.path + "/"
+            guard localURL.path.hasPrefix(prefix), fileManager.fileExists(atPath: localURL.path) else { return nil }
+            return LibraryCover(asset: asset, root: root)
+        case .linkPreview, .external:
+            return nil
         }
     }
 
@@ -668,4 +722,13 @@ struct LegacyMigrationReceipt: Codable, Equatable {
         guard path.hasPrefix(prefix) else { return nil }
         return String(path.dropFirst(prefix.count))
     }
+}
+/// A cover that is safe to hand to `AlbumPhoto` from the trip library.
+///
+/// The root points at the already-scanned trip folder. The type intentionally
+/// carries no loader or task: library cards only receive an in-memory asset and
+/// let the existing `AlbumPhoto` view render it.
+struct LibraryCover: Equatable {
+    let asset: PlaceImageAsset
+    let root: URL
 }

@@ -124,7 +124,8 @@ struct TripCalendar {
         return (start...end).contains(day)
     }
 
-    var today: TripDay { day(from: now()) }
+    var currentInstant: Date { now() }
+    var today: TripDay { day(from: currentInstant) }
 
     /// Heute, falls es in den Reisezeitraum fällt.
     var todayInTrip: TripDay? { contains(today) ? today : nil }

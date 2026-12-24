@@ -90,6 +90,14 @@ enum CollectionPlaceExtractor {
         // Name tagging is intentionally only one token wide on some locales. Pair
         // adjacent title-case words to retain landmarks such as “Dancing House”.
         let words = text.split(whereSeparator: { $0.isWhitespace || ".,;!?()[]{}".contains($0) }).map(String.init)
+        // The on-device name tagger can miss a single compound landmark in a caption.
+        let landmarks = ["brücke", "museum", "garten", "hafen", "turm", "schloss", "kirche", "platz", "markt", "park", "strand", "bahnhof", "palast"]
+        for word in words where isTitleCase(word) && isPlausible(word) {
+            let lower = word.lowercased()
+            if landmarks.contains(where: { lower.hasSuffix($0) && lower.count > $0.count + 1 }) {
+                result.append((word, word))
+            }
+        }
         for index in 0..<(max(0, words.count - 1)) {
             let pair = "\(words[index]) \(words[index + 1])"
             if isTitleCase(words[index]), isTitleCase(words[index + 1]), isPlausible(pair) { result.append((pair, pair)) }

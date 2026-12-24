@@ -1,0 +1,14 @@
+name: AlbumGalerie
+targets:
+  AlbumGalerie:
+    type: application
+    platform: iOS
+    deploymentTarget: '17.0'
+    sources: [Sources, Art]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: de.album.prag.galerie
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+      SWIFT_VERSION: 5.0
+      TARGETED_DEVICE_FAMILY: '1'
