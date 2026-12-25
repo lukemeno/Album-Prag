@@ -775,23 +775,10 @@ struct PlaceDetail: View {
     var placeID: String
     @State private var editing = false
     @State private var choosingDay = false
-    @State private var gallery: GalleryStart?
     @Environment(\.dynamicTypeSize) private var type
-    @State private var viewing: PhotoView?
+    @State private var viewing: PhotoViewing?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var place: Place? { store.places.first { $0.id == placeID } }
-
-    /// Die Galerie öffnet bei diesem Foto.
-    private struct GalleryStart: Identifiable {
-        let id: Int
-    }
-
-    /// Ein Foto des Stapels im Vollbild, mit dem Rahmen, aus dem es wächst.
-    private struct PhotoView: Identifiable {
-        let id = UUID()
-        let photo: PlaceImageAsset
-        let source: CGRect
-    }
 
     /// Ortsdetail nach Figma 10 (Kopf, Foto, Karte mit Kacheln, Fotos) und 11 (Weitere Infos: Ort und Adresse, Warum da hin, Planung, Bearbeiten).
     var body: some View {
@@ -830,10 +817,7 @@ struct PlaceDetail: View {
                 .sheet(isPresented: $choosingDay) {
                     DayChoiceSheet(place: place, store: store) { choosingDay = false }
                 }
-                .fullScreenCover(item: $gallery) { start in
-                    PlaceGallery(place: place, root: store.root, index: start.id) { gallery = nil }
-                }
-                .fullScreenCover(item: $viewing) { PhotoViewer(place: place, root: store.root, source: $0.source, photo: $0.photo) }
+                .photoViewer($viewing, root: store.root)
             }
         }
         // Gelöscht (im Editor): Das Detail hat nichts mehr zu zeigen.
@@ -844,8 +828,7 @@ struct PlaceDetail: View {
         Group {
             if place.photoAssets.count > 1 {
                 PhotoStack(photos: place.photoAssets, root: store.root, title: place.title, subtitle: place.category, showsCaption: false) { photo, source in
-                    var instant = Transaction(animation: nil); instant.disablesAnimations = true
-                    withTransaction(instant) { viewing = PhotoView(photo: photo, source: source) }
+                    viewing = place.viewing(photo, from: source)
                 }
                 .frame(height: 300)
             } else {
@@ -912,14 +895,14 @@ struct PlaceDetail: View {
     private func photosSection(_ place: Place) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
             SectionTitle(title: "Fotos") {
-                Button("Alle ansehen") { gallery = GalleryStart(id: 0) }
+                Button("Alle ansehen") { viewing = place.viewing() }
                     .buttonStyle(TextActionButton())
                     .accessibilityIdentifier("place-detail-gallery")
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Stitch.Space.xs) {
                     ForEach(Array(place.photoAssets.enumerated()), id: \.offset) { offset, asset in
-                        Button { gallery = GalleryStart(id: offset) } label: {
+                        Button { viewing = place.viewing(asset) } label: {
                             AlbumPhoto(asset: asset, root: store.root, thumbnailWidth: 300)
                                 .frame(width: 116, height: 100)
                                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
@@ -1016,64 +999,6 @@ struct PlaceDetail: View {
             }
         }
         .schrift(.klein).foregroundStyle(Stitch.inkSoft).tint(Stitch.inkSoft)
-    }
-}
-
-/// Galerie (Figma 12): dunkle Seite, großes Foto mit „Name · n von m“, Bildnachweis, Vorschaustreifen.
-struct PlaceGallery: View {
-    let place: Place
-    let root: URL
-    let onClose: () -> Void
-    @State private var index: Int
-
-    init(place: Place, root: URL, index: Int = 0, onClose: @escaping () -> Void) {
-        self.place = place
-        self.root = root
-        self.onClose = onClose
-        _index = State(initialValue: index)
-    }
-
-    private var photos: [PlaceImageAsset] { place.photoAssets.isEmpty ? (place.displayImage.map { [$0] } ?? []) : place.photoAssets }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            PlaceSheetHeader(title: "Fotos", dark: true, onClose: onClose)
-            ScrollView {
-                VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                    if photos.indices.contains(index) {
-                        AlbumPhoto(asset: photos[index], root: root, thumbnailWidth: 1200)
-                            .frame(height: 490).frame(maxWidth: .infinity)
-                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-                            .accessibilityLabel("Foto von \(place.title), \(index + 1) von \(photos.count)")
-                        Text("\(place.title) · \(index + 1) von \(photos.count)")
-                            .schrift(.text.semibold).foregroundStyle(Stitch.onAction).monospacedDigit()
-                        if let credit = photos[index].credit {
-                            Text("Foto: \(credit)").schrift(.klein).foregroundStyle(Stitch.onAction.opacity(0.85))
-                        }
-                    }
-                    if photos.count > 1 {
-                        HStack(spacing: Stitch.Space.xs) {
-                            ForEach(Array(photos.enumerated()), id: \.offset) { offset, asset in
-                                Button { index = offset } label: {
-                                    AlbumPhoto(asset: asset, root: root, thumbnailWidth: 300)
-                                        .frame(maxWidth: .infinity).frame(height: 100)
-                                        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous)
-                                            .strokeBorder(Stitch.onAction, lineWidth: offset == index ? 2 : 0))
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Foto \(offset + 1) wählen")
-                                .accessibilityAddTraits(offset == index ? .isSelected : [])
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, Stitch.Space.page).padding(.bottom, Stitch.Space.xl)
-            }
-            .scrollIndicators(.hidden)
-        }
-        .background(Stitch.scrim.ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
     }
 }
 

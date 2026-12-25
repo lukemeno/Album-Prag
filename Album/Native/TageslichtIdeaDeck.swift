@@ -33,6 +33,17 @@ enum IdeaChoice: String {
     }
 }
 
+private extension IdeaChoice {
+    /// Fläche des Stempels je Richtung; alle drei tragen weiße Schrift mit mindestens 6:1 Kontrast.
+    var stampColor: Color {
+        switch self {
+        case .yes: Color(red: 0.05, green: 0.40, blue: 0.24)
+        case .no: Color(red: 0.66, green: 0.13, blue: 0.13)
+        case .later: Color(red: 0.24, green: 0.21, blue: 0.56)
+        }
+    }
+}
+
 struct IdeaDecision {
     let id: String
     let choice: IdeaChoice
@@ -156,9 +167,15 @@ struct TageslichtIdeaDeck: View {
     let remainingLabel: String
     let canReadMore: Bool
     @Binding var sheet: NativeSheet?
+    @Binding var returning: IdeaDecision?
     let decide: (Place, IdeaChoice) -> Bool
     @Environment(AlbumStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    /// Der Stapel zeigt nur beim allerersten Mal mit einem kurzen Ruck, dass er sich ziehen lässt.
+    @AppStorage("album.ideaStackNudged") private var nudged = false
+    @State private var nudge: CGFloat = 0
+    @State private var entry = CGSize.zero
     @Environment(\.dynamicTypeSize) private var type
     @AccessibilityFocusState private var focused: Bool
     @State private var exit: Exit?
@@ -222,16 +239,16 @@ struct TageslichtIdeaDeck: View {
             if !cards.isEmpty {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
-                        Label("Dagegen", systemImage: "arrow.left").fixedSize()
+                        hint(.no) { Label("Dagegen", systemImage: "arrow.left") }.fixedSize()
                         Spacer(minLength: 0)
-                        Label("Später", systemImage: "arrow.up").fixedSize()
+                        hint(.later) { Label("Später", systemImage: "arrow.up") }.fixedSize()
                         Spacer(minLength: 0)
-                        HStack { Text("Dafür"); Image(systemName: "arrow.right") }.fixedSize()
+                        hint(.yes) { HStack { Text("Dafür"); Image(systemName: "arrow.right") } }.fixedSize()
                     }
                     VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                        Label("Dagegen", systemImage: "arrow.left")
-                        Label("Später", systemImage: "arrow.up")
-                        Label("Dafür", systemImage: "arrow.right")
+                        hint(.no) { Label("Dagegen", systemImage: "arrow.left") }
+                        hint(.later) { Label("Später", systemImage: "arrow.up") }
+                        hint(.yes) { Label("Dafür", systemImage: "arrow.right") }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, Stitch.Space.s)
@@ -248,6 +265,8 @@ struct TageslichtIdeaDeck: View {
             drag = DragState()
             focused = true
         }
+        .onChange(of: returning?.id, initial: true) { _, _ in flyBack() }
+        .task(id: cards.first?.id) { await showDraggability() }
         .onChange(of: trackingDrag) { _, tracking in
             if !tracking, drag.id != nil { resetDrag() }
         }
@@ -259,6 +278,37 @@ struct TageslichtIdeaDeck: View {
     private var progress: CGFloat {
         guard !reduceMotion, let choice = drag.choice else { return 0 }
         return min(1, max(0, choice.distance(drag.delta) / 90))
+    }
+
+    /// Beim Ziehen tritt die Richtung hervor, die anderen beiden treten zurück.
+    private func hint<Content: View>(_ choice: IdeaChoice, @ViewBuilder label: () -> Content) -> some View {
+        let active = drag.choice
+        return label()
+            .foregroundStyle(active == choice ? ReiseStil.tinte : ReiseStil.sekundaer)
+            .scaleEffect(active == choice ? 1 + 0.15 * progress : 1)
+            .opacity(active == nil || active == choice ? 1 : 0.35)
+    }
+
+    private func showDraggability() async {
+        guard !nudged, !reduceMotion, !voiceOver, !cards.isEmpty else { return }
+        do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
+        guard drag.id == nil else { return }
+        nudged = true
+        withAnimation(.easeOut(duration: 0.22)) { nudge = 28 }
+        try? await Task.sleep(for: .milliseconds(220))
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { nudge = 0 }
+    }
+
+    /// Die zurückgenommene Karte kommt aus der Richtung zurück, in die sie geflogen ist.
+    private func flyBack() {
+        guard let last = returning, cards.first?.id == last.id else { return }
+        returning = nil
+        guard !reduceMotion else { return }
+        entry = last.choice.offset(520)
+        Task {
+            try? await Task.sleep(for: .milliseconds(20))
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { entry = .zero }
+        }
     }
 
     @ViewBuilder private func front(_ place: Place) -> some View {
@@ -274,8 +324,9 @@ struct TageslichtIdeaDeck: View {
                 stamp(choice).opacity(reduceMotion ? 1 : min(1, progress * 1.6))
             }
         }
-        .rotationEffect(.degrees(reduceMotion ? 0 : Double(drag.delta.width / 18)), anchor: .bottom)
-        .offset(reduceMotion ? .zero : drag.delta)
+        .rotationEffect(.degrees(reduceMotion ? 0 : Double((drag.delta.width + nudge + entry.width) / 18)), anchor: .bottom)
+        .offset(reduceMotion ? .zero : CGSize(width: drag.delta.width + nudge + entry.width,
+                                              height: drag.delta.height + entry.height))
         if canReadMore || type.isAccessibilitySize || height < 375 {
             if #available(iOS 18.0, *) {
                 card.gesture(PosterPan(canReadMore: canReadMore, changed: { updateDrag(place, $0, $1) },
@@ -293,7 +344,7 @@ struct TageslichtIdeaDeck: View {
             .schrift(.titel)
             .foregroundStyle(.white)
             .padding(.horizontal, 18).padding(.vertical, 10)
-            .background(.black.opacity(0.75), in: Capsule())
+            .background(choice.stampColor, in: Capsule())
             .overlay(Capsule().stroke(.white, lineWidth: 2))
             .rotationEffect(.degrees(reduceMotion ? 0 : -9))
             .allowsHitTesting(false)

@@ -325,7 +325,7 @@ final class AlbumUITests: XCTestCase {
         add(shot)
 
         home.tap()
-        XCTAssertTrue(app.buttons["Schließen"].waitForExistence(timeout: 5), "Eigenes Foto öffnet groß")
+        XCTAssertTrue(app.buttons["Foto schließen"].waitForExistence(timeout: 5), "Eigenes Foto öffnet groß")
     }
 
     /// Paket 2: Eine mit Nein aussortierte Idee steht in der Liste unter „Aussortiert“ und kommt zurück in den Stapel.
@@ -341,7 +341,7 @@ final class AlbumUITests: XCTestCase {
         app.stackCard.swipeLeft()
         XCTAssertTrue(app.waitForIdeaCount(2))
 
-        app.buttons["native-tab-ideas"].tap()
+        app.buttons["native-ideas-list"].tap()
         XCTAssertTrue(app.buttons["native-ideas-stack"].waitForExistence(timeout: 5))
         // Die Filter-Chips scrollen waagerecht; „Aussortiert“ steht am Ende.
         app.swipeDown()
@@ -562,15 +562,12 @@ final class AlbumUITests: XCTestCase {
         // Danach schließt der Editor wie bisher.
         XCTAssertTrue(app.buttons["native-fab"].waitForExistence(timeout: 6))
 
-        // Gleichwertige Schaltfläche: Tippen wirft von selbst ein.
+        // Den Briefschlitz gibt es nur für die erste Idee einer Reise; danach schließt der Editor direkt.
         newIdea("Petřín")
-        let button = app.buttons["Nach oben einwerfen"]
-        XCTAssertTrue(button.waitForExistence(timeout: 5))
-        button.tap()
-        XCTAssertTrue(app.staticTexts["Liegt bei Ideen"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["native-fab"].waitForExistence(timeout: 6))
+        XCTAssertFalse(card.exists)
 
-        // Beide Ideen sind gespeichert, auch wenn sie nur über die Schaltfläche oder gar nicht eingeworfen wurden.
+        // Beide Ideen sind gespeichert, die zweite ganz ohne Einwurf.
         app.terminate()
         let reopened = XCUIApplication()
         reopened.launchEnvironment["ALBUM_TEST_STORE"] = store
@@ -1490,7 +1487,7 @@ extension XCUIApplication {
         idea.tap()
     }
 
-    /// Auf dem Stapel öffnet ein erneutes Tippen auf „Ideen“ die Liste mit der Bereichsauswahl.
+    /// Auf dem Stapel öffnet „Liste“ die Bereichsauswahl.
     func openIdeasArea(_ area: String, file: StaticString = #filePath, line: UInt = #line) {
         let tab = buttons["native-tab-ideas"]
         guard tab.waitForExistence(timeout: 15) else {
@@ -1499,7 +1496,7 @@ extension XCUIApplication {
         if !tab.isSelected { tab.tap() }
         let stack = buttons["native-ideas-stack"]
         if area == "Sammlung" {
-            if !stack.exists { tab.tap() }
+            if !stack.exists { buttons["native-ideas-list"].tap() }
             let collection = buttons["native-ideas-collection"]
             guard collection.waitForExistence(timeout: 5) else {
                 return XCTFail("Fehlt: Sammlung", file: file, line: line)

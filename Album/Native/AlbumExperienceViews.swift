@@ -127,6 +127,8 @@ struct NativeTripExperience: View {
     /// Höhe des Verlaufs über dem Dock; die Tabs halten ihre festen Knöpfe darüber.
     private let dockFade: CGFloat = 24
     @State private var pinnedHeights: [NativeTripSection: CGFloat] = [:]
+    /// Tippen auf den schon offenen Tab scrollt ihn nach oben.
+    @State private var tabTaps: [NativeTripSection: Int] = [:]
 
     /// Kontext des KI-Untermenüs: Reise, heutiger Reisetag und Anzahl der geplanten Orte.
     private var fanContext: String {
@@ -165,18 +167,21 @@ struct NativeTripExperience: View {
                     .safeAreaPadding(.bottom, dockFade)
                     .toolbar(.hidden, for: .tabBar)
                     .environment(\.meldeFesteHoehe) { pinnedHeights[.plan] = $0 }
+                    .environment(\.nachOben, tabTaps[.plan] ?? 0)
                 .tag(NativeTripSection.plan)
                 NativeIdeasView(sheet: $sheet, mode: $ideasMode, onHome: onHome,
                                 requestedIdeaID: $requestedIdeaID) { tabHeader(.ideas) }
                     .safeAreaPadding(.bottom, dockFade)
                     .toolbar(.hidden, for: .tabBar)
                     .environment(\.meldeFesteHoehe) { pinnedHeights[.ideas] = $0 }
+                    .environment(\.nachOben, tabTaps[.ideas] ?? 0)
                 .tag(NativeTripSection.ideas)
                 StudioTag(sheet: $sheet, selection: todaySelection, onHome: onHome,
                           openMap: { section = .map })
                     .safeAreaPadding(.bottom, dockFade)
                     .toolbar(.hidden, for: .tabBar)
                     .environment(\.meldeFesteHoehe) { pinnedHeights[.day] = $0 }
+                    .environment(\.nachOben, tabTaps[.day] ?? 0)
                 .tag(NativeTripSection.day)
                 TripMapView(onRainPlan: { onAssistant(NativeFABAction.rainPrompt) },
                             requestedDay: section == .map ? todaySelection.selectedDay : nil,
@@ -197,6 +202,7 @@ struct NativeTripExperience: View {
                 .safeAreaPadding(.bottom, dockFade)
                 .toolbar(.hidden, for: .tabBar)
                 .environment(\.meldeFesteHoehe) { pinnedHeights[.album] = $0 }
+                    .environment(\.nachOben, tabTaps[.album] ?? 0)
                 .tag(NativeTripSection.album)
             }
             .accessibilityHidden(fanOpen)
@@ -227,11 +233,7 @@ struct NativeTripExperience: View {
             .clipped()
             HStack(spacing: 0) {
                 TageslichtDock(selection: Binding(get: { section == .map ? mapOrigin : section }, set: { target in
-                    if target == .ideas && section == .ideas {
-                        ideasMode = ideasMode == .stack ? .list : .stack
-                    } else {
-                        section = target
-                    }
+                    if target == section { tabTaps[target, default: 0] += 1 } else { section = target }
                 }), ideasCount: store.inbox.count)
                 .opacity(fanOpen ? 0 : 1)
                 .allowsHitTesting(!fanOpen)
@@ -805,6 +807,8 @@ struct DayChoiceSheet: View {
                     }
                     VStack(spacing: 0) {
                         ForEach(store.tripCalendar.days) { day in
+                            let count = store.stops(for: day).count
+                            let stops = count == 0 ? "Noch frei" : count == 1 ? "1 Halt" : "\(count) Halte"
                             Button {
                                 store.assign(place, toDate: day)
                                 close()
@@ -814,13 +818,16 @@ struct DayChoiceSheet: View {
                                         .font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
                                         .frame(width: 24)
                                     Text(store.tripCalendar.dayTitle(day)).schrift(.text).foregroundStyle(Stitch.ink)
-                                    Spacer(minLength: 0)
+                                        .multilineTextAlignment(.leading)
+                                    Spacer(minLength: Stitch.Space.xs)
+                                    Text(stops).schrift(.klein).foregroundStyle(Stitch.inkSoft).monospacedDigit()
                                 }
-                                .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
+                                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(store.tripCalendar.dayTitle(day))
+                            .accessibilityValue(stops)
                             .accessibilityAddTraits(place.plannedDate == day ? .isSelected : [])
                             .accessibilityIdentifier("native-day-\(day.rawValue)")
                         }

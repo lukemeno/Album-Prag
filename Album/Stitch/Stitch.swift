@@ -157,6 +157,13 @@ struct AlbumSchrift {
         var copy = self; copy.weight = .semibold; return copy
     }
 
+    /// Eine Stufe kräftiger, für die iOS-Einstellung „Fetter Text“: eigene Schriften folgen ihr nicht von selbst.
+    fileprivate var fuerFettenText: AlbumSchrift {
+        var copy = self
+        copy.weight = weight == .regular ? .semibold : weight == .semibold ? .bold : .heavy
+        return copy
+    }
+
     var font: Font {
         let base = Font.custom(family, size: size, relativeTo: relativeTo)
         return weight == .regular ? base : base.weight(weight)
@@ -180,7 +187,17 @@ struct AlbumSchrift {
 
 extension View {
     func schrift(_ stil: AlbumSchrift) -> some View {
-        font(stil.font).tracking(stil.tracking)
+        modifier(SchriftModifier(stil: stil))
+    }
+}
+
+private struct SchriftModifier: ViewModifier {
+    let stil: AlbumSchrift
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    func body(content: Content) -> some View {
+        let wirksam = legibilityWeight == .bold ? stil.fuerFettenText : stil
+        content.font(wirksam.font).tracking(wirksam.tracking)
     }
 }
 

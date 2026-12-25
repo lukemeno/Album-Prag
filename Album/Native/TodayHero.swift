@@ -218,7 +218,9 @@ struct TodayCanvas<Header: View, Content: View>: View {
                     .padding(.bottom, 20)
                     .environment(\.tageslichtPalette, settled)
             }
+            .id(NachOben.anfang)
         }
+        .modifier(NachOben())
         .scrollIndicators(.hidden)
         .background(ReiseStil.papier.ignoresSafeArea())
         .environment(\.colorScheme, settled.scheme(previous: nil))

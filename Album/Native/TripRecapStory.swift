@@ -24,6 +24,14 @@ struct TripRecapSnapshot: Identifiable {
             }
         }
 
+        func load(root: URL) async -> UIImage? {
+            if let url = localURL(root: root) { return UIImage(contentsOfFile: url.path) }
+            guard case .place(let asset) = self else { return nil }
+            if case .bundled(let name) = asset { return UIImage(named: name) }
+            guard let url = asset.displayImageURL(width: 960) else { return nil }
+            return try? await RemoteImageLoader.load(url)
+        }
+
         func available(root: URL) -> Bool {
             if let local = localURL(root: root) { return FileManager.default.fileExists(atPath: local.path) }
             guard case .place(let asset) = self else { return false }
@@ -177,6 +185,9 @@ struct TripRecapStory: View {
     @State private var progress = 0.0
     @State private var paused = false
     @GestureState private var holding = false
+    /// Weg beim Herunterziehen; die Story folgt dem Finger.
+    @State private var pull: CGFloat = 0
+    @State private var shareImage: Image?
 
     private var slides: [TripRecapSnapshot.Slide] { snapshot.slides }
     private var slide: TripRecapSnapshot.Slide { slides[index] }
@@ -208,6 +219,8 @@ struct TripRecapStory: View {
         .foregroundStyle(.white)
         .background { backdrop.ignoresSafeArea() }
         .background(Color(red: 0.03, green: 0.04, blue: 0.1).ignoresSafeArea())
+        .offset(y: reduceMotion ? 0 : pull)
+        .simultaneousGesture(pullToClose)
         .statusBarHidden()
         // Die Schließen-Geste gehört zur ganzen Story, nicht zu jedem einzelnen Text.
         .accessibilityElement(children: .contain)
@@ -224,6 +237,23 @@ struct TripRecapStory: View {
             }
         }
     }
+
+    /// Nach unten ziehen schließt, wie beim Foto. Auf der letzten Seite mit großer Schrift scrollt der Inhalt selbst.
+    private var pullToClose: some Gesture {
+        DragGesture(minimumDistance: 20)
+            .onChanged { value in
+                guard !scrolls, value.translation.height > abs(value.translation.width) else { return }
+                pull = value.translation.height
+            }
+            .onEnded { value in
+                guard pull > 0 else { return }
+                if pull > 110 || value.predictedEndTranslation.height > 320 { dismiss() }
+                else { withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) { pull = 0 } }
+            }
+    }
+
+    /// Bei großer Schrift und im Querformat ist die Seite höher als der Bildschirm.
+    private var scrolls: Bool { type >= .xxLarge || heightClass == .compact }
 
     private func advance(_ direction: Int) {
         let target = index + direction
@@ -323,6 +353,15 @@ struct TripRecapStory: View {
                         .background(.white, in: RoundedRectangle(cornerRadius: 22))
                 }
                 .accessibilityIdentifier("recap-gallery")
+                if let shareImage {
+                    ShareLink(item: shareImage, preview: SharePreview(snapshot.title, image: shareImage)) {
+                        Label("Rückblick teilen", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .padding(.vertical, 4)
+                            .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 22))
+                    }
+                    .accessibilityIdentifier("recap-share")
+                }
                 Button {
                     openMap()
                     dismiss()
@@ -333,6 +372,9 @@ struct TripRecapStory: View {
             }
             .font(.body.weight(.semibold))
             .buttonStyle(.plain)
+            .task {
+                if shareImage == nil { shareImage = await TripRecapCard.image(of: snapshot, root: root) }
+            }
         }
     }
 
@@ -449,11 +491,13 @@ private struct RecapPicture: View {
     let photo: TripRecapSnapshot.Photo
     let root: URL
     var zoom: Double = 1
+    /// Schon geladen, für das Bild zum Teilen: Beim Zeichnen als Datei wird nichts nachgeladen.
+    var loaded: UIImage?
     @State private var image: UIImage?
 
     var body: some View {
         GeometryReader { proxy in
-            if let image {
+            if let image = image ?? loaded {
                 Image(uiImage: image)
                     .resizable().scaledToFill()
                     .frame(width: proxy.size.width, height: proxy.size.height)
@@ -464,14 +508,8 @@ private struct RecapPicture: View {
         .accessibilityHidden(true)
         .task(id: photo) {
             image = nil
-            if let url = photo.localURL(root: root) {
-                image = UIImage(contentsOfFile: url.path)
-            } else if case .place(.bundled(let name)) = photo {
-                image = UIImage(named: name)
-            } else if case .place(let place) = photo, let url = place.displayImageURL(width: 960) {
-                let downloaded = try? await RemoteImageLoader.load(url)
-                if !Task.isCancelled { image = downloaded }
-            }
+            let loaded = await photo.load(root: root)
+            if !Task.isCancelled { image = loaded }
         }
     }
 }
@@ -536,17 +574,35 @@ private struct RecapConnections: View {
 struct TripRecapCard: View {
     let snapshot: TripRecapSnapshot
     let root: URL
+    var pictures: [UIImage?] = []
     @Environment(\.dynamicTypeSize) private var type
+
+    private func picture(_ i: Int) -> some View {
+        RecapPicture(photo: snapshot.photos[i], root: root, loaded: pictures.indices.contains(i) ? pictures[i] : nil)
+    }
+
+    /// Die Karte als Bild zum Verschicken, immer in normaler Schriftgröße.
+    @MainActor static func image(of snapshot: TripRecapSnapshot, root: URL) async -> Image? {
+        var pictures: [UIImage?] = []
+        for photo in snapshot.photos { pictures.append(await photo.load(root: root)) }
+        guard !Task.isCancelled else { return nil }
+        let renderer = ImageRenderer(content: TripRecapCard(snapshot: snapshot, root: root, pictures: pictures)
+            .frame(width: 402)
+            .dynamicTypeSize(.large)
+            .environment(\.colorScheme, .light))
+        renderer.scale = 3
+        return renderer.uiImage.map { Image(uiImage: $0) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let first = snapshot.photos.first {
+            if !snapshot.photos.isEmpty {
                 HStack(spacing: 4) {
-                    RecapPicture(photo: first, root: root)
+                    picture(0)
                     if snapshot.photos.count > 1 {
                         VStack(spacing: 4) {
                             ForEach(1..<snapshot.photos.count, id: \.self) { i in
-                                RecapPicture(photo: snapshot.photos[i], root: root)
+                                picture(i)
                             }
                         }
                     }

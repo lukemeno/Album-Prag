@@ -71,8 +71,7 @@ struct TripMemoriesView: View {
     @State private var story: TripRecapSnapshot?
     @State private var returnToMap = false
     @State private var selectedPlace: Place?
-    @State private var viewing: MemoryPhoto?
-    @State private var viewingOwn: TripMemoryPhoto?
+    @State private var viewing: PhotoViewing?
 
     var embedded = false
     var onPhotos: (() -> Void)? = nil
@@ -119,7 +118,9 @@ struct TripMemoriesView: View {
                         .padding(.bottom, hasActions ? Stitch.Space.m : Stitch.Space.xxl)
                         .frame(maxWidth: 680)
                         .frame(maxWidth: .infinity)
+                        .id(NachOben.anfang)
                     }
+                    .modifier(NachOben())
                 }
             }
             .scrollIndicators(.hidden)
@@ -136,10 +137,7 @@ struct TripMemoriesView: View {
                 }
             }
             .sheet(item: $selectedPlace) { PlaceDetail(placeID: $0.id) }
-            .fullScreenCover(item: $viewing) {
-                PhotoViewer(place: $0.place, root: store.root, source: $0.source, photo: $0.asset)
-            }
-            .fullScreenCover(item: $viewingOwn) { NativeTripMemoryZoom(photo: $0, imageURL: store.tripMemoryURL(for: $0)) }
+            .photoViewer($viewing, root: store.root)
             .fullScreenCover(item: $story, onDismiss: {
                 island?.storyPresented = false
                 if returnToMap { returnToMap = false; openMap() }
@@ -254,7 +252,7 @@ struct TripMemoriesView: View {
     private func photoGrid(_ photos: [TripMemoryPhoto]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: Stitch.Space.xs)], spacing: Stitch.Space.xs) {
             ForEach(photos) { photo in
-                Button { viewingOwn = photo } label: {
+                Button { viewing = store.viewing(photo, in: photos) } label: {
                     Color.clear.aspectRatio(1, contentMode: .fit)
                         .overlay {
                             if let image = UIImage(contentsOfFile: store.tripMemoryURL(for: photo, thumbnail: true).path) {
@@ -278,13 +276,13 @@ struct TripMemoriesView: View {
             if place.photoAssets.count > 1 {
                 PhotoStack(photos: place.photoAssets, root: store.root, title: place.title,
                            subtitle: day.map(shortDate) ?? place.category) { asset, source in
-                    viewing = MemoryPhoto(place: place, asset: asset, source: source)
+                    viewing = place.viewing(asset, from: source)
                 }
                 .frame(height: 300)
             } else if let asset = place.image {
                 MemorySinglePhoto(place: place, asset: asset, root: store.root,
                                   subtitle: day.map(shortDate) ?? place.category) { photo, source in
-                    viewing = MemoryPhoto(place: place, asset: photo, source: source)
+                    viewing = place.viewing(photo, from: source)
                 }
                 .frame(height: 300)
             }
@@ -317,13 +315,6 @@ struct TripMemoriesView: View {
     }
 
     private func shortDate(_ day: TripDay) -> String { calendar.dayMonth(day) }
-}
-
-private struct MemoryPhoto: Identifiable {
-    let id = UUID()
-    let place: Place
-    let asset: PlaceImageAsset
-    let source: CGRect
 }
 
 /// Ein einzelnes Foto behält denselben Quellrahmen-Übergang wie die Karten im Stapel.

@@ -591,3 +591,24 @@ private struct FesteHoehe: ViewModifier {
 extension View {
     func meldetFesteHoehe() -> some View { modifier(FesteHoehe()) }
 }
+
+extension EnvironmentValues {
+    /// Zählt hoch, sobald der offene Tab noch einmal angetippt wird.
+    @Entry var nachOben = 0
+}
+
+/// Lässt eine Scrollansicht beim zweiten Tippen auf ihren Tab an den Anfang gleiten.
+/// Der Inhalt trägt dafür die Marke `NachOben.anfang`.
+struct NachOben: ViewModifier {
+    static let anfang = "nach-oben-anfang"
+    @Environment(\.nachOben) private var taps
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { reader in
+            content.onChange(of: taps) { _, _ in
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { reader.scrollTo(Self.anfang, anchor: .top) }
+            }
+        }
+    }
+}

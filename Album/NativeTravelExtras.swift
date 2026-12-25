@@ -393,8 +393,7 @@ public struct NativeMemoriesView: View {
     @State private var photoPickerPresented = false
     @State private var photoItem: PhotosPickerItem?
     @State private var photoLoadTask: Task<Void, Never>?
-    @State private var viewing: NativeMemoryPhoto?
-    @State private var viewingTripPhoto: TripMemoryPhoto?
+    @State private var viewing: PhotoViewing?
     @State private var linkingPhoto: TripMemoryPhoto?
     @State private var error: String?
     @State private var didStartCamera = false
@@ -472,12 +471,7 @@ public struct NativeMemoriesView: View {
             .alert("Foto konnte nicht gespeichert werden", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("Schließen", role: .cancel) { error = nil }
             } message: { Text(error ?? "") }
-            .fullScreenCover(item: $viewing) { photo in
-                NativeMemoryZoom(place: photo.place, asset: photo.asset, root: store.root)
-            }
-            .fullScreenCover(item: $viewingTripPhoto) { photo in
-                NativeTripMemoryZoom(photo: photo, imageURL: store.tripMemoryURL(for: photo))
-            }
+            .photoViewer($viewing, root: store.root)
             .sheet(item: $linkingPhoto) { photo in
                 NavigationStack {
                     List {
@@ -552,7 +546,7 @@ public struct NativeMemoriesView: View {
 
     private func tripMemoryCard(_ photo: TripMemoryPhoto) -> some View {
         let imageURL = store.tripMemoryURL(for: photo, thumbnail: true)
-        return Button { viewingTripPhoto = photo } label: {
+        return Button { viewing = store.viewing(photo, in: tripPhotos) } label: {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 Group {
                     if let image = UIImage(contentsOfFile: imageURL.path) {
@@ -585,7 +579,7 @@ public struct NativeMemoriesView: View {
 
     private func memoryCard(_ place: Place) -> some View {
         Button {
-            if let asset = place.displayImage { viewing = NativeMemoryPhoto(place: place, asset: asset) }
+            viewing = place.viewing(place.displayImage)
         } label: {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 500)
@@ -629,58 +623,13 @@ public struct NativeMemoriesView: View {
         if !photo.authorID.isEmpty { return photo.authorID.caseInsensitiveCompare(store.authenticatedUserID ?? "") == .orderedSame }
         return store.data.dirty.contains("photo-" + photo.id)
     }
-
-    private struct NativeMemoryPhoto: Identifiable {
-        let id = UUID(); let place: Place; let asset: PlaceImageAsset
-    }
 }
 
-struct NativeTripMemoryZoom: View {
-    let photo: TripMemoryPhoto
-    let imageURL: URL?
-    @Environment(\.dismiss) private var dismiss
-    @State private var scale: CGFloat = 1
-    @State private var baseScale: CGFloat = 1
-
-    var body: some View {
-        ZStack {
-            Stitch.scrim.ignoresSafeArea()
-            if let imageURL, let image = UIImage(contentsOfFile: imageURL.path) {
-                Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .scaleEffect(scale)
-                    .gesture(MagnificationGesture().onChanged { value in scale = min(max(baseScale * value, 1), 4) }.onEnded { _ in baseScale = scale })
-                    .accessibilityLabel("Gemeinsames Reisefoto")
-            } else {
-                ProgressView().tint(.white)
-            }
-            VStack { HStack { Spacer(); Button("Schließen", systemImage: "xmark") { dismiss() }.buttonStyle(.bordered).tint(.white).frame(minWidth: 44, minHeight: 44) }; Spacer() }
-                .padding()
-        }
-        .statusBarHidden(true)
-    }
-}
-
-private struct NativeMemoryZoom: View {
-    let place: Place
-    let asset: PlaceImageAsset
-    let root: URL
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var scale: CGFloat = 1
-    @State private var baseScale: CGFloat = 1
-
-    var body: some View {
-        ZStack {
-            Stitch.scrim.ignoresSafeArea()
-            AlbumPhoto(asset: asset, root: root, fitProgress: 1)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .scaleEffect(scale)
-                .gesture(reduceMotion ? nil : MagnificationGesture().onChanged { value in scale = min(max(baseScale * value, 1), 4) }.onEnded { _ in baseScale = scale })
-                .accessibilityLabel("Foto von \(place.title)")
-            VStack { HStack { Spacer(); Button("Schließen", systemImage: "xmark") { dismiss() }.buttonStyle(.bordered).tint(.white).frame(minWidth: 44, minHeight: 44) }; Spacer() }
-                .padding()
-        }
-        .statusBarHidden(true)
+extension AlbumStore {
+    /// Eigene Reisefotos im Betrachter, geöffnet bei `photo`.
+    func viewing(_ photo: TripMemoryPhoto, in photos: [TripMemoryPhoto]) -> PhotoViewing {
+        PhotoViewing(photos: photos.map { ViewerPhoto(file: tripMemoryURL(for: $0), title: $0.caption.isEmpty ? "Eigenes Foto" : $0.caption) },
+                     start: photos.firstIndex { $0.id == photo.id } ?? 0)
     }
 }
 

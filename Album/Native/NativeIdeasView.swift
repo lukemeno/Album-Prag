@@ -15,6 +15,7 @@ struct NativeIdeasView<Header: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var sheet: NativeSheet?
     @Binding var mode: IdeasMode
+    @Environment(\.nachOben) private var tabTaps
     /// Idee, die von außen (zum Beispiel von der Karte) direkt im Stapel erscheinen soll. Danach wieder nil.
     @Binding var requestedIdeaID: String?
     /// Angeforderte Idee steht vorn im Stapel, bis eine Entscheidung fällt.
@@ -23,6 +24,9 @@ struct NativeIdeasView<Header: View>: View {
     @State private var skipped = Set<String>()
     @State private var reviewed = Set<String>()
     @State private var lastDecision: IdeaDecision?
+    /// Zurückgenommene Stimme, deren Karte noch in den Stapel zurückfliegen soll.
+    @State private var returning: IdeaDecision?
+    @State private var undoCount = 0
     @State private var decisionError: String?
     @State private var match: IdeaMatch?
     @State private var shownMatches = Set<String>()
@@ -101,6 +105,7 @@ struct NativeIdeasView<Header: View>: View {
             }
         }
         .background(ReiseStil.papier.ignoresSafeArea())
+        .sensoryFeedback(.impact(weight: .light), trigger: undoCount)
         .alert("Entscheidung nicht möglich", isPresented: Binding(
             get: { decisionError != nil }, set: { if !$0 { decisionError = nil } }
         )) {
@@ -138,9 +143,15 @@ struct NativeIdeasView<Header: View>: View {
                 .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize)
                 .coordinateSpace(name: viewport)
-                .refreshable { if mode == .collection { await store.refreshCollectionMetadataIfNeeded(limit: 12, force: true) } }
+                .modifier(CollectionRefresh(active: mode == .collection, store: store))
                 .onChange(of: mode == .stack ? stack.first?.id : nil) { _, next in
                     if next != nil || showsCompletion { reader.scrollTo(viewport, anchor: .top) }
+                }
+                .onChange(of: tabTaps) { _, _ in
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
+                        if mode == .stack { reader.scrollTo(viewport, anchor: .top) }
+                        else { reader.scrollTo(NachOben.anfang, anchor: .top) }
+                    }
                 }
             }
         }
@@ -149,7 +160,7 @@ struct NativeIdeasView<Header: View>: View {
     private var ideasContent: some View {
         // Bei großer Schrift scrollt auch die Bereichsauswahl mit, damit die Ideen Platz haben.
         LazyVStack(alignment: .leading, spacing: 0, pinnedViews: type.isAccessibilitySize ? [] : [.sectionHeaders]) {
-            header
+            header.id(NachOben.anfang)
             Section {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
                     if mode == .collection {
@@ -377,7 +388,8 @@ struct NativeIdeasView<Header: View>: View {
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                 if !pending.isEmpty {
                     TageslichtIdeaDeck(cards: Array(pending.prefix(2)), seen: seen, total: seen + pending.count,
-                                       height: height, remainingLabel: subtitle, canReadMore: canReadMore, sheet: $sheet) { place, choice in
+                                       height: height, remainingLabel: subtitle, canReadMore: canReadMore, sheet: $sheet,
+                                       returning: $returning) { place, choice in
                         guard stack.first?.id == place.id else { return false }
                         return decide(place, choice)
                     }
@@ -458,6 +470,8 @@ struct NativeIdeasView<Header: View>: View {
             reviewed.remove(last.id)
             priorityID = last.id
             lastDecision = nil
+            returning = mode == .stack ? last : nil
+            undoCount += 1
         } catch {
             if case IdeaDecision.Failure.expired = error { lastDecision = nil }
             decisionError = error.localizedDescription
@@ -623,6 +637,11 @@ struct NativeIdeaStackCard: View {
         .modifier(IdeaDeleteConfirmation(place: place, store: store, isPresented: $confirmDelete))
     }
     @ViewBuilder private var cardActions: some View {
+        Section("Deine Stimme") {
+            Button("Dafür", systemImage: "hand.thumbsup") { vote(.yes) }
+            Button("Später", systemImage: "clock") { vote(.later) }
+            Button("Dagegen", systemImage: "hand.thumbsdown") { vote(.no) }
+        }
         Button("Auf Tag legen", systemImage: "calendar") { addingDay = true }
         Button("Bearbeiten", systemImage: "pencil") { sheet = .add(place) }
         Button("Ausblenden", systemImage: "eye.slash") { store.deferPlace(place) }
@@ -649,6 +668,19 @@ private struct IdeaDeleteConfirmation: ViewModifier {
     }
 }
 
+
+/// Ziehen zum Aktualisieren gibt es nur in der Sammlung: nur dort lädt etwas nach.
+private struct CollectionRefresh: ViewModifier {
+    let active: Bool
+    let store: AlbumStore
+    func body(content: Content) -> some View {
+        if active {
+            content.refreshable { await store.refreshCollectionMetadataIfNeeded(limit: 12, force: true) }
+        } else {
+            content
+        }
+    }
+}
 
 private struct NativeIdeaRow: View {
     let place: Place
@@ -683,6 +715,17 @@ private struct NativeIdeaRow: View {
     }
 
     @ViewBuilder private var rowActions: some View {
+        Section("Deine Stimme") {
+            if !place.approvals.contains(store.me) {
+                Button("Dafür", systemImage: "hand.thumbsup") { vote(.yes) }
+            }
+            if store.isOpenForMe(place) {
+                Button("Später", systemImage: "clock") { vote(.later) }
+            }
+            if !place.passedBy.contains(store.me) {
+                Button("Dagegen", systemImage: "hand.thumbsdown") { vote(.no) }
+            }
+        }
         if store.isOpenForMe(place) {
             Button("Im Stapel ansehen", systemImage: "rectangle.stack", action: openStack)
         }

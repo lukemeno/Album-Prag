@@ -42,7 +42,9 @@ struct StudioTag: View {
                 .padding(.horizontal, Stitch.Space.page)
                 .padding(.top, Stitch.Space.xs)
                 .padding(.bottom, Stitch.Space.l)
+                .id(NachOben.anfang)
             }
+            .modifier(NachOben())
             .scrollIndicators(.hidden)
             // Gescrollter Inhalt läuft unter der Statusleiste weich aus.
             .overlay(alignment: .top) { WeicherRand(edge: .top, height: 32) }

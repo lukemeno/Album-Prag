@@ -28,7 +28,7 @@ struct InboxView: View {
     @State private var tilt: Double = 0
     @State private var lastSample: (x: CGFloat, time: Date)?
     @State private var tiltDecay: Task<Void, Never>?
-    @State private var viewer: PhotoViewerItem?
+    @State private var viewer: PhotoViewing?
     @State private var section: InboxSection = .discover
 
     private let decisionThreshold: CGFloat = 96
@@ -131,7 +131,7 @@ struct InboxView: View {
         .sensoryFeedback(.success, trigger: magnetTick)
         .onAppear { spread() }
         .onChange(of: undecided.first?.id) { spread() }
-        .fullScreenCover(item: $viewer) { PhotoViewer(place: $0.place, root: store.root, source: $0.source) }
+        .photoViewer($viewer, root: store.root)
     }
 
     @ViewBuilder
@@ -309,8 +309,7 @@ struct InboxView: View {
 
     private func openPhoto(_ place: Place, from source: CGRect) {
         guard !committing else { return }
-        var instant = Transaction(animation: nil); instant.disablesAnimations = true
-        withTransaction(instant) { viewer = PhotoViewerItem(place: place, source: source) }
+        viewer = place.viewing(place.image, from: source)
     }
 
     /// Nur was du nicht schon weißt: wer außer dir die Idee gesammelt hat und wer schon dafür ist.
@@ -611,29 +610,100 @@ struct IdeaStamp: View {
     }
 }
 
-private struct PhotoViewerItem: Identifiable {
-    let id = UUID()
-    let place: Place
-    let source: CGRect
+/// Ein Foto im Betrachter: ein Bild eines Ortes oder ein eigenes Reisefoto als Datei.
+struct ViewerPhoto {
+    enum Picture {
+        case asset(PlaceImageAsset?)
+        case file(URL)
+    }
+    let picture: Picture
+    let title: String
+    /// Vorgelesener Name des Bildes.
+    let label: String
+
+    init(asset: PlaceImageAsset?, title: String) {
+        picture = .asset(asset); self.title = title; label = "Foto von \(title)"
+    }
+
+    init(file: URL, title: String) {
+        picture = .file(file); self.title = title; label = title
+    }
+
+    var credit: String? {
+        guard case .asset(let asset?) = picture else { return nil }
+        if case .external(let image) = asset {
+            return "Foto: \(image.credit)\(image.licenseName.map { " · \($0)" } ?? "")"
+        }
+        return asset.credit.map { "Foto: \($0)" }
+    }
 }
 
-/// Foto im Vollbild. Wächst aus der Marke, nach unten ziehen schrumpft es zurück (halbe Geste = halbe Verkleinerung).
-/// Mit `photo` zeigt es ein bestimmtes Foto des Ortes (Foto-Stapel), sonst das Hauptfoto.
+/// Was der Fotobetrachter zeigt. Mit `source` wächst das erste Foto aus dieser Stelle, sonst blendet es ein.
+struct PhotoViewing: Identifiable {
+    let id = UUID()
+    let photos: [ViewerPhoto]
+    var start = 0
+    var source: CGRect?
+}
+
+extension Place {
+    /// Alle Fotos des Ortes, geöffnet bei `asset`.
+    func viewing(_ asset: PlaceImageAsset? = nil, from source: CGRect? = nil) -> PhotoViewing {
+        let assets = photoAssets
+        let start = asset.flatMap { assets.firstIndex(of: $0) }
+        // Ein Foto außerhalb der Liste (Kartenansicht, Linkvorschau) steht allein.
+        guard !assets.isEmpty, asset == nil || start != nil else {
+            return PhotoViewing(photos: [ViewerPhoto(asset: asset ?? displayImage, title: title)], source: source)
+        }
+        return PhotoViewing(photos: assets.map { ViewerPhoto(asset: $0, title: title) }, start: start ?? 0, source: source)
+    }
+}
+
+extension View {
+    /// Der eine Fotobetrachter der App. Er blendet selbst ein und aus, deshalb ohne die Bewegung des Systems.
+    func photoViewer(_ viewing: Binding<PhotoViewing?>, root: URL) -> some View {
+        fullScreenCover(item: viewing) { PhotoViewer(viewing: $0, root: root) }
+            .transaction(value: viewing.wrappedValue?.id) { $0.disablesAnimations = true }
+    }
+}
+
+/// Fotos im Vollbild: seitlich blättern, mit zwei Fingern oder doppelt tippen zoomen, nach unten ziehen schließt.
+/// Das erste Foto wächst aus seiner Stelle; Ziehen schrumpft es dorthin zurück (halbe Geste = halbe Verkleinerung).
 struct PhotoViewer: View {
-    let place: Place
+    let viewing: PhotoViewing
     let root: URL
-    let source: CGRect
-    var photo: PlaceImageAsset?
-    private var asset: PlaceImageAsset? { photo ?? place.image }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// 0 = an der Stelle der Marke, 1 = groß.
+    @Environment(\.verticalSizeClass) private var heightClass
+    @State private var index: Int
+    /// 0 = an der Stelle, aus der es kommt, 1 = groß.
     @State private var open: CGFloat = 0
     @State private var pull: CGSize = .zero
+    @State private var turn: CGFloat = 0
+    @State private var scale: CGFloat = 1
+    @State private var baseScale: CGFloat = 1
+    @State private var pan: CGSize = .zero
+    @State private var basePan: CGSize = .zero
+    @State private var axis: Axis?
     @State private var closing = false
-    /// 0…1 nach unten gezogen; 300 pt ziehen halbieren den Weg zurück zur Marke.
+
+    /// Ein Zug hat genau eine Aufgabe, entschieden beim Ansetzen.
+    private enum Axis { case page, pull, pan }
+
+    init(viewing: PhotoViewing, root: URL) {
+        self.viewing = viewing
+        self.root = root
+        _index = State(initialValue: viewing.start)
+    }
+
+    private var photos: [ViewerPhoto] { viewing.photos }
+    private var zoomed: Bool { scale > 1.01 }
+    /// Nach dem Blättern passt die Stelle nicht mehr zum Foto, dann blendet es aus.
+    private var source: CGRect? { index == viewing.start ? viewing.source : nil }
+    /// 0…1 nach unten gezogen; 300 pt ziehen halbieren den Weg zurück.
     private var shrink: CGFloat { min(max(pull.height / 300, 0), 1) }
     private var fitProgress: CGFloat {
+        guard source != nil else { return 1 }
         let reveal = min(max((open - 0.82) / 0.18, 0), 1)
         return reveal * (1 - shrink)
     }
@@ -641,26 +711,20 @@ struct PhotoViewer: View {
     var body: some View {
         ZStack {
             GeometryReader { geo in
-                let full = CGRect(x: 0, y: 0, width: geo.size.width, height: min(geo.size.height * 0.72, geo.size.width * 1.3))
-                    .offsetBy(dx: 0, dy: geo.size.height * 0.46 - min(geo.size.height * 0.72, geo.size.width * 1.3) / 2)
-                let t = reduceMotion ? 1 : open * (1 - 0.5 * shrink)
-                let mix = { (a: CGFloat, b: CGFloat) in a + (b - a) * t }
                 ZStack {
-                    Stitch.scrim.opacity(reduceMotion ? open : t)
-                    AlbumPhoto(asset: asset, root: root, fitProgress: fitProgress)
-                        .frame(width: mix(source.width, full.width), height: mix(source.height, full.height))
-                        .position(x: mix(source.midX, full.midX) + pull.width * open, y: mix(source.midY, full.midY) + pull.height * open)
-                        .opacity(reduceMotion ? open : 1)
-                        .gesture(reduceMotion ? nil : drag)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Foto von \(place.title)").accessibilityAddTraits(.isImage)
+                    Stitch.scrim.opacity(reduceMotion ? open : open * (1 - 0.5 * shrink))
+                    ForEach(photos.indices.filter { abs($0 - index) <= 1 }, id: \.self) { page($0, in: geo.size) }
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
+                .contentShape(Rectangle())
+                .gesture(drag(in: geo.size))
+                .simultaneousGesture(pinch(in: geo.size))
+                .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { toggleZoom(at: $0.location, in: geo.size) })
             }
             .ignoresSafeArea()
 
             // Außerhalb des bildschirmfüllenden Rahmens, damit X und Bildnachweis die sichere Fläche achten.
-            VStack {
+            VStack(spacing: Stitch.Space.s) {
                 HStack {
                     Spacer()
                     Button { close() } label: {
@@ -674,41 +738,231 @@ struct PhotoViewer: View {
                     .accessibilityLabel("Foto schließen")
                 }
                 Spacer()
-                if case .external(let image) = asset {
-                    Text("Foto: \(image.credit)\(image.licenseName.map { " · \($0)" } ?? "")")
-                        .schrift(.klein).foregroundStyle(Stitch.onAction.opacity(0.85)).multilineTextAlignment(.center)
-                }
+                details.opacity(zoomed ? 0 : 1).allowsHitTesting(!zoomed)
             }
             .padding(Stitch.Space.page)
             .opacity(Double(open * (1 - shrink)))
         }
         .statusBarHidden()
         .presentationBackground(.clear)
+        .sensoryFeedback(.selection, trigger: index)
         .onAppear {
             withAnimation(reduceMotion ? Stitch.Motion.reducedFade : .spring(response: 0.42, dampingFraction: 0.86)) { open = 1 }
         }
         .accessibilityAction(.escape) { close() }
     }
 
-    private var drag: some Gesture {
-        DragGesture()
+    // MARK: Bild
+
+    private func page(_ i: Int, in size: CGSize) -> some View {
+        let height = min(size.height * 0.72, size.width * 1.3)
+        let full = CGRect(x: 0, y: size.height * 0.46 - height / 2, width: size.width, height: height)
+        let current = i == index
+        let origin = (current ? source : nil) ?? full.insetBy(dx: full.width * 0.06, dy: full.height * 0.06)
+        let t = reduceMotion || !current ? 1 : open * (1 - 0.5 * shrink)
+        let mix = { (a: CGFloat, b: CGFloat) in a + (b - a) * t }
+        let fades = reduceMotion || !current || source == nil
+        return picture(photos[i], fit: current ? fitProgress : 1)
+            .frame(width: mix(origin.width, full.width), height: mix(origin.height, full.height))
+            .scaleEffect(current ? scale : 1)
+            .offset(current ? pan : .zero)
+            .position(x: mix(origin.midX, full.midX) + (current ? pull.width * open : 0),
+                      y: mix(origin.midY, full.midY) + (current ? pull.height * open : 0))
+            .offset(x: CGFloat(i - index) * (size.width + Stitch.Space.m) + turn)
+            .opacity(fades ? open : 1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(photos[i].label).accessibilityAddTraits(.isImage)
+            .accessibilityZoomAction { action in
+                zoom(to: action.direction == .zoomIn ? 2.5 : 1, pan: .zero)
+            }
+            .accessibilityHidden(!current)
+    }
+
+    @ViewBuilder private func picture(_ photo: ViewerPhoto, fit: CGFloat) -> some View {
+        switch photo.picture {
+        case .asset(let asset): AlbumPhoto(asset: asset, root: root, fitProgress: fit)
+        case .file(let url): ViewerFile(url: url)
+        }
+    }
+
+    // MARK: Titel, Nachweis, Vorschaustreifen
+
+    private var details: some View {
+        VStack(spacing: Stitch.Space.xs) {
+            VStack(spacing: Stitch.Space.xxs) {
+                if photos.count > 1 {
+                    Text("\(photos[index].title) · \(index + 1) von \(photos.count)")
+                        .schrift(.neben.semibold).monospacedDigit()
+                }
+                if let credit = photos[index].credit { Text(credit).schrift(.klein) }
+            }
+            .foregroundStyle(Stitch.onAction)
+            .multilineTextAlignment(.center)
+            if photos.count > 1, heightClass != .compact { strip }
+        }
+    }
+
+    private var strip: some View {
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Stitch.Space.xs) {
+                    ForEach(photos.indices, id: \.self) { i in
+                        Button { show(i) } label: {
+                            thumbnail(photos[i])
+                                .frame(width: 52, height: 52)
+                                .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous)
+                                    .strokeBorder(Stitch.onAction, lineWidth: i == index ? 2 : 0))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Foto \(i + 1) wählen")
+                        .accessibilityAddTraits(i == index ? .isSelected : [])
+                        .id(i)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .defaultScrollAnchor(.center)
+            .frame(height: 52)
+            .onAppear { reader.scrollTo(index, anchor: .center) }
+            .onChange(of: index) { _, now in
+                withAnimation(reduceMotion ? nil : .snappy) { reader.scrollTo(now, anchor: .center) }
+            }
+        }
+    }
+
+    @ViewBuilder private func thumbnail(_ photo: ViewerPhoto) -> some View {
+        switch photo.picture {
+        case .asset(let asset): AlbumPhoto(asset: asset, root: root, thumbnailWidth: 250)
+        case .file(let url): ViewerFile(url: url, fills: true)
+        }
+    }
+
+    // MARK: Gesten
+
+    private func drag(in size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 8)
             .onChanged { value in
                 guard !closing else { return }
-                pull = CGSize(width: value.translation.width, height: value.translation.height > 0 ? value.translation.height : value.translation.height / 4)
+                let move = value.translation
+                if axis == nil {
+                    axis = zoomed ? .pan : (photos.count > 1 && abs(move.width) > abs(move.height) ? .page : .pull)
+                }
+                switch axis {
+                case .pan:
+                    pan = CGSize(width: basePan.width + move.width, height: basePan.height + move.height)
+                case .page where !reduceMotion:
+                    let edge = photos.indices.contains(index + (move.width < 0 ? 1 : -1)) ? 1 : 0.3
+                    turn = move.width * edge
+                case .pull where !reduceMotion:
+                    pull = CGSize(width: move.width, height: move.height > 0 ? move.height : move.height / 4)
+                default: break
+                }
             }
             .onEnded { value in
+                defer { axis = nil }
                 guard !closing else { return }
-                if pull.height > 110 || value.predictedEndTranslation.height > 320 { close() }
-                else { withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) { pull = .zero } }
+                switch axis {
+                case .pan:
+                    settlePan(in: size)
+                case .page:
+                    let way = value.predictedEndTranslation.width
+                    show(abs(way) > size.width * 0.4 ? index + (way < 0 ? 1 : -1) : index)
+                case .pull where !reduceMotion:
+                    if pull.height > 110 || value.predictedEndTranslation.height > 320 { close() }
+                    else { withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) { pull = .zero } }
+                default: break
+                }
             }
+    }
+
+    private func pinch(in size: CGSize) -> some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                guard !closing else { return }
+                // Der zweite Finger beendet einen angefangenen Zug.
+                if !zoomed { pull = .zero; turn = 0 }
+                axis = .pan
+                scale = min(max(baseScale * value.magnification, 1), 4)
+            }
+            .onEnded { _ in
+                axis = nil
+                baseScale = scale
+                settlePan(in: size)
+            }
+    }
+
+    private func toggleZoom(at point: CGPoint, in size: CGSize) {
+        guard !closing else { return }
+        // Die angetippte Stelle bleibt unter dem Finger.
+        zoom(to: zoomed ? 1 : 2.5, pan: CGSize(width: (size.width / 2 - point.x) * 1.5, height: (size.height * 0.46 - point.y) * 1.5))
+        settlePan(in: size)
+    }
+
+    private func zoom(to target: CGFloat, pan target2: CGSize) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
+            scale = target
+            pan = target > 1 ? target2 : .zero
+        }
+        baseScale = target
+        basePan = pan
+    }
+
+    /// Hält das vergrößerte Foto im Bild.
+    private func settlePan(in size: CGSize) {
+        let height = min(size.height * 0.72, size.width * 1.3)
+        let x = max(0, (scale - 1) * size.width / 2), y = max(0, (scale * height - size.height) / 2)
+        let settled = CGSize(width: min(max(pan.width, -x), x), height: min(max(pan.height, -y), y))
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { pan = settled }
+        basePan = settled
+    }
+
+    private func show(_ target: Int) {
+        guard !closing else { return }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.32)) {
+            if photos.indices.contains(target) { index = target }
+            turn = 0
+            scale = 1; pan = .zero
+        }
+        baseScale = 1; basePan = .zero
     }
 
     private func close() {
         guard !closing else { return }
         closing = true
-        withAnimation(.easeInOut(duration: reduceMotion ? 0.2 : 0.32)) { open = 0; pull = .zero } completion: {
+        withAnimation(.easeInOut(duration: reduceMotion ? 0.2 : 0.32)) {
+            open = 0; pull = .zero; scale = 1; pan = .zero
+        } completion: {
             var instant = Transaction(animation: nil); instant.disablesAnimations = true
             withTransaction(instant) { dismiss() }
+        }
+    }
+}
+
+/// Ein eigenes Foto von der Platte, einmal geladen statt bei jeder Bewegung.
+private struct ViewerFile: View {
+    let url: URL
+    var fills = false
+    @State private var image: UIImage?
+    @State private var missing = false
+
+    var body: some View {
+        GeometryReader { geo in
+            if let image {
+                Image(uiImage: image).resizable().aspectRatio(contentMode: fills ? .fill : .fit)
+                    .frame(width: geo.size.width, height: geo.size.height)
+            } else if missing {
+                Image(systemName: "photo").font(.title2).foregroundStyle(Stitch.onAction.opacity(0.7))
+                    .frame(width: geo.size.width, height: geo.size.height)
+            }
+        }
+        .task(id: url) {
+            let side: CGFloat? = fills ? 156 : nil
+            let loaded = UIImage(contentsOfFile: url.path)
+            image = if let side { await loaded?.byPreparingThumbnail(ofSize: CGSize(width: side, height: side)) ?? loaded }
+                    else { await loaded?.byPreparingForDisplay() ?? loaded }
+            missing = image == nil
         }
     }
 }

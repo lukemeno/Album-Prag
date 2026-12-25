@@ -24,6 +24,7 @@ struct AlbumExperienceRoot: View {
     @State private var newIdeas = NewIdeaTracker()
 
     @Environment(\.isExampleTrip) private var isExampleTrip
+    @Environment(\.createOwnTrip) private var createOwnTrip
     @AppStorage("album.myName") private var myName = ""
     @State private var openIdeas = 0
 
@@ -245,18 +246,30 @@ struct AlbumExperienceRoot: View {
 
     private var exampleNotice: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                ReiseKontext(people: true)
-                Text("Beispielreise").schrift(.titel)
-                Text("Hier kannst du Ideen ausprobieren. Teilen und der Assistent stehen in deinen eigenen Reisen zur Verfügung.")
-                    .foregroundStyle(ReiseStil.sekundaer)
-                Button("Schließen") { sheet = nil }.buttonStyle(StitchButton(primary: true))
+            VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                Text("Das ist eine Beispielreise").schrift(.titel)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Hier kannst du alles ansehen und Ideen ausprobieren. Teilen und der Assistent stehen dir in deinen eigenen Reisen zur Verfügung.")
+                    .schrift(.text).foregroundStyle(ReiseStil.sekundaer)
+                VStack(spacing: Stitch.Space.xs) {
+                    Button("Eigene Reise erstellen", systemImage: "plus") { sheet = nil; createOwnTrip() }
+                        .buttonStyle(StitchButton(primary: true))
+                        .accessibilityIdentifier("example-create-trip")
+                    Button("Weiter umsehen") { sheet = nil }
+                        .buttonStyle(TextActionButton())
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("example-continue")
+                }
+                .padding(.top, Stitch.Space.xs)
             }
             .padding(Stitch.Space.page)
+            .padding(.top, Stitch.Space.xs)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(ReiseStil.papier.ignoresSafeArea())
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     private func closeTrip() {

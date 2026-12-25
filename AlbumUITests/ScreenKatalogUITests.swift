@@ -385,4 +385,82 @@ final class ScreenKatalogUITests: XCTestCase {
         openTab("plan")
         shot("55-unterwegs-anreise")
     }
+
+    // MARK: Abläufe
+
+    private func waitUntil(_ what: String, _ condition: () -> Bool) {
+        let end = Date().addingTimeInterval(6)
+        while Date() < end { if condition() { return } }
+        shot("fehler-" + what)
+        XCTFail("Nicht erreicht: \(what)\n\(app.debugDescription)")
+    }
+
+    /// Ein Fotobetrachter: blättern, doppelt tippen zoomt (dann blättert Ziehen nicht), herunterziehen schließt.
+    func testAblauf_FotosBlaetternZoomenSchliessen() {
+        launch(.erinnerungen)
+        tap(buttonStarting("Album ansehen"), "Album ansehen")
+        scrollTap(buttonStarting("Foto von Letná"), "Foto")
+        let first = app.buttons["Foto 1 wählen"], second = app.buttons["Foto 2 wählen"]
+        expect(first, "Vorschaustreifen")
+        waitUntil("Erstes Foto") { first.isSelected }
+        let middle = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.45))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(.init(dx: -180, dy: 0)))
+        waitUntil("Zweites Foto") { second.isSelected }
+        shot("ablauf-foto-2")
+        middle.doubleTap()
+        waitUntil("Vergrößert") { !second.isHittable }
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(.init(dx: 120, dy: 0)))
+        shot("ablauf-foto-2-zoom")
+        XCTAssertFalse(first.isSelected, "Im vergrößerten Foto verschiebt Ziehen nur den Ausschnitt")
+        middle.doubleTap()
+        waitUntil("Wieder ganz") { second.isHittable }
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(.init(dx: 0, dy: 240)))
+        waitUntil("Geschlossen") { !app.buttons["Foto schließen"].exists }
+    }
+
+    func testAblauf_RueckblickTeilenUndHerunterziehen() {
+        launch(.erinnerungen)
+        openTab("album")
+        tap("recap-open")
+        for _ in 0..<4 { tap("recap-next") }
+        expect(app.buttons["recap-share"], "Rückblick teilen")
+        shot("ablauf-rueckblick-letzte-seite")
+        tap("recap-share")
+        waitUntil("Teilen-Blatt") { app.otherElements["ActivityListView"].exists || app.sheets.firstMatch.exists || app.collectionViews.cells.count > 2 }
+        shot("ablauf-rueckblick-teilen")
+        app.terminate()
+
+        launch(.erinnerungen)
+        openTab("album")
+        tap("recap-open")
+        expect(app.buttons["recap-close"], "Rückblick")
+        let top = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.3))
+        top.press(forDuration: 0.05, thenDragTo: top.withOffset(.init(dx: 0, dy: 260)))
+        waitUntil("Rückblick geschlossen") { !app.buttons["recap-close"].exists }
+    }
+
+    func testAblauf_BeispielFuehrtZurEigenenReise() {
+        launch(.beispiele)
+        openPrague()
+        tap("Reisegruppe und Einladungen")
+        tap("example-create-trip")
+        expect(app.buttons["trip-create-cancel"], "Neue Reise")
+        shot("ablauf-beispiel-neue-reise")
+        tap("trip-create-cancel")
+        expect(app.staticTexts["Noch keine Reise"], "Eigene leere Übersicht")
+    }
+
+    func testAblauf_ZweitesTippenScrolltNachOben() {
+        launch(.eingang)
+        openTab("ideas")
+        tap("native-ideas-list")
+        let title = app.staticTexts["Ideen"].firstMatch
+        expect(title, "Ideenliste")
+        let start = title.frame.minY
+        app.swipeUp()
+        waitUntil("Liste gescrollt") { !title.exists || title.frame.minY < start - 20 }
+        openTab("ideas")
+        waitUntil("Wieder oben") { title.exists && abs(title.frame.minY - start) < 2 }
+        XCTAssertTrue(app.buttons["native-ideas-list"].isSelected, "Der Bereich bleibt derselbe")
+    }
 }

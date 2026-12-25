@@ -545,6 +545,8 @@ struct PlaceEditor: View {
         // Eingefügten Text oder Link ohne Schema zur sauberen https-Adresse machen.
         if let link = LinkValidation.url(place.sourceURL) { place.sourceURL = link.absoluteString }
         let isNew = !store.places.contains { $0.id == place.id }
+        // Gelöschte zählen mit: Den Einwurf gibt es je Reise nur einmal.
+        let isFirst = store.data.places.isEmpty
         guard store.upsert(place, photoAutomation: automaticPhotoSuppressed ? .suppress : .automatic) else { return }
         if place.coordinate == nil {
             Task { await store.refreshPlaceImage(id: place.id, automatic: true) }
@@ -553,8 +555,9 @@ struct PlaceEditor: View {
         endEditor(preservePendingPhoto: true)
         onSaved?(place)
         if isNew { savedNewID = place.id }
-        // Neue Ideen werden sichtbar eingeworfen; gespeichert ist schon vorher.
-        if isNew { withAnimation(.easeOut(duration: 0.2)) { posting = true } } else { dismiss() }
+        // Die erste Idee einer Reise wird sichtbar eingeworfen; gespeichert ist schon vorher.
+        // Danach genügt die kurze Bestätigung „Idee hinzugefügt“.
+        if isFirst { withAnimation(.easeOut(duration: 0.2)) { posting = true } } else { dismiss() }
     }
 
     func search() {

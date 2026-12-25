@@ -6,6 +6,10 @@ import SwiftUI
 /// Startet den Beitritt mit einem Einladungslink; `false`, wenn der Link keiner ist.
 extension EnvironmentValues {
     @Entry var isExampleTrip = false
+    /// Aus der Beispielreise heraus: Beispiele schließen und „Neue Reise“ öffnen.
+    @Entry var createOwnTrip: () -> Void = {}
+    /// Von außen gewünscht: Die Übersicht öffnet „Neue Reise“, sobald sie zu sehen ist.
+    @Entry var createRequest = Binding.constant(false)
     #if DEBUG
     @Entry var openExamples: () -> Void = {}
     #endif
@@ -17,6 +21,7 @@ struct TripLibraryView: View {
     @Environment(TripLibrary.self) private var library
     @Environment(\.openInvitation) private var openInvitation
     @Environment(\.isExampleTrip) private var isExampleTrip
+    @Environment(\.createRequest) private var createRequest
     #if DEBUG
     @Environment(\.openExamples) private var openExamples
     #endif
@@ -55,6 +60,11 @@ struct TripLibraryView: View {
             .environment(library)
         }
         .tripRemoval(request: $removalRequest)
+        .onChange(of: createRequest.wrappedValue, initial: true) { _, wanted in
+            guard wanted, !isExampleTrip else { return }
+            createRequest.wrappedValue = false
+            showingCreate = true
+        }
         // TripLibrary loads its index during initialization and refreshes it
         // after every create/open/background transition; avoid constructing a
         // second store merely to redraw this cache view.

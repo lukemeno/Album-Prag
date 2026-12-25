@@ -17,6 +17,9 @@ import UIKit
     #if DEBUG
     @State private var examples: Beispielreisen?
     @State private var openedExamplesOnLaunch = false
+    /// „Eigene Reise erstellen“ wartet, bis die Beispiele zu sind; zwei Blätter gleichzeitig gehen nicht.
+    @State private var createAfterExamples = false
+    @State private var createRequest = false
 
     private func showExamples() {
         do { examples = try Beispielreisen.make() }
@@ -40,12 +43,19 @@ import UIKit
                         showExamples()
                     }
                 }
-                .fullScreenCover(item: $examples) { preview in
+                .environment(\.createRequest, $createRequest)
+                .fullScreenCover(item: $examples, onDismiss: {
+                    guard createAfterExamples else { return }
+                    createAfterExamples = false
+                    if library.activeStore != nil { _ = library.showLibrary() }
+                    createRequest = true
+                }) { preview in
                     AlbumExperienceRoot()
                         .modifier(TripDaylightHost())
                         .environment(preview.library)
                         .environment(\.isExampleTrip, true)
                         .environment(\.openExamples, { examples = nil })
+                        .environment(\.createOwnTrip, { createAfterExamples = true; examples = nil })
                         .onDisappear { preview.close() }
                 }
                 .transformEnvironment(\._accessibilityReduceMotion) { value in
