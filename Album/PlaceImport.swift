@@ -98,7 +98,7 @@ enum PlaceImport {
 @MainActor
 extension AlbumStore {
     /// Erster Schritt ohne Netz: Text lesen und mit der Liste der Reisestadt abgleichen.
-    func scanPlaces(inPost postID: String, catalog: TrendCatalog? = TrendCatalog.bundled) -> PlaceImportScan {
+    func scanPlaces(inPost postID: String, catalog: TrendCatalog? = TrendCatalog.current) -> PlaceImportScan {
         var scan = PlaceImportScan()
         guard let post = data.collectionEntries.first(where: { $0.id == postID && $0.kind == .post && !$0.deleted }) else { return scan }
         let destination = data.trip.destination?.nilIfEmpty ?? data.trip.title?.nilIfEmpty

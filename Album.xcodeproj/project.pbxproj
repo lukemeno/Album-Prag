@@ -7,6 +7,26 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		2379D27CCCB9105D421A135D /* ReadyTripStartUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA96AB819F1317F4AD3010 /* ReadyTripStartUITests.swift */; };
+		20F1705C7573B7BB070953B7 /* TripSharingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 839CD48C3082514AB129E280 /* TripSharingTests.swift */; };
+		711A593829027566C0F65374 /* TrendCatalogUpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C335B6A4427083CFEAB4618D /* TrendCatalogUpdateTests.swift */; };
+		D588ED6E77A94A0BD682D942 /* SurpriseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C97257678CC7415AB0BCB5D /* SurpriseTests.swift */; };
+		98ABD0E0CA0DBC7C5CF2BD8F /* RecapVideoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5360716D56B90374698C0DA /* RecapVideoTests.swift */; };
+		939786C9EB0CF28C343BB7B0 /* PlaceImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC7DD7B22D537044DAA65A40 /* PlaceImportTests.swift */; };
+		F6966DC8A5D68F234D0755AC /* BestMomentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D40B1F338D4B2ED17072CE /* BestMomentTests.swift */; };
+		75EA77C2CCE9755D5ECA6969 /* TripSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA156F98979A6C749124F24E /* TripSharing.swift */; };
+		DDF60AB7E7623CCC3AF7306B /* TrendCatalogUpdate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50F5E00477259937A67B8C0F /* TrendCatalogUpdate.swift */; };
+		1EF06D4AABAC1BE4DECD453F /* SurpriseRanking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9325D980AAF00B2143F4D9C3 /* SurpriseRanking.swift */; };
+		52475DC16160AD96D41716FC /* RecapVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6FFD6D265DC31C15F4487D8 /* RecapVideo.swift */; };
+		CEE9C947C69CB0D264B5FF43 /* PlaceMentionParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F06834B7E9E1DFAF325F04C0 /* PlaceMentionParser.swift */; };
+		BC0F72C6890C93BF6DDB08B0 /* PlaceImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 130DC84FD25E55D999732080 /* PlaceImport.swift */; };
+		9BED25E069A9DEE1A8D1965A /* TripSharingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6D525E657AE3164DB1E124B /* TripSharingViews.swift */; };
+		A09D1176E83A079B5738442D /* TonightSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B683DED766E1985B8CA424B6 /* TonightSection.swift */; };
+		2FFD524D31717E70AFA4D186 /* SurpriseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C761FCE22012A7CF9800FC53 /* SurpriseView.swift */; };
+		DEACAD5BE074D0DAA9D47FFD /* RecapVideoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B173AB35E84582719A17393 /* RecapVideoView.swift */; };
+		B390BB45419ED3D47DE54CA9 /* ReadyTripStart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22A780D76D22B22B5CC5F0F3 /* ReadyTripStart.swift */; };
+		18BAE9900697503D043E73CC /* PlaceImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 377D720377D5190E1C03E0E2 /* PlaceImportView.swift */; };
+		455C29BE8E1BC28499C5A0E0 /* BestMoment.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBE8047209CAEFA391195AC3 /* BestMoment.swift */; };
 		0219FA149543BFE0B30DDC02 /* CollectionPlaceSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F74995CE4D2B28FDF5231AC /* CollectionPlaceSuggestions.swift */; };
 		02C442819C600A00B97AE5B4 /* DiscoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A4A653D9907CA782FDAD4B /* DiscoveryView.swift */; };
 		FC66E5546F3EEBE3FCDAD217 /* TrendView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12C2A6CC54FEB46375B7211D /* TrendView.swift */; };
@@ -200,6 +220,26 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		7EFA96AB819F1317F4AD3010 /* ReadyTripStartUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadyTripStartUITests.swift; sourceTree = "<group>"; };
+		839CD48C3082514AB129E280 /* TripSharingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripSharingTests.swift; sourceTree = "<group>"; };
+		C335B6A4427083CFEAB4618D /* TrendCatalogUpdateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendCatalogUpdateTests.swift; sourceTree = "<group>"; };
+		8C97257678CC7415AB0BCB5D /* SurpriseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurpriseTests.swift; sourceTree = "<group>"; };
+		A5360716D56B90374698C0DA /* RecapVideoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecapVideoTests.swift; sourceTree = "<group>"; };
+		FC7DD7B22D537044DAA65A40 /* PlaceImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceImportTests.swift; sourceTree = "<group>"; };
+		D5D40B1F338D4B2ED17072CE /* BestMomentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BestMomentTests.swift; sourceTree = "<group>"; };
+		FA156F98979A6C749124F24E /* TripSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripSharing.swift; sourceTree = "<group>"; };
+		50F5E00477259937A67B8C0F /* TrendCatalogUpdate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendCatalogUpdate.swift; sourceTree = "<group>"; };
+		9325D980AAF00B2143F4D9C3 /* SurpriseRanking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurpriseRanking.swift; sourceTree = "<group>"; };
+		D6FFD6D265DC31C15F4487D8 /* RecapVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecapVideo.swift; sourceTree = "<group>"; };
+		F06834B7E9E1DFAF325F04C0 /* PlaceMentionParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceMentionParser.swift; sourceTree = "<group>"; };
+		130DC84FD25E55D999732080 /* PlaceImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceImport.swift; sourceTree = "<group>"; };
+		F6D525E657AE3164DB1E124B /* TripSharingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripSharingViews.swift; sourceTree = "<group>"; };
+		B683DED766E1985B8CA424B6 /* TonightSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TonightSection.swift; sourceTree = "<group>"; };
+		C761FCE22012A7CF9800FC53 /* SurpriseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurpriseView.swift; sourceTree = "<group>"; };
+		1B173AB35E84582719A17393 /* RecapVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecapVideoView.swift; sourceTree = "<group>"; };
+		22A780D76D22B22B5CC5F0F3 /* ReadyTripStart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadyTripStart.swift; sourceTree = "<group>"; };
+		377D720377D5190E1C03E0E2 /* PlaceImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceImportView.swift; sourceTree = "<group>"; };
+		FBE8047209CAEFA391195AC3 /* BestMoment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BestMoment.swift; sourceTree = "<group>"; };
 		006DAC98B71C9F7D808E9B98 /* PlaceResolutionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceResolutionTests.swift; sourceTree = "<group>"; };
 		0379646EE2AE4A87EAC954A3 /* AccountDeletionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionService.swift; sourceTree = "<group>"; };
 		063EBAEF481875CED99A6755 /* AssistantService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantService.swift; sourceTree = "<group>"; };
@@ -396,6 +436,12 @@
 				E14DCE94657DB2424BD88F22 /* AlbumExperienceViews.swift */,
 				A1A4A653D9907CA782FDAD4B /* DiscoveryView.swift */,
 				12C2A6CC54FEB46375B7211D /* TrendView.swift */,
+				F6D525E657AE3164DB1E124B /* TripSharingViews.swift */,
+				B683DED766E1985B8CA424B6 /* TonightSection.swift */,
+				C761FCE22012A7CF9800FC53 /* SurpriseView.swift */,
+				1B173AB35E84582719A17393 /* RecapVideoView.swift */,
+				22A780D76D22B22B5CC5F0F3 /* ReadyTripStart.swift */,
+				377D720377D5190E1C03E0E2 /* PlaceImportView.swift */,
 				F0B23A3DDAF7E7C7B296D367 /* LocalTravelHelp.swift */,
 				96CBEA7716F26C1BCFFB11DE /* MapDayCarousel.swift */,
 				371C60155A8E128AE18C7C56 /* NativeArcFAB.swift */,
@@ -435,6 +481,7 @@
 				9D75ACB47A8F872ADBDCD917 /* NativeShareUITests.swift */,
 				1355021F6D96FFFE9ABFCEF0 /* TageslichtUITests.swift */,
 				948033DBBE20EE96166F2AEB /* TripLibraryUITests.swift */,
+				7EFA96AB819F1317F4AD3010 /* ReadyTripStartUITests.swift */,
 				5D9DB15C3CAF856B6902C604 /* TripRecapStoryUITests.swift */,
 			);
 			path = AlbumUITests;
@@ -464,6 +511,12 @@
 				0EE81B08538B28F243EE0E24 /* DayPlanTests.swift */,
 				350A77A5FC958D8DF7DBAD9A /* DiscoveryTests.swift */,
 				C8128CCDA30CEE643ADF4617 /* TrendCatalogTests.swift */,
+				839CD48C3082514AB129E280 /* TripSharingTests.swift */,
+				C335B6A4427083CFEAB4618D /* TrendCatalogUpdateTests.swift */,
+				8C97257678CC7415AB0BCB5D /* SurpriseTests.swift */,
+				A5360716D56B90374698C0DA /* RecapVideoTests.swift */,
+				FC7DD7B22D537044DAA65A40 /* PlaceImportTests.swift */,
+				D5D40B1F338D4B2ED17072CE /* BestMomentTests.swift */,
 				B1FCE1CF99BCC1C1B3B75511 /* DownloadRegressionTests.swift */,
 				6E6FE119AA2FE02DA7DBFFB0 /* IdeaDecisionTests.swift */,
 				DD2AB38035646FFAB2E939A7 /* ImagePathSafetyTests.swift */,
@@ -545,6 +598,13 @@
 				570F4FCF87803AE047C0D2A1 /* Design.swift */,
 				6F86C10559DC31D42442623B /* DiscoveryModels.swift */,
 				A57BC7A34E92AA1DC8FCC0B0 /* TrendCatalog.swift */,
+				FA156F98979A6C749124F24E /* TripSharing.swift */,
+				50F5E00477259937A67B8C0F /* TrendCatalogUpdate.swift */,
+				9325D980AAF00B2143F4D9C3 /* SurpriseRanking.swift */,
+				D6FFD6D265DC31C15F4487D8 /* RecapVideo.swift */,
+				F06834B7E9E1DFAF325F04C0 /* PlaceMentionParser.swift */,
+				130DC84FD25E55D999732080 /* PlaceImport.swift */,
+				FBE8047209CAEFA391195AC3 /* BestMoment.swift */,
 				B3F5BF1DC89FB668BC9EA749 /* TrendAdoption.swift */,
 				C2558323C27137FC28F0AE11 /* DiscoveryService.swift */,
 				42DAEDF54B7441D862BB0B21 /* DiscoverySession.swift */,
@@ -795,6 +855,7 @@
 				95299E122F9529983CD835F9 /* NativeShareUITests.swift in Sources */,
 				CFB7B317334B7CE738819639 /* TageslichtUITests.swift in Sources */,
 				B0281D3F25839045BB3361DF /* TripLibraryUITests.swift in Sources */,
+				2379D27CCCB9105D421A135D /* ReadyTripStartUITests.swift in Sources */,
 				7DD4354CEFFA22B8A6A16E7F /* TripRecapStoryUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -835,11 +896,24 @@
 				337A11077066B4212FCB497C /* Design.swift in Sources */,
 				0D92694D0E5B12AE95EFCC98 /* DiscoveryModels.swift in Sources */,
 				A499A546B1B25AE4E1883C18 /* TrendCatalog.swift in Sources */,
+				75EA77C2CCE9755D5ECA6969 /* TripSharing.swift in Sources */,
+				DDF60AB7E7623CCC3AF7306B /* TrendCatalogUpdate.swift in Sources */,
+				1EF06D4AABAC1BE4DECD453F /* SurpriseRanking.swift in Sources */,
+				52475DC16160AD96D41716FC /* RecapVideo.swift in Sources */,
+				CEE9C947C69CB0D264B5FF43 /* PlaceMentionParser.swift in Sources */,
+				BC0F72C6890C93BF6DDB08B0 /* PlaceImport.swift in Sources */,
+				455C29BE8E1BC28499C5A0E0 /* BestMoment.swift in Sources */,
 				AF6C31C7BFACABA784B875AB /* TrendAdoption.swift in Sources */,
 				04723F2198AC5CE9B7F3CF5C /* DiscoveryService.swift in Sources */,
 				ECC86B4D8B461504498C777F /* DiscoverySession.swift in Sources */,
 				02C442819C600A00B97AE5B4 /* DiscoveryView.swift in Sources */,
 				FC66E5546F3EEBE3FCDAD217 /* TrendView.swift in Sources */,
+				9BED25E069A9DEE1A8D1965A /* TripSharingViews.swift in Sources */,
+				A09D1176E83A079B5738442D /* TonightSection.swift in Sources */,
+				2FFD524D31717E70AFA4D186 /* SurpriseView.swift in Sources */,
+				DEACAD5BE074D0DAA9D47FFD /* RecapVideoView.swift in Sources */,
+				B390BB45419ED3D47DE54CA9 /* ReadyTripStart.swift in Sources */,
+				18BAE9900697503D043E73CC /* PlaceImportView.swift in Sources */,
 				AA2AE6569EF33C3C52FC7E0A /* InboxView.swift in Sources */,
 				2435F00F89D4BCE5208426E3 /* InvitationMoment.swift in Sources */,
 				A2AB06E29C77A1E4F3D1F9AB /* LetterSlot.swift in Sources */,
@@ -905,6 +979,12 @@
 				C53DEE600665AAA2B6E19221 /* DayPlanTests.swift in Sources */,
 				A3AB306714B5A7C1F4D89B70 /* DiscoveryTests.swift in Sources */,
 				25771177E422BC5112C4558E /* TrendCatalogTests.swift in Sources */,
+				20F1705C7573B7BB070953B7 /* TripSharingTests.swift in Sources */,
+				711A593829027566C0F65374 /* TrendCatalogUpdateTests.swift in Sources */,
+				D588ED6E77A94A0BD682D942 /* SurpriseTests.swift in Sources */,
+				98ABD0E0CA0DBC7C5CF2BD8F /* RecapVideoTests.swift in Sources */,
+				939786C9EB0CF28C343BB7B0 /* PlaceImportTests.swift in Sources */,
+				F6966DC8A5D68F234D0755AC /* BestMomentTests.swift in Sources */,
 				42E81C3DBA9C056C6AEA9CC4 /* DownloadRegressionTests.swift in Sources */,
 				806D12E85D8E1078D510ED7B /* IdeaDecisionTests.swift in Sources */,
 				087B55C9C03A33061E563225 /* ImagePathSafetyTests.swift in Sources */,

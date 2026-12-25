@@ -509,7 +509,7 @@ struct TripCreateView: View {
                         .accessibilityIdentifier("trip-create-destination")
                     // Beim Tippen machen die Städte Platz, damit der Zeitraum über der Tastatur bleibt.
                     if !editing && (destination.isEmpty || !destinationFocused) {
-                        ReadyCityChips(selected: TrendCatalog.bundled?.city(for: destination)?.id) { city in
+                        ReadyCityChips(selected: TrendCatalog.current?.city(for: destination)?.id) { city in
                             destination = city.name
                             pickedCity = city.id
                             destinationFocused = false
@@ -564,7 +564,7 @@ struct TripCreateView: View {
                             saveError = "Die Reise konnte nicht gespeichert werden."
                             return
                         }
-                        if let pickedCity, TrendCatalog.bundled?.city(for: cleanDestination)?.id == pickedCity { readyCityAction() }
+                        if let pickedCity, TrendCatalog.current?.city(for: cleanDestination)?.id == pickedCity { readyCityAction() }
                         dismiss()
                     }
                     .disabled((editing ? title : destination).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

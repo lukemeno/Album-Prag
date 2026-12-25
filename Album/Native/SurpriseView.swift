@@ -8,7 +8,7 @@ struct SurpriseLink: View {
     @State private var chosen: TrendCity?
 
     var body: some View {
-        if let catalog = TrendCatalog.bundled {
+        if let catalog = TrendCatalog.current {
             Button("Noch kein Ziel? Finde eine Stadt") { presented = true }
                 .buttonStyle(TextActionButton())
                 .frame(maxWidth: .infinity)

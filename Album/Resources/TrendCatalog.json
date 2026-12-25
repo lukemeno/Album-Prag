@@ -3311,6 +3311,2069 @@
      ]
     }
    ]
+  },
+  {
+   "id": "berlin",
+   "name": "Berlin",
+   "country": "Deutschland",
+   "aliases": [
+    "berlin"
+   ],
+   "timeZoneIdentifier": "Europe/Berlin",
+   "latitude": 52.52,
+   "longitude": 13.405,
+   "sources": [
+    {
+     "id": "food",
+     "title": "Virale Food-Spots mit Warteschlange (Chef Amazing)",
+     "url": "https://www.chefamazing.com/food-travel/maps/long-lines"
+    },
+    {
+     "id": "europa",
+     "title": "Time Out: Europas beste Clubs 2026",
+     "url": "https://www.timeout.com/news/europes-best-night-club-ranking-090826"
+    },
+    {
+     "id": "djmag",
+     "title": "DJ Mag Top 100 Clubs 2026",
+     "url": "https://edm-lab.com/en/aroun/dj-mag-top-100-clubs-2026/"
+    },
+    {
+     "id": "clubs",
+     "title": "Time Out: Die besten Clubs in Berlin",
+     "url": "https://www.timeout.com/berlin/things-to-do/the-most-amazing-clubs-in-berlin-right-now"
+    },
+    {
+     "id": "bars",
+     "title": "Bar Magazine: Die besten Bars in Berlin",
+     "url": "https://barmagazine.com/best-bars/berlin"
+    }
+   ],
+   "places": [
+    {
+     "id": "berlin-brandenburger-tor",
+     "name": "Brandenburger Tor",
+     "theme": "highlights",
+     "latitude": 52.51628,
+     "longitude": 13.37775,
+     "note": "Am Morgen fast leer, am Abend schön beleuchtet. Von hier sind es wenige Schritte zum Reichstag."
+    },
+    {
+     "id": "berlin-east-side-gallery",
+     "name": "East Side Gallery",
+     "theme": "highlights",
+     "latitude": 52.50502,
+     "longitude": 13.43969,
+     "note": "Mehr als ein Kilometer bemalte Mauer an der Spree. Früh kommen, dann klappen die Fotos."
+    },
+    {
+     "id": "berlin-mauer-gedenkstaette",
+     "name": "Gedenkstätte Berliner Mauer",
+     "theme": "highlights",
+     "latitude": 52.5351,
+     "longitude": 13.39011,
+     "note": "Hier sieht man an der Bernauer Straße, wie der Grenzstreifen wirklich aufgebaut war."
+    },
+    {
+     "id": "berlin-holocaust-mahnmal",
+     "name": "Holocaust-Mahnmal",
+     "theme": "highlights",
+     "latitude": 52.51395,
+     "longitude": 13.379,
+     "note": "Langsam zwischen den Stelen hindurchgehen. Nicht auf die Steine setzen oder klettern."
+    },
+    {
+     "id": "berlin-oberbaumbruecke",
+     "name": "Oberbaumbrücke",
+     "theme": "highlights",
+     "latitude": 52.50175,
+     "longitude": 13.44562,
+     "note": "Die rote Brücke zwischen Kreuzberg und Friedrichshain. Zum Sonnenuntergang besonders schön."
+    },
+    {
+     "id": "berlin-tempelhofer-feld",
+     "name": "Tempelhofer Feld",
+     "theme": "highlights",
+     "latitude": 52.47485,
+     "longitude": 13.40059,
+     "note": "Alter Flughafen als riesiger Park. Auf den Startbahnen kann man radeln, abends schließen die Tore."
+    },
+    {
+     "id": "berlin-reichstag",
+     "name": "Reichstagskuppel",
+     "theme": "view",
+     "latitude": 52.51863,
+     "longitude": 13.37618,
+     "note": "Der Eintritt ist frei, aber ihr müsst euch vorher mit Namen anmelden. Ausweis mitnehmen."
+    },
+    {
+     "id": "berlin-fernsehturm",
+     "name": "Berliner Fernsehturm",
+     "theme": "view",
+     "latitude": 52.52082,
+     "longitude": 13.40943,
+     "note": "Blick über die ganze Stadt. Ein Ticket mit Zeitfenster erspart langes Warten."
+    },
+    {
+     "id": "berlin-neues-museum",
+     "name": "Neues Museum",
+     "theme": "culture",
+     "latitude": 52.52029,
+     "longitude": 13.39796,
+     "note": "Hier steht die Büste der Nofretete. Das Zeitfenster am besten vorab buchen."
+    },
+    {
+     "id": "berlin-topographie",
+     "name": "Topographie des Terrors",
+     "theme": "culture",
+     "latitude": 52.50691,
+     "longitude": 13.38365,
+     "note": "Ausstellung am früheren Sitz der Gestapo. Eintritt frei, dafür genug Zeit und Ruhe nehmen."
+    },
+    {
+     "id": "berlin-mustafas",
+     "name": "Mustafa’s Gemüse Kebap",
+     "theme": "food",
+     "latitude": 52.4935,
+     "longitude": 13.3884,
+     "note": "Seit 2025 am Mehringdamm 33. Die Schlange ist lang, werktags am späten Vormittag geht es schneller.",
+     "signal": "Virale Warteschlange laut Chef Amazing",
+     "sourceID": "food"
+    },
+    {
+     "id": "berlin-burgermeister",
+     "name": "Burgermeister Schlesisches Tor",
+     "theme": "food",
+     "latitude": 52.50079,
+     "longitude": 13.44336,
+     "note": "Burger in einem alten Toilettenhäuschen direkt unter der U-Bahn. Dazu Chili Cheese Fries.",
+     "signal": "Virale Warteschlange laut Chef Amazing",
+     "sourceID": "food"
+    },
+    {
+     "id": "berlin-konnopke",
+     "name": "Konnopke’s Imbiss",
+     "theme": "food",
+     "latitude": 52.54046,
+     "longitude": 13.41212,
+     "note": "Currywurst unter den Gleisen an der Schönhauser Allee, hier seit 1930. Ohne Darm probieren.",
+     "signal": "Virale Warteschlange laut Chef Amazing",
+     "sourceID": "food"
+    },
+    {
+     "id": "berlin-markthalle-neun",
+     "name": "Markthalle Neun",
+     "theme": "food",
+     "latitude": 52.50204,
+     "longitude": 13.4318,
+     "note": "Alte Markthalle in Kreuzberg. Donnerstagabend beim Street Food Thursday ist am meisten los."
+    },
+    {
+     "id": "berlin-zeit-fuer-brot",
+     "name": "Zeit für Brot",
+     "theme": "cafes",
+     "latitude": 52.52797,
+     "longitude": 13.40866,
+     "note": "Große Zimtschnecken frisch aus dem Ofen. Am Wochenende lange Schlange.",
+     "signal": "Virale Warteschlange laut Chef Amazing",
+     "sourceID": "food"
+    },
+    {
+     "id": "berlin-five-elephant",
+     "name": "Five Elephant",
+     "theme": "cafes",
+     "latitude": 52.49335,
+     "longitude": 13.43826,
+     "note": "Kleine Rösterei in Kreuzberg. Käsekuchen und Filterkaffee bestellen.",
+     "signal": "Virale Warteschlange laut Chef Amazing",
+     "sourceID": "food"
+    },
+    {
+     "id": "berlin-mauerpark",
+     "name": "Flohmarkt am Mauerpark",
+     "theme": "shopping",
+     "latitude": 52.54124,
+     "longitude": 13.40284,
+     "note": "Nur sonntags. Trödel, Essen und Musik, danach auf den Wiesen sitzen."
+    },
+    {
+     "id": "berlin-hackesche-hoefe",
+     "name": "Hackesche Höfe",
+     "theme": "shopping",
+     "latitude": 52.5242,
+     "longitude": 13.4023,
+     "note": "Acht verbundene Höfe mit kleinen Läden. Der erste Hof mit den bunten Kacheln ist der schönste."
+    },
+    {
+     "id": "berlin-kadewe",
+     "name": "KaDeWe",
+     "theme": "shopping",
+     "latitude": 52.50171,
+     "longitude": 13.34116,
+     "note": "Großes Kaufhaus am Wittenbergplatz. Allein die Feinkost im sechsten Stock lohnt den Weg."
+    },
+    {
+     "id": "berlin-klunkerkranich",
+     "name": "Klunkerkranich",
+     "theme": "nightlife",
+     "latitude": 52.48225,
+     "longitude": 13.4321,
+     "note": "Bar auf einem Parkdeck in Neukölln. Im Winter nur an wenigen Tagen offen, vorher das Programm ansehen."
+    },
+    {
+     "id": "berlin-buck-and-breck",
+     "name": "Buck and Breck",
+     "theme": "nightlife",
+     "latitude": 52.53215,
+     "longitude": 13.39901,
+     "note": "Winzige Bar mit wenigen Plätzen. Nur Bargeld, keine Handys und keine Gruppen.",
+     "signal": "Auf der Barliste von Bar Magazine",
+     "sourceID": "bars"
+    },
+    {
+     "id": "berlin-berghain",
+     "name": "Berghain",
+     "theme": "nightlife",
+     "latitude": 52.51107,
+     "longitude": 13.44298,
+     "note": "Strenge Tür und Fotoverbot. Ruhig anstehen und einen Plan B haben, falls es nicht klappt.",
+     "signal": "Platz 21 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    },
+    {
+     "id": "berlin-tresor",
+     "name": "Tresor",
+     "theme": "nightlife",
+     "latitude": 52.51067,
+     "longitude": 13.41946,
+     "note": "Techno im alten Heizkraftwerk an der Köpenicker Straße. Im Keller wird es hart und neblig.",
+     "signal": "Von Time Out empfohlen",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "berlin-sisyphos",
+     "name": "Sisyphos",
+     "theme": "nightlife",
+     "latitude": 52.49314,
+     "longitude": 13.49142,
+     "note": "Alte Hundekuchenfabrik mit Garten. Die Party läuft oft von Freitag bis Montag.",
+     "signal": "Platz 1 in Europas Clubliste von Time Out 2026",
+     "sourceID": "europa"
+    },
+    {
+     "id": "berlin-kitkat",
+     "name": "KitKatClub",
+     "theme": "nightlife",
+     "latitude": 52.51123,
+     "longitude": 13.41675,
+     "note": "Freizügiger Club mit Dresscode an vielen Abenden. Vorher auf der Website nachlesen.",
+     "signal": "Von Time Out empfohlen",
+     "sourceID": "clubs"
+    }
+   ],
+   "trips": [
+    {
+     "id": "berlin-drei-tage",
+     "title": "Berlin in drei Tagen",
+     "subtitle": "Geschichte, Kieze und die Spree",
+     "days": [
+      {
+       "title": "Regierungsviertel und City West",
+       "placeIDs": [
+        "berlin-reichstag",
+        "berlin-brandenburger-tor",
+        "berlin-holocaust-mahnmal",
+        "berlin-topographie",
+        "berlin-kadewe"
+       ]
+      },
+      {
+       "title": "Mauer bis Alexanderplatz",
+       "placeIDs": [
+        "berlin-mauer-gedenkstaette",
+        "berlin-konnopke",
+        "berlin-hackesche-hoefe",
+        "berlin-neues-museum",
+        "berlin-fernsehturm"
+       ]
+      },
+      {
+       "title": "Kreuzberg und Friedrichshain",
+       "placeIDs": [
+        "berlin-tempelhofer-feld",
+        "berlin-mustafas",
+        "berlin-markthalle-neun",
+        "berlin-oberbaumbruecke",
+        "berlin-east-side-gallery"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "berlin-nachtleben",
+     "title": "Berlin bis spät in die Nacht",
+     "subtitle": "Zwei Tage mit Streetfood, Bars und Clubs",
+     "days": [
+      {
+       "title": "Spree und Neukölln",
+       "placeIDs": [
+        "berlin-east-side-gallery",
+        "berlin-oberbaumbruecke",
+        "berlin-burgermeister",
+        "berlin-klunkerkranich",
+        "berlin-tresor"
+       ]
+      },
+      {
+       "title": "Prenzlauer Berg bis Friedrichshain",
+       "placeIDs": [
+        "berlin-mauerpark",
+        "berlin-konnopke",
+        "berlin-zeit-fuer-brot",
+        "berlin-buck-and-breck",
+        "berlin-berghain"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wien",
+   "name": "Wien",
+   "country": "Österreich",
+   "aliases": [
+    "wien",
+    "vienna"
+   ],
+   "timeZoneIdentifier": "Europe/Vienna",
+   "latitude": 48.2082,
+   "longitude": 16.3738,
+   "sources": [
+    {
+     "id": "food",
+     "title": "Virale Food-Spots mit Warteschlange (Chef Amazing)",
+     "url": "https://www.chefamazing.com/food-travel/maps/long-lines"
+    },
+    {
+     "id": "clubs",
+     "title": "The Cat Rave: Die besten Clubs in Wien",
+     "url": "https://thecatrave.com/best-clubs-in-vienna"
+    },
+    {
+     "id": "falstaff",
+     "title": "Falstaff: Loos American Bar",
+     "url": "https://www.falstaff.com/en/bars/loos-american-bar"
+    },
+    {
+     "id": "bars",
+     "title": "Bar Magazine: Die besten Bars in Wien",
+     "url": "https://barmagazine.com/best-bars/vienna"
+    }
+   ],
+   "places": [
+    {
+     "id": "wien-stephansdom",
+     "name": "Stephansdom",
+     "theme": "highlights",
+     "latitude": 48.20846,
+     "longitude": 16.37314,
+     "note": "Innen frei anschauen. Für den Blick über die Dächer 343 Stufen auf den Südturm steigen."
+    },
+    {
+     "id": "wien-schoenbrunn",
+     "name": "Schloss Schönbrunn",
+     "theme": "highlights",
+     "latitude": 48.1849,
+     "longitude": 16.3122,
+     "note": "Die Prunkräume haben Zeitfenster, früh buchen. Der Schlosspark kostet keinen Eintritt."
+    },
+    {
+     "id": "wien-hofburg",
+     "name": "Hofburg",
+     "theme": "highlights",
+     "latitude": 48.2065,
+     "longitude": 16.3655,
+     "note": "Die Kaiserresidenz mit Höfen und Sisi Museum. Durch die Höfe kann man einfach durchspazieren."
+    },
+    {
+     "id": "wien-karlskirche",
+     "name": "Karlskirche",
+     "theme": "highlights",
+     "latitude": 48.19825,
+     "longitude": 16.37142,
+     "note": "Große Kuppel und zwei Säulen am Karlsplatz. Abends spiegelt sich alles schön im Becken davor."
+    },
+    {
+     "id": "wien-hundertwasserhaus",
+     "name": "Hundertwasserhaus",
+     "theme": "highlights",
+     "latitude": 48.20746,
+     "longitude": 16.39394,
+     "note": "Buntes Wohnhaus mit Bäumen an den Fenstern. Nur von außen, hier leben Menschen."
+    },
+    {
+     "id": "wien-gloriette",
+     "name": "Gloriette",
+     "theme": "view",
+     "latitude": 48.17828,
+     "longitude": 16.30875,
+     "note": "Der Weg den Hügel hinauf lohnt sich. Oben liegt Schönbrunn vor euch und dahinter die Stadt."
+    },
+    {
+     "id": "wien-riesenrad",
+     "name": "Wiener Riesenrad",
+     "theme": "view",
+     "latitude": 48.21692,
+     "longitude": 16.39594,
+     "note": "Eine langsame Runde über dem Prater in alten Waggons. Schön zur blauen Stunde."
+    },
+    {
+     "id": "wien-belvedere",
+     "name": "Oberes Belvedere",
+     "theme": "culture",
+     "latitude": 48.1915,
+     "longitude": 16.3809,
+     "note": "Hier hängt Klimts Kuss. Zeitfenster vorab buchen und danach durch den Garten gehen."
+    },
+    {
+     "id": "wien-kunsthistorisches",
+     "name": "Kunsthistorisches Museum",
+     "theme": "culture",
+     "latitude": 48.2038,
+     "longitude": 16.36178,
+     "note": "Bruegel, Vermeer und ein prächtiges Café unter der Kuppel. Mindestens zwei Stunden einplanen."
+    },
+    {
+     "id": "wien-prunksaal",
+     "name": "Prunksaal der Nationalbibliothek",
+     "theme": "culture",
+     "latitude": 48.20632,
+     "longitude": 16.36688,
+     "note": "Barocker Büchersaal mit Deckengemälde am Josefsplatz. Kurz, aber sehr beeindruckend."
+    },
+    {
+     "id": "wien-albertina",
+     "name": "Albertina",
+     "theme": "culture",
+     "latitude": 48.20465,
+     "longitude": 16.36825,
+     "note": "Von Monet bis Picasso. Von der Terrasse davor schaut man direkt auf die Oper."
+    },
+    {
+     "id": "wien-staatsoper",
+     "name": "Wiener Staatsoper",
+     "theme": "culture",
+     "latitude": 48.2032,
+     "longitude": 16.3693,
+     "note": "Günstige Stehplätze machen einen Opernabend auch spontan möglich. Spielplan vorher ansehen."
+    },
+    {
+     "id": "wien-figlmueller",
+     "name": "Figlmüller",
+     "theme": "food",
+     "latitude": 48.20926,
+     "longitude": 16.37553,
+     "note": "Schnitzel, das über den Teller hängt. Unbedingt vorher reservieren.",
+     "signal": "Virale Warteschlange laut Chef Amazing",
+     "sourceID": "food"
+    },
+    {
+     "id": "wien-bitzinger",
+     "name": "Bitzinger Würstelstand",
+     "theme": "food",
+     "latitude": 48.20391,
+     "longitude": 16.36843,
+     "note": "Käsekrainer im Stehen hinter der Oper, auch spät am Abend."
+    },
+    {
+     "id": "wien-naschmarkt",
+     "name": "Naschmarkt",
+     "theme": "food",
+     "latitude": 48.19875,
+     "longitude": 16.3639,
+     "note": "Lange Reihe aus Ständen und kleinen Lokalen. Samstags ist nebenan Flohmarkt, sonntags fast alles zu."
+    },
+    {
+     "id": "wien-central",
+     "name": "Café Central",
+     "theme": "cafes",
+     "latitude": 48.2107,
+     "longitude": 16.3653,
+     "note": "Seit Dezember 2026 nach dem Umbau wieder offen. Gleich zur Öffnung kommen, Apfelstrudel bestellen.",
+     "signal": "Virale Warteschlange laut Chef Amazing",
+     "sourceID": "food"
+    },
+    {
+     "id": "wien-sacher",
+     "name": "Café Sacher",
+     "theme": "cafes",
+     "latitude": 48.20383,
+     "longitude": 16.36964,
+     "note": "Die Sachertorte mit Schlagobers. Früh da sein oder ein Stück Torte mitnehmen.",
+     "signal": "Virale Warteschlange laut Chef Amazing",
+     "sourceID": "food"
+    },
+    {
+     "id": "wien-demel",
+     "name": "Demel",
+     "theme": "cafes",
+     "latitude": 48.20855,
+     "longitude": 16.36728,
+     "note": "Alte Hofzuckerbäckerei am Kohlmarkt. Durch die Scheibe kann man den Bäckern zuschauen.",
+     "signal": "Virale Warteschlange laut Chef Amazing",
+     "sourceID": "food"
+    },
+    {
+     "id": "wien-sperl",
+     "name": "Café Sperl",
+     "theme": "cafes",
+     "latitude": 48.19987,
+     "longitude": 16.3613,
+     "note": "Kaffeehaus wie früher mit Billardtischen und Zeitungen. Hier darf man lange sitzen."
+    },
+    {
+     "id": "wien-mariahilfer-strasse",
+     "name": "Mariahilfer Straße",
+     "theme": "shopping",
+     "latitude": 48.1978,
+     "longitude": 16.349,
+     "note": "Die lange Einkaufsstraße. In den Seitengassen des siebten Bezirks liegen die kleinen Läden."
+    },
+    {
+     "id": "wien-loos-bar",
+     "name": "Loos American Bar",
+     "theme": "nightlife",
+     "latitude": 48.20721,
+     "longitude": 16.3711,
+     "note": "Winzige Bar von Adolf Loos aus dem Jahr 1908 mit Spiegeln und Marmor. Früh kommen.",
+     "signal": "91 Punkte bei Falstaff",
+     "sourceID": "falstaff"
+    },
+    {
+     "id": "wien-dachboden",
+     "name": "Dachboden",
+     "theme": "nightlife",
+     "latitude": 48.20653,
+     "longitude": 16.35455,
+     "note": "Dachbar im 25hours Hotel mit Blick über Museen und Innenstadt.",
+     "signal": "Auf der Barliste von Bar Magazine",
+     "sourceID": "bars"
+    },
+    {
+     "id": "wien-flex",
+     "name": "Flex",
+     "theme": "nightlife",
+     "latitude": 48.21777,
+     "longitude": 16.37091,
+     "note": "Club und Konzertraum direkt am Donaukanal bei der Augartenbrücke.",
+     "signal": "In der Clubauswahl von The Cat Rave",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "wien-grelle-forelle",
+     "name": "Grelle Forelle",
+     "theme": "nightlife",
+     "latitude": 48.23446,
+     "longitude": 16.36114,
+     "note": "Techno und House auf zwei Ebenen an der Spittelauer Lände. Ab 21 Jahren und ohne Fotos.",
+     "signal": "In der Clubauswahl von The Cat Rave",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "wien-sass",
+     "name": "SASS Music Club",
+     "theme": "nightlife",
+     "latitude": 48.20097,
+     "longitude": 16.36868,
+     "note": "Elektronische Musik mitten am Karlsplatz. Ab 18 Jahren, Ausweis mitnehmen.",
+     "signal": "In der Clubauswahl von The Cat Rave",
+     "sourceID": "clubs"
+    }
+   ],
+   "trips": [
+    {
+     "id": "wien-drei-tage",
+     "title": "Wien in drei Tagen",
+     "subtitle": "Kaiserzeit, Kaffeehaus und Prater",
+     "days": [
+      {
+       "title": "Innere Stadt",
+       "placeIDs": [
+        "wien-stephansdom",
+        "wien-figlmueller",
+        "wien-prunksaal",
+        "wien-hofburg",
+        "wien-central"
+       ]
+      },
+      {
+       "title": "Schönbrunn bis Naschmarkt",
+       "placeIDs": [
+        "wien-schoenbrunn",
+        "wien-gloriette",
+        "wien-mariahilfer-strasse",
+        "wien-sperl",
+        "wien-naschmarkt"
+       ]
+      },
+      {
+       "title": "Ring, Belvedere und Prater",
+       "placeIDs": [
+        "wien-kunsthistorisches",
+        "wien-karlskirche",
+        "wien-belvedere",
+        "wien-hundertwasserhaus",
+        "wien-riesenrad"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "wien-nachtleben",
+     "title": "Wien bis spät in die Nacht",
+     "subtitle": "Zwei Tage mit Torte, Bars und Clubs",
+     "days": [
+      {
+       "title": "Naschmarkt bis Karlsplatz",
+       "placeIDs": [
+        "wien-naschmarkt",
+        "wien-albertina",
+        "wien-bitzinger",
+        "wien-loos-bar",
+        "wien-sass"
+       ]
+      },
+      {
+       "title": "Prater und Donaukanal",
+       "placeIDs": [
+        "wien-riesenrad",
+        "wien-hundertwasserhaus",
+        "wien-figlmueller",
+        "wien-flex",
+        "wien-grelle-forelle"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "istanbul",
+   "name": "Istanbul",
+   "country": "Türkei",
+   "aliases": [
+    "istanbul",
+    "istambul"
+   ],
+   "timeZoneIdentifier": "Europe/Istanbul",
+   "latitude": 41.0082,
+   "longitude": 28.9784,
+   "sources": [
+    {
+     "id": "insta",
+     "title": "Istanbul.com: Fotoplätze in Istanbul",
+     "url": "https://istanbul.com/blog/special-interests/instagrammable-istanbul"
+    },
+    {
+     "id": "food",
+     "title": "ET Food Voyage: Essen in Istanbul",
+     "url": "https://www.etfoodvoyage.com/istanbul-food-restaurants/"
+    },
+    {
+     "id": "bars",
+     "title": "Bar Magazine: Beste Bars in Istanbul",
+     "url": "https://barmagazine.com/best-bars/istanbul"
+    },
+    {
+     "id": "clubs",
+     "title": "Techno Airlines: Clubs in Istanbul, Stand Dezember 2026",
+     "url": "https://www.technoairlines.com/blog/best-in-istanbul"
+    },
+    {
+     "id": "live",
+     "title": "CabIstanbul: Nachtleben in Istanbul 2026",
+     "url": "https://cabistanbul.com/post/best-night-clubs"
+    }
+   ],
+   "places": [
+    {
+     "id": "istanbul-hagia-sophia",
+     "name": "Hagia Sophia",
+     "theme": "highlights",
+     "latitude": 41.00857,
+     "longitude": 28.97975,
+     "note": "Heute wieder Moschee. Schultern, Knie und Haare bedecken und die Gebetszeiten meiden."
+    },
+    {
+     "id": "istanbul-blaue-moschee",
+     "name": "Blaue Moschee",
+     "theme": "highlights",
+     "latitude": 41.0054,
+     "longitude": 28.9768,
+     "note": "Gegenüber der Hagia Sophia. Zu den Gebeten ist kein Besuch möglich, früh kommen lohnt sich."
+    },
+    {
+     "id": "istanbul-topkapi",
+     "name": "Topkapı-Palast",
+     "theme": "culture",
+     "latitude": 41.01152,
+     "longitude": 28.98338,
+     "note": "Höfe, Schatzkammer und Blick auf den Bosporus. Dienstags geschlossen."
+    },
+    {
+     "id": "istanbul-zisterne",
+     "name": "Yerebatan-Zisterne",
+     "theme": "culture",
+     "latitude": 41.00839,
+     "longitude": 28.97795,
+     "note": "Säulen im Halbdunkel und zwei Medusenköpfe. 2026 gab es einen Betreiberwechsel, Zeiten prüfen."
+    },
+    {
+     "id": "istanbul-grosser-basar",
+     "name": "Großer Basar",
+     "theme": "shopping",
+     "latitude": 41.0107,
+     "longitude": 28.968,
+     "note": "Überdachte Gassen voller Läden. Handeln gehört dazu. Sonntags geschlossen."
+    },
+    {
+     "id": "istanbul-galataturm",
+     "name": "Galataturm",
+     "theme": "view",
+     "latitude": 41.02559,
+     "longitude": 28.97416,
+     "note": "Rundblick über Goldenes Horn und Bosporus. Spät am Nachmittag ist das Licht am schönsten."
+    },
+    {
+     "id": "istanbul-balat",
+     "name": "Balat",
+     "theme": "highlights",
+     "latitude": 41.02976,
+     "longitude": 28.95053,
+     "note": "Bunte Häuser und steile Gassen. Vormittags kommen, hier wohnen Menschen.",
+     "signal": "Fototipp von Istanbul.com",
+     "sourceID": "insta"
+    },
+    {
+     "id": "istanbul-galatabruecke",
+     "name": "Galatabrücke",
+     "theme": "highlights",
+     "latitude": 41.02038,
+     "longitude": 28.97339,
+     "note": "Oben Angler, unten Lokale. Zur blauen Stunde leuchten beide Ufer.",
+     "signal": "Fototipp von Istanbul.com",
+     "sourceID": "insta"
+    },
+    {
+     "id": "istanbul-ortakoy",
+     "name": "Ortaköy-Moschee",
+     "theme": "highlights",
+     "latitude": 41.04722,
+     "longitude": 29.02694,
+     "note": "Weiße Moschee direkt am Wasser vor der Bosporusbrücke. Am späten Nachmittag besonders schön.",
+     "signal": "Fototipp von Istanbul.com",
+     "sourceID": "insta"
+    },
+    {
+     "id": "istanbul-suleymaniye",
+     "name": "Süleymaniye-Moschee",
+     "theme": "view",
+     "latitude": 41.01611,
+     "longitude": 28.96373,
+     "note": "Ruhiger als die Blaue Moschee. Von der Terrasse schaut man weit über das Goldene Horn."
+    },
+    {
+     "id": "istanbul-pierre-loti",
+     "name": "Pierre-Loti-Hügel",
+     "theme": "view",
+     "latitude": 41.05373,
+     "longitude": 28.93315,
+     "note": "Teegarten über dem Goldenen Horn. Hinauf geht es mit der Seilbahn oder durch den Friedhof."
+    },
+    {
+     "id": "istanbul-dolmabahce",
+     "name": "Dolmabahçe-Palast",
+     "theme": "culture",
+     "latitude": 41.0392,
+     "longitude": 29.00045,
+     "note": "Prunksäle und Kronleuchter direkt am Bosporus. Montags geschlossen."
+    },
+    {
+     "id": "istanbul-gewuerzbasar",
+     "name": "Gewürzbasar",
+     "theme": "shopping",
+     "latitude": 41.01653,
+     "longitude": 28.97119,
+     "note": "Gewürze, Lokum und Tee neben der Fähre in Eminönü. Vor dem Kauf probieren."
+    },
+    {
+     "id": "istanbul-viyana-kahvesi",
+     "name": "Viyana Kahvesi Galata",
+     "theme": "cafes",
+     "latitude": 41.02617,
+     "longitude": 28.97345,
+     "note": "Cremiger Käsekuchen mit warmer Schokolade, gleich beim Galataturm.",
+     "signal": "Virales San Sebastian Cheesecake",
+     "sourceID": "food"
+    },
+    {
+     "id": "istanbul-mandabatmaz",
+     "name": "Mandabatmaz",
+     "theme": "cafes",
+     "latitude": 41.03275,
+     "longitude": 28.97624,
+     "note": "Winziges Lokal nahe der İstiklal mit sehr dickem türkischem Mokka.",
+     "signal": "Empfohlen von ET Food Voyage",
+     "sourceID": "food"
+    },
+    {
+     "id": "istanbul-hafiz-mustafa",
+     "name": "Hafız Mustafa 1864",
+     "theme": "cafes",
+     "latitude": 41.01464,
+     "longitude": 28.9757,
+     "note": "Baklava, Künefe und Milchdesserts in Sirkeci. Gut als süße Pause nach dem Palast.",
+     "signal": "Empfohlen von ET Food Voyage",
+     "sourceID": "food"
+    },
+    {
+     "id": "istanbul-ciya-sofrasi",
+     "name": "Çiya Sofrası",
+     "theme": "food",
+     "latitude": 40.9893,
+     "longitude": 29.0242,
+     "note": "Anatolische Hausküche im Markt von Kadıköy. Am Tresen aussuchen und teilen.",
+     "signal": "Empfohlen von ET Food Voyage",
+     "sourceID": "food"
+    },
+    {
+     "id": "istanbul-gulluoglu",
+     "name": "Karaköy Güllüoğlu",
+     "theme": "food",
+     "latitude": 41.02485,
+     "longitude": 28.981,
+     "note": "Bekannte Adresse für Baklava nahe dem Fähranleger Karaköy.",
+     "signal": "Empfohlen von ET Food Voyage",
+     "sourceID": "food"
+    },
+    {
+     "id": "istanbul-kizilkayalar",
+     "name": "Kızılkayalar",
+     "theme": "food",
+     "latitude": 41.03594,
+     "longitude": 28.98475,
+     "note": "Weiche Burger aus dem Dampf am Taksim, ein typischer Snack nach dem Ausgehen.",
+     "signal": "Empfohlen von ET Food Voyage",
+     "sourceID": "food"
+    },
+    {
+     "id": "istanbul-van-kahvalti",
+     "name": "Van Kahvaltı Evi",
+     "theme": "food",
+     "latitude": 41.0305,
+     "longitude": 28.98241,
+     "note": "Großes türkisches Frühstück in Cihangir. Am Wochenende früh kommen.",
+     "signal": "Empfohlen von ET Food Voyage",
+     "sourceID": "food"
+    },
+    {
+     "id": "istanbul-flekk",
+     "name": "Flekk",
+     "theme": "nightlife",
+     "latitude": 41.03188,
+     "longitude": 28.97837,
+     "note": "Cocktailbar in Beyoğlu, später am Abend mit DJs.",
+     "signal": "Empfohlen von Bar Magazine",
+     "sourceID": "bars"
+    },
+    {
+     "id": "istanbul-arkaoda",
+     "name": "Arkaoda",
+     "theme": "nightlife",
+     "latitude": 40.98657,
+     "longitude": 29.02654,
+     "note": "Bar mit DJs und Konzerten in der Kadife Sokak in Kadıköy.",
+     "signal": "Im Nachtleben Guide 2026",
+     "sourceID": "live"
+    },
+    {
+     "id": "istanbul-minimuzikhol",
+     "name": "MiniMüzikhol",
+     "theme": "nightlife",
+     "latitude": 41.03249,
+     "longitude": 28.98457,
+     "note": "Kleiner Club in Cihangir für House und Techno. Meist Donnerstag bis Samstag.",
+     "signal": "Laut Techno Airlines aktiv",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "istanbul-suma-han",
+     "name": "Suma Han",
+     "theme": "nightlife",
+     "latitude": 41.02504,
+     "longitude": 28.97156,
+     "note": "Club in einem Kreativhaus in Karaköy mit mehreren Räumen. Vor allem Freitag und Samstag.",
+     "signal": "Laut Techno Airlines aktiv",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "istanbul-klein-phoenix",
+     "name": "Klein Phönix",
+     "theme": "nightlife",
+     "latitude": 41.118,
+     "longitude": 29.02322,
+     "note": "Große Halle im Industrieviertel Maslak. Am besten mit dem Taxi und mit Ticket kommen.",
+     "signal": "Laut Techno Airlines größter Technoclub",
+     "sourceID": "clubs"
+    }
+   ],
+   "trips": [
+    {
+     "id": "istanbul-drei-tage",
+     "title": "Istanbul in drei Tagen",
+     "subtitle": "Moscheen, Basare und Bosporus",
+     "days": [
+      {
+       "title": "Sultanahmet",
+       "placeIDs": [
+        "istanbul-blaue-moschee",
+        "istanbul-hagia-sophia",
+        "istanbul-zisterne",
+        "istanbul-topkapi",
+        "istanbul-hafiz-mustafa"
+       ]
+      },
+      {
+       "title": "Goldenes Horn und Basare",
+       "placeIDs": [
+        "istanbul-balat",
+        "istanbul-suleymaniye",
+        "istanbul-grosser-basar",
+        "istanbul-gewuerzbasar",
+        "istanbul-galatabruecke",
+        "istanbul-gulluoglu"
+       ]
+      },
+      {
+       "title": "Bosporus und Beyoğlu",
+       "placeIDs": [
+        "istanbul-ortakoy",
+        "istanbul-dolmabahce",
+        "istanbul-kizilkayalar",
+        "istanbul-mandabatmaz",
+        "istanbul-viyana-kahvesi",
+        "istanbul-galataturm"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "istanbul-nachtleben",
+     "title": "Istanbul bis spät in die Nacht",
+     "subtitle": "Zwei Tage auf beiden Ufern",
+     "days": [
+      {
+       "title": "Cihangir und Kadıköy",
+       "placeIDs": [
+        "istanbul-van-kahvalti",
+        "istanbul-ortakoy",
+        "istanbul-ciya-sofrasi",
+        "istanbul-arkaoda"
+       ]
+      },
+      {
+       "title": "Balat und Beyoğlu",
+       "placeIDs": [
+        "istanbul-pierre-loti",
+        "istanbul-balat",
+        "istanbul-galataturm",
+        "istanbul-viyana-kahvesi",
+        "istanbul-flekk",
+        "istanbul-minimuzikhol"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "madrid",
+   "name": "Madrid",
+   "country": "Spanien",
+   "aliases": [
+    "madrid"
+   ],
+   "timeZoneIdentifier": "Europe/Madrid",
+   "latitude": 40.4168,
+   "longitude": -3.7038,
+   "sources": [
+    {
+     "id": "foto",
+     "title": "Madrid Tourismus: Zehn Fotoplätze",
+     "url": "https://www.esmadrid.com/en/10-selfies-madrid"
+    },
+    {
+     "id": "food",
+     "title": "Euronews: Essen in Madrid (Partnerbeitrag)",
+     "url": "https://www.euronews.com/2026/12/18/madrid-a-menu-for-every-appetite-ten-stops-from-street-food-to-fine-dining"
+    },
+    {
+     "id": "cake",
+     "title": "Moncloa: Virale Käsetorte in Madrid",
+     "url": "https://www.moncloa.com/2026/05/20/madrid-50-porciones-tarta-queso-3378579/"
+    },
+    {
+     "id": "bars",
+     "title": "Europas 50 beste Bars 2026",
+     "url": "https://thedotmagazine.com/europes-50-best-bars-2026-revealed/"
+    },
+    {
+     "id": "clubs",
+     "title": "Citorah: Nachtleben in Madrid, Stand Oktober 2026",
+     "url": "https://citorah.com/madrid/guides/madrid-nightlife-guide-2026"
+    },
+    {
+     "id": "djmag",
+     "title": "DJ Mag Top 100 Clubs 2026: Fabrik",
+     "url": "https://djmag.com/top100clubs/2026/8/fabrik"
+    }
+   ],
+   "places": [
+    {
+     "id": "madrid-prado",
+     "name": "Museo del Prado",
+     "theme": "culture",
+     "latitude": 40.41378,
+     "longitude": -3.69215,
+     "note": "Velázquez und Goya. Zeitfenster vorab buchen und ein paar Säle gezielt auswählen.",
+     "signal": "Tipp von Madrid Tourismus",
+     "sourceID": "foto"
+    },
+    {
+     "id": "madrid-palacio-real",
+     "name": "Palacio Real",
+     "theme": "highlights",
+     "latitude": 40.418,
+     "longitude": -3.7143,
+     "note": "Prunksäle und Waffenkammer. Daneben liegen die Gärten Campo del Moro mit Pfauen.",
+     "signal": "Tipp von Madrid Tourismus",
+     "sourceID": "foto"
+    },
+    {
+     "id": "madrid-retiro",
+     "name": "Parque del Retiro",
+     "theme": "highlights",
+     "latitude": 40.41574,
+     "longitude": -3.68403,
+     "note": "Am großen Teich ein Ruderboot mieten und danach im Schatten sitzen.",
+     "signal": "Tipp von Madrid Tourismus",
+     "sourceID": "foto"
+    },
+    {
+     "id": "madrid-plaza-mayor",
+     "name": "Plaza Mayor",
+     "theme": "highlights",
+     "latitude": 40.41557,
+     "longitude": -3.70737,
+     "note": "Großer Platz mit Arkaden. Zum Schauen schön, essen geht man besser in den Gassen daneben."
+    },
+    {
+     "id": "madrid-gran-via",
+     "name": "Gran Vía am Callao",
+     "theme": "highlights",
+     "latitude": 40.42044,
+     "longitude": -3.70652,
+     "note": "Edificio Carrión mit der Leuchtreklame. Abends wirkt die Straße am besten.",
+     "signal": "Fototipp von Madrid Tourismus",
+     "sourceID": "foto"
+    },
+    {
+     "id": "madrid-bernabeu",
+     "name": "Estadio Santiago Bernabéu",
+     "theme": "highlights",
+     "latitude": 40.45304,
+     "longitude": -3.68833,
+     "note": "Stadion von Real Madrid. Tour vorher prüfen, an Spieltagen gelten andere Zeiten.",
+     "signal": "Fototipp von Madrid Tourismus",
+     "sourceID": "foto"
+    },
+    {
+     "id": "madrid-templo-debod",
+     "name": "Templo de Debod",
+     "theme": "view",
+     "latitude": 40.42402,
+     "longitude": -3.71777,
+     "note": "Ägyptischer Tempel im Park. Zum Sonnenuntergang wird es hier voll.",
+     "signal": "Fototipp von Madrid Tourismus",
+     "sourceID": "foto"
+    },
+    {
+     "id": "madrid-azotea-circulo",
+     "name": "Azotea del Círculo",
+     "theme": "view",
+     "latitude": 40.41828,
+     "longitude": -3.6964,
+     "note": "Dachterrasse mit Blick über Gran Vía und Alcalá. Am Abend mit einem Getränk.",
+     "signal": "Fototipp von Madrid Tourismus",
+     "sourceID": "foto"
+    },
+    {
+     "id": "madrid-riu-360",
+     "name": "360 Rooftop Bar Riu",
+     "theme": "view",
+     "latitude": 40.42411,
+     "longitude": -3.71091,
+     "note": "Dachbar hoch über der Plaza de España. Für den Sonnenuntergang früh anstellen.",
+     "signal": "Fototipp von Madrid Tourismus",
+     "sourceID": "foto"
+    },
+    {
+     "id": "madrid-reina-sofia",
+     "name": "Museo Reina Sofía",
+     "theme": "culture",
+     "latitude": 40.408,
+     "longitude": -3.6945,
+     "note": "Hier hängt Picassos Guernica. Dienstags ist Ruhetag.",
+     "signal": "Tipp von Madrid Tourismus",
+     "sourceID": "foto"
+    },
+    {
+     "id": "madrid-thyssen",
+     "name": "Museo Thyssen-Bornemisza",
+     "theme": "culture",
+     "latitude": 40.41593,
+     "longitude": -3.69504,
+     "note": "Von alten Meistern bis Pop Art, gut zu schaffen an einem halben Tag.",
+     "signal": "Tipp von Madrid Tourismus",
+     "sourceID": "foto"
+    },
+    {
+     "id": "madrid-san-miguel",
+     "name": "Mercado de San Miguel",
+     "theme": "shopping",
+     "latitude": 40.41539,
+     "longitude": -3.70895,
+     "note": "Markthalle aus Eisen und Glas mit Tapas zum Probieren. Eher voll und teurer.",
+     "signal": "Tipp von Madrid Tourismus",
+     "sourceID": "foto"
+    },
+    {
+     "id": "madrid-rastro",
+     "name": "El Rastro",
+     "theme": "shopping",
+     "latitude": 40.41077,
+     "longitude": -3.70726,
+     "note": "Flohmarkt in La Latina, nur sonntags und an Feiertagen. Auf Taschen achten."
+    },
+    {
+     "id": "madrid-la-campana",
+     "name": "La Campana",
+     "theme": "food",
+     "latitude": 40.41496,
+     "longitude": -3.70684,
+     "note": "Bocadillo de calamares an der Theke, ganz ohne Reservierung.",
+     "signal": "Tintenfischbrötchen laut Euronews",
+     "sourceID": "food"
+    },
+    {
+     "id": "madrid-casa-dani",
+     "name": "Casa Dani",
+     "theme": "food",
+     "latitude": 40.42702,
+     "longitude": -3.6856,
+     "note": "Kartoffelomelett im Mercado de la Paz. Zur Mittagszeit mit Warten rechnen.",
+     "signal": "Tortilla laut Euronews",
+     "sourceID": "food"
+    },
+    {
+     "id": "madrid-casa-lucio",
+     "name": "Casa Lucio",
+     "theme": "food",
+     "latitude": 40.41213,
+     "longitude": -3.7096,
+     "note": "Bekannt für Spiegeleier auf Kartoffeln in der Cava Baja. Besser reservieren.",
+     "signal": "Huevos estrellados laut Euronews",
+     "sourceID": "food"
+    },
+    {
+     "id": "madrid-ardosa",
+     "name": "Bodega de la Ardosa",
+     "theme": "food",
+     "latitude": 40.42379,
+     "longitude": -3.70176,
+     "note": "Alte Taverne in Malasaña mit Wermut vom Fass und Tortilla.",
+     "signal": "Tortilla laut Euronews",
+     "sourceID": "food"
+    },
+    {
+     "id": "madrid-san-gines",
+     "name": "Chocolatería San Ginés",
+     "theme": "cafes",
+     "latitude": 40.41676,
+     "longitude": -3.70679,
+     "note": "Churros in dicke Schokolade tunken. Gut zum Frühstück oder nach der Clubnacht.",
+     "signal": "Churros laut Euronews",
+     "sourceID": "food"
+    },
+    {
+     "id": "madrid-caracola",
+     "name": "La Caracola",
+     "theme": "cafes",
+     "latitude": 40.41146,
+     "longitude": -3.69876,
+     "note": "Die flambierte Käsetorte gibt es nur in kleiner Menge. Am Markt Antón Martín, früh kommen.",
+     "signal": "Virale Käsetorte laut Moncloa",
+     "sourceID": "cake"
+    },
+    {
+     "id": "madrid-salmon-guru",
+     "name": "Salmon Guru",
+     "theme": "nightlife",
+     "latitude": 40.41487,
+     "longitude": -3.69954,
+     "note": "Verspielte Cocktails im Barrio de las Letras. Reservieren spart Warten.",
+     "signal": "Platz 46 in Europas 50 Best Bars 2026",
+     "sourceID": "bars"
+    },
+    {
+     "id": "madrid-angelita",
+     "name": "Angelita",
+     "theme": "nightlife",
+     "latitude": 40.42017,
+     "longitude": -3.70044,
+     "note": "Cocktails und eine große Weinauswahl nahe der Gran Vía.",
+     "signal": "Platz 45 in Europas 50 Best Bars 2026",
+     "sourceID": "bars"
+    },
+    {
+     "id": "madrid-mondo-disko",
+     "name": "Mondo Disko",
+     "theme": "nightlife",
+     "latitude": 40.4269,
+     "longitude": -3.69978,
+     "note": "Elektronische Musik im Teatro Barceló bei Tribunal. Vor allem Donnerstag und Samstag.",
+     "signal": "Im Clubguide 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "madrid-kapital",
+     "name": "Teatro Kapital",
+     "theme": "nightlife",
+     "latitude": 40.40968,
+     "longitude": -3.69311,
+     "note": "Mehrere Etagen mit verschiedener Musik bei Atocha. Gepflegt anziehen und Ausweis mitnehmen.",
+     "signal": "Im Clubguide 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "madrid-goya-social-club",
+     "name": "Goya Social Club",
+     "theme": "nightlife",
+     "latitude": 40.42533,
+     "longitude": -3.68305,
+     "note": "Kleiner Club für House und Techno in Salamanca. Vor allem Freitag und Samstag.",
+     "signal": "Im Clubguide 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "madrid-fabrik",
+     "name": "Fabrik",
+     "theme": "nightlife",
+     "latitude": 40.26611,
+     "longitude": -3.84185,
+     "note": "Großer Technoclub in Humanes, weit außerhalb. Meist samstags, Shuttle ab Templo de Debod.",
+     "signal": "Platz 8 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    }
+   ],
+   "trips": [
+    {
+     "id": "madrid-drei-tage",
+     "title": "Madrid in drei Tagen",
+     "subtitle": "Altstadt, Museen und Aussicht",
+     "days": [
+      {
+       "title": "Altstadt und Sonnenuntergang",
+       "placeIDs": [
+        "madrid-san-gines",
+        "madrid-la-campana",
+        "madrid-plaza-mayor",
+        "madrid-san-miguel",
+        "madrid-palacio-real",
+        "madrid-templo-debod"
+       ]
+      },
+      {
+       "title": "Kunst und Retiro",
+       "placeIDs": [
+        "madrid-caracola",
+        "madrid-reina-sofia",
+        "madrid-prado",
+        "madrid-retiro",
+        "madrid-thyssen",
+        "madrid-azotea-circulo"
+       ]
+      },
+      {
+       "title": "Stadion, Salamanca und Gran Vía",
+       "placeIDs": [
+        "madrid-bernabeu",
+        "madrid-casa-dani",
+        "madrid-ardosa",
+        "madrid-gran-via",
+        "madrid-riu-360"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "madrid-nachtleben",
+     "title": "Madrid bis spät in die Nacht",
+     "subtitle": "Zwei Tage mit Bars und Clubs",
+     "days": [
+      {
+       "title": "La Latina bis Atocha",
+       "placeIDs": [
+        "madrid-rastro",
+        "madrid-casa-lucio",
+        "madrid-azotea-circulo",
+        "madrid-salmon-guru",
+        "madrid-kapital"
+       ]
+      },
+      {
+       "title": "Gran Vía und Malasaña",
+       "placeIDs": [
+        "madrid-templo-debod",
+        "madrid-gran-via",
+        "madrid-ardosa",
+        "madrid-angelita",
+        "madrid-mondo-disko"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dubrovnik",
+   "name": "Dubrovnik",
+   "country": "Kroatien",
+   "aliases": [
+    "dubrovnik"
+   ],
+   "timeZoneIdentifier": "Europe/Zagreb",
+   "latitude": 42.641,
+   "longitude": 18.11,
+   "sources": [
+    {
+     "id": "lp",
+     "title": "Lonely Planet: Langes Wochenende in Dubrovnik",
+     "url": "https://www.lonelyplanet.com/articles/dubrovnik-itinerary"
+    },
+    {
+     "id": "insta",
+     "title": "Time Out: Instagram-Orte in Dubrovnik",
+     "url": "https://www.timeout.com/croatia/news/11-most-instagrammable-places-in-dubrovnik-101618"
+    },
+    {
+     "id": "spots",
+     "title": "Instagram-Spots in Dubrovnik (Passport Nomads)",
+     "url": "https://passportnomads.com/our-10-most-instagrammable-spots-in-dubrovnik/"
+    },
+    {
+     "id": "forbes",
+     "title": "Forbes: Essen und Trinken in der Altstadt von Dubrovnik",
+     "url": "https://www.forbes.com/sites/jennrice/2025/05/31/a-daytrippers-guide-where-to-eat-and-drink-in-oid-town-dubrovnik/"
+    },
+    {
+     "id": "djmag",
+     "title": "DJ Mag Top 100 Clubs 2026: Culture Club Revelin",
+     "url": "https://djmag.com/top100clubs/2026/25/culture-club-revelin"
+    },
+    {
+     "id": "bars",
+     "title": "Bars und Clubs in Dubrovnik (Dubrovnik Trip)",
+     "url": "https://www.dubrovnik-trip.com/guides/dubrovnik-bars-clubs/"
+    },
+    {
+     "id": "rooftop",
+     "title": "Bars mit Aussicht in Dubrovnik (Dubrovnik Trip)",
+     "url": "https://www.dubrovnik-trip.com/guides/rooftop-bars-dubrovnik/"
+    }
+   ],
+   "places": [
+    {
+     "id": "dubrovnik-stadtmauer",
+     "name": "Stadtmauer",
+     "theme": "highlights",
+     "latitude": 42.64281,
+     "longitude": 18.109,
+     "note": "Rund 2 Kilometer um die Altstadt. Karten online kaufen und früh oder spät gehen, mittags wird es heiß.",
+     "signal": "In den Instagram-Orten von Time Out",
+     "sourceID": "insta"
+    },
+    {
+     "id": "dubrovnik-stradun",
+     "name": "Stradun",
+     "theme": "highlights",
+     "latitude": 42.64111,
+     "longitude": 18.11005,
+     "note": "Die Hauptstraße aus hellem, glattem Kalkstein. Abends spazieren, wenn die Tagesgäste weg sind.",
+     "signal": "In den Instagram-Orten von Time Out",
+     "sourceID": "insta"
+    },
+    {
+     "id": "dubrovnik-lokrum",
+     "name": "Insel Lokrum",
+     "theme": "highlights",
+     "latitude": 42.62428,
+     "longitude": 18.12058,
+     "note": "Kurze Bootsfahrt zu Pfauen, Botanischem Garten und Klosterruine. Übernachten darf dort niemand.",
+     "signal": "Im Dubrovnik-Plan von Lonely Planet",
+     "sourceID": "lp"
+    },
+    {
+     "id": "dubrovnik-jesuitentreppe",
+     "name": "Jesuitentreppe",
+     "theme": "highlights",
+     "latitude": 42.63964,
+     "longitude": 18.10939,
+     "note": "Die große Treppe zur Jesuitenkirche, bekannt aus Game of Thrones. Grelle Sonne macht Fotos schwer.",
+     "signal": "Unter den Instagram-Spots von Passport Nomads",
+     "sourceID": "spots"
+    },
+    {
+     "id": "dubrovnik-seilbahn",
+     "name": "Seilbahn auf den Srđ",
+     "theme": "view",
+     "latitude": 42.64294,
+     "longitude": 18.11158,
+     "note": "Hinauf auf den Hausberg. Kurz vor Sonnenuntergang liegt die Altstadt im warmen Licht.",
+     "signal": "Im Dubrovnik-Plan von Lonely Planet",
+     "sourceID": "lp"
+    },
+    {
+     "id": "dubrovnik-lovrijenac",
+     "name": "Fort Lovrijenac",
+     "theme": "view",
+     "latitude": 42.6407,
+     "longitude": 18.10441,
+     "note": "Festung auf einem Felsen vor den Mauern, mit starkem Blick zurück auf die Altstadt.",
+     "signal": "In den Instagram-Orten von Time Out",
+     "sourceID": "insta"
+    },
+    {
+     "id": "dubrovnik-gradac",
+     "name": "Park Gradac",
+     "theme": "view",
+     "latitude": 42.64139,
+     "longitude": 18.10243,
+     "note": "Kleiner Park über dem Meer westlich der Altstadt, viel ruhiger als die Mauern.",
+     "signal": "Unter den Instagram-Spots von Passport Nomads",
+     "sourceID": "spots"
+    },
+    {
+     "id": "dubrovnik-rektorenpalast",
+     "name": "Rektorenpalast",
+     "theme": "culture",
+     "latitude": 42.64034,
+     "longitude": 18.1106,
+     "note": "Von hier wurde die Republik Ragusa regiert. Heute erzählt ein Museum die Geschichte der Stadt.",
+     "signal": "Im Dubrovnik-Plan von Lonely Planet",
+     "sourceID": "lp"
+    },
+    {
+     "id": "dubrovnik-franziskaner",
+     "name": "Franziskanerkloster",
+     "theme": "culture",
+     "latitude": 42.6418,
+     "longitude": 18.10788,
+     "note": "Stiller Kreuzgang und eine sehr alte Apotheke, die noch heute Cremes verkauft.",
+     "signal": "Im Dubrovnik-Plan von Lonely Planet",
+     "sourceID": "lp"
+    },
+    {
+     "id": "dubrovnik-war-photo",
+     "name": "War Photo Limited",
+     "theme": "culture",
+     "latitude": 42.6416,
+     "longitude": 18.10868,
+     "note": "Kriegsfotografie, auch aus dem belagerten Dubrovnik. Von November bis März geschlossen.",
+     "signal": "Im Dubrovnik-Plan von Lonely Planet",
+     "sourceID": "lp"
+    },
+    {
+     "id": "dubrovnik-rotes-museum",
+     "name": "Museum der roten Geschichte",
+     "theme": "culture",
+     "latitude": 42.65926,
+     "longitude": 18.08728,
+     "note": "Zeigt den Alltag im sozialistischen Jugoslawien. Liegt in Gruž, abseits vom Trubel.",
+     "signal": "Im Dubrovnik-Plan von Lonely Planet",
+     "sourceID": "lp"
+    },
+    {
+     "id": "dubrovnik-barba",
+     "name": "Barba",
+     "theme": "food",
+     "latitude": 42.64146,
+     "longitude": 18.10994,
+     "note": "Kleiner Imbiss für Meeresküche auf die Hand, bekannt für den Oktopusburger.",
+     "signal": "Im Dubrovnik-Plan von Lonely Planet",
+     "sourceID": "lp"
+    },
+    {
+     "id": "dubrovnik-skola",
+     "name": "Buffet Škola",
+     "theme": "food",
+     "latitude": 42.64148,
+     "longitude": 18.10863,
+     "note": "Winziger Sandwichladen in einer Seitengasse, mit Käse und Rohschinken aus der Gegend.",
+     "signal": "Im Dubrovnik-Plan von Lonely Planet",
+     "sourceID": "lp"
+    },
+    {
+     "id": "dubrovnik-proto",
+     "name": "Proto",
+     "theme": "food",
+     "latitude": 42.64126,
+     "longitude": 18.10841,
+     "note": "Alteingesessenes Restaurant mit Fisch aus der Adria und Wein aus Dalmatien. Abends reservieren.",
+     "signal": "Im Dubrovnik-Plan von Lonely Planet",
+     "sourceID": "lp"
+    },
+    {
+     "id": "dubrovnik-kamenice",
+     "name": "Kamenice",
+     "theme": "food",
+     "latitude": 42.6402,
+     "longitude": 18.1097,
+     "note": "Austern und Meeresfrüchte draußen auf dem Gundulić-Platz, unkompliziert und mittendrin."
+    },
+    {
+     "id": "dubrovnik-cafe-festival",
+     "name": "Café Festival",
+     "theme": "cafes",
+     "latitude": 42.64154,
+     "longitude": 18.10816,
+     "note": "Café mit Tischen direkt am Stradun und abends Livemusik.",
+     "signal": "Von Forbes empfohlen",
+     "sourceID": "forbes"
+    },
+    {
+     "id": "dubrovnik-peppinos",
+     "name": "Peppino’s Gelato",
+     "theme": "cafes",
+     "latitude": 42.64151,
+     "longitude": 18.11101,
+     "note": "Handgemachtes Eis. Mit dem Becher durch die Gassen schlendern.",
+     "signal": "Von Forbes empfohlen",
+     "sourceID": "forbes"
+    },
+    {
+     "id": "dubrovnik-gradska-kavana",
+     "name": "Gradska Kavana Arsenal",
+     "theme": "cafes",
+     "latitude": 42.64074,
+     "longitude": 18.1108,
+     "note": "Kaffeehaus neben dem Rektorenpalast, mit Terrasse zum Alten Hafen.",
+     "signal": "In den Bartipps für Dubrovnik",
+     "sourceID": "bars"
+    },
+    {
+     "id": "dubrovnik-buza",
+     "name": "Buža Bar",
+     "theme": "nightlife",
+     "latitude": 42.63916,
+     "longitude": 18.10853,
+     "note": "Bar auf den Felsen vor der Stadtmauer, der Eingang ist eine Öffnung in der Mauer. Zum Sonnenuntergang.",
+     "signal": "In den Bartipps für Dubrovnik",
+     "sourceID": "bars"
+    },
+    {
+     "id": "dubrovnik-revelin",
+     "name": "Culture Club Revelin",
+     "theme": "nightlife",
+     "latitude": 42.64206,
+     "longitude": 18.11225,
+     "note": "Großer Club in der Festung Revelin mit Terrasse. Im Winter nur eingeschränkt offen.",
+     "signal": "Platz 25 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    },
+    {
+     "id": "dubrovnik-dvino",
+     "name": "D’Vino",
+     "theme": "nightlife",
+     "latitude": 42.64178,
+     "longitude": 18.10857,
+     "note": "Kleine Weinbar in einer Gasse nahe dem Stradun. Kroatische Weine auch als Probierset.",
+     "signal": "Im Dubrovnik-Plan von Lonely Planet",
+     "sourceID": "lp"
+    },
+    {
+     "id": "dubrovnik-cave-bar",
+     "name": "Cave Bar More",
+     "theme": "nightlife",
+     "latitude": 42.65682,
+     "longitude": 18.06593,
+     "note": "Bar in einer echten Felshöhle in Lapad, mit Terrasse direkt über dem Meer.",
+     "signal": "In den Aussichtsbars für Dubrovnik",
+     "sourceID": "rooftop"
+    },
+    {
+     "id": "dubrovnik-banje",
+     "name": "Banje Beach Club",
+     "theme": "nightlife",
+     "latitude": 42.64177,
+     "longitude": 18.11604,
+     "note": "Strandbar östlich der Altstadt mit Blick auf die Mauern. An Sommerabenden mit DJs.",
+     "signal": "In den Bartipps für Dubrovnik",
+     "sourceID": "bars"
+    },
+    {
+     "id": "dubrovnik-kawa",
+     "name": "KAWA",
+     "theme": "shopping",
+     "latitude": 42.64256,
+     "longitude": 18.11288,
+     "note": "Design und Mitbringsel aus Kroatien, gleich draußen vor dem Ploče-Tor.",
+     "signal": "Im Dubrovnik-Plan von Lonely Planet",
+     "sourceID": "lp"
+    },
+    {
+     "id": "dubrovnik-gundulic-markt",
+     "name": "Markt am Gundulić-Platz",
+     "theme": "shopping",
+     "latitude": 42.64027,
+     "longitude": 18.10996,
+     "note": "Vormittags Marktstände rund um das Denkmal des Dichters Gundulić, mitten in der Altstadt."
+    }
+   ],
+   "trips": [
+    {
+     "id": "dubrovnik-drei-tage",
+     "title": "Dubrovnik in drei Tagen",
+     "subtitle": "Mauern, Insel und Lapad",
+     "days": [
+      {
+       "title": "Mauern und Altstadt",
+       "placeIDs": [
+        "dubrovnik-lovrijenac",
+        "dubrovnik-stadtmauer",
+        "dubrovnik-franziskaner",
+        "dubrovnik-skola",
+        "dubrovnik-rektorenpalast",
+        "dubrovnik-buza"
+       ]
+      },
+      {
+       "title": "Lokrum und Hausberg",
+       "placeIDs": [
+        "dubrovnik-gundulic-markt",
+        "dubrovnik-kamenice",
+        "dubrovnik-lokrum",
+        "dubrovnik-barba",
+        "dubrovnik-seilbahn",
+        "dubrovnik-dvino"
+       ]
+      },
+      {
+       "title": "Gruž und Lapad",
+       "placeIDs": [
+        "dubrovnik-jesuitentreppe",
+        "dubrovnik-war-photo",
+        "dubrovnik-proto",
+        "dubrovnik-rotes-museum",
+        "dubrovnik-cave-bar"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "dubrovnik-nachtleben",
+     "title": "Dubrovnik bis spät in die Nacht",
+     "subtitle": "Zwei Tage mit Weinbar, Felsenbar und Clubs",
+     "days": [
+      {
+       "title": "Altstadt und Revelin",
+       "placeIDs": [
+        "dubrovnik-gradac",
+        "dubrovnik-stradun",
+        "dubrovnik-cafe-festival",
+        "dubrovnik-proto",
+        "dubrovnik-dvino",
+        "dubrovnik-revelin"
+       ]
+      },
+      {
+       "title": "Felsenbar und Strand",
+       "placeIDs": [
+        "dubrovnik-peppinos",
+        "dubrovnik-jesuitentreppe",
+        "dubrovnik-kamenice",
+        "dubrovnik-kawa",
+        "dubrovnik-buza",
+        "dubrovnik-banje"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mexiko",
+   "name": "Mexiko-Stadt",
+   "country": "Mexiko",
+   "aliases": [
+    "mexiko-stadt",
+    "mexiko stadt",
+    "mexico city",
+    "ciudad de mexico",
+    "cdmx"
+   ],
+   "timeZoneIdentifier": "America/Mexico_City",
+   "latitude": 19.4326,
+   "longitude": -99.1332,
+   "videoTotal": 63,
+   "sources": [
+    {
+     "id": "creator",
+     "title": "Triply Creator Picks: 63 Creator-Videos",
+     "url": "https://triplyplanner.com/creator-picks/mexico-city"
+    },
+    {
+     "id": "bars",
+     "title": "North America’s 50 Best Bars 2026",
+     "url": "https://www.the50.com/stories/News/north-americas-50-best-bars-2026-the-list.html"
+    },
+    {
+     "id": "clubs",
+     "title": "Beste Clubs in Mexiko-Stadt (The Cat Rave)",
+     "url": "https://thecatrave.com/best-clubs-in-mexico-city"
+    },
+    {
+     "id": "lp",
+     "title": "Lonely Planet: Das Beste in Mexiko-Stadt",
+     "url": "https://www.lonelyplanet.com/articles/best-things-to-do-in-mexico-city"
+    },
+    {
+     "id": "maerkte",
+     "title": "Lonely Planet: Märkte in Mexiko-Stadt",
+     "url": "https://www.lonelyplanet.com/articles/best-markets-in-mexico-city"
+    }
+   ],
+   "places": [
+    {
+     "id": "mexiko-bellas-artes",
+     "name": "Palacio de Bellas Artes",
+     "theme": "highlights",
+     "latitude": 19.4352,
+     "longitude": -99.1412,
+     "note": "Außen weißer Marmor, innen große Wandbilder von Rivera und Siqueiros.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-chapultepec",
+     "name": "Bosque de Chapultepec",
+     "theme": "highlights",
+     "latitude": 19.42279,
+     "longitude": -99.18419,
+     "note": "Riesiger Stadtwald mit Seen, Museen und Essensständen. Plant mehr Zeit ein, als ihr denkt.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-zocalo",
+     "name": "Zócalo",
+     "theme": "highlights",
+     "latitude": 19.43261,
+     "longitude": -99.13333,
+     "note": "Der riesige Hauptplatz vor Kathedrale und Nationalpalast, ein guter Start in die Altstadt.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-xochimilco",
+     "name": "Xochimilco (Nativitas)",
+     "theme": "highlights",
+     "latitude": 19.25309,
+     "longitude": -99.09313,
+     "note": "Bunte Boote auf den Kanälen, mit Musik und Essen an Bord. Bezahlt wird pro Boot und Stunde.",
+     "signal": "Von Lonely Planet empfohlen",
+     "sourceID": "lp"
+    },
+    {
+     "id": "mexiko-castillo",
+     "name": "Castillo de Chapultepec",
+     "theme": "view",
+     "latitude": 19.41975,
+     "longitude": -99.18264,
+     "note": "Schloss auf dem Hügel mit Blick über den Park und den Paseo de la Reforma. Der Aufstieg ist steil.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-supra",
+     "name": "Supra Roma Rooftop",
+     "theme": "view",
+     "latitude": 19.41815,
+     "longitude": -99.16156,
+     "note": "Dachterrasse in der Roma mit Küche aus Nahost und Mexiko. Schön am späten Nachmittag.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-torre-latino",
+     "name": "Mirador Torre Latino",
+     "theme": "view",
+     "latitude": 19.43395,
+     "longitude": -99.14063,
+     "note": "Aussichtsplattform mitten im Zentrum. Gegen Abend seht ihr die Stadt erst hell, dann voller Lichter."
+    },
+    {
+     "id": "mexiko-vasconcelos",
+     "name": "Biblioteca Vasconcelos",
+     "theme": "culture",
+     "latitude": 19.44744,
+     "longitude": -99.15086,
+     "note": "Die Bücherregale scheinen in der Luft zu hängen. Von den oberen Stegen gelingen die besten Fotos.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-anthropologie",
+     "name": "Museo Nacional de Antropología",
+     "theme": "culture",
+     "latitude": 19.42604,
+     "longitude": -99.18621,
+     "note": "Die alten Kulturen Mexikos und der Sonnenstein der Azteken. Montags geschlossen.",
+     "videoCount": 5,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-tamayo",
+     "name": "Museo Tamayo",
+     "theme": "culture",
+     "latitude": 19.42571,
+     "longitude": -99.18173,
+     "note": "Zeitgenössische Kunst in einem Betonbau mitten im Park. Montags geschlossen.",
+     "videoCount": 5,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-templo-mayor",
+     "name": "Templo Mayor",
+     "theme": "culture",
+     "latitude": 19.43423,
+     "longitude": -99.13181,
+     "note": "Ausgegrabener Haupttempel der Azteken direkt neben der Kathedrale, mit eigenem Museum.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-frida",
+     "name": "Museo Frida Kahlo",
+     "theme": "culture",
+     "latitude": 19.35511,
+     "longitude": -99.16243,
+     "note": "Das blaue Haus in Coyoacán. Karten vorher online kaufen. Montags geschlossen.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-maizajo",
+     "name": "Maizajo",
+     "theme": "food",
+     "latitude": 19.41485,
+     "longitude": -99.17822,
+     "note": "Unten eine volle Taquería, oben ein Restaurant. Alles dreht sich um Mais.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-tacos-del-valle",
+     "name": "Tacos del Valle",
+     "theme": "food",
+     "latitude": 19.41788,
+     "longitude": -99.16071,
+     "note": "Tacos an der Álvaro Obregón in der Roma Norte. Gute Grundlage für den Abend.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-tacuba",
+     "name": "Café de Tacuba",
+     "theme": "food",
+     "latitude": 19.43579,
+     "longitude": -99.13764,
+     "note": "Traditionslokal mit Kacheln und Gewölben nahe dem Zócalo, mexikanische Klassiker."
+    },
+    {
+     "id": "mexiko-rosetta",
+     "name": "Panadería Rosetta",
+     "theme": "cafes",
+     "latitude": 19.41985,
+     "longitude": -99.16052,
+     "note": "Bäckerei in der Roma, bekannt für das Guavengebäck Rol de Guayaba.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-el-moro",
+     "name": "Churrería El Moro",
+     "theme": "cafes",
+     "latitude": 19.43127,
+     "longitude": -99.14116,
+     "note": "Frische Churros mit heißer Schokolade am Eje Central, auch als späte Stärkung gut."
+    },
+    {
+     "id": "mexiko-handshake",
+     "name": "Handshake Speakeasy",
+     "theme": "nightlife",
+     "latitude": 19.42444,
+     "longitude": -99.16482,
+     "note": "Versteckte Cocktailbar in der Juárez. Vorher reservieren.",
+     "videoCount": 5,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-limantour",
+     "name": "Licorería Limantour",
+     "theme": "nightlife",
+     "latitude": 19.41811,
+     "longitude": -99.15937,
+     "note": "Bekannte Cocktailbar an der Álvaro Obregón in der Roma Norte.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "mexiko-tlecan",
+     "name": "Tlecān",
+     "theme": "nightlife",
+     "latitude": 19.41697,
+     "longitude": -99.16549,
+     "note": "Bar für Mezcal und andere Agavenbrände in der Roma Norte.",
+     "signal": "Platz 5 der North America’s 50 Best Bars 2026",
+     "sourceID": "bars"
+    },
+    {
+     "id": "mexiko-patrick-miller",
+     "name": "Patrick Miller",
+     "theme": "nightlife",
+     "latitude": 19.42378,
+     "longitude": -99.15884,
+     "note": "Kulthalle mit Disco, Pop und Tanzkreis, in dem sich alle anfeuern. Nur freitags.",
+     "signal": "In den Clubtipps von The Cat Rave",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "mexiko-funk",
+     "name": "Fünk Club",
+     "theme": "nightlife",
+     "latitude": 19.41002,
+     "longitude": -99.16744,
+     "note": "Kellerclub am Rand der Condesa mit sehr guter Anlage, House und Techno.",
+     "signal": "In den Clubtipps von The Cat Rave",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "mexiko-ciudadela",
+     "name": "Mercado de La Ciudadela",
+     "theme": "shopping",
+     "latitude": 19.43065,
+     "longitude": -99.14921,
+     "note": "Großer Kunsthandwerksmarkt mit Keramik, Textilien und Masken aus dem ganzen Land."
+    },
+    {
+     "id": "mexiko-mercado-coyoacan",
+     "name": "Mercado de Coyoacán",
+     "theme": "shopping",
+     "latitude": 19.35265,
+     "longitude": -99.16175,
+     "note": "Markthalle mit Tostadas, Kunsthandwerk und Küchensachen, nah am Frida Kahlo Museum.",
+     "signal": "Von Lonely Planet empfohlen",
+     "sourceID": "maerkte"
+    },
+    {
+     "id": "mexiko-mercado-jamaica",
+     "name": "Mercado de Jamaica",
+     "theme": "shopping",
+     "latitude": 19.40756,
+     "longitude": -99.12303,
+     "note": "Der große Blumenmarkt der Stadt. Am schönsten am frühen Morgen.",
+     "signal": "Von Lonely Planet empfohlen",
+     "sourceID": "maerkte"
+    }
+   ],
+   "trips": [
+    {
+     "id": "mexiko-drei-tage",
+     "title": "Mexiko-Stadt in drei Tagen",
+     "subtitle": "Altstadt, Chapultepec und Coyoacán",
+     "days": [
+      {
+       "title": "Altstadt",
+       "placeIDs": [
+        "mexiko-zocalo",
+        "mexiko-templo-mayor",
+        "mexiko-tacuba",
+        "mexiko-bellas-artes",
+        "mexiko-torre-latino",
+        "mexiko-handshake"
+       ]
+      },
+      {
+       "title": "Chapultepec",
+       "placeIDs": [
+        "mexiko-anthropologie",
+        "mexiko-tamayo",
+        "mexiko-chapultepec",
+        "mexiko-castillo",
+        "mexiko-maizajo",
+        "mexiko-tlecan"
+       ]
+      },
+      {
+       "title": "Coyoacán und Xochimilco",
+       "placeIDs": [
+        "mexiko-frida",
+        "mexiko-mercado-coyoacan",
+        "mexiko-xochimilco"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "mexiko-nachtleben",
+     "title": "Mexiko-Stadt bis spät in die Nacht",
+     "subtitle": "Zwei Tage, der zweite passt auf einen Freitag",
+     "days": [
+      {
+       "title": "Roma Norte und Condesa",
+       "placeIDs": [
+        "mexiko-rosetta",
+        "mexiko-supra",
+        "mexiko-tacos-del-valle",
+        "mexiko-limantour",
+        "mexiko-funk"
+       ]
+      },
+      {
+       "title": "Freitag mit Patrick Miller",
+       "placeIDs": [
+        "mexiko-vasconcelos",
+        "mexiko-ciudadela",
+        "mexiko-el-moro",
+        "mexiko-handshake",
+        "mexiko-patrick-miller"
+       ]
+      }
+     ]
+    }
+   ]
   }
  ]
 }

@@ -13,7 +13,7 @@ struct ReadyCityChips: View {
     let pick: (TrendCity) -> Void
 
     var body: some View {
-        let cities = (TrendCatalog.bundled?.cities ?? []).filter { !$0.trips.isEmpty }
+        let cities = (TrendCatalog.current?.cities ?? []).filter { !$0.trips.isEmpty }
         if !cities.isEmpty {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 Text("Hier gibt es schon fertige Reisen")

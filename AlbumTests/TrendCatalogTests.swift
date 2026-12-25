@@ -34,7 +34,7 @@ import XCTest
 
     func testCatalogIsCompleteAndConsistent() throws {
         let catalog = try loadCatalog()
-        XCTAssertEqual(catalog.cities.count, 10)
+        XCTAssertEqual(catalog.cities.count, 16)
         XCTAssertEqual(Set(catalog.cities.map(\.id)).count, catalog.cities.count)
         var allIDs = Set<String>()
         for city in catalog.cities {
