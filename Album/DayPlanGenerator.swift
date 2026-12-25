@@ -149,7 +149,7 @@ enum DayPlanGenerator {
         for day in days {
             let bucket = buckets[day, default: []]
             let start = startPoint(for: bucket)
-            let route = start.map { route(bucket, from: $0) } ?? []
+            let route = start.map { Self.route(bucket, from: $0) } ?? []
             result[day] = timeline(route, day: day, window: windows[day] ?? Window(start: 10 * 60, end: 22 * 60), start: hotel ?? route.first?.coordinate, calendar: calendar)
         }
         return DayPlanProposal(days: result, leftOver: leftOver, calendarSnapshot: calendar.snapshot)
