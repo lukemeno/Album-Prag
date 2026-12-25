@@ -814,3 +814,15 @@ Mac entsperrt. Root hat Stadtsuche Prag/Q1085, 13 reale Katalogorte, sichtbar ge
 * Bilder aus dem Test über einen aus `#filePath` abgeleiteten Pfad nach `.qa-results/` schreiben.
 * Neue Testdateien brauchen einen Eintrag im Projekt (`xcodegen` mit `project.yml`), vorher den Diff der `pbxproj` prüfen.
 * Am 24.12. waren auf dem Mac nur etwa 5 GB frei. Keine zusätzlichen Simulatoren oder DerivedData-Kopien anlegen.
+
+## 25.12.2026: Design-Paket A und B (Branch claude/project-thread-fu63lv)
+
+**Ziel:** Bedienung und Aufbau nach Designsystem-Recherche überarbeiten; 13 Screens neu (von Luke freigegeben).
+
+**Entscheidungen:** siehe `DESIGN.md`, Abschnitte „Verbindliche Regeln“ und „Aufbau der Screens“.
+
+**Erledigt:** beide Pakete lokal committet. Ganze Testreihe einmal gelaufen (516 bestanden, 18 übersprungen, 28 rot), die 10 neuen Fehlschläge behoben und grün wiederholt. Schnellmenü-Abdunklung danach korrigiert, mit Build und drei Katalogtests geprüft.
+
+**Offen:** 18 schon vor Paket B rote Tests (Accessibility-Audits, Foto-Picker, offene Ideen auf Karte, u. a.). Tests, die nur mit Extra-Umgebungsvariablen laufen, suchen noch entfernte Elemente. Nichts gepusht.
+
+**Nächster Schritt:** Lukes Rückmeldung zu den Screenshots, dann Push auf den Branch, wenn er es möchte.
