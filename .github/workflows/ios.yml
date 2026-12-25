@@ -15,8 +15,13 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-26
-    timeout-minutes: 60
+    # Zwei Rechnerarten, weil die ARM-Macs zeitweise ausgebucht sind.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Simulator wählen
@@ -36,8 +41,9 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project Album.xcodeproj -scheme Album \
             -destination "id=$SIMULATOR" -derivedDataPath build \
-            -skipPackagePluginValidation COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=- \
-            | grep -E "error:|warning: .*Trend|BUILD|TEST BUILD" 
+            -skipPackagePluginValidation COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            | grep -E "error:|warning: .*Trend|BUILD|TEST BUILD"
       - name: Unit-Tests
         run: |
           set -o pipefail
@@ -89,6 +95,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots
+          name: shots-${{ matrix.runner }}
           path: shots.enc
           retention-days: 1
