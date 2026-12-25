@@ -57,6 +57,8 @@ jobs:
             -only-testing:AlbumUITests/TripLibraryUITests/testReadyTripFillsNewTrip \
             -only-testing:AlbumUITests/TripLibraryUITests/testReadyTripWithLargeText \
             -only-testing:AlbumUITests/ReadyTripStartUITests \
+            -only-testing:AlbumUITests/SurpriseImportUITests \
+            -only-testing:AlbumUITests/ShareRecapTonightUITests \
             | grep -E "error:|failed|Executed|TEST"
       - name: Bilder verschlüsseln
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
