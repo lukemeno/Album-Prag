@@ -194,7 +194,7 @@ struct TodayWalletView: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(TageslichtMetrics.inset)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(gradient(card), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background(gradient(card), in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
     }
 
     private func flight(_ leg: FlightLeg, interactive: Bool) -> some View {

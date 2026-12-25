@@ -27,9 +27,7 @@ struct NativeDiscoveryView: View {
                 }.padding(Stitch.Space.page)
             }
             .background(ReiseStil.papier.ignoresSafeArea())
-            .navigationTitle("Orte vorschlagen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Fertig") { dismiss() }.accessibilityIdentifier("discovery-close") } }
+            .blattKopf("Orte vorschlagen", closeLabel: "Fertig", closeIdentifier: "discovery-close", onClose: { dismiss() })
             .onAppear {
                 if session == nil {
                     session = store.discoverySession
@@ -204,7 +202,7 @@ struct NativeDiscoveryView: View {
                     if canShowMapTiles {
                         let region = MKCoordinateRegion(center: coordinate, span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012))
                         Map(initialPosition: .region(region)) { Marker(item.name, coordinate: coordinate) }
-                            .frame(height: 170).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .frame(height: 170).clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                             .accessibilityLabel("Karte mit der Lage von \(item.name)")
                     } else {
                         Link("In Apple Karten öffnen", destination: mapURL(for: item))
@@ -231,7 +229,7 @@ struct NativeDiscoveryView: View {
     }
     private var imagePlaceholder: some View {
         Label("Kein geprüftes Bild verfügbar", systemImage: "photo").schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
-            .frame(maxWidth: .infinity, minHeight: 72).background(ReiseStil.papier, in: RoundedRectangle(cornerRadius: 10))
+            .frame(maxWidth: .infinity, minHeight: 72).background(ReiseStil.papier, in: RoundedRectangle(cornerRadius: Stitch.Radius.small))
     }
     private var canShowMapTiles: Bool {
         #if DEBUG

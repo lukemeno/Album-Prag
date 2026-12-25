@@ -63,13 +63,7 @@ struct AccountDeletionView: View {
                 .foregroundStyle(ReiseStil.tinte)
             }
             .background(ReiseStil.papier.ignoresSafeArea())
-            .navigationTitle("Konto löschen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }.disabled(deleting)
-                }
-            }
+            .blattKopf("Konto löschen", closeLabel: "Schließen", onClose: { if !deleting { dismiss() } })
         }
         .interactiveDismissDisabled(deleting)
         .task {

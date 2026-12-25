@@ -91,7 +91,7 @@ struct AlbumSettings: View {
                 Text("Der bisherige Link wird sofort ungültig. Alle bisherigen Mitglieder behalten ihren Zugang. Der neue Link gilt 30 Tage.")
             }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
             .alert("Einladung hat nicht geklappt", isPresented: Binding(get: { localError != nil }, set: { if !$0 { localError = nil } })) { Button("OK") { localError = nil } } message: { Text(localError ?? "") }
         }
     }

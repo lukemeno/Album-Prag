@@ -58,8 +58,8 @@ struct TageslichtIsland: View {
     let suppressed: Bool
     var showPreview = true
     var showStop = true
-    /// Meldungen legen sich über die Seite, statt sie nach unten zu schieben.
-    var floatsMessages = false
+    /// Aus: nur die Pille. Meldungen zeigt dann eine zweite Insel an anderer Stelle.
+    var showNotices = true
     var allowFixture = false
 
     @Environment(AlbumStore.self) private var store
@@ -75,7 +75,7 @@ struct TageslichtIsland: View {
     @State private var demoSyncing = false
 
     private var message: TageslichtIslandState.Message? {
-        suppressed ? nil : (state.confirmation ?? sync)
+        suppressed || !showNotices ? nil : (state.confirmation ?? sync)
     }
 
     private var stop: TageslichtStopSummary? {
@@ -87,17 +87,8 @@ struct TageslichtIsland: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if floatsMessages {
-                capsule { stopPill }
-                    .opacity(hasNotice ? 0 : 1)
-                    .frame(maxWidth: .infinity)
-                    .overlay(alignment: .top) {
-                        capsule { notice }.fixedSize(horizontal: false, vertical: true)
-                    }
-            } else {
-                capsule {
-                    if hasNotice { notice } else { stopPill }
-                }
+            capsule {
+                if hasNotice { notice } else { stopPill }
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.84), value: message?.id)
@@ -105,10 +96,10 @@ struct TageslichtIsland: View {
         .onChange(of: suppressed) { if suppressed { expanded = false } }
         .onChange(of: stop?.title) { expanded = false }
         .onChange(of: store.syncChange) { _, change in
-            if let change { receive(change) }
+            if let change, showNotices { receive(change) }
         }
         .task(id: store.syncing || demoSyncing) {
-            guard store.syncing || demoSyncing else { pulse = false; return }
+            guard showNotices, store.syncing || demoSyncing else { pulse = false; return }
             do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
             pulse = true
         }

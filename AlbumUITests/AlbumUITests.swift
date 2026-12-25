@@ -385,7 +385,7 @@ final class AlbumUITests: XCTestCase {
         wallet.tap()
         XCTAssertTrue(text(arrival, containing: "Urban Crème").waitForExistence(timeout: 5), "Hotel im Wallet am Anreisetag")
         XCTAssertTrue(text(arrival, containing: "Café Savoy").exists, "Der Ort des Tages steht direkt da")
-        XCTAssertTrue(arrival.buttons["native-open-dayplan-list"].exists)
+        XCTAssertFalse(arrival.buttons["native-open-dayplan-list"].exists, "Bei nur einem Halt gibt es nichts umzuordnen")
         let shot = XCTAttachment(screenshot: arrival.screenshot())
         shot.name = "Heute am Anreisetag"
         shot.lifetime = .keepAlways
@@ -847,9 +847,9 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Liste einklappen"].waitForExistence(timeout: 5))
         sleep(2)
         shot("map-full")
-        // Ort in der Liste antippen: Die Karte fliegt hin, die Liste gibt die Karte frei.
+        // „Karte“ an der Ortszeile: Die Karte fliegt hin, die Liste gibt die Karte frei. Die Zeile selbst öffnet die Details.
         let rowID = environment["ALBUM_MAP_ROW_ID"] ?? "lokal"
-        let row = app.buttons["place-row-\(rowID)"]
+        let row = app.buttons["place-show-\(rowID)"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap(); sleep(3); shot("map-selected")
         // Ein kurzer echter Weg darf nicht als Grabber-Tap auf die volle Höhe umschalten.

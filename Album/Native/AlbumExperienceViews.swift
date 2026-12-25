@@ -115,6 +115,8 @@ struct NativeTripExperience: View {
     let onAssistant: (String?) -> Void
     let onNativeShare: () -> Void
     let onFanOpenChanged: (Bool) -> Void
+    var noticesSuppressed = false
+    @Environment(TageslichtIslandState.self) private var island
     @State private var fanOpen = false
     @State private var ideasMode = IdeasMode.stack
     @State private var requestedIdeaID: String?
@@ -124,6 +126,7 @@ struct NativeTripExperience: View {
     @Environment(\.isExampleTrip) private var isExampleTrip
     /// Höhe des Verlaufs über dem Dock; die Tabs halten ihre festen Knöpfe darüber.
     private let dockFade: CGFloat = 24
+    @State private var pinnedHeights: [NativeTripSection: CGFloat] = [:]
 
     /// Kontext des KI-Untermenüs: Reise, heutiger Reisetag und Anzahl der geplanten Orte.
     private var fanContext: String {
@@ -161,17 +164,20 @@ struct NativeTripExperience: View {
                                openIdeas: { ideasMode = store.inbox.isEmpty ? .list : .stack; section = .ideas })
                     .safeAreaPadding(.bottom, dockFade)
                     .toolbar(.hidden, for: .tabBar)
-                    .tag(NativeTripSection.plan)
+                    .environment(\.meldeFesteHoehe) { pinnedHeights[.plan] = $0 }
+                .tag(NativeTripSection.plan)
                 NativeIdeasView(sheet: $sheet, mode: $ideasMode, onHome: onHome,
                                 requestedIdeaID: $requestedIdeaID) { tabHeader(.ideas) }
                     .safeAreaPadding(.bottom, dockFade)
                     .toolbar(.hidden, for: .tabBar)
-                    .tag(NativeTripSection.ideas)
+                    .environment(\.meldeFesteHoehe) { pinnedHeights[.ideas] = $0 }
+                .tag(NativeTripSection.ideas)
                 StudioTag(sheet: $sheet, selection: todaySelection, onHome: onHome,
                           openMap: { section = .map })
                     .safeAreaPadding(.bottom, dockFade)
                     .toolbar(.hidden, for: .tabBar)
-                    .tag(NativeTripSection.day)
+                    .environment(\.meldeFesteHoehe) { pinnedHeights[.day] = $0 }
+                .tag(NativeTripSection.day)
                 TripMapView(onRainPlan: { onAssistant(NativeFABAction.rainPrompt) },
                             requestedDay: section == .map ? todaySelection.selectedDay : nil,
                             openIdea: { id in
@@ -182,24 +188,28 @@ struct NativeTripExperience: View {
                     .safeAreaInset(edge: .top, spacing: 0) { tabHeader(.map) }
                     .safeAreaPadding(.bottom, dockFade)
                     .toolbar(.hidden, for: .tabBar)
-                    .tag(NativeTripSection.map)
+                    .environment(\.meldeFesteHoehe) { pinnedHeights[.map] = $0 }
+                .tag(NativeTripSection.map)
                 VStack(spacing: 0) {
                     tabHeader(.album)
                     TripMemoriesView(embedded: true, onPhotos: { sheet = .memories }, openMap: { section = .map })
                 }
                 .safeAreaPadding(.bottom, dockFade)
                 .toolbar(.hidden, for: .tabBar)
+                .environment(\.meldeFesteHoehe) { pinnedHeights[.album] = $0 }
                 .tag(NativeTripSection.album)
             }
             .accessibilityHidden(fanOpen)
             .background(Stitch.paper.ignoresSafeArea())
             // Weicher Übergang zum Dock statt harter Schnittkante.
+            .overlay(alignment: .bottom) { WeicherRand(height: dockFade) }
+            // Meldungen liegen über dem Dock: weder der Titel noch die Seite bewegt sich.
             .overlay(alignment: .bottom) {
-                LinearGradient(colors: [ReiseStil.papier.opacity(0), ReiseStil.papier],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: dockFade)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                TageslichtIsland(state: island, suppressed: noticesSuppressed, showPreview: false,
+                                 showStop: false, allowFixture: true)
+                    // Nicht auf die festen Knöpfe des Tabs legen.
+                    .padding(.bottom, pinnedHeights[section].flatMap { $0 > 0 ? $0 + dockFade : nil } ?? Stitch.Space.xxs)
+                    .accessibilityHidden(fanOpen)
             }
             .overlay {
                 ZStack {
@@ -319,7 +329,7 @@ struct NativeTripView: View {
             tripHeader
         } details: {
             if let plan {
-                TodayDayStrip(plan: plan, days: calendar.days, selection: selection)
+                TodayDayStrip(selected: plan.day, calendar: plan.clock.calendar, days: calendar.days, selection: selection)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Stitch.Space.page)
                 if !TodayWalletCard.ordered(for: plan.day, trip: store.data.trip, documents: store.data.documents).isEmpty {
@@ -374,6 +384,8 @@ struct NativeTripView: View {
                 .padding(.horizontal, TageslichtMetrics.page)
                 .padding(.vertical, Stitch.Space.xs)
                 .background(ReiseStil.papier)
+                .overlay(alignment: .top) { WeicherRand(color: ReiseStil.papier).offset(y: -24) }
+                .meldetFesteHoehe()
             }
         }
     }
@@ -493,25 +505,11 @@ struct NativeTripView: View {
 
     @ViewBuilder private var nextIdea: some View {
         if let place = store.inbox.first {
-            Button(action: openIdeas) {
-                HStack(spacing: 14) {
-                    ReiseOrtsbild(place: place, root: store.root)
-                        .frame(width: 62, height: 68)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(store.inbox.count == 1 ? "Eine Idee ist offen" : "\(store.inbox.count) Ideen sind offen")
-                            .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
-                        Text(place.title).schrift(.ort).multilineTextAlignment(.leading)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                }
-                .foregroundStyle(ReiseStil.tinte)
-                .contentShape(Rectangle())
-                .stitchCard(.flat, padding: 16)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Öffnet die Ideen zum Abstimmen")
+            OrtZeile(place: place, root: store.root,
+                     subtitle: store.inbox.count == 1 ? "Eine Idee ist offen" : "\(store.inbox.count) Ideen sind offen",
+                     onOpen: openIdeas) { ZeilenPfeil() }
+                .stitchCard(.flat, padding: Stitch.Space.m)
+                .accessibilityHint("Öffnet die Ideen zum Abstimmen")
         } else {
             Button("Idee hinzufügen", systemImage: "plus") { sheet = .add(Place(title: "", author: store.me)) }
                 .buttonStyle(StitchButton())
@@ -701,10 +699,8 @@ struct NativeDayPlanView: View {
             }
             .scrollIndicators(.hidden)
             .background(Stitch.paper.ignoresSafeArea())
-            .navigationTitle("Tagesplan")
-            .navigationBarTitleDisplayMode(.large)
+            .blattKopf("Tagesplan", onClose: { dismiss() })
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Neue Idee", systemImage: "plus") { adding = true }
                 }
@@ -735,32 +731,12 @@ struct NativeTimelineRow: View {
     let onRoute: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            Button(action: onOpen) {
-                let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 12))
-                layout {
-                    ReiseOrtsbild(place: stop.place, root: root)
-                        .frame(width: 66, height: 66)
-                        .background(stop.place.mat)
-                        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(stop.place.title).schrift(.ort).foregroundStyle(ReiseStil.tinte)
-                            .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
-                        Text([stop.arrivalMinute.map(SunArcScale.label) ?? stop.slot.capitalized, stop.place.category].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .schrift(.klein).foregroundStyle(palette.secondaryInk).monospacedDigit()
-                        if let walkingMinutes {
-                            Text("ca. \(walkingMinutes) Min. zu Fuß").schrift(.klein).foregroundStyle(palette.secondaryInk)
-                        }
-                        if let note = stop.note { Text(note).schrift(.klein).foregroundStyle(palette.link) }
-                    }
-                    if !type.isAccessibilitySize { Spacer(minLength: 0) }
-                    if stop.place.visited { Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.success).accessibilityLabel("Besucht") }
-                    if !type.isAccessibilitySize { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.ink) }
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+            OrtZeile(place: stop.place, root: root, subtitle: subtitle,
+                     subtitleColor: palette.secondaryInk, visited: stop.place.visited, onOpen: onOpen) {
+                if !type.isAccessibilitySize { ZeilenPfeil() }
             }
-            .buttonStyle(.plain)
+            if let note = stop.note { Text(note).schrift(.klein).foregroundStyle(palette.link) }
+            BesuchtRueckgaengig(placeID: stop.id)
             if moveUp != nil || moveDown != nil || stop.place.coordinate != nil || (canVisit && stop.place.franked && !stop.place.visited) {
                 let layout = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 12))
                 layout {
@@ -788,6 +764,13 @@ struct NativeTimelineRow: View {
         .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.card).strokeBorder(isNext ? Stitch.line : .clear, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(number). \(stop.place.title), \(stop.arrivalMinute.map(SunArcScale.label) ?? stop.slot.capitalized)")
+    }
+
+    private var subtitle: String {
+        [stop.arrivalMinute.map(SunArcScale.label) ?? stop.slot.capitalized, stop.place.category,
+         walkingMinutes.map { "ca. \($0) Min. zu Fuß" } ?? ""]
+            .filter { !$0.isEmpty }.map { $0.replacingOccurrences(of: " ", with: "\u{00a0}") }
+            .joined(separator: " · ")
     }
 
     private func moveButton(up: Bool, action: @escaping () -> Void) -> some View {

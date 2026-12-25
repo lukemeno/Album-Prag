@@ -415,3 +415,179 @@ struct TileFace: View {
         .contentShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
     }
 }
+
+// MARK: Weiche Ränder, feste Aktion, Blattkopf
+
+/// Weicher Auslauf: Inhalt verschwindet unter festen Bereichen, statt hart abzubrechen.
+struct WeicherRand: View {
+    var color = Stitch.paper
+    /// Die Kante, an der der Verlauf deckend ist.
+    var edge: VerticalEdge = .bottom
+    var height: CGFloat = 24
+
+    var body: some View {
+        LinearGradient(colors: [color.opacity(0), color],
+                       startPoint: edge == .bottom ? .top : .bottom, endPoint: edge == .bottom ? .bottom : .top)
+            .frame(height: height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Hauptaktion fest unten, auch über der Tastatur.
+    func festeAktion<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        let buttons = content()
+        return safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: Stitch.Space.s) { buttons }
+                .padding(.horizontal, Stitch.Space.page).padding(.vertical, Stitch.Space.xs)
+                .frame(maxWidth: .infinity)
+                .background { PaperBackground() }
+                .overlay(alignment: .top) { WeicherRand().offset(y: -24) }
+        }
+    }
+
+    /// Der Blattkopf in einer Navigationsleiste, wie `PlaceSheetHeader`: Titel links, X rechts.
+    /// Weitere Aktionen der Seite stehen als eigene `toolbar` danach, dann bleibt das X ganz rechts.
+    func blattKopf(_ title: String, closeLabel: String = "Schließen", closeIdentifier: String? = nil,
+                   showsClose: Bool = true, onClose: @escaping () -> Void) -> some View {
+        navigationTitle(title)
+            .toolbarTitleDisplayMode(.inlineLarge)
+            .toolbar {
+                if showsClose {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(closeLabel, systemImage: "xmark", action: onClose)
+                            .accessibilityIdentifier(closeIdentifier ?? "")
+                    }
+                }
+            }
+    }
+
+    /// Ein Ortsname wird kleiner, statt mitten im Wort zu brechen.
+    func ohneWortbruch(_ name: String) -> some View {
+        lineLimit(max(1, name.split(separator: " ").count)).minimumScaleFactor(0.5)
+    }
+}
+
+// MARK: Ortszeile und „Besucht“
+
+/// Bild 64 × 64, Name, eine Unterzeile: der Kern jeder Ortszeile.
+struct OrtInhalt: View {
+    @Environment(\.dynamicTypeSize) private var type
+    let place: Place
+    let root: URL
+    let subtitle: String
+    var subtitleColor = Stitch.inkSoft
+    var visited = false
+
+    var body: some View {
+        let layout = type.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs))
+            : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+        layout {
+            ReiseOrtsbild(place: place, root: root)
+                .frame(width: 64, height: 64)
+                .background(place.mat)
+                .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(place.title).schrift(.ort).foregroundStyle(Stitch.ink)
+                    .ohneWortbruch(place.title)
+                HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.xxs) {
+                    if visited { BesuchtMarke() }
+                    if !subtitle.isEmpty {
+                        Text(subtitle).schrift(.klein).foregroundStyle(subtitleColor).monospacedDigit()
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// Ein Ort als Zeile; rechts Pfeil oder Menü. Tippen öffnet die Details.
+struct OrtZeile<Trailing: View>: View {
+    let place: Place
+    let root: URL
+    let subtitle: String
+    var subtitleColor = Stitch.inkSoft
+    var visited = false
+    let onOpen: () -> Void
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: Stitch.Space.xxs) {
+            Button(action: onOpen) {
+                OrtInhalt(place: place, root: root, subtitle: subtitle, subtitleColor: subtitleColor, visited: visited)
+            }
+            .buttonStyle(.plain)
+            trailing
+        }
+    }
+}
+
+/// Der Pfeil rechts in einer Ortszeile.
+struct ZeilenPfeil: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Das eine Zeichen für „Besucht“: dunkler Haken auf Mint.
+struct BesuchtMarke: View {
+    var size: CGFloat = 18
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: size * 0.55, weight: .bold))
+            .foregroundStyle(Stitch.Stamp.ink)
+            .frame(width: size, height: size)
+            .background(Stitch.Stamp.mint, in: Circle())
+            .accessibilityLabel("Besucht")
+    }
+}
+
+/// Kurz nach dem Abhaken lässt sich „Besucht“ zurücknehmen.
+struct BesuchtRueckgaengig: View {
+    @Environment(AlbumStore.self) private var store
+    let placeID: String
+    var body: some View {
+        if store.visitUndoID == placeID {
+            Button("Rückgängig", systemImage: "arrow.uturn.backward") { store.unmarkVisited(placeID: placeID) }
+                .buttonStyle(TextActionButton())
+                .accessibilityIdentifier("besucht-rueckgaengig")
+        }
+    }
+}
+
+/// Höhe der festen Knöpfe am unteren Rand eines Tabs; Meldungen erscheinen darüber.
+/// Über die Umgebung statt über eine `PreferenceKey`: die kommt aus `NavigationStack` nicht zuverlässig heraus.
+private struct MeldeFesteHoeheKey: EnvironmentKey {
+    static let defaultValue: (CGFloat) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var meldeFesteHoehe: (CGFloat) -> Void {
+        get { self[MeldeFesteHoeheKey.self] }
+        set { self[MeldeFesteHoeheKey.self] = newValue }
+    }
+}
+
+private struct FesteHoehe: ViewModifier {
+    @Environment(\.meldeFesteHoehe) private var melde
+    @State private var height: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0; melde($0) }
+            .onAppear { melde(height) }
+            .onDisappear { melde(0) }
+    }
+}
+
+extension View {
+    func meldetFesteHoehe() -> some View { modifier(FesteHoehe()) }
+}

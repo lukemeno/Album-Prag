@@ -103,18 +103,9 @@ struct PlaceEditor: View {
                         .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                 })
                 .discardGuard(hasChanges: hasChanges, isPresented: $confirmDiscard) { discard() }
-                .navigationTitle(dynamicTypeSize.isAccessibilitySize ? "" : editorTitle)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if !dynamicTypeSize.isAccessibilitySize {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(action: cancel) { Image(systemName: "xmark") }
-                                .buttonStyle(HeaderIconButton())
-                                .accessibilityLabel("Abbrechen")
-                                .accessibilityIdentifier("PlaceEditor-Cancel")
-                        }
-                    }
-                }
+                .blattKopf(dynamicTypeSize.isAccessibilitySize ? "" : editorTitle, closeLabel: "Abbrechen",
+                           closeIdentifier: "PlaceEditor-Cancel", showsClose: !dynamicTypeSize.isAccessibilitySize,
+                           onClose: cancel)
                 .toolbarBackground(Stitch.paper, for: .navigationBar)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: Stitch.Space.s) {
@@ -132,6 +123,7 @@ struct PlaceEditor: View {
                     }
                     .padding(.horizontal, Stitch.Space.page).padding(.vertical, Stitch.Space.xs)
                     .background { PaperBackground() }
+                    .overlay(alignment: .top) { WeicherRand().offset(y: -24) }
                 }
                 .onAppear {
                     editorFinished = false
@@ -1346,14 +1338,7 @@ private struct PlaceImagePicker: View {
                 .padding(Stitch.Space.page)
             }
             .background(PaperBackground())
-            .navigationTitle("Bild wählen").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
-                        .buttonStyle(HeaderIconButton())
-                        .accessibilityLabel("Abbrechen")
-                }
-            }
+            .blattKopf("Bild wählen", closeLabel: "Abbrechen", onClose: { dismiss() })
         }
     }
 }

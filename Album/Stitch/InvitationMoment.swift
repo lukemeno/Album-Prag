@@ -102,14 +102,8 @@ struct InvitationMoment: View {
                     .padding(Stitch.Space.page)
                 }
                 .background(ReiseStil.papier.ignoresSafeArea())
-                .navigationTitle("Geteilte Daten")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Fertig") { showingDetails = false }
-                            .accessibilityIdentifier("invitation-sharing-done")
-                    }
-                }
+                .blattKopf("Geteilte Daten", closeLabel: "Fertig", closeIdentifier: "invitation-sharing-done",
+                           onClose: { showingDetails = false })
             }
         }
     }
@@ -126,7 +120,7 @@ struct InvitationMoment: View {
         .padding(.horizontal, Stitch.Space.l)
         .padding(.top, Stitch.Space.xl).padding(.bottom, Stitch.Space.m)
         .frame(width: 228)
-        .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
         .overlay(alignment: .topTrailing) { Postmark(bottom: "Album", size: 48).offset(x: 14, y: -18) }
         .accessibilityElement(children: .combine)
     }
@@ -151,6 +145,6 @@ struct InvitationTicket: View {
         }
         .padding(Stitch.Space.m)
         .frame(width: 240, alignment: .leading)
-        .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
     }
 }

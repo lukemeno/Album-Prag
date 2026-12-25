@@ -247,7 +247,7 @@ struct TripLibraryView: View {
                 .padding(Stitch.Space.page)
         }
         .background { ReiseMotiv(destination: destination) }
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .circular))
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .circular))
     }
 
     private func tripCard(_ entry: TripLibraryEntry) -> some View {
@@ -285,7 +285,7 @@ struct TripLibraryView: View {
                 .padding(.leading, Stitch.Space.page).padding(.trailing, Stitch.Space.m).padding(.vertical, Stitch.Space.m)
             }
             .background { ReiseMotiv(destination: destination) }
-            .clipShape(RoundedRectangle(cornerRadius: 26, style: .circular))
+            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .circular))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -385,11 +385,7 @@ private struct ProfilSheet: View {
                 .padding(Stitch.Space.page)
             }
             .background(ReiseStil.papier.ignoresSafeArea())
-            .navigationTitle("Profil")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
-            }
+            .blattKopf("Profil", closeLabel: "Fertig", onClose: { dismiss() })
         }
         .alert("Papierkorb leeren?", isPresented: $confirmingPurge) {
             Button("Endgültig löschen", role: .destructive) {
@@ -474,7 +470,7 @@ struct TripCreateView: View {
             .padding(18)
         }
         .background { ReiseMotiv(destination: city) }
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
         .accessibilityHidden(true)
     }
 
@@ -527,37 +523,36 @@ struct TripCreateView: View {
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(ReiseStil.papier.ignoresSafeArea())
-            .navigationTitle(heading)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { if hasChanges { confirmDiscard = true } else { dismiss() } }.accessibilityIdentifier("trip-create-cancel") }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern") {
-                        let cleanDestination = destination.trimmingCharacters(in: .whitespacesAndNewlines)
-                        // Beim Anlegen wird das Ziel zum Namen; umbenennen geht über „Reise bearbeiten“.
-                        let cleanTitle = editing ? title.trimmingCharacters(in: .whitespacesAndNewlines) : cleanDestination
-                        guard !cleanTitle.isEmpty else { saveError = editing ? "Gib der Reise einen Namen." : "Gib ein Reiseziel ein."; return }
-                        let start: TripDay?
-                        let end: TripDay?
-                        if includeDates {
-                            guard startDate <= endDate, let parsedStart = tripDay(startDate), let parsedEnd = tripDay(endDate) else {
-                                saveError = "Prüfe den Reisezeitraum."
-                                return
-                            }
-                            start = parsedStart
-                            end = parsedEnd
-                        } else {
-                            start = nil
-                            end = nil
-                        }
-                        guard onSave(cleanTitle, cleanDestination.isEmpty ? nil : cleanDestination, start, end) else {
-                            saveError = "Die Reise konnte nicht gespeichert werden."
+            .blattKopf(heading, closeLabel: "Abbrechen", closeIdentifier: "trip-create-cancel",
+                       onClose: { if hasChanges { confirmDiscard = true } else { dismiss() } })
+            .festeAktion {
+                Button("Speichern") {
+                    let cleanDestination = destination.trimmingCharacters(in: .whitespacesAndNewlines)
+                    // Beim Anlegen wird das Ziel zum Namen; umbenennen geht über „Reise bearbeiten“.
+                    let cleanTitle = editing ? title.trimmingCharacters(in: .whitespacesAndNewlines) : cleanDestination
+                    guard !cleanTitle.isEmpty else { saveError = editing ? "Gib der Reise einen Namen." : "Gib ein Reiseziel ein."; return }
+                    let start: TripDay?
+                    let end: TripDay?
+                    if includeDates {
+                        guard startDate <= endDate, let parsedStart = tripDay(startDate), let parsedEnd = tripDay(endDate) else {
+                            saveError = "Prüfe den Reisezeitraum."
                             return
                         }
-                        dismiss()
+                        start = parsedStart
+                        end = parsedEnd
+                    } else {
+                        start = nil
+                        end = nil
                     }
-                    .disabled((editing ? title : destination).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("trip-create-save")
+                    guard onSave(cleanTitle, cleanDestination.isEmpty ? nil : cleanDestination, start, end) else {
+                        saveError = "Die Reise konnte nicht gespeichert werden."
+                        return
+                    }
+                    dismiss()
                 }
+                .buttonStyle(StitchButton(primary: true))
+                .disabled((editing ? title : destination).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("trip-create-save")
             }
             .discardGuard(hasChanges: hasChanges, isPresented: $confirmDiscard) { dismiss() }
         }

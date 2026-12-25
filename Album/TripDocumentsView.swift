@@ -113,11 +113,8 @@ struct TripDocumentsView: View {
                 .padding(Stitch.Space.page)
             }
             .background(PaperBackground())
-            .navigationTitle("Unterlagen").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) { Button("Bearbeiten") { editing = true } }
-            }
+            .blattKopf("Unterlagen", onClose: { dismiss() })
+            .toolbar { ToolbarItem(placement: .primaryAction) { Button("Bearbeiten") { editing = true } } }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
                 do {
                     let id = UUID().uuidString
@@ -183,12 +180,12 @@ struct DocumentDetail: View {
                 }
                 .navigationTitle(document.name).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
                     ToolbarItem(placement: .primaryAction) { Button(showText ? "Original" : "Als Text") { showText.toggle() } }
                     if let original {
                         ToolbarItem(placement: .bottomBar) { ShareLink(item: original.url) { Label("PDF teilen", systemImage: "square.and.arrow.up") } }
                     }
                 }
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
     }
 }
@@ -225,10 +222,11 @@ struct TripEditor: View {
                         .accessibilityIdentifier("TripEditor-Notes")
                 }
                 .listRowBackground(Stitch.card)
-            }.scrollContentBackground(.hidden).background(PaperBackground()).navigationTitle("Reisedaten").navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) { Button("Speichern") { if store.updateTrip(trip) { dismiss() } } }
+            }.scrollContentBackground(.hidden).background(PaperBackground())
+                .blattKopf("Reisedaten", closeLabel: "Abbrechen", onClose: { dismiss() })
+                .festeAktion {
+                    Button("Speichern") { if store.updateTrip(trip) { dismiss() } }
+                        .buttonStyle(StitchButton(primary: true))
                 }
         }
     }

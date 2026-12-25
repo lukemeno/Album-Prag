@@ -46,20 +46,13 @@ public struct NativeExpensesView: View {
             }
             .scrollIndicators(.hidden)
             .background(PaperBackground())
-            .navigationTitle("Ausgaben")
-            .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 guard startAdding, !didStartAdding else { return }
                 didStartAdding = true
                 editorRoute = .add
             }
+            .blattKopf("Ausgaben", closeLabel: "Ausgaben schließen", onClose: { dismiss() })
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel("Ausgaben schließen")
-                }
                 if !expenses.isEmpty {
                     ToolbarItem(placement: .primaryAction) {
                         Button { editorRoute = .add } label: { Image(systemName: "plus") }
@@ -315,18 +308,14 @@ private struct NativeExpenseEditor: View {
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(ReiseStil.papier.ignoresSafeArea())
-            .navigationTitle(initialExpense == nil ? "Neue Ausgabe" : "Ausgabe bearbeiten")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { if hasChanges { confirmDiscard = true } else { dismiss() } }
-                        .accessibilityIdentifier("expense-cancel")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern") { save() }
-                        .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || amount.isEmpty || selected.isEmpty)
-                        .accessibilityIdentifier("expense-save")
-                }
+            .blattKopf(initialExpense == nil ? "Neue Ausgabe" : "Ausgabe bearbeiten", closeLabel: "Abbrechen",
+                       closeIdentifier: "expense-cancel",
+                       onClose: { if hasChanges { confirmDiscard = true } else { dismiss() } })
+            .festeAktion {
+                Button("Speichern") { save() }
+                    .buttonStyle(StitchButton(primary: true))
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || amount.isEmpty || selected.isEmpty)
+                    .accessibilityIdentifier("expense-save")
             }
             .discardGuard(hasChanges: hasChanges, isPresented: $confirmDiscard) { dismiss() }
         }
@@ -384,11 +373,7 @@ private struct NativeSettlementView: View {
                 .padding(Stitch.Space.page)
                 .background(.bar)
             }
-            .navigationTitle("Ausgleichen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-            }
+            .blattKopf("Ausgleichen", closeLabel: "Abbrechen", onClose: { dismiss() })
         }
         .presentationDetents([.medium, .large])
     }
@@ -428,13 +413,8 @@ public struct NativeMemoriesView: View {
                 if photoPlaces.isEmpty && tripPhotos.isEmpty { emptyState } else { photoGrid }
             }
             .background(PaperBackground())
-            .navigationTitle("Fotos")
-            .navigationBarTitleDisplayMode(.inline)
+            .blattKopf("Fotos", closeLabel: "Fotos schließen", onClose: { dismiss() })
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44) }
-                        .accessibilityLabel("Fotos schließen")
-                }
                 if !photoPlaces.isEmpty || !tripPhotos.isEmpty {
                     ToolbarItem(placement: .primaryAction) {
                         Button { photoPickerPresented = true } label: { Label("Foto aus Mediathek", systemImage: "photo.on.rectangle") }
@@ -509,8 +489,7 @@ public struct NativeMemoriesView: View {
                         }
                     }
                     .scrollContentBackground(.hidden).background(PaperBackground())
-                    .navigationTitle("Ort verknüpfen").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { linkingPhoto = nil } } }
+                    .blattKopf("Ort verknüpfen", onClose: { linkingPhoto = nil })
                 }
                 .presentationDetents([.medium, .large])
             }

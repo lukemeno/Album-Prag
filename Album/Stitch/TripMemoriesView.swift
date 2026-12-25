@@ -124,20 +124,15 @@ struct TripMemoriesView: View {
             }
             .scrollIndicators(.hidden)
             .background(ReiseStil.papier.ignoresSafeArea())
-            .navigationTitle(embedded || dynamicTypeSize.isAccessibilitySize ? "" : "Album")
+            .blattKopf(embedded || dynamicTypeSize.isAccessibilitySize ? "" : "Album", closeLabel: "Fertig",
+                       showsClose: !embedded && !dynamicTypeSize.isAccessibilitySize, onClose: { dismiss() })
             .toolbar(embedded ? .hidden : .visible, for: .navigationBar)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if !embedded && !dynamicTypeSize.isAccessibilitySize {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Fertig") { dismiss() }
-                            .tint(ReiseStil.tinte)
-                    }
-                }
-            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if hasActions && !isEmpty {
                     actionBar(recap, isEmpty: false, showStory: showStory, showDone: showDone)
+                        .background { PaperBackground() }
+                        .overlay(alignment: .top) { WeicherRand().offset(y: -24) }
+                        .meldetFesteHoehe()
                 }
             }
             .sheet(item: $selectedPlace) { PlaceDetail(placeID: $0.id) }
@@ -190,7 +185,7 @@ struct TripMemoriesView: View {
                 ReiseMotiv(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
     }
 
     private func actionBar(_ recap: AlbumRecap, isEmpty: Bool, showStory: Bool, showDone: Bool) -> some View {
@@ -295,34 +290,25 @@ struct TripMemoriesView: View {
             }
 
             Button { selectedPlace = place } label: {
-                HStack(spacing: Stitch.Space.s) {
-                    if place.photoAssets.isEmpty {
-                        ReiseOrtsbild(place: place, root: store.root)
-                            .frame(width: 64, height: 72)
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                if place.photoAssets.isEmpty {
+                    HStack(spacing: Stitch.Space.xxs) {
+                        OrtInhalt(place: place, root: store.root, subtitle: place.category)
+                        ZeilenPfeil()
                     }
-                    VStack(alignment: .leading, spacing: 4) {
-                        if place.photoAssets.isEmpty {
-                            Text(place.title).schrift(.ort)
-                                .foregroundStyle(ReiseStil.tinte)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        if !place.category.isEmpty {
-                            Text(place.category).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if !place.photoAssets.isEmpty {
+                    .padding(Stitch.Space.s)
+                    .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+                } else {
+                    HStack(spacing: Stitch.Space.s) {
+                        Text(place.category).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+                        Spacer(minLength: 0)
                         Text("Ort ansehen").schrift(.neben.semibold).foregroundStyle(ReiseStil.link)
+                        Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(ReiseStil.link)
+                            .accessibilityHidden(true)
                     }
-                    Image(systemName: place.photoAssets.isEmpty ? "chevron.right" : "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(ReiseStil.link)
-                        .accessibilityHidden(true)
+                    .multilineTextAlignment(.leading)
+                    .frame(minHeight: Stitch.Size.touch)
+                    .contentShape(Rectangle())
                 }
-                .multilineTextAlignment(.leading)
-                .frame(minHeight: Stitch.Size.touch)
-                .padding(place.photoAssets.isEmpty ? 12 : 0)
-                .background(place.photoAssets.isEmpty ? Stitch.card : Color.clear, in: RoundedRectangle(cornerRadius: 24))
-                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Ort ansehen: \(place.title)")

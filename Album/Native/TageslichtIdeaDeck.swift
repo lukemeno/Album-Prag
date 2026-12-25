@@ -194,7 +194,7 @@ struct TageslichtIdeaDeck: View {
                         let shift = CGFloat(depth) - progress
                         IdeaPoster(place: place, position: seen + depth + 1, total: total, height: height, store: store)
                             .frame(height: height, alignment: .top)
-                            .clipShape(RoundedRectangle(cornerRadius: 29, style: .circular))
+                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .circular))
                             .scaleEffect(1 - shift * 0.04)
                             .offset(y: 12 * shift)
                             .brightness(-0.12 * shift)
@@ -357,8 +357,8 @@ private struct IdeaPill: ViewModifier {
             .schrift(.klein)
             .foregroundStyle(.white)
             .frame(minHeight: 33)
-            .background(Color(red: 0.094, green: 0.082, blue: 0.2).opacity(0.69), in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.14)))
+            .background(Color(red: 0.094, green: 0.082, blue: 0.2).opacity(0.69), in: RoundedRectangle(cornerRadius: Stitch.Radius.small))
+            .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.small).strokeBorder(.white.opacity(0.14)))
     }
 }
 
@@ -528,7 +528,7 @@ struct IdeaPoster: View {
                     ], startPoint: .top, endPoint: .bottom)
                 }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 29, style: .circular))
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .circular))
         .contentShape(Rectangle())
     }
 }

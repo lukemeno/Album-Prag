@@ -79,10 +79,10 @@ struct AlbumExperienceRoot: View {
                 if showingTrip {
                     VStack(spacing: 0) {
                         // Auf der Reise zeigt die Fokuskarte denselben Halt, dort keine Pille.
+                        // Auf Reise und Tag steht der Halt schon auf der Seite. Meldungen erscheinen unten über dem Dock.
                         TageslichtIsland(state: island, suppressed: overlayBlocked || clipboardOffer,
-                                         showPreview: false, showStop: section != .plan,
-                                         floatsMessages: true, allowFixture: true)
-                            .zIndex(1)
+                                         showPreview: false, showStop: section != .plan && section != .day,
+                                         showNotices: false)
                         if clipboardOffer && !overlayBlocked {
                             NativeClipboardNote(onPaste: pasteClipboard, onDismiss: { clipboardOffer = false })
                                 .padding(.top, Stitch.Space.s)
@@ -96,7 +96,8 @@ struct AlbumExperienceRoot: View {
                                                  nativeShareSheet = true
 #endif
                                              },
-                                             onFanOpenChanged: { fanOpen = $0 })
+                                             onFanOpenChanged: { fanOpen = $0 },
+                                             noticesSuppressed: overlayBlocked || clipboardOffer)
                     }
                     .background(pageColor.ignoresSafeArea(edges: .top))
                     .environment(island)

@@ -62,10 +62,8 @@ struct AssistantView: View {
             }
             .background(PaperBackground())
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
-            .navigationTitle(AssistantService.isLocal ? "Lokale Reisehilfe" : "Reise-Assistent")
-            .navigationBarTitleDisplayMode(.inline)
+            .blattKopf(AssistantService.isLocal ? "Lokale Reisehilfe" : "Reise-Assistent", onClose: { dismiss() })
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button("Vorlieben bearbeiten", systemImage: "heart") { showPreferences = true }
@@ -365,9 +363,7 @@ struct AssistantView: View {
             }
             .scrollContentBackground(.hidden)
             .background(PaperBackground())
-            .navigationTitle("Meine Vorlieben")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { showPreferences = false } } }
+            .blattKopf("Meine Vorlieben", onClose: { showPreferences = false })
         }
         .presentationDetents([.medium, .large])
     }

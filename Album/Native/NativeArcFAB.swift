@@ -119,7 +119,7 @@ struct NativeArcFAB: View {
                 .frame(width: 56, height: 56)
                 .foregroundStyle(ReiseStil.papier)
                 .background(ReiseStil.tinte, in: Circle())
-                .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+                .stitchElevation(.floating)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -169,7 +169,7 @@ struct NativeArcFAB: View {
                height: min(max(112, frame.minY - 80), type.isAccessibilitySize ? 530 : (submenu ? 302 : 344)))
         .background(palette.card)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: .black.opacity(0.18), radius: 20, y: 8)
+        .stitchElevation(.floating)
     }
 
     private func actionButton(_ item: Item) -> some View {
@@ -194,7 +194,7 @@ struct NativeArcFAB: View {
                         .frame(width: 50, height: 50)
                         .foregroundStyle(active ? ReiseStil.papier : ReiseStil.tinte)
                         .background(active ? ReiseStil.tinte : Stitch.card, in: Circle())
-                        .shadow(color: .black.opacity(0.16), radius: 9, y: 5)
+                        .stitchElevation(.floating)
                     Text(item.shortTitle)
                         .schrift(.klein.semibold)
                         .foregroundStyle(palette.ink)

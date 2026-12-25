@@ -25,18 +25,18 @@ struct VisitedTrack: View {
                         let progress: CGFloat = visited ? 1 : fraction
                         let offset = travel(geo.size.width) * progress
                         title
-                            .foregroundStyle(palette.actionText)
-                            .background(palette.accent)
+                            .foregroundStyle(Stitch.Stamp.ink)
+                            .background(Stitch.Stamp.mint)
                             .mask(alignment: .leading) {
                                 Capsule().frame(width: offset + knob + inset * 2)
                             }
                         Circle()
-                            .fill(visited ? palette.actionText : palette.accent)
+                            .fill(visited ? Stitch.Stamp.ink : Stitch.Stamp.mint)
                             .frame(width: knob, height: knob)
                             .overlay {
                                 Image(systemName: visited ? "checkmark" : "chevron.right.2")
                                     .font(.body.bold())
-                                    .foregroundStyle(visited ? palette.accent : palette.actionText)
+                                    .foregroundStyle(visited ? Stitch.Stamp.mint : Stitch.Stamp.ink)
                             }
                             .frame(maxHeight: .infinity)
                             .offset(x: inset + offset)
@@ -48,7 +48,8 @@ struct VisitedTrack: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(visited)
+        // Nicht `disabled`: Die Abblendung ließe das Erledigte kaputt aussehen; `complete` prüft selbst.
+        .allowsHitTesting(!visited)
         .accessibilityLabel(visited ? "Besucht" : "Als besucht markieren")
         .accessibilityIdentifier("Besucht-Spur")
         .overlay {
@@ -99,18 +100,16 @@ struct VisitedTrack: View {
 }
 
 struct VisitedStamp: View {
-    @Environment(\.tageslichtPalette) private var palette
-
     var body: some View {
         VStack(spacing: 3) {
             Image(systemName: "checkmark").font(.system(size: 24, weight: .bold))
             Text("BESUCHT").font(.system(size: 11, weight: .heavy)).tracking(1)
         }
-            .foregroundStyle(palette.actionText)
+            .foregroundStyle(Stitch.Stamp.ink)
             .frame(width: 92, height: 92)
-            .background(palette.accent, in: Circle())
-            .overlay(Circle().strokeBorder(palette.actionText, lineWidth: 2))
-            .overlay(Circle().inset(by: 7).stroke(palette.actionText, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+            .background(Stitch.Stamp.mint, in: Circle())
+            .overlay(Circle().strokeBorder(Stitch.Stamp.ink, lineWidth: 2))
+            .overlay(Circle().inset(by: 7).stroke(Stitch.Stamp.ink, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
             .rotationEffect(.degrees(-14))
             .accessibilityHidden(true)
             .allowsHitTesting(false)

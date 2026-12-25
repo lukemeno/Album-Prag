@@ -78,7 +78,7 @@ struct TodayDayPicker<Activity: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .foregroundStyle(ReiseStil.tinte)
-            TodayDayStrip(plan: plan, days: days, selection: selection)
+            TodayDayStrip(selected: plan.day, calendar: plan.clock.calendar, days: days, selection: selection)
             if showsTime {
                 TodaySunArc(minute: selection.previewMinute ?? plan.defaultMinute,
                         isPreview: selection.previewMinute != nil || !plan.isToday,
@@ -131,9 +131,12 @@ struct TodayDayStrip: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var width: CGFloat = 48
-    let plan: TodayPresentation
+    let selected: TripDay
+    let calendar: TripCalendar
     let days: [TripDay]
     let selection: TodaySelection
+    /// Reise und Tag sind gleichzeitig im TabView, deshalb je eigene Kennungen.
+    var identifierPrefix = "today-day"
 
     var body: some View {
         let counts = Dictionary(grouping: store.franked.compactMap(\.plannedDate), by: { $0 }).mapValues(\.count)
@@ -147,18 +150,17 @@ struct TodayDayStrip: View {
                 .padding(4)
             }
             .defaultScrollAnchor(.center)
-            .onChange(of: plan.day, initial: true) { _, day in
+            .onChange(of: selected, initial: true) { _, day in
                 reader.scrollTo(day, anchor: .center)
             }
         }
-        .background(Stitch.card, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+        .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
         .accessibilityLabel("Reisetage")
     }
 
     private func tile(_ day: TripDay, count: Int) -> some View {
-        let selected = plan.day == day
-        let calendar = plan.clock.calendar
+        let selected = self.selected == day
         let countLabel = count == 0 ? "Noch offen" : (count == 1 ? "1 Ort" : "\(count) Orte")
         return Button {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
@@ -177,12 +179,12 @@ struct TodayDayStrip: View {
             .containerRelativeFrame(.horizontal) { length, _ in
                 max(width, (length - 8) / CGFloat(min(days.count, 7)))
             }
-            .background(selected ? ReiseStil.tinte : .clear, in: RoundedRectangle(cornerRadius: 18))
+            .background(selected ? ReiseStil.tinte : .clear, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(calendar.dayTitle(day)), \(countLabel)")
-        .accessibilityIdentifier("today-day-\(day.rawValue)")
+        .accessibilityIdentifier("\(identifierPrefix)-\(day.rawValue)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

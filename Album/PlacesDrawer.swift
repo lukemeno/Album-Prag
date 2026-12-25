@@ -524,6 +524,8 @@ struct PlacesDrawer: View {
             }
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("map-places-list")
+            // Das Blatt schneidet die Liste unten ab, deshalb läuft sie dort aus.
+            .overlay(alignment: .bottom) { WeicherRand(color: listOnPaper ? palette.page : palette.card, height: 32) }
             .onChange(of: selectionRequest) { _, _ in
                 updateListPosition(using: proxy)
             }
@@ -693,8 +695,8 @@ struct PlacesDrawer: View {
     }
 }
 
-/// Ein Ort als Zeile: kleine Marke, Name in Serif, Art und Tageszeit; darunter Route und Tag.
-/// Tippen zeigt ihn auf der Karte, der Pfeil öffnet das Detail.
+/// Ein Ort als Zeile; darunter Route, Tag und „Karte“.
+/// Tippen öffnet wie überall die Details.
 private struct PlaceRow: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -706,45 +708,24 @@ private struct PlaceRow: View {
     var onShow: () -> Void
     var onDetails: () -> Void
     private var place: Place { stop.place }
-    /// Breite des Vorschaubilds. Die Aktionszeile rückt um Bild und Abstand ein, damit sie unter dem Namen beginnt.
-    private let thumbWidth: CGFloat = 52
 
     var body: some View {
         let largeType = dynamicTypeSize.isAccessibilitySize
         let actions = largeType
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
-            : AnyLayout(HStackLayout(spacing: Stitch.Space.l))
+            : AnyLayout(HStackLayout(spacing: Stitch.Space.m))
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            HStack(spacing: Stitch.Space.s) {
-                Button(action: onShow) {
-                    HStack(spacing: Stitch.Space.s) {
-                        if !largeType {
-                            ReiseOrtsbild(place: place, root: root, width: 160)
-                                .frame(width: thumbWidth, height: 56)
-                                .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
-                                .accessibilityHidden(true)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: Stitch.Space.xs) {
-                                Text(place.title).schrift(.ort).foregroundStyle(Stitch.ink)
-                                    .multilineTextAlignment(.leading).lineLimit(largeType ? nil : 2)
-                                if place.visited {
-                                    Image(systemName: "checkmark.seal.fill").foregroundStyle(Stitch.inkSoft).accessibilityLabel("Besucht")
-                                }
-                            }
-                            Text(meta).schrift(.klein).foregroundStyle(stop.note == nil ? DrawerAccessibilityColors.secondary : DrawerAccessibilityColors.accent)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
+            HStack(spacing: Stitch.Space.xxs) {
+                Button(action: onDetails) {
+                    OrtInhalt(place: place, root: root, subtitle: meta,
+                              subtitleColor: stop.note == nil ? DrawerAccessibilityColors.secondary : DrawerAccessibilityColors.accent,
+                              visited: place.visited)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint(place.coordinate == nil ? "Keine Kartenposition verfügbar; öffnet die Ortsdetails" : "Zeigt den Ort auf der Karte")
+                .accessibilityHint("Öffnet die Ortsdetails")
                 .accessibilityIdentifier("place-row-\(place.id)")
                 Button(action: onDetails) {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
+                    ZeilenPfeil()
                         .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch)
                         .contentShape(Rectangle())
                 }
@@ -758,9 +739,14 @@ private struct PlaceRow: View {
                         .buttonStyle(TextActionButton(tint: DrawerAccessibilityColors.accent))
                 }
                 if place.category != "Unterkunft" { DayMenu(place: place) }
+                if place.coordinate != nil {
+                    Button(action: onShow) { Label("Karte", systemImage: "mappin.and.ellipse") }
+                        .buttonStyle(TextActionButton(tint: DrawerAccessibilityColors.accent))
+                        .accessibilityLabel("\(place.title) auf der Karte zeigen")
+                        .accessibilityIdentifier("place-show-\(place.id)")
+                }
                 if !largeType { Spacer(minLength: 0) }
             }
-            .padding(.leading, largeType ? 0 : thumbWidth + Stitch.Space.s)
         }
         .padding(Stitch.Space.s)
         .background(onPaper ? Stitch.card : Stitch.paper,
@@ -783,7 +769,8 @@ private struct PlaceRow: View {
         if let minute = stop.arrivalMinute { parts.append(SunArcScale.label(minute)) }
         else if !stop.slot.isEmpty { parts.append(stop.slot) }
         if let note = stop.note { parts.append(note) } else if let hint = closingHint { parts.append(hint) }
-        return parts.joined(separator: " · ")
+        return parts.filter { !$0.isEmpty }.map { $0.replacingOccurrences(of: " ", with: "\u{00a0}") }
+            .joined(separator: " · ")
     }
 
     private var calendar: TripCalendar { store.tripCalendar }

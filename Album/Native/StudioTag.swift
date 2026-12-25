@@ -12,8 +12,9 @@ struct StudioTag: View {
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var heightClass
 
+    @State private var mapRegion: MKCoordinateRegion?
+    @State private var mapWidth: CGFloat = 0
     @ScaledMetric(relativeTo: .subheadline) private var timeWidth: CGFloat = 50
-    @ScaledMetric(relativeTo: .title3) private var tileWidth: CGFloat = 56
 
     private var calendar: TripCalendar { clock?.calendar ?? store.tripCalendar }
     private var city: String { store.data.trip.destination?.nilIfEmpty ?? store.tripName }
@@ -25,7 +26,8 @@ struct StudioTag: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
                     dayHeader(day)
-                    days(calendar.days, selected: day)
+                    TodayDayStrip(selected: day, calendar: calendar, days: calendar.days,
+                                  selection: selection, identifierPrefix: "studio-day")
                     let split = heightClass == .compact && !type.isAccessibilitySize
                     let route = split ? AnyLayout(HStackLayout(alignment: .top, spacing: Stitch.Space.m)) : AnyLayout(VStackLayout(spacing: Stitch.Space.m))
                     route {
@@ -42,6 +44,8 @@ struct StudioTag: View {
                 .padding(.bottom, Stitch.Space.l)
             }
             .scrollIndicators(.hidden)
+            // Gescrollter Inhalt läuft unter der Statusleiste weich aus.
+            .overlay(alignment: .top) { WeicherRand(edge: .top, height: 32) }
             .foregroundStyle(ReiseStil.tinte)
             .buttonStyle(.plain)
             .background(ReiseStil.papier.ignoresSafeArea())
@@ -82,46 +86,6 @@ struct StudioTag: View {
         .buttonStyle(.plain)
     }
 
-    @ViewBuilder private func days(_ values: [TripDay], selected: TripDay) -> some View {
-        if values.count <= 5 && type < .xxLarge {
-            HStack(spacing: 6) {
-                ForEach(values) { day in dayButton(day, selected: selected) }
-            }
-        } else {
-            ScrollViewReader { reader in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 6) {
-                        ForEach(values) { day in
-                            dayButton(day, selected: selected)
-                                .fixedSize().id(day)
-                        }
-                    }
-                }
-                .onChange(of: selected, initial: true) { _, value in
-                    reader.scrollTo(value, anchor: .center)
-                }
-            }
-        }
-    }
-
-    private func dayButton(_ day: TripDay, selected: TripDay) -> some View {
-        Button { selection.select(day) } label: {
-            VStack(spacing: 2) {
-                Text(calendar.weekday(day)).schrift(.klein)
-                Text("\(day.dayOfMonth)").schrift(.abschnitt)
-            }
-            .padding(.vertical, Stitch.Space.xs)
-            .padding(.horizontal, Stitch.Space.xs)
-            .frame(minWidth: type >= .xxLarge ? min(tileWidth, 86) : 48, maxWidth: .infinity, minHeight: 64)
-            .foregroundStyle(day == selected ? ReiseStil.papier : ReiseStil.tinte)
-            .background(day == selected ? ReiseStil.tinte : ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .accessibilityLabel(calendar.dayTitle(day))
-        .accessibilityAddTraits(day == selected ? .isSelected : [])
-        .accessibilityIdentifier("studio-day-\(day.rawValue)")
-    }
-
     private func routePreview(day: TripDay?, stops: [PlanStop]) -> some View {
         let places = stops.map(\.place)
         let coordinates = places.compactMap(\.coordinate)
@@ -133,22 +97,21 @@ struct StudioTag: View {
             ZStack(alignment: .topTrailing) {
                 if let rect = TripMapView.initialCameraRect(for: target) {
                     Map(position: .constant(.rect(rect)), interactionModes: []) {
-                        ForEach(lines) { line in
-                            MapPolyline(coordinates: line.coordinates)
-                                .stroke(ReiseStil.link, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: [1, 7]))
-                        }
+                        RouteDots(lines: lines, region: mapRegion, width: mapWidth)
                         ForEach(Array(places.enumerated()), id: \.element.id) { index, place in
                             if let coordinate = place.coordinate {
                                 Annotation(place.title, coordinate: coordinate) {
                                     node(index + 1, visited: place.visited, next: next == place.id, size: 32)
                                         .overlay(Circle().stroke(.white, lineWidth: 2))
-                                        .shadow(color: .black.opacity(0.15), radius: 3, y: 2)
+                                        .stitchElevation(.pinned)
                                 }
                                 .annotationTitles(.hidden)
                             }
                         }
                     }
                     .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+                    .onMapCameraChange(frequency: .onEnd) { mapRegion = $0.region }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { mapWidth = $0 }
                     .allowsHitTesting(false)
                 } else {
                     StudioArtwork(destination: city, variant: 1)
@@ -158,7 +121,7 @@ struct StudioTag: View {
                         Text(coordinates.count == 1 ? "1 Stopp" : "\(coordinates.count) Stopps")
                             .schrift(.klein)
                             .padding(.horizontal, Stitch.Space.s).padding(.vertical, 6)
-                            .background(ReiseStil.papier.opacity(0.94), in: RoundedRectangle(cornerRadius: 18))
+                            .background(ReiseStil.papier.opacity(0.94), in: Capsule())
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
@@ -232,7 +195,7 @@ struct StudioTag: View {
                 let leg = stop.walkingMinutes.map { "ca. \($0) Min. zu Fuß" }
                 let walk = isNext ? stop.walkingMinutes.map { "\($0) Min. zu Fuß" } : leg
                 let state = place.visited ? "Besucht" : [isNext ? "Als Nächstes" : place.category, walk]
-                    .compactMap { $0?.nilIfEmpty }.joined(separator: isNext ? "\n" : " · ")
+                    .compactMap { $0?.nilIfEmpty }.joined(separator: "\n")
                 Button { sheet = .detail(stop.id) } label: {
                     HStack(alignment: .top, spacing: Stitch.Space.xs) {
                         if !compact {
@@ -260,6 +223,7 @@ struct StudioTag: View {
                             Text(place.title)
                                 .schrift(.ort)
                                 .foregroundStyle(ReiseStil.tinte)
+                                .ohneWortbruch(place.title)
                                 .fixedSize(horizontal: false, vertical: true)
                             if !state.isEmpty {
                                 Text(state)
@@ -275,8 +239,8 @@ struct StudioTag: View {
                     .padding(Stitch.Space.s)
                     .background {
                         if isNext {
-                            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Stitch.card)
-                                .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Stitch.line))
+                            RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous).fill(Stitch.card)
+                                .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.card).strokeBorder(Stitch.line))
                         }
                     }
                     .contentShape(Rectangle())
@@ -293,8 +257,8 @@ struct StudioTag: View {
             else { Text("\(number)") }
         }
         .font(.system(size: size * 0.48, weight: .semibold))
-        .foregroundStyle(visited ? Color(red: 0.13, green: 0.35, blue: 0.28) : next ? ReiseStil.papier : ReiseStil.link)
+        .foregroundStyle(visited ? Stitch.Stamp.ink : next ? ReiseStil.papier : ReiseStil.link)
         .frame(width: size, height: size)
-        .background(visited ? Color(red: 0.80, green: 0.93, blue: 0.85) : next ? ReiseStil.link : ReiseStil.auswahl, in: Circle())
+        .background(visited ? Stitch.Stamp.mint : next ? ReiseStil.link : ReiseStil.auswahl, in: Circle())
     }
 }

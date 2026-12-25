@@ -92,6 +92,8 @@ enum Stitch {
         static let photo: CGFloat = 4
         static let small: CGFloat = 16
         static let card: CGFloat = 24
+        /// Große Bildflächen.
+        static let stage: CGFloat = 28
         static let floating: CGFloat = 32
         /// Alte Namen der Aufrufer; zeigen auf `photo` und `small`.
         static let stamp: CGFloat = photo
@@ -168,10 +170,10 @@ struct AlbumSchrift {
         return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size), maximumPointSize: maximum)
     }
 
-    /// Systemtitel der Navigationsleiste in `seitentitel` und `text`; Farben und Hintergrund bleiben vom System.
+    /// Systemtitel der Navigationsleiste in `titel` (wie `PlaceSheetHeader`) und `text`; Farben und Hintergrund bleiben vom System.
     static func applyNavigationTitles() {
         let bar = UINavigationBar.appearance()
-        bar.largeTitleTextAttributes = [.font: seitentitel.uiFont(maximum: 52), .kern: seitentitel.tracking]
+        bar.largeTitleTextAttributes = [.font: titel.uiFont(maximum: 40), .kern: titel.tracking]
         bar.titleTextAttributes = [.font: text.semibold.uiFont(maximum: 22)]
     }
 }

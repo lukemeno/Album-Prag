@@ -255,11 +255,8 @@ struct TripMapView: View {
             Map(position: $camera) {
                 ForEach(routes) { entry in
                     let selected = entry.day == selectedDay
-                    ForEach(selected ? partialLines ?? entry.lines : entry.lines) { line in
-                        MapPolyline(coordinates: line.coordinates)
-                            .stroke(selected ? ReiseStil.link : ReiseStil.link.opacity(0.35),
-                                    style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round, dash: [1, 7]))
-                    }
+                    RouteDots(lines: selected ? partialLines ?? entry.lines : entry.lines,
+                              region: visibleRegion, width: mapSize.width, opacity: selected ? 1 : 0.35)
                 }
                 ForEach(mapPinGroups) { group in
                     Annotation(group.title, coordinate: group.coordinate, anchor: group.anchor) {
@@ -647,9 +644,9 @@ struct StampPin: View {
             }
             .padding(3)
             .background {
-                outline.fill(selected ? palette.accent : palette.card)
+                outline.fill(selected ? ReiseStil.link : palette.card)
                     .rotationEffect(.degrees(-45))
-                    .shadow(color: .black.opacity(0.24), radius: 5, y: 3)
+                    .stitchElevation(.object)
             }
             .overlay(alignment: .topTrailing) {
                 if let number {
@@ -672,11 +669,11 @@ private struct MapNumberBadge: View {
     var body: some View {
         Text(text)
             .schrift(.klein.semibold)
-            .foregroundStyle(palette.actionText)
+            .foregroundStyle(ReiseStil.papier)
             .padding(.horizontal, 5)
             .frame(minWidth: minimum, minHeight: minimum)
             .fixedSize()
-            .background(palette.accent, in: Capsule())
+            .background(ReiseStil.link, in: Capsule())
             .overlay(Capsule().strokeBorder(palette.card, lineWidth: 1.5))
             .accessibilityHidden(true)
     }
@@ -725,13 +722,7 @@ private struct ClusterMemberPicker: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("map-cluster-choice-\(place.id)")
             }
-            .navigationTitle("Orte auswählen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                }
-            }
+            .blattKopf("Orte auswählen", closeLabel: "Abbrechen", onClose: { dismiss() })
         }
         .presentationDetents([.medium, .large])
     }
@@ -770,7 +761,7 @@ struct StampClusterPin: View {
     }
 
     private func stamp(_ place: Place, size: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous)
         return ReiseOrtsbild(place: place, root: root, width: 96)
             .frame(width: size, height: size)
             .clipShape(shape)
@@ -860,7 +851,7 @@ struct PlaceDetail: View {
             } else {
                 Color.clear.aspectRatio(1.7, contentMode: .fit)
                     .background { ReiseOrtsbild(place: place, root: store.root, width: 1080) }
-                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
             }
         }
         .overlay(alignment: .topLeading) {

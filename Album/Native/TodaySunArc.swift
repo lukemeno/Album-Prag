@@ -111,7 +111,7 @@ struct TodaySunArc: View {
             shape.fill(.regularMaterial)
                 .overlay(shape.fill(palette.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
                 .overlay(shape.strokeBorder(contrast == .increased ? palette.outline : Color.white.opacity(0.35), lineWidth: 1))
-                .shadow(color: Color.black.opacity(0.12), radius: 15, y: 8)
+                .stitchElevation(.floating)
         }
         .sensoryFeedback(.selection, trigger: drag.snap) { _, snap in snap != nil }
         .onChange(of: drag) { old, new in
@@ -181,7 +181,7 @@ struct TodaySunArc: View {
                 .foregroundStyle(palette.ink)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 14))
+                .background(palette.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.small))
                 .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit)
                 .contentShape(Rectangle())
             }
@@ -221,7 +221,7 @@ struct TodaySunArc: View {
                     .equatable()
                     .frame(width: 24, height: 24)
                     .overlay(Circle().strokeBorder(hot ? palette.selection : palette.card, lineWidth: 2))
-                    .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+                    .stitchElevation(.object)
                     .scaleEffect(hot ? 1.3 : 1)
                     .position(cluster.point)
             }
@@ -280,7 +280,7 @@ private struct SunArcPhoto: View, Equatable {
         }
         .clipShape(Circle())
         .background {
-            if grouped { Circle().fill(.background).offset(x: 4, y: -3).shadow(radius: 2) }
+            if grouped { Circle().fill(.background).offset(x: 4, y: -3).stitchElevation(.pinned) }
         }
     }
 }

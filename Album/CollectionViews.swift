@@ -53,7 +53,7 @@ struct CollectionFeed: View {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
                     ReiseMotiv(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName, thumbnail: true)
                         .frame(width: 56, height: 60)
-                        .clipShape(RoundedRectangle(cornerRadius: 15))
+                        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small))
                     Text("Noch nichts gesammelt").schrift(.abschnitt)
                         .accessibilityAddTraits(.isHeader)
                     Text("Speichert Links und Nachrichten für eure Reise. Ihr könnt sie auch offline lesen.")
@@ -86,8 +86,8 @@ private struct CollectionRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: Stitch.Space.s) {
             CollectionPreviewImage(url: post.thumbnailURL.flatMap(URL.init), fallback: post.url == nil ? "text.quote" : "link")
-                .frame(width: 62, height: 68)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .frame(width: 64, height: 64)
+                .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                 Text(post.displayTitle ?? post.text ?? "Gesammelter Beitrag")
                     .schrift(.text.semibold).foregroundStyle(Stitch.ink).lineLimit(2)
@@ -125,10 +125,12 @@ struct CollectionComposer: View {
             }
             .scrollContentBackground(.hidden).background(PaperBackground())
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Sammeln")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Speichern") { save() }.accessibilityIdentifier("Collection-Save").disabled(url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+            .blattKopf("Sammeln", closeLabel: "Abbrechen", onClose: { dismiss() })
+            .festeAktion {
+                Button("Speichern") { save() }
+                    .buttonStyle(StitchButton(primary: true))
+                    .accessibilityIdentifier("Collection-Save")
+                    .disabled(url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
     }
@@ -242,12 +244,8 @@ struct CollectionDetailView: View {
                 .padding(Stitch.Space.page)
             }
             .background(PaperBackground())
-            .navigationTitle("Beitrag")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fertig") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) { Button("Beitrag löschen", systemImage: "trash", role: .destructive) { confirmDelete = true } }
-            }
+            .blattKopf("Beitrag", closeLabel: "Fertig", onClose: { dismiss() })
+            .toolbar { ToolbarItem(placement: .primaryAction) { Button("Beitrag löschen", systemImage: "trash", role: .destructive) { confirmDelete = true } } }
             .confirmationDialog("Diesen Beitrag löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) { deletePost() }
             }
@@ -401,9 +399,9 @@ private struct FailedShareQueueView: View {
                         catch { store.shareQueueError = error.localizedDescription }
                     }.buttonStyle(TextActionButton(tint: .red))
                 }
-                .padding(Stitch.Space.s).background(.thinMaterial).clipShape(RoundedRectangle(cornerRadius: 12)).padding(Stitch.Space.s)
+                .padding(Stitch.Space.s).background(.thinMaterial).clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small)).padding(Stitch.Space.s)
             } else if let error = store.shareQueueError {
-                Text(error).schrift(.klein).padding(Stitch.Space.s).background(.thinMaterial).clipShape(RoundedRectangle(cornerRadius: 12)).padding(Stitch.Space.s)
+                Text(error).schrift(.klein).padding(Stitch.Space.s).background(.thinMaterial).clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small)).padding(Stitch.Space.s)
             }
         }
         .task { reload() }

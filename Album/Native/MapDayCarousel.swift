@@ -174,14 +174,14 @@ struct MapDayCarousel: View {
 
     private func card(_ place: Place, isNext: Bool) -> some View {
         let selected = place.id == selectedID
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous)
         return HStack(spacing: 4) {
             Button { onShow(place) } label: {
                 HStack(spacing: 12) {
                     if !type.isAccessibilitySize {
                         ReiseOrtsbild(place: place, root: root, width: 150)
                             .frame(width: 64, height: 64)
-                            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                             .accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: 4) {
@@ -225,5 +225,65 @@ struct MapDayCarousel: View {
         .background(isNext ? ReiseStil.auswahl : ReiseStil.papier, in: shape)
         .overlay(shape.strokeBorder(selected ? ReiseStil.link : ReiseStil.auswahl, lineWidth: selected ? 2 : 1))
         .contentShape(shape)
+    }
+}
+
+/// Die gepunktete Strecke auf Karte und Tagesplan. Eigene Marken statt `MapPolyline`: MapKit streckt
+/// gezeichnete Linien je nach Zoomstufe, die Punkte werden dann doppelt so groß und unscharf.
+struct RouteDots: MapContent {
+    let lines: [MapDayRoute.Line]
+    /// Ausschnitt und Breite der Karte; ohne beides ist der Punktabstand noch unbekannt.
+    let region: MKCoordinateRegion?
+    let width: CGFloat
+    var opacity = 1.0
+
+    private struct Dot: Identifiable {
+        let id: String
+        let coordinate: CLLocationCoordinate2D
+    }
+
+    var body: some MapContent {
+        ForEach(dots) { dot in
+            Annotation("", coordinate: dot.coordinate, anchor: .center) {
+                Circle().fill(ReiseStil.link.opacity(opacity))
+                    .frame(width: 6, height: 6)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .annotationTitles(.hidden)
+        }
+    }
+
+    /// Ein Punkt alle 12 pt, nur im Ausschnitt und seinem Rand. Um die Halte bleibt Platz,
+    /// sonst lägen die Punkte auf den Marken.
+    private var dots: [Dot] {
+        guard let region, width > 0, region.span.longitudeDelta > 0 else { return [] }
+        let pitch = region.span.longitudeDelta / width * 12
+        let stretch = 1 / max(0.2, cos(region.center.latitude * .pi / 180))
+        var result: [Dot] = []
+        let stops = lines.flatMap(\.coordinates)
+        for line in lines {
+            var carry = 0.0
+            var index = 0
+            for (from, to) in zip(line.coordinates, line.coordinates.dropFirst()) {
+                let dLat = to.latitude - from.latitude, dLon = to.longitude - from.longitude
+                let length = hypot(dLon, dLat * stretch)
+                var at = carry
+                while at <= length && length > 0 {
+                    let coordinate = CLLocationCoordinate2D(latitude: from.latitude + dLat * at / length,
+                                                            longitude: from.longitude + dLon * at / length)
+                    if abs(coordinate.latitude - region.center.latitude) <= region.span.latitudeDelta,
+                       abs(coordinate.longitude - region.center.longitude) <= region.span.longitudeDelta,
+                       !stops.contains(where: { hypot($0.longitude - coordinate.longitude,
+                                                      ($0.latitude - coordinate.latitude) * stretch) < pitch * 1.6 }) {
+                        result.append(Dot(id: "\(line.id)-\(index)", coordinate: coordinate))
+                    }
+                    index += 1
+                    at += pitch
+                }
+                carry = at - length
+            }
+        }
+        return result
     }
 }

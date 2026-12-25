@@ -69,7 +69,7 @@ struct ReiseKontext: View {
         layout {
             ReiseMotiv(destination: city, thumbnail: true)
                 .frame(width: 64, height: 68)
-                .clipShape(RoundedRectangle(cornerRadius: 17))
+                .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small))
             VStack(alignment: .leading, spacing: 4) {
                 Text(store.tripName).schrift(.ort)
                     .foregroundStyle(ReiseStil.tinte)
@@ -259,6 +259,8 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
             actions
                 .padding(.horizontal, Stitch.Space.page)
                 .padding(.vertical, Stitch.Space.xs)
+                .overlay(alignment: .top) { WeicherRand().offset(y: -24) }
+                .meldetFesteHoehe()
         }
         .foregroundStyle(ReiseStil.tinte)
         .background(ReiseStil.papier.ignoresSafeArea())
@@ -310,6 +312,6 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
             StudioArtwork(destination: destination, variant: variant, portrait: true)
                 .overlay(ink.opacity(compact || type.isAccessibilitySize ? 0.44 : 0.06))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 29, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
     }
 }

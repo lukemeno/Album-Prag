@@ -75,7 +75,7 @@ struct TageslichtDock: View {
             Capsule().fill(.regularMaterial)
                 .overlay(Capsule().fill(palette.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
                 .overlay(Capsule().strokeBorder(contrast == .increased ? palette.outline : palette.ink.opacity(0.09)))
-                .shadow(color: .black.opacity(0.09), radius: 12, y: 4)
+                .stitchElevation(.floating)
         }
         .sensoryFeedback(.selection, trigger: selection)
     }

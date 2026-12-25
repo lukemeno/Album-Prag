@@ -71,6 +71,8 @@ private struct PlaceResolutionSnapshot: Equatable {
     @ObservationIgnored private var placeResolutionAttempts = Set<String>()
     @ObservationIgnored private var placeImageAttempts = Set<String>()
     @ObservationIgnored private var placeImageInFlight = Set<String>()
+    /// Gerade abgehakter Ort: kurz „Rückgängig“ anbieten.
+    var visitUndoID: String?
     @ObservationIgnored private var visitsInProgress = Set<String>()
     @ObservationIgnored private var photoResolutionCoordinator: PhotoResolutionCoordinator?
     var places: [Place] { data.places.filter { !$0.deleted } }
@@ -499,7 +501,22 @@ private struct PlaceResolutionSnapshot: Equatable {
             }
         }
         place.visited = true
-        return upsert(place)
+        guard upsert(place) else { return false }
+        visitUndoID = placeID
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            if self?.visitUndoID == placeID { self?.visitUndoID = nil }
+        }
+        return true
+    }
+
+    @discardableResult func unmarkVisited(placeID: String) -> Bool {
+        guard callbacksActive, !loadFailed,
+              var place = data.places.first(where: { $0.id == placeID && !$0.deleted }), place.visited else { return false }
+        place.visited = false
+        guard upsert(place) else { return false }
+        if visitUndoID == placeID { visitUndoID = nil }
+        return true
     }
 
     @discardableResult func upsert(_ input: Place, photoAutomation: PhotoAutomationIntent = .automatic) -> Bool {

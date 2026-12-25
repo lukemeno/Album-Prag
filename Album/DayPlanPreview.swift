@@ -23,7 +23,7 @@ struct DayPlanPreview: View {
                         .foregroundStyle(ReiseStil.tinte)
                         .tint(ReiseStil.link)
                         .padding(.horizontal, 16).frame(minHeight: 55)
-                        .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                     if let proposal {
                         ForEach(store.tripCalendar.days) { day in
                             let stops = proposal.days[day] ?? []
@@ -41,7 +41,7 @@ struct DayPlanPreview: View {
                                     HStack(alignment: .center, spacing: 12) {
                                         AlbumPhoto(asset: stop.place.displayImage, root: store.root, thumbnailWidth: 120)
                                             .frame(width: 60, height: 60).background(stop.place.mat)
-                                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                                             .accessibilityHidden(true)
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(stop.place.title)
@@ -57,7 +57,7 @@ struct DayPlanPreview: View {
                                     }
                                     .padding(12)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                    .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                                     .accessibilityElement(children: .combine)
                                 }
                             }
@@ -94,13 +94,11 @@ struct DayPlanPreview: View {
                     .padding(.horizontal, 20).padding(.vertical, 8)
                     .background { ReiseStil.papier.ignoresSafeArea() }
             }
-            .navigationTitle("Vorschlag").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") { applyProposal() }
-                        .disabled(proposal == nil)
-                }
+            .blattKopf("Vorschlag", closeLabel: "Abbrechen", onClose: { dismiss() })
+            .festeAktion {
+                Button("Übernehmen") { applyProposal() }
+                    .buttonStyle(StitchButton(primary: true))
+                    .disabled(proposal == nil)
             }
             .task(id: keepAssigned) {
                 let requestedKeepAssigned = keepAssigned

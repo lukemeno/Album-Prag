@@ -165,8 +165,7 @@ struct ExtractedTripSheet: View {
                     .background(.bar)
                 }
             }
-            .navigationTitle("Aus dem PDF gelesen").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Nicht jetzt") { dismiss() } } }
+            .blattKopf("Aus dem PDF gelesen", closeLabel: "Nicht jetzt", onClose: { dismiss() })
             .sensoryFeedback(.success, trigger: applied)
         }
     }

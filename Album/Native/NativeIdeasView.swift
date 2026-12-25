@@ -208,9 +208,9 @@ struct NativeIdeasView<Header: View>: View {
             layout {
                 Button(action: onHome) {
                     HStack(spacing: 4) {
-                        Text(subtitle).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        Image(systemName: "chevron.right").font(.caption2)
+                        Image(systemName: "chevron.left").font(.caption2.weight(.bold))
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        Text(subtitle).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
@@ -317,7 +317,7 @@ struct NativeIdeasView<Header: View>: View {
         .padding(.top, compact ? Stitch.Space.m : Stitch.Space.xl)
         .padding(.bottom, lastDecision == nil ? Stitch.Space.l : Stitch.Space.s)
         .frame(maxWidth: 440)
-        .background(Stitch.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
     }
 
     private var finishedPostcards: some View {
@@ -342,7 +342,7 @@ struct NativeIdeasView<Header: View>: View {
             .frame(width: height * 0.8, height: height)
             .clipShape(shape)
             .overlay(shape.strokeBorder(Stitch.card, lineWidth: 3))
-            .shadow(color: .black.opacity(0.14), radius: 5, y: 3)
+            .stitchElevation(.object)
     }
 
     private var emptyState: some View {
@@ -662,33 +662,15 @@ private struct NativeIdeaRow: View {
     @State private var imageTask: Task<Void, Never>?
     @State private var confirmDelete = false
     @Environment(NewIdeaTracker.self) private var newIdeas: NewIdeaTracker?
-    @Environment(\.dynamicTypeSize) private var type
 
-    private var rowText: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if newIdeas?.order.contains(place.id) == true { NewBadge() }
-            if !place.category.isEmpty {
-                Text(place.category).schrift(.klein).foregroundStyle(Stitch.inkSoft)
-            }
-            Text(place.title).schrift(.ort).foregroundStyle(Stitch.ink)
-            Text(status).schrift(.klein).foregroundStyle(Stitch.inkSoft)
-            if !place.sourceURL.isEmpty { Text(place.sourceLabel).schrift(.klein).foregroundStyle(Stitch.inkSoft) }
-        }
-        .fixedSize(horizontal: false, vertical: true)
+    private var rowSubtitle: String {
+        [place.category, status, place.sourceURL.isEmpty ? "" : place.sourceLabel]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var rowDetails: some View {
         Button { sheet = .detail(place.id) } label: {
-            let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 12))
-            layout {
-                ReiseOrtsbild(place: place, root: root)
-                    .frame(width: 68, height: 76)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                rowText
-            }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            OrtInhalt(place: place, root: root, subtitle: rowSubtitle)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(place.title), \(place.category)")
@@ -712,6 +694,7 @@ private struct NativeIdeaRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+            if newIdeas?.order.contains(place.id) == true { NewBadge() }
             HStack(spacing: 4) {
                 rowDetails
                 Menu { rowActions } label: {
@@ -846,8 +829,7 @@ private struct NativeIdeaRow: View {
                 }
                 .accessibilityIdentifier("native-resolution-candidate-\(candidate.id)")
             }
-            .navigationTitle("Ort auswählen")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { resolutionCandidates = nil } } }
+            .blattKopf("Ort auswählen", closeLabel: "Abbrechen", onClose: { resolutionCandidates = nil })
         }
     }
 

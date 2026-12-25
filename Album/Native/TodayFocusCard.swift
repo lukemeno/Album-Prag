@@ -30,6 +30,10 @@ struct TodayFocusCard: View {
                     }
                     .id(stop.id)
                     .padding(12)
+                    if let undoID = store.visitUndoID, plan.stops.contains(where: { $0.id == undoID }) {
+                        BesuchtRueckgaengig(placeID: undoID)
+                            .padding(.bottom, Stitch.Space.xs)
+                    }
                 }
             }
             .background(palette.card)
@@ -60,6 +64,7 @@ struct TodayFocusCard: View {
                     Text(stop.place.title)
                         .schrift(.ortGross)
                         .multilineTextAlignment(.leading)
+                        .ohneWortbruch(stop.place.title)
                     Text([stop.arrivalMinute.map { SunArcScale.label($0) + " Uhr" } ?? stop.slot.capitalized,
                           stop.durationMinutes.map { "ca. \($0) Min." },
                           stop.walkingMinutes.map { "\($0) Min. zu Fuß" }, stop.note]
