@@ -249,6 +249,7 @@ struct NativeTripExperience: View {
 struct NativeTripView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(TripLibrary.self) private var library
+    @Environment(\.dynamicTypeSize) private var type
     @State private var removalRequest: TripLibraryEntry?
     @Binding var sheet: NativeSheet?
     let onAssistant: (String?) -> Void
@@ -318,7 +319,7 @@ struct NativeTripView: View {
         } actions: {
             VStack(spacing: Stitch.Space.xs) {
                 if hasReadyTrips {
-                    Button("Fertige Reise ansehen", systemImage: "sparkles") { sheet = .readyTrips }
+                    Button(type.isAccessibilitySize ? "Fertige Reise" : "Fertige Reise ansehen", systemImage: "sparkles") { sheet = .readyTrips }
                         .buttonStyle(StitchButton())
                         .accessibilityIdentifier("trip-ready-trips")
                 }

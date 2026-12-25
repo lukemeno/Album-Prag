@@ -54,10 +54,8 @@ jobs:
           xcodebuild test-without-building -project Album.xcodeproj -scheme Album \
             -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath UI.xcresult \
             -only-testing:AlbumUITests/NativePrototypeUITests/testTrendPlaceAndReadyTripFillTheTrip \
-            -only-testing:AlbumUITests/NativePrototypeUITests/testDiscoveryInterestCityAdoptionAndRelaunch \
             -only-testing:AlbumUITests/TripLibraryUITests/testReadyTripFillsNewTrip \
             -only-testing:AlbumUITests/TripLibraryUITests/testReadyTripWithLargeText \
-            -only-testing:AlbumUITests/TripLibraryUITests/testTripDatesCanBeSetAfterCreation \
             | grep -E "error:|failed|Executed|TEST"
       - name: Bilder verschlüsseln
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

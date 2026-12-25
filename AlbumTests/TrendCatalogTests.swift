@@ -211,6 +211,17 @@ import XCTest
         XCTAssertEqual(reopened.plan(for: reopened.tripCalendar.days[0]).map(\.title), city.stops(on: trip.days[0]).map(\.name))
     }
 
+    func testSuggestedStartIsTheNextFriday() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+        func day(_ value: Int) throws -> Date { try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: value, hour: 15))) }
+        for (today, friday) in [(24, 25), (25, 1), (26, 1)] {
+            let start = TrendTripDetailView.nextFriday(after: try day(today), calendar: calendar)
+            XCTAssertEqual(calendar.component(.day, from: start), friday)
+            XCTAssertEqual(calendar.component(.weekday, from: start), 6)
+        }
+    }
+
     // MARK: Tagesplan
 
     func testNightlifeIsLastAndStartsInTheEvening() throws {

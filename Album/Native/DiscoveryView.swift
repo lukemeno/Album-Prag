@@ -39,7 +39,7 @@ struct NativeDiscoveryView: View {
                 }.padding(Stitch.Space.page)
             }
             .background(ReiseStil.papier.ignoresSafeArea())
-            .navigationTitle("Orte vorschlagen")
+            .navigationTitle("Entdecken")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Fertig") { dismiss() }.accessibilityIdentifier("discovery-close") } }
             .onAppear {

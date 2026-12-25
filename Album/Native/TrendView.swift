@@ -228,7 +228,7 @@ struct TrendTripDetailView: View {
     let city: TrendCity
     let trip: TrendTrip
     let onClose: () -> Void
-    @State private var start = Date()
+    @State private var start = TrendTripDetailView.nextFriday(after: Date())
     @State private var adoption: TrendTripAdoption?
     @State private var setDates = false
     @State private var failure: String?
@@ -268,6 +268,11 @@ struct TrendTripDetailView: View {
         .alert("Das hat nicht geklappt", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") { failure = nil }
         } message: { Text(failure ?? "") }
+    }
+
+    /// Vorschlag für den ersten Reisetag, damit eine neue Reise nicht heute beginnt.
+    static func nextFriday(after date: Date, calendar: Calendar = .current) -> Date {
+        calendar.nextDate(after: date, matching: DateComponents(weekday: 6), matchingPolicy: .nextTime) ?? date
     }
 
     private var startPicker: some View {

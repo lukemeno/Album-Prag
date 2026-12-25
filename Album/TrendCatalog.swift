@@ -1,8 +1,9 @@
 import Foundation
 
-/// Themen der angesagten Orte. `category` ist die Kategorie, unter der ein Ort in der Reise landet.
+/// Themen der angesagten Orte in der Reihenfolge der Filter. `category` ist die Kategorie, unter der ein Ort
+/// in der Reise landet.
 enum TrendTheme: String, Codable, CaseIterable, Identifiable {
-    case highlights, view, food, cafes, nightlife, culture, shopping
+    case highlights, food, nightlife, cafes, view, culture, shopping
 
     var id: String { rawValue }
 

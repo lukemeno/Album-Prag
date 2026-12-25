@@ -328,6 +328,8 @@ final class NativePrototypeUITests: XCTestCase {
         let app = launch(discovery: true)
         tap("native-trip-prag", in: app)
         tap("native-tab-ideas", in: app)
+        XCTAssertTrue(app.buttons["native-discover"].waitForExistence(timeout: 8))
+        capture("trend-ideas-before")
         tap("native-discover", in: app)
         XCTAssertTrue(app.buttons["trend-theme-all"].waitForExistence(timeout: 8))
         capture("trend-places")
