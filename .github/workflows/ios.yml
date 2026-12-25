@@ -37,11 +37,12 @@ jobs:
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
       - name: Bauen
+        id: build
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project Album.xcodeproj -scheme Album \
             -destination "id=$SIMULATOR" -derivedDataPath build \
-            -skipPackagePluginValidation COMPILER_INDEX_STORE_ENABLE=NO \
+            -skipPackagePluginValidation -IDEBuildingContinueBuildingAfterErrors=YES COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
             | grep -E "error:|warning: .*Trend|BUILD|TEST BUILD"
       - name: Unit-Tests
@@ -52,7 +53,7 @@ jobs:
             -only-testing:AlbumTests \
             | grep -E "error:|failed|Executed|TEST"
       - name: Oberfläche testen
-        if: always()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Album.xcodeproj -scheme Album \
@@ -61,7 +62,7 @@ jobs:
             -only-testing:AlbumUITests/NativePrototypeUITests/testDiscoveryInterestCityAdoptionAndRelaunch \
             | grep -E "error:|failed|Executed|TEST"
       - name: Bilder verschlüsseln
-        if: always()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           cat > cert.pem <<'PEM'
           -----BEGIN CERTIFICATE-----
@@ -93,7 +94,7 @@ jobs:
           tar czf shots.tgz shots
           openssl smime -encrypt -binary -aes-256-cbc -in shots.tgz -out shots.enc -outform DER cert.pem
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         with:
           name: shots-${{ matrix.runner }}
           path: shots.enc
