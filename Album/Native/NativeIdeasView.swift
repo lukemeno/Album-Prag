@@ -29,7 +29,7 @@ struct NativeIdeasView<Header: View>: View {
     @Environment(\.tageslichtPalette) private var palette
     @State private var discoveryPresented = false
     @Environment(NewIdeaTracker.self) private var newIdeas: NewIdeaTracker?
-    private let categories = ["Alle", "Essen & Trinken", "Sehenswert", "Aussicht", "Shopping", "Idee"]
+    private let categories = ["Alle", "Essen & Trinken", "Sehenswert", "Aussicht", "Shopping", DayPlanGenerator.nightlife, "Idee"]
     /// Filter für Ideen, die jemand mit Nein oder Ausblenden aussortiert hat.
     private let sortedOut = "Aussortiert"
 

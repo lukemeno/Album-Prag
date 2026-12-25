@@ -1,0 +1,3316 @@
+{
+ "version": 1,
+ "asOf": "2026-12-25",
+ "cities": [
+  {
+   "id": "paris",
+   "name": "Paris",
+   "country": "Frankreich",
+   "aliases": [
+    "paris"
+   ],
+   "timeZoneIdentifier": "Europe/Paris",
+   "latitude": 48.8566,
+   "longitude": 2.3522,
+   "videoTotal": 288,
+   "sources": [
+    {
+     "id": "creator",
+     "title": "Triply Creator Picks: 288 Creator-Videos",
+     "url": "https://triplyplanner.com/creator-picks/paris"
+    },
+    {
+     "id": "food",
+     "title": "TikTok-Restaurants in Paris (Plotline)",
+     "url": "https://getplotline.app/blog/best-paris-restaurants-tiktok"
+    },
+    {
+     "id": "clubs",
+     "title": "Time Out: Beste Clubs in Paris",
+     "url": "https://www.timeout.com/paris/en/things-to-do/best-clubs-in-paris"
+    }
+   ],
+   "places": [
+    {
+     "id": "paris-eiffelturm",
+     "name": "Eiffelturm",
+     "theme": "highlights",
+     "latitude": 48.85827,
+     "longitude": 2.29452,
+     "note": "Karten für die Spitze früh buchen. Nach Sonnenuntergang glitzert der Turm zu jeder vollen Stunde.",
+     "videoCount": 21,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-galeries-lafayette",
+     "name": "Galeries Lafayette",
+     "theme": "shopping",
+     "latitude": 48.8735,
+     "longitude": 2.332,
+     "note": "Erst unter die Glaskuppel, dann auf die Dachterrasse. Der Blick kostet keinen Eintritt.",
+     "videoCount": 21,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-louvre",
+     "name": "Louvre",
+     "theme": "culture",
+     "latitude": 48.86081,
+     "longitude": 2.33763,
+     "note": "Zeitfenster vorab reservieren und zwei oder drei Säle auswählen, statt alles sehen zu wollen.",
+     "videoCount": 19,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-arc-de-triomphe",
+     "name": "Arc de Triomphe",
+     "theme": "view",
+     "latitude": 48.87378,
+     "longitude": 2.29504,
+     "note": "Von oben laufen zwölf Avenuen wie ein Stern zusammen. Hinein geht es durch die Unterführung.",
+     "videoCount": 16,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-sacre-coeur",
+     "name": "Sacré-Cœur",
+     "theme": "view",
+     "latitude": 48.88664,
+     "longitude": 2.34305,
+     "note": "Von den Stufen liegt die ganze Stadt vor euch. Danach durch die Gassen von Montmartre.",
+     "videoCount": 15,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-tuileries",
+     "name": "Jardin des Tuileries",
+     "theme": "highlights",
+     "latitude": 48.86389,
+     "longitude": 2.32611,
+     "note": "Grüne Stühle am Wasserbecken, perfekt für eine Pause nach dem Louvre.",
+     "videoCount": 13,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-palais-garnier",
+     "name": "Palais Garnier",
+     "theme": "culture",
+     "latitude": 48.872,
+     "longitude": 2.3316,
+     "note": "Große Treppe, Spiegelsaal und die Decke von Chagall. Tagsüber auch ohne Vorstellung zu besichtigen.",
+     "videoCount": 12,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-notre-dame",
+     "name": "Notre-Dame",
+     "theme": "highlights",
+     "latitude": 48.85296,
+     "longitude": 2.3499,
+     "note": "Seit Dezember 2024 wieder offen. Der Eintritt ist frei, ein Zeitfenster spart Wartezeit.",
+     "videoCount": 11,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-luxembourg",
+     "name": "Jardin du Luxembourg",
+     "theme": "highlights",
+     "latitude": 48.84694,
+     "longitude": 2.33626,
+     "note": "Baguette kaufen, Stuhl suchen, sitzen bleiben.",
+     "videoCount": 9,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-carette",
+     "name": "Carette",
+     "theme": "cafes",
+     "latitude": 48.86369,
+     "longitude": 2.2873,
+     "note": "Heiße Schokolade und Gebäck direkt am Trocadéro. Am besten gleich am Morgen.",
+     "videoCount": 9,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-cafe-de-flore",
+     "name": "Café de Flore",
+     "theme": "cafes",
+     "latitude": 48.85408,
+     "longitude": 2.33259,
+     "note": "Das bekannteste Straßencafé am linken Ufer. Teuer, aber der Platz draußen ist das Erlebnis.",
+     "videoCount": 8,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-musee-dorsay",
+     "name": "Musée d’Orsay",
+     "theme": "culture",
+     "latitude": 48.86,
+     "longitude": 2.3266,
+     "note": "Impressionisten in einem alten Bahnhof. Oben schaut ihr durch die große Uhr auf die Seine.",
+     "videoCount": 8,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-bourse-de-commerce",
+     "name": "Bourse de Commerce",
+     "theme": "culture",
+     "latitude": 48.8629,
+     "longitude": 2.34269,
+     "note": "Zeitgenössische Kunst in einem runden Betonraum unter einer historischen Kuppel.",
+     "videoCount": 8,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-trocadero",
+     "name": "Trocadéro",
+     "theme": "view",
+     "latitude": 48.862,
+     "longitude": 2.2885,
+     "note": "Der klassische Blick auf den Eiffelturm. Früh am Morgen ist am wenigsten los.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-pont-alexandre",
+     "name": "Pont Alexandre III",
+     "theme": "highlights",
+     "latitude": 48.86371,
+     "longitude": 2.31362,
+     "note": "Goldene Figuren, alte Laternen und die Seine. Abends besonders schön.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-galerie-vivienne",
+     "name": "Galerie Vivienne",
+     "theme": "shopping",
+     "latitude": 48.8667,
+     "longitude": 2.3398,
+     "note": "Überdachte Passage mit Mosaikboden und kleinen Läden. Gut bei Regen.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-bnf-richelieu",
+     "name": "Bibliothek Richelieu",
+     "theme": "culture",
+     "latitude": 48.86772,
+     "longitude": 2.33801,
+     "note": "Der ovale Lesesaal ist frei zugänglich und viel ruhiger als der Louvre.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "paris-bouillon-chartier",
+     "name": "Bouillon Chartier",
+     "theme": "food",
+     "latitude": 48.87191,
+     "longitude": 2.34304,
+     "note": "Französische Klassiker zu kleinen Preisen in einem Saal wie aus einem alten Film.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "paris-las-du-fallafel",
+     "name": "L’As du Fallafel",
+     "theme": "food",
+     "latitude": 48.85742,
+     "longitude": 2.35906,
+     "note": "Falafel auf die Hand mitten im Marais. Am Samstag geschlossen.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "paris-breizh-cafe",
+     "name": "Breizh Café",
+     "theme": "food",
+     "latitude": 48.8606,
+     "longitude": 2.36183,
+     "note": "Herzhafte Buchweizen-Galettes und süße Crêpes im Marais.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "paris-pink-mamma",
+     "name": "Pink Mamma",
+     "theme": "food",
+     "latitude": 48.88192,
+     "longitude": 2.33448,
+     "note": "Italienisch auf mehreren Etagen, oben unter dem Glasdach. Unbedingt reservieren.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "paris-machine",
+     "name": "La Machine du Moulin Rouge",
+     "theme": "nightlife",
+     "latitude": 48.8841,
+     "longitude": 2.332,
+     "note": "Club gleich neben dem Moulin Rouge, mehrere Räume und wechselnde Partyreihen.",
+     "signal": "Von Time Out empfohlen",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "paris-rex-club",
+     "name": "Rex Club",
+     "theme": "nightlife",
+     "latitude": 48.87062,
+     "longitude": 2.34745,
+     "note": "House und Techno an den Grands Boulevards, bekannt für die Anlage.",
+     "signal": "Von Time Out empfohlen",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "paris-badaboum",
+     "name": "Badaboum",
+     "theme": "nightlife",
+     "latitude": 48.85355,
+     "longitude": 2.3757,
+     "note": "Konzerte, Bar und Club nahe der Bastille. Gut für einen Abend ohne festen Plan.",
+     "signal": "Von Time Out empfohlen",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "paris-station-gare-des-mines",
+     "name": "La Station Gare des Mines",
+     "theme": "nightlife",
+     "latitude": 48.90121,
+     "longitude": 2.36979,
+     "note": "Ehemaliger Kohlebahnhof am Stadtrand mit experimenteller Musik.",
+     "signal": "Von Time Out empfohlen",
+     "sourceID": "clubs"
+    }
+   ],
+   "trips": [
+    {
+     "id": "paris-drei-tage",
+     "title": "Paris in drei Tagen",
+     "subtitle": "Die meistgezeigten Orte, sinnvoll sortiert",
+     "days": [
+      {
+       "title": "Eiffelturm und Seine",
+       "placeIDs": [
+        "paris-carette",
+        "paris-trocadero",
+        "paris-eiffelturm",
+        "paris-pont-alexandre",
+        "paris-arc-de-triomphe"
+       ]
+      },
+      {
+       "title": "Louvre und Marais",
+       "placeIDs": [
+        "paris-tuileries",
+        "paris-louvre",
+        "paris-bourse-de-commerce",
+        "paris-notre-dame",
+        "paris-las-du-fallafel"
+       ]
+      },
+      {
+       "title": "Passagen und Montmartre",
+       "placeIDs": [
+        "paris-galerie-vivienne",
+        "paris-bouillon-chartier",
+        "paris-palais-garnier",
+        "paris-galeries-lafayette",
+        "paris-sacre-coeur"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "paris-nachtleben",
+     "title": "Paris bis spät in die Nacht",
+     "subtitle": "Zwei Tage mit Cafés, Aussicht und Clubs",
+     "days": [
+      {
+       "title": "Linkes Ufer und Bastille",
+       "placeIDs": [
+        "paris-cafe-de-flore",
+        "paris-luxembourg",
+        "paris-notre-dame",
+        "paris-breizh-cafe",
+        "paris-badaboum"
+       ]
+      },
+      {
+       "title": "Montmartre bei Nacht",
+       "placeIDs": [
+        "paris-galeries-lafayette",
+        "paris-palais-garnier",
+        "paris-sacre-coeur",
+        "paris-pink-mamma",
+        "paris-machine"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rom",
+   "name": "Rom",
+   "country": "Italien",
+   "aliases": [
+    "rom",
+    "rome",
+    "roma"
+   ],
+   "timeZoneIdentifier": "Europe/Rome",
+   "latitude": 41.8967,
+   "longitude": 12.4822,
+   "videoTotal": 164,
+   "sources": [
+    {
+     "id": "creator",
+     "title": "Triply Creator Picks: 164 Creator-Videos",
+     "url": "https://triplyplanner.com/creator-picks/rome"
+    },
+    {
+     "id": "food",
+     "title": "TikTok-Restaurants in Rom (Plotline)",
+     "url": "https://getplotline.app/blog/best-rome-restaurants-tiktok"
+    },
+    {
+     "id": "clubs",
+     "title": "Turismo Roma: Silvester 2027 im Rashōmon",
+     "url": "https://turismoroma.it/en/node/181208"
+    }
+   ],
+   "places": [
+    {
+     "id": "rom-kolosseum",
+     "name": "Kolosseum",
+     "theme": "highlights",
+     "latitude": 41.8902,
+     "longitude": 12.4922,
+     "note": "Zeitfenster vorab buchen. Die Karte gilt auch für Forum und Palatin.",
+     "videoCount": 18,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-trevi",
+     "name": "Trevi-Brunnen",
+     "theme": "highlights",
+     "latitude": 41.9009,
+     "longitude": 12.4833,
+     "note": "Früh am Morgen oder spät am Abend kommen, tagsüber ist es sehr voll.",
+     "videoCount": 14,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-forum",
+     "name": "Forum Romanum",
+     "theme": "highlights",
+     "latitude": 41.89209,
+     "longitude": 12.48643,
+     "note": "Am besten direkt vor oder nach dem Kolosseum. Wasser und Sonnenschutz mitnehmen.",
+     "videoCount": 11,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-spanische-treppe",
+     "name": "Spanische Treppe",
+     "theme": "highlights",
+     "latitude": 41.9058,
+     "longitude": 12.4823,
+     "note": "Oben stehen und hinunterschauen. Sitzen ist auf den Stufen nicht erlaubt.",
+     "videoCount": 11,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-pantheon",
+     "name": "Pantheon",
+     "theme": "highlights",
+     "latitude": 41.8986,
+     "longitude": 12.4769,
+     "note": "Fast 1900 Jahre alt, mit offenem Loch in der Kuppel. Karte vorab kaufen.",
+     "videoCount": 10,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-piazza-navona",
+     "name": "Piazza Navona",
+     "theme": "highlights",
+     "latitude": 41.8992,
+     "longitude": 12.4731,
+     "note": "Drei Brunnen und viel Platz zum Schauen. Für den Kaffee lieber eine Gasse weiter.",
+     "videoCount": 9,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-engelsburg",
+     "name": "Engelsburg",
+     "theme": "view",
+     "latitude": 41.9031,
+     "longitude": 12.4663,
+     "note": "Von der Terrasse sieht man über den Tiber bis zum Petersdom.",
+     "videoCount": 8,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-villa-borghese",
+     "name": "Villa Borghese",
+     "theme": "highlights",
+     "latitude": 41.91314,
+     "longitude": 12.49407,
+     "note": "Großer Park mit Ruderbooten. Die Pincio-Terrasse ist der Platz für den Sonnenuntergang.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-vittoriano",
+     "name": "Terrasse am Vittoriano",
+     "theme": "view",
+     "latitude": 41.8946,
+     "longitude": 12.48312,
+     "note": "Mit dem Aufzug auf das Dach und dann über Forum und Kolosseum schauen.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-sant-ignazio",
+     "name": "Sant’Ignazio",
+     "theme": "culture",
+     "latitude": 41.89906,
+     "longitude": 12.47968,
+     "note": "Das Deckengemälde täuscht eine Kuppel vor, die es gar nicht gibt.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-giardino-aranci",
+     "name": "Giardino degli Aranci",
+     "theme": "view",
+     "latitude": 41.88499,
+     "longitude": 12.47985,
+     "note": "Orangenbäume und Blick auf den Petersdom. Nebenan liegt das berühmte Schlüsselloch.",
+     "videoCount": 5,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-trastevere",
+     "name": "Santa Maria in Trastevere",
+     "theme": "highlights",
+     "latitude": 41.8895,
+     "longitude": 12.46976,
+     "note": "Goldene Mosaike innen, draußen der schönste Platz für den frühen Abend.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-gianicolo",
+     "name": "Gianicolo",
+     "theme": "view",
+     "latitude": 41.89162,
+     "longitude": 12.46109,
+     "note": "Der Hügel über Trastevere, ruhiger als die anderen Aussichtspunkte.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-campo-de-fiori",
+     "name": "Campo de’ Fiori",
+     "theme": "shopping",
+     "latitude": 41.8956,
+     "longitude": 12.47217,
+     "note": "Vormittags Markt, abends ein voller Platz mit Bars.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-galleria-borghese",
+     "name": "Galleria Borghese",
+     "theme": "culture",
+     "latitude": 41.91414,
+     "longitude": 12.49207,
+     "note": "Bernini und Caravaggio in kleinen Sälen. Nur mit reserviertem Zeitfenster.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-petersdom",
+     "name": "Petersdom",
+     "theme": "highlights",
+     "latitude": 41.90213,
+     "longitude": 12.45358,
+     "note": "Schultern und Knie bedecken. Früh da sein, dann ist die Schlange kurz."
+    },
+    {
+     "id": "rom-two-sizes",
+     "name": "Two Sizes",
+     "theme": "cafes",
+     "latitude": 41.89803,
+     "longitude": 12.47156,
+     "note": "Tiramisu im Becher, klein oder groß, in mehreren Sorten.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-giolitti",
+     "name": "Giolitti",
+     "theme": "cafes",
+     "latitude": 41.90106,
+     "longitude": 12.47723,
+     "note": "Traditionsreiche Eisdiele nahe dem Pantheon. Erst zahlen, dann mit dem Bon bestellen.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-tazza-doro",
+     "name": "Tazza d’Oro",
+     "theme": "cafes",
+     "latitude": 41.89947,
+     "longitude": 12.47738,
+     "note": "Granita di Caffè mit Sahne, einen Schritt vom Pantheon entfernt.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-da-enzo",
+     "name": "Da Enzo al 29",
+     "theme": "food",
+     "latitude": 41.88789,
+     "longitude": 12.47762,
+     "note": "Kleine Trattoria in Trastevere. Vor der Öffnung anstellen.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "rom-roscioli",
+     "name": "Roscioli",
+     "theme": "food",
+     "latitude": 41.89425,
+     "longitude": 12.47424,
+     "note": "Feinkostladen und Restaurant in einem, bekannt für Carbonara. Reservieren.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "rom-bonci",
+     "name": "Bonci Pizzarium",
+     "theme": "food",
+     "latitude": 41.90672,
+     "longitude": 12.44658,
+     "note": "Pizza vom Blech nach Gewicht, wenige Minuten von den Vatikanischen Museen.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "rom-suppli-roma",
+     "name": "Supplì Roma",
+     "theme": "food",
+     "latitude": 41.88716,
+     "longitude": 12.47178,
+     "note": "Frittierte Reisbällchen auf die Hand, ideal als Zwischenstopp in Trastevere.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "rom-felice",
+     "name": "Felice a Testaccio",
+     "theme": "food",
+     "latitude": 41.87859,
+     "longitude": 12.47743,
+     "note": "Cacio e Pepe wird hier am Tisch gerührt. Früh reservieren.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "rom-trilussa",
+     "name": "Piazza Trilussa",
+     "theme": "nightlife",
+     "latitude": 41.89189,
+     "longitude": 12.47005,
+     "note": "Treffpunkt am Abend in Trastevere. Von hier ziehen alle weiter in die Bars.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "rom-rashomon",
+     "name": "Rashōmon",
+     "theme": "nightlife",
+     "latitude": 41.86465,
+     "longitude": 12.48139,
+     "note": "Elektronische Musik im Ausgehviertel Ostiense. Programm vorher ansehen.",
+     "signal": "Aktuelles Programm bei Turismo Roma",
+     "sourceID": "clubs"
+    }
+   ],
+   "trips": [
+    {
+     "id": "rom-drei-tage",
+     "title": "Rom in drei Tagen",
+     "subtitle": "Antike, Plätze und Trastevere",
+     "days": [
+      {
+       "title": "Antikes Rom",
+       "placeIDs": [
+        "rom-kolosseum",
+        "rom-forum",
+        "rom-vittoriano",
+        "rom-giardino-aranci",
+        "rom-felice"
+       ]
+      },
+      {
+       "title": "Plätze der Altstadt",
+       "placeIDs": [
+        "rom-trevi",
+        "rom-pantheon",
+        "rom-tazza-doro",
+        "rom-piazza-navona",
+        "rom-roscioli"
+       ]
+      },
+      {
+       "title": "Vatikan und Trastevere",
+       "placeIDs": [
+        "rom-petersdom",
+        "rom-bonci",
+        "rom-engelsburg",
+        "rom-trastevere",
+        "rom-da-enzo"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "rom-nachtleben",
+     "title": "Rom am Abend",
+     "subtitle": "Zwei Tage mit Park, Aperitivo und Club",
+     "days": [
+      {
+       "title": "Park und Trastevere",
+       "placeIDs": [
+        "rom-spanische-treppe",
+        "rom-villa-borghese",
+        "rom-giolitti",
+        "rom-suppli-roma",
+        "rom-trilussa"
+       ]
+      },
+      {
+       "title": "Altstadt und Ostiense",
+       "placeIDs": [
+        "rom-campo-de-fiori",
+        "rom-two-sizes",
+        "rom-sant-ignazio",
+        "rom-felice",
+        "rom-rashomon"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "barcelona",
+   "name": "Barcelona",
+   "country": "Spanien",
+   "aliases": [
+    "barcelona"
+   ],
+   "timeZoneIdentifier": "Europe/Madrid",
+   "latitude": 41.3874,
+   "longitude": 2.1686,
+   "videoTotal": 110,
+   "sources": [
+    {
+     "id": "creator",
+     "title": "Triply Creator Picks: 110 Creator-Videos",
+     "url": "https://triplyplanner.com/creator-picks/barcelona"
+    },
+    {
+     "id": "food",
+     "title": "Time Out: Beste Tapasbars in Barcelona",
+     "url": "https://www.timeout.com/barcelona/restaurants/barcelonas-best-tapas-bars"
+    },
+    {
+     "id": "clubs",
+     "title": "Beste Clubs in Barcelona (Dirty Disco)",
+     "url": "https://dirtydiscoradio.com/best-clubs-barcelona/"
+    },
+    {
+     "id": "djmag",
+     "title": "DJ Mag Top 100 Clubs 2026",
+     "url": "https://edm-lab.com/en/aroun/dj-mag-top-100-clubs-2026/"
+    }
+   ],
+   "places": [
+    {
+     "id": "barcelona-sagrada-familia",
+     "name": "Sagrada Família",
+     "theme": "highlights",
+     "latitude": 41.4036,
+     "longitude": 2.1744,
+     "note": "Karten Tage vorher kaufen. Am Nachmittag färbt die Sonne den Innenraum bunt.",
+     "videoCount": 14,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-casa-batllo",
+     "name": "Casa Batlló",
+     "theme": "culture",
+     "latitude": 41.39171,
+     "longitude": 2.16475,
+     "note": "Gaudís Haus mit der Drachenfassade. Am ruhigsten im ersten Zeitfenster.",
+     "videoCount": 10,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-kathedrale",
+     "name": "Kathedrale und Barri Gòtic",
+     "theme": "highlights",
+     "latitude": 41.38387,
+     "longitude": 2.17632,
+     "note": "Kreuzgang mit weißen Gänsen, danach durch die engen Gassen treiben lassen.",
+     "videoCount": 8,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-casa-vicens",
+     "name": "Casa Vicens",
+     "theme": "culture",
+     "latitude": 41.40347,
+     "longitude": 2.15065,
+     "note": "Gaudís erstes großes Haus, bunt gefliest und viel leerer als die anderen.",
+     "videoCount": 8,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-ciutadella",
+     "name": "Parc de la Ciutadella",
+     "theme": "highlights",
+     "latitude": 41.3883,
+     "longitude": 2.187,
+     "note": "Brunnen, Ruderboote und Palmen. Gut für ein Picknick.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-boqueria",
+     "name": "Mercat de la Boqueria",
+     "theme": "shopping",
+     "latitude": 41.3817,
+     "longitude": 2.1716,
+     "note": "Vormittags kommen und an einer der Bars im hinteren Teil essen.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-park-guell",
+     "name": "Park Güell",
+     "theme": "highlights",
+     "latitude": 41.41449,
+     "longitude": 2.15269,
+     "note": "Der Bereich mit der Mosaikbank braucht ein Zeitfenster.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-barceloneta",
+     "name": "Strand Barceloneta",
+     "theme": "highlights",
+     "latitude": 41.3785,
+     "longitude": 2.1925,
+     "note": "Der Stadtstrand. Früh am Morgen gehört er den Läufern und Schwimmern.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-arc-de-triomf",
+     "name": "Arc de Triomf",
+     "theme": "highlights",
+     "latitude": 41.39105,
+     "longitude": 2.18064,
+     "note": "Roter Backsteinbogen am Anfang der Promenade zum Park.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-bunkers",
+     "name": "Turó de la Rovira",
+     "theme": "view",
+     "latitude": 41.41932,
+     "longitude": 2.16191,
+     "note": "Rundumblick über die ganze Stadt, bekannt als Bunkers del Carmel. Schließt am Abend.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-palau-musica",
+     "name": "Palau de la Música",
+     "theme": "culture",
+     "latitude": 41.38755,
+     "longitude": 2.17535,
+     "note": "Konzertsaal mit einer Decke aus buntem Glas. Führung oder gleich ein Konzert.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-mnac",
+     "name": "MNAC am Montjuïc",
+     "theme": "view",
+     "latitude": 41.36841,
+     "longitude": 2.15359,
+     "note": "Von den Stufen vor dem Museum schaut man über die Stadt bis zum Tibidabo.",
+     "videoCount": 5,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-sant-pau",
+     "name": "Sant Pau",
+     "theme": "culture",
+     "latitude": 41.41173,
+     "longitude": 2.17434,
+     "note": "Ehemaliges Krankenhaus im Jugendstil, zehn Minuten von der Sagrada Família.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-tibidabo",
+     "name": "Tibidabo",
+     "theme": "view",
+     "latitude": 41.42243,
+     "longitude": 2.11864,
+     "note": "Kirche und alter Freizeitpark hoch über der Stadt.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-santa-caterina",
+     "name": "Mercat de Santa Caterina",
+     "theme": "shopping",
+     "latitude": 41.38639,
+     "longitude": 2.17813,
+     "note": "Buntes Wellendach, weniger Gedränge als in der Boqueria.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-casa-mila",
+     "name": "Casa Milà",
+     "theme": "culture",
+     "latitude": 41.39521,
+     "longitude": 2.16191,
+     "note": "Auf dem Dach stehen Schornsteine wie Figuren.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "barcelona-cal-pep",
+     "name": "Cal Pep",
+     "theme": "food",
+     "latitude": 41.38393,
+     "longitude": 2.18336,
+     "note": "Tapas am Tresen in El Born. Kurz vor der Öffnung da sein.",
+     "signal": "Von Time Out empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "barcelona-la-plata",
+     "name": "Bar La Plata",
+     "theme": "food",
+     "latitude": 41.38029,
+     "longitude": 2.18083,
+     "note": "Winzige Bar im Gòtic mit einer sehr kurzen Karte, bekannt für frittierte Sardellen.",
+     "signal": "Von Time Out empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "barcelona-bar-canyi",
+     "name": "Bar Canyí",
+     "theme": "food",
+     "latitude": 41.38029,
+     "longitude": 2.1584,
+     "note": "Tapas in Sant Antoni, gut vor einer Nacht im Poble-sec.",
+     "signal": "Von Time Out empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "barcelona-sala-apolo",
+     "name": "Sala Apolo",
+     "theme": "nightlife",
+     "latitude": 41.37444,
+     "longitude": 2.16955,
+     "note": "Alter Ballsaal im Poble-sec. Am Wochenende läuft hier die Clubnacht Nitsa.",
+     "signal": "Nitsa: Platz 56 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    },
+    {
+     "id": "barcelona-razzmatazz",
+     "name": "Razzmatazz",
+     "theme": "nightlife",
+     "latitude": 41.39779,
+     "longitude": 2.19111,
+     "note": "Mehrere Räume mit verschiedener Musik unter einem Dach. Gut für gemischte Gruppen.",
+     "signal": "In den Clubtipps für 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "barcelona-moog",
+     "name": "Moog",
+     "theme": "nightlife",
+     "latitude": 41.37804,
+     "longitude": 2.17503,
+     "note": "Kleiner Technoclub nahe der Rambla.",
+     "signal": "In den Clubtipps für 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "barcelona-jamboree",
+     "name": "Jamboree",
+     "theme": "nightlife",
+     "latitude": 41.37968,
+     "longitude": 2.17526,
+     "note": "Erst Jazzkonzert im Keller, später Club. Direkt an der Plaça Reial.",
+     "signal": "In den Clubtipps für 2026",
+     "sourceID": "clubs"
+    }
+   ],
+   "trips": [
+    {
+     "id": "barcelona-drei-tage",
+     "title": "Barcelona in drei Tagen",
+     "subtitle": "Gaudí, Altstadt und Meer",
+     "days": [
+      {
+       "title": "Gaudí an einem Tag",
+       "placeIDs": [
+        "barcelona-sagrada-familia",
+        "barcelona-sant-pau",
+        "barcelona-casa-mila",
+        "barcelona-casa-batllo"
+       ]
+      },
+      {
+       "title": "Altstadt bis zum Strand",
+       "placeIDs": [
+        "barcelona-kathedrale",
+        "barcelona-santa-caterina",
+        "barcelona-palau-musica",
+        "barcelona-cal-pep",
+        "barcelona-barceloneta"
+       ]
+      },
+      {
+       "title": "Hügel und Aussicht",
+       "placeIDs": [
+        "barcelona-casa-vicens",
+        "barcelona-park-guell",
+        "barcelona-bunkers",
+        "barcelona-la-plata"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "barcelona-nachtleben",
+     "title": "Barcelona bis spät in die Nacht",
+     "subtitle": "Zwei Tage mit Märkten, Strand und Clubs",
+     "days": [
+      {
+       "title": "Born und Plaça Reial",
+       "placeIDs": [
+        "barcelona-boqueria",
+        "barcelona-kathedrale",
+        "barcelona-ciutadella",
+        "barcelona-cal-pep",
+        "barcelona-jamboree"
+       ]
+      },
+      {
+       "title": "Montjuïc und Poble-sec",
+       "placeIDs": [
+        "barcelona-barceloneta",
+        "barcelona-mnac",
+        "barcelona-bar-canyi",
+        "barcelona-sala-apolo"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lissabon",
+   "name": "Lissabon",
+   "country": "Portugal",
+   "aliases": [
+    "lissabon",
+    "lisbon",
+    "lisboa"
+   ],
+   "timeZoneIdentifier": "Europe/Lisbon",
+   "latitude": 38.7139,
+   "longitude": -9.1394,
+   "videoTotal": 155,
+   "sources": [
+    {
+     "id": "creator",
+     "title": "Triply Creator Picks: 155 Creator-Videos",
+     "url": "https://triplyplanner.com/creator-picks/lisbon"
+    },
+    {
+     "id": "clubs",
+     "title": "Lisbon Nightlife Guide (Lisbon Lounge)",
+     "url": "https://lisbonlounge.com/things-to-do/lisbon-nightlife-guide"
+    }
+   ],
+   "places": [
+    {
+     "id": "lissabon-santa-luzia",
+     "name": "Miradouro de Santa Luzia",
+     "theme": "view",
+     "latitude": 38.7117,
+     "longitude": -9.1303,
+     "note": "Blaue Fliesen, Blumen und Blick über die Dächer der Alfama.",
+     "videoCount": 11,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-maat",
+     "name": "MAAT",
+     "theme": "culture",
+     "latitude": 38.69614,
+     "longitude": -9.19329,
+     "note": "Über das geschwungene Dach kann man laufen. Von hier ist auch die rote Brücke gut zu sehen.",
+     "videoCount": 11,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-the-folks",
+     "name": "The Folks",
+     "theme": "cafes",
+     "latitude": 38.71109,
+     "longitude": -9.13832,
+     "note": "Brunch und guter Kaffee in der Innenstadt. Unter der Woche ist die Wartezeit kürzer.",
+     "videoCount": 8,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-lx-factory",
+     "name": "LX Factory",
+     "theme": "shopping",
+     "latitude": 38.70347,
+     "longitude": -9.17877,
+     "note": "Alte Fabrikgasse unter der Brücke mit Läden, Street Art und Cafés.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-arco",
+     "name": "Arco da Rua Augusta",
+     "theme": "view",
+     "latitude": 38.70853,
+     "longitude": -9.13672,
+     "note": "Von der Terrasse auf dem Bogen schaut man genau in die Fußgängerzone und auf den Fluss.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-castelo",
+     "name": "Castelo de São Jorge",
+     "theme": "view",
+     "latitude": 38.71429,
+     "longitude": -9.13386,
+     "note": "Burgmauern mit Pfauen und weitem Blick. Am späten Nachmittag am schönsten.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-senhora-do-monte",
+     "name": "Miradouro da Senhora do Monte",
+     "theme": "view",
+     "latitude": 38.719,
+     "longitude": -9.13262,
+     "note": "Einer der höchsten Aussichtspunkte und der Treffpunkt zum Sonnenuntergang.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-feira-da-ladra",
+     "name": "Feira da Ladra",
+     "theme": "shopping",
+     "latitude": 38.71545,
+     "longitude": -9.12581,
+     "note": "Flohmarkt in der Alfama, immer dienstags und samstags.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-lupita",
+     "name": "Lupita Pizzaria",
+     "theme": "food",
+     "latitude": 38.70824,
+     "longitude": -9.14608,
+     "note": "Kleine Pizzeria am Cais do Sodré, fast immer mit Schlange.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-padrao",
+     "name": "Padrão dos Descobrimentos",
+     "theme": "view",
+     "latitude": 38.6936,
+     "longitude": -9.20569,
+     "note": "Denkmal am Fluss mit Aussichtsplattform, gleich gegenüber dem Kloster.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-jeronimos",
+     "name": "Mosteiro dos Jerónimos",
+     "theme": "culture",
+     "latitude": 38.6979,
+     "longitude": -9.2067,
+     "note": "Der Kreuzgang ist das Schönste. Karten vorab kaufen.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-pasteis-de-belem",
+     "name": "Pastéis de Belém",
+     "theme": "cafes",
+     "latitude": 38.69748,
+     "longitude": -9.20323,
+     "note": "Die berühmten Puddingtörtchen, warm und mit Zimt. Innen sind viele Plätze, die Schlange draußen täuscht.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-dear-breakfast",
+     "name": "Dear Breakfast",
+     "theme": "cafes",
+     "latitude": 38.70898,
+     "longitude": -9.13948,
+     "note": "Ruhiges Frühstückscafé im Chiado.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-ler-devagar",
+     "name": "Ler Devagar",
+     "theme": "shopping",
+     "latitude": 38.70279,
+     "longitude": -9.17844,
+     "note": "Buchladen in einer alten Druckerei, mit fliegendem Fahrrad unter der Decke.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-sao-pedro",
+     "name": "Miradouro de São Pedro de Alcântara",
+     "theme": "view",
+     "latitude": 38.71525,
+     "longitude": -9.14419,
+     "note": "Terrassengarten am Bairro Alto mit Blick zur Burg.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-heim",
+     "name": "Heim Cafe",
+     "theme": "cafes",
+     "latitude": 38.70742,
+     "longitude": -9.15648,
+     "note": "Gemütlicher Brunch in Santos.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-time-out",
+     "name": "Time Out Market",
+     "theme": "food",
+     "latitude": 38.70706,
+     "longitude": -9.14567,
+     "note": "Viele Küchen in einer Halle. Praktisch, wenn alle etwas anderes möchten.",
+     "videoCount": 5,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-praca-comercio",
+     "name": "Praça do Comércio",
+     "theme": "highlights",
+     "latitude": 38.70773,
+     "longitude": -9.13652,
+     "note": "Der große Platz am Tejo. Auf den Stufen am Wasser sitzen.",
+     "videoCount": 5,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-torre-belem",
+     "name": "Torre de Belém",
+     "theme": "highlights",
+     "latitude": 38.69168,
+     "longitude": -9.216,
+     "note": "Nach der Sanierung seit Mai 2026 wieder offen, mit begrenzten Plätzen. Vorher reservieren.",
+     "videoCount": 5,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-pink-street",
+     "name": "Pink Street",
+     "theme": "nightlife",
+     "latitude": 38.70724,
+     "longitude": -9.14379,
+     "note": "Rosa Straße mit Bars und bunten Schirmen. Nach Mitternacht am vollsten.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-java",
+     "name": "Javá Rooftop",
+     "theme": "nightlife",
+     "latitude": 38.70761,
+     "longitude": -9.14689,
+     "note": "Dachbar mit Blick auf den Tejo. Gut zum Start in den Abend.",
+     "videoCount": 6,
+     "sourceID": "creator"
+    },
+    {
+     "id": "lissabon-park-bar",
+     "name": "Park",
+     "theme": "nightlife",
+     "latitude": 38.71111,
+     "longitude": -9.14773,
+     "note": "Dachbar auf einem Parkhaus im Bairro Alto. Zum Sonnenuntergang früh da sein.",
+     "signal": "In den Nachtleben-Tipps für 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "lissabon-pensao-amor",
+     "name": "Pensão Amor",
+     "theme": "nightlife",
+     "latitude": 38.70728,
+     "longitude": -9.14349,
+     "note": "Verspielte Bar in einem früheren Stundenhotel an der Pink Street.",
+     "signal": "In den Nachtleben-Tipps für 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "lissabon-musicbox",
+     "name": "Musicbox",
+     "theme": "nightlife",
+     "latitude": 38.70721,
+     "longitude": -9.14347,
+     "note": "Konzerte und Clubnächte unter einem Brückenbogen.",
+     "signal": "In den Nachtleben-Tipps für 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "lissabon-lux-fragil",
+     "name": "Lux Frágil",
+     "theme": "nightlife",
+     "latitude": 38.71493,
+     "longitude": -9.1206,
+     "note": "Der bekannteste Club der Stadt, mit Terrasse zum Fluss. Es wird erst sehr spät voll.",
+     "signal": "In den Nachtleben-Tipps für 2026",
+     "sourceID": "clubs"
+    }
+   ],
+   "trips": [
+    {
+     "id": "lissabon-drei-tage",
+     "title": "Lissabon in drei Tagen",
+     "subtitle": "Aussichtspunkte, Belém und guter Kaffee",
+     "days": [
+      {
+       "title": "Alfama und Aussicht",
+       "placeIDs": [
+        "lissabon-the-folks",
+        "lissabon-arco",
+        "lissabon-santa-luzia",
+        "lissabon-castelo",
+        "lissabon-senhora-do-monte"
+       ]
+      },
+      {
+       "title": "Belém am Fluss",
+       "placeIDs": [
+        "lissabon-jeronimos",
+        "lissabon-pasteis-de-belem",
+        "lissabon-padrao",
+        "lissabon-torre-belem",
+        "lissabon-maat"
+       ]
+      },
+      {
+       "title": "Chiado und LX Factory",
+       "placeIDs": [
+        "lissabon-dear-breakfast",
+        "lissabon-sao-pedro",
+        "lissabon-time-out",
+        "lissabon-lx-factory",
+        "lissabon-ler-devagar"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "lissabon-nachtleben",
+     "title": "Lissabon bis spät in die Nacht",
+     "subtitle": "Zwei Tage mit Dachbars und Clubs",
+     "days": [
+      {
+       "title": "Bairro Alto und Pink Street",
+       "placeIDs": [
+        "lissabon-heim",
+        "lissabon-sao-pedro",
+        "lissabon-lupita",
+        "lissabon-park-bar",
+        "lissabon-pink-street"
+       ]
+      },
+      {
+       "title": "Alfama und Lux",
+       "placeIDs": [
+        "lissabon-santa-luzia",
+        "lissabon-castelo",
+        "lissabon-praca-comercio",
+        "lissabon-time-out",
+        "lissabon-lux-fragil"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "london",
+   "name": "London",
+   "country": "Großbritannien",
+   "aliases": [
+    "london"
+   ],
+   "timeZoneIdentifier": "Europe/London",
+   "latitude": 51.5074,
+   "longitude": -0.1278,
+   "videoTotal": 338,
+   "sources": [
+    {
+     "id": "creator",
+     "title": "Triply Creator Picks: 338 Creator-Videos",
+     "url": "https://triplyplanner.com/creator-picks/london"
+    },
+    {
+     "id": "food",
+     "title": "TikTok-Restaurants in London (Plotline)",
+     "url": "https://getplotline.app/blog/best-london-restaurants-tiktok"
+    },
+    {
+     "id": "djmag",
+     "title": "DJ Mag Top 100 Clubs 2026",
+     "url": "https://edm-lab.com/en/aroun/dj-mag-top-100-clubs-2026/"
+    }
+   ],
+   "places": [
+    {
+     "id": "london-big-ben",
+     "name": "Big Ben",
+     "theme": "highlights",
+     "latitude": 51.50069,
+     "longitude": -0.12457,
+     "note": "Von der Westminster Bridge aus passt der ganze Turm ins Bild.",
+     "videoCount": 18,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-leadenhall",
+     "name": "Leadenhall Market",
+     "theme": "shopping",
+     "latitude": 51.51275,
+     "longitude": -0.08349,
+     "note": "Bemalte viktorianische Markthalle. Am Wochenende ist es dort fast leer.",
+     "videoCount": 15,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-covent-garden",
+     "name": "Covent Garden",
+     "theme": "shopping",
+     "latitude": 51.51151,
+     "longitude": -0.12251,
+     "note": "Markthalle, Straßenkünstler und viele kleine Läden.",
+     "videoCount": 15,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-fortnum",
+     "name": "Fortnum & Mason",
+     "theme": "shopping",
+     "latitude": 51.5085,
+     "longitude": -0.1381,
+     "note": "Tee, Kekse und schöne Dosen. Das beste Mitbringsel der Stadt.",
+     "videoCount": 14,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-borough-market",
+     "name": "Borough Market",
+     "theme": "food",
+     "latitude": 51.5055,
+     "longitude": -0.091,
+     "note": "Hungrig hingehen und teilen. Montags geschlossen, samstags sehr voll.",
+     "videoCount": 12,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-london-eye",
+     "name": "London Eye",
+     "theme": "view",
+     "latitude": 51.50319,
+     "longitude": -0.11952,
+     "note": "Eine Runde dauert etwa eine halbe Stunde. Online ist es günstiger.",
+     "videoCount": 12,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-sky-garden",
+     "name": "Sky Garden",
+     "theme": "view",
+     "latitude": 51.5113,
+     "longitude": -0.0836,
+     "note": "Garten im 35. Stock mit freiem Eintritt. Das Zeitfenster früh buchen.",
+     "videoCount": 11,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-camden-market",
+     "name": "Camden Market",
+     "theme": "shopping",
+     "latitude": 51.54149,
+     "longitude": -0.14626,
+     "note": "Essensstände, Vintage und Musikgeschichte am Kanal.",
+     "videoCount": 10,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-portobello",
+     "name": "Portobello Road",
+     "theme": "shopping",
+     "latitude": 51.51705,
+     "longitude": -0.2059,
+     "note": "Bunte Häuser in Notting Hill. Samstags ist der große Markt.",
+     "videoCount": 10,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-british-museum",
+     "name": "British Museum",
+     "theme": "culture",
+     "latitude": 51.51941,
+     "longitude": -0.12696,
+     "note": "Eintritt frei. Der überdachte Innenhof allein lohnt den Besuch.",
+     "videoCount": 10,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-neals-yard",
+     "name": "Neal’s Yard",
+     "theme": "highlights",
+     "latitude": 51.5144,
+     "longitude": -0.12652,
+     "note": "Winziger bunter Innenhof, leicht zu übersehen, zwei Minuten von Covent Garden.",
+     "videoCount": 10,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-tower-bridge",
+     "name": "Tower Bridge",
+     "theme": "highlights",
+     "latitude": 51.5055,
+     "longitude": -0.07537,
+     "note": "Zu Fuß hinüber und am Südufer umdrehen, dort ist der beste Blick.",
+     "videoCount": 9,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-horizon-22",
+     "name": "Horizon 22",
+     "theme": "view",
+     "latitude": 51.51453,
+     "longitude": -0.08297,
+     "note": "Sehr hohe Aussichtsetage mit freiem Eintritt. Karten sind schnell weg.",
+     "videoCount": 9,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-natural-history",
+     "name": "Natural History Museum",
+     "theme": "culture",
+     "latitude": 51.49656,
+     "longitude": -0.17638,
+     "note": "Eintritt frei, der Blauwal hängt gleich in der Eingangshalle.",
+     "videoCount": 9,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-battersea",
+     "name": "Battersea Power Station",
+     "theme": "shopping",
+     "latitude": 51.48244,
+     "longitude": -0.14527,
+     "note": "Altes Kraftwerk mit Läden und einem Glasaufzug im Schornstein.",
+     "videoCount": 8,
+     "sourceID": "creator"
+    },
+    {
+     "id": "london-dishoom",
+     "name": "Dishoom Covent Garden",
+     "theme": "food",
+     "latitude": 51.51253,
+     "longitude": -0.12683,
+     "note": "Indisch im Stil alter Bombay-Cafés. Beim Frühstück ist die Schlange am kürzesten.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "london-padella",
+     "name": "Padella",
+     "theme": "food",
+     "latitude": 51.50514,
+     "longitude": -0.08977,
+     "note": "Frische Pasta am Borough Market zu fairen Preisen.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "london-bao-soho",
+     "name": "BAO Soho",
+     "theme": "food",
+     "latitude": 51.51323,
+     "longitude": -0.1365,
+     "note": "Gedämpfte Brötchen mit Schweinebauch, klein, schnell und gut.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "london-sketch",
+     "name": "sketch",
+     "theme": "cafes",
+     "latitude": 51.51268,
+     "longitude": -0.14149,
+     "note": "Afternoon Tea in einem Haus, in dem jeder Raum anders aussieht. Sogar die Toiletten sind berühmt.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "london-fabric",
+     "name": "fabric",
+     "theme": "nightlife",
+     "latitude": 51.51954,
+     "longitude": -0.10245,
+     "note": "Drum and Bass, House und Techno in alten Kühlräumen. Karten vorab kaufen.",
+     "signal": "Platz 13 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    },
+    {
+     "id": "london-ministry-of-sound",
+     "name": "Ministry of Sound",
+     "theme": "nightlife",
+     "latitude": 51.49768,
+     "longitude": -0.0996,
+     "note": "Einer der bekanntesten Clubs der Welt, südlich der Themse.",
+     "signal": "Platz 24 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    },
+    {
+     "id": "london-koko",
+     "name": "KOKO",
+     "theme": "nightlife",
+     "latitude": 51.53499,
+     "longitude": -0.13928,
+     "note": "Rotes Theater in Camden mit Konzerten und Clubnächten.",
+     "signal": "Platz 66 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    },
+    {
+     "id": "london-studio-338",
+     "name": "Studio 338",
+     "theme": "nightlife",
+     "latitude": 51.49468,
+     "longitude": 0.0058,
+     "note": "Großer Club in Greenwich mit Terrasse, viele Partys beginnen schon am Tag.",
+     "signal": "Platz 20 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    }
+   ],
+   "trips": [
+    {
+     "id": "london-drei-tage",
+     "title": "London in drei Tagen",
+     "subtitle": "Märkte, freie Aussicht und Museen",
+     "days": [
+      {
+       "title": "Westminster und West End",
+       "placeIDs": [
+        "london-big-ben",
+        "london-london-eye",
+        "london-fortnum",
+        "london-neals-yard",
+        "london-dishoom"
+       ]
+      },
+      {
+       "title": "City und Southwark",
+       "placeIDs": [
+        "london-leadenhall",
+        "london-sky-garden",
+        "london-tower-bridge",
+        "london-borough-market",
+        "london-padella"
+       ]
+      },
+      {
+       "title": "Museen und Notting Hill",
+       "placeIDs": [
+        "london-british-museum",
+        "london-covent-garden",
+        "london-natural-history",
+        "london-portobello"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "london-nachtleben",
+     "title": "London bis spät in die Nacht",
+     "subtitle": "Zwei Tage mit Märkten und legendären Clubs",
+     "days": [
+      {
+       "title": "Soho und Farringdon",
+       "placeIDs": [
+        "london-covent-garden",
+        "london-neals-yard",
+        "london-sketch",
+        "london-bao-soho",
+        "london-fabric"
+       ]
+      },
+      {
+       "title": "Camden",
+       "placeIDs": [
+        "london-horizon-22",
+        "london-british-museum",
+        "london-camden-market",
+        "london-koko"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "amsterdam",
+   "name": "Amsterdam",
+   "country": "Niederlande",
+   "aliases": [
+    "amsterdam"
+   ],
+   "timeZoneIdentifier": "Europe/Amsterdam",
+   "latitude": 52.3702,
+   "longitude": 4.8952,
+   "videoTotal": 72,
+   "sources": [
+    {
+     "id": "creator",
+     "title": "Triply Creator Picks: 72 Creator-Videos",
+     "url": "https://triplyplanner.com/creator-picks/amsterdam"
+    },
+    {
+     "id": "djmag",
+     "title": "DJ Mag Top 100 Clubs 2026",
+     "url": "https://edm-lab.com/en/aroun/dj-mag-top-100-clubs-2026/"
+    },
+    {
+     "id": "clubs",
+     "title": "I amsterdam: Beste Clubs",
+     "url": "https://www.iamsterdam.com/en/whats-on/clubbing-and-nightlife/best-clubs"
+    }
+   ],
+   "places": [
+    {
+     "id": "amsterdam-albert-cuyp",
+     "name": "Albert Cuyp Markt",
+     "theme": "shopping",
+     "latitude": 52.3557,
+     "longitude": 4.8945,
+     "note": "Straßenmarkt in De Pijp. Frische Stroopwafels gleich am Stand essen. Sonntags geschlossen.",
+     "videoCount": 7,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-vondelpark",
+     "name": "Vondelpark",
+     "theme": "highlights",
+     "latitude": 52.358,
+     "longitude": 4.8686,
+     "note": "Der Stadtpark. Rad leihen und einmal ganz herum.",
+     "videoCount": 5,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-van-stapele",
+     "name": "Van Stapele Koekmakerij",
+     "theme": "cafes",
+     "latitude": 52.37197,
+     "longitude": 4.89335,
+     "note": "Hier gibt es nur eine einzige Sorte Keks: dunkle Schokolade mit weißem Kern. Jetzt am Rokin.",
+     "videoCount": 5,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-rijksmuseum",
+     "name": "Rijksmuseum",
+     "theme": "culture",
+     "latitude": 52.35999,
+     "longitude": 4.88526,
+     "note": "Rembrandts Nachtwache und eine wunderschöne Bibliothek. Zeitfenster buchen.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-lourens",
+     "name": "Lourens",
+     "theme": "cafes",
+     "latitude": 52.37476,
+     "longitude": 4.88826,
+     "note": "Kleines Frühstückscafé zwischen den Grachten.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-fabel-friet",
+     "name": "Fabel Friet",
+     "theme": "food",
+     "latitude": 52.36882,
+     "longitude": 4.88403,
+     "note": "Pommes mit Parmesan und Trüffelmayo. Die Schlange geht schneller, als sie aussieht.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-van-wonderen",
+     "name": "van Wonderen Stroopwafels",
+     "theme": "cafes",
+     "latitude": 52.36795,
+     "longitude": 4.89166,
+     "note": "Warme Sirupwaffeln mit Schokolade und bunten Toppings.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-van-gogh",
+     "name": "Van Gogh Museum",
+     "theme": "culture",
+     "latitude": 52.35837,
+     "longitude": 4.88106,
+     "note": "Nur mit Zeitfenster aus dem Netz, vor Ort gibt es keine Karten.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-anne-frank",
+     "name": "Anne Frank Haus",
+     "theme": "culture",
+     "latitude": 52.3751,
+     "longitude": 4.88396,
+     "note": "Karten kommen jeden Dienstag für sechs Wochen später in den Verkauf und sind schnell weg.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-foodhallen",
+     "name": "Foodhallen",
+     "theme": "food",
+     "latitude": 52.36769,
+     "longitude": 4.86818,
+     "note": "Viele Küchen in einem alten Straßenbahndepot. Gut bei Regen.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-chun-cafe",
+     "name": "Chun Café",
+     "theme": "cafes",
+     "latitude": 52.37048,
+     "longitude": 4.88394,
+     "note": "Koreanische Toasts und Matcha in den Neun Straßen.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-noordermarkt",
+     "name": "Noordermarkt und Jordaan",
+     "theme": "shopping",
+     "latitude": 52.37943,
+     "longitude": 4.88676,
+     "note": "Samstags Biomarkt, danach durch die stillen Grachten des Jordaan.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-pluk",
+     "name": "Pluk",
+     "theme": "cafes",
+     "latitude": 52.37035,
+     "longitude": 4.88349,
+     "note": "Frühstück, Kuchen und ein kleiner Laden an der Ecke.",
+     "videoCount": 2,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-adam-lookout",
+     "name": "A’DAM Lookout",
+     "theme": "view",
+     "latitude": 52.38395,
+     "longitude": 4.9023,
+     "note": "Mit der kostenlosen Fähre hinüber und dann über der Dachkante schaukeln.",
+     "videoCount": 2,
+     "sourceID": "creator"
+    },
+    {
+     "id": "amsterdam-neun-strassen",
+     "name": "De Negen Straatjes",
+     "theme": "shopping",
+     "latitude": 52.37022,
+     "longitude": 4.88605,
+     "note": "Neun kleine Straßen zwischen den Grachten mit Vintage, Büchern und Cafés."
+    },
+    {
+     "id": "amsterdam-winkel-43",
+     "name": "Winkel 43",
+     "theme": "cafes",
+     "latitude": 52.37909,
+     "longitude": 4.8863,
+     "note": "Der berühmte Apfelkuchen mit Sahne, direkt am Noordermarkt."
+    },
+    {
+     "id": "amsterdam-magere-brug",
+     "name": "Magere Brug",
+     "theme": "view",
+     "latitude": 52.36359,
+     "longitude": 4.90238,
+     "note": "Weiße Holzbrücke über die Amstel, abends mit vielen kleinen Lichtern."
+    },
+    {
+     "id": "amsterdam-shelter",
+     "name": "Shelter",
+     "theme": "nightlife",
+     "latitude": 52.38379,
+     "longitude": 4.90226,
+     "note": "Technoclub im Keller unter dem A’DAM Tower. Der Eingang ist eine Luke im Boden.",
+     "signal": "Platz 90 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    },
+    {
+     "id": "amsterdam-paradiso",
+     "name": "Paradiso",
+     "theme": "nightlife",
+     "latitude": 52.36227,
+     "longitude": 4.88394,
+     "note": "Konzerte und Clubnächte in einer früheren Kirche.",
+     "signal": "Vom Stadtportal empfohlen",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "amsterdam-melkweg",
+     "name": "Melkweg",
+     "theme": "nightlife",
+     "latitude": 52.36478,
+     "longitude": 4.88125,
+     "note": "Alte Milchfabrik mit mehreren Sälen, nahe dem Leidseplein.",
+     "signal": "Vom Stadtportal empfohlen",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "amsterdam-escape",
+     "name": "Escape",
+     "theme": "nightlife",
+     "latitude": 52.36641,
+     "longitude": 4.89635,
+     "note": "Großer Club am Rembrandtplein, eher Mainstream und zum Tanzen.",
+     "signal": "Vom Stadtportal empfohlen",
+     "sourceID": "clubs"
+    }
+   ],
+   "trips": [
+    {
+     "id": "amsterdam-drei-tage",
+     "title": "Amsterdam in drei Tagen",
+     "subtitle": "Grachten, Museen und viel Süßes",
+     "days": [
+      {
+       "title": "Neun Straßen und Jordaan",
+       "placeIDs": [
+        "amsterdam-lourens",
+        "amsterdam-neun-strassen",
+        "amsterdam-fabel-friet",
+        "amsterdam-anne-frank",
+        "amsterdam-winkel-43"
+       ]
+      },
+      {
+       "title": "Museen und De Pijp",
+       "placeIDs": [
+        "amsterdam-rijksmuseum",
+        "amsterdam-van-gogh",
+        "amsterdam-vondelpark",
+        "amsterdam-albert-cuyp"
+       ]
+      },
+      {
+       "title": "Zentrum und Noord",
+       "placeIDs": [
+        "amsterdam-van-stapele",
+        "amsterdam-van-wonderen",
+        "amsterdam-magere-brug",
+        "amsterdam-adam-lookout",
+        "amsterdam-foodhallen"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "amsterdam-nachtleben",
+     "title": "Amsterdam bis spät in die Nacht",
+     "subtitle": "Zwei Tage mit Cafés, Grachten und Clubs",
+     "days": [
+      {
+       "title": "Grachten und Paradiso",
+       "placeIDs": [
+        "amsterdam-pluk",
+        "amsterdam-neun-strassen",
+        "amsterdam-noordermarkt",
+        "amsterdam-foodhallen",
+        "amsterdam-paradiso"
+       ]
+      },
+      {
+       "title": "Noord bei Nacht",
+       "placeIDs": [
+        "amsterdam-albert-cuyp",
+        "amsterdam-vondelpark",
+        "amsterdam-fabel-friet",
+        "amsterdam-adam-lookout",
+        "amsterdam-shelter"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kopenhagen",
+   "name": "Kopenhagen",
+   "country": "Dänemark",
+   "aliases": [
+    "kopenhagen",
+    "copenhagen",
+    "københavn",
+    "kobenhavn"
+   ],
+   "timeZoneIdentifier": "Europe/Copenhagen",
+   "latitude": 55.6761,
+   "longitude": 12.5683,
+   "videoTotal": 45,
+   "sources": [
+    {
+     "id": "creator",
+     "title": "Triply Creator Picks: 45 Creator-Videos",
+     "url": "https://triplyplanner.com/creator-picks/copenhagen"
+    },
+    {
+     "id": "clubs",
+     "title": "Visit Copenhagen: Clubs",
+     "url": "https://www.visitcopenhagen.com/copenhagen/eat-drink/bars-and-nightlife/nightclubs-in-copenhagen"
+    },
+    {
+     "id": "techno",
+     "title": "Techno-Clubs in Kopenhagen (MMH Radio)",
+     "url": "https://mmhradio.com/features/best-techno-underground-clubs-copenhagen/"
+    }
+   ],
+   "places": [
+    {
+     "id": "kopenhagen-nyhavn",
+     "name": "Nyhavn",
+     "theme": "highlights",
+     "latitude": 55.6797,
+     "longitude": 12.5908,
+     "note": "Bunte Häuser am Kanal. Das beste Licht ist am Morgen auf der Sonnenseite.",
+     "videoCount": 4,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-hart-bageri",
+     "name": "Hart Bageri",
+     "theme": "cafes",
+     "latitude": 55.67541,
+     "longitude": 12.54553,
+     "note": "Kardamom-Croissants und Sauerteigbrot in Frederiksberg.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-tivoli",
+     "name": "Tivoli",
+     "theme": "highlights",
+     "latitude": 55.67369,
+     "longitude": 12.56817,
+     "note": "Alter Vergnügungspark mitten in der Stadt. Nur in den Saisons geöffnet, abends voller Lichter.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-studio-arhoj",
+     "name": "Studio Arhoj",
+     "theme": "shopping",
+     "latitude": 55.66188,
+     "longitude": 12.57616,
+     "note": "Bunte Keramik, direkt aus der Werkstatt am Wasser.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-juno",
+     "name": "Juno the Bakery",
+     "theme": "cafes",
+     "latitude": 55.70618,
+     "longitude": 12.58182,
+     "note": "Für viele die beste Kardamomschnecke der Stadt. Früh kommen, dann ist mehr Auswahl da.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-grundtvigs-kirke",
+     "name": "Grundtvigs Kirke",
+     "theme": "culture",
+     "latitude": 55.71659,
+     "longitude": 12.53379,
+     "note": "Riesige Kirche aus hellem Backstein, innen ganz still und schlicht.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-assistens",
+     "name": "Assistens Kirkegård",
+     "theme": "highlights",
+     "latitude": 55.68941,
+     "longitude": 12.55307,
+     "note": "Friedhof und Park zugleich. Hier liegt Hans Christian Andersen.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-la-cabra",
+     "name": "La Cabra",
+     "theme": "cafes",
+     "latitude": 55.68158,
+     "longitude": 12.57905,
+     "note": "Heller Röstkaffee und sehr gutes Gebäck in der Innenstadt.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-atelier-september",
+     "name": "Atelier September",
+     "theme": "cafes",
+     "latitude": 55.68208,
+     "longitude": 12.583,
+     "note": "Bekannt für das Avocadobrot und ruhige, schöne Räume.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-andersen-maillard",
+     "name": "Andersen & Maillard",
+     "theme": "cafes",
+     "latitude": 55.69034,
+     "longitude": 12.55514,
+     "note": "Rösterei in Nørrebro, beliebt für Croissants und Softeis.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-gasoline-grill",
+     "name": "Gasoline Grill",
+     "theme": "food",
+     "latitude": 55.68328,
+     "longitude": 12.58512,
+     "note": "Burger aus einer alten Tankstelle. Mittags hingehen, abends kann alles weg sein.",
+     "videoCount": 3,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-broens",
+     "name": "Broens Street Food",
+     "theme": "food",
+     "latitude": 55.67779,
+     "longitude": 12.59721,
+     "note": "Essensstände an der Brücke gegenüber von Nyhavn. Im Winter vorher die Zeiten prüfen.",
+     "videoCount": 2,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-designmuseum",
+     "name": "Designmuseum Danmark",
+     "theme": "culture",
+     "latitude": 55.68657,
+     "longitude": 12.59307,
+     "note": "Dänische Stühle, Plakate und ein schöner Garten im Innenhof.",
+     "videoCount": 2,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-reffen",
+     "name": "Reffen",
+     "theme": "food",
+     "latitude": 55.69359,
+     "longitude": 12.60844,
+     "note": "Großer Streetfood-Markt auf der alten Werftinsel. Vor allem in der warmen Jahreszeit.",
+     "videoCount": 2,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-hay-house",
+     "name": "HAY House",
+     "theme": "shopping",
+     "latitude": 55.67898,
+     "longitude": 12.58022,
+     "note": "Möbel und Kleinigkeiten auf zwei Etagen, mit Blick auf die Strøget.",
+     "videoCount": 2,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-buka",
+     "name": "BUKA",
+     "theme": "cafes",
+     "latitude": 55.68198,
+     "longitude": 12.58581,
+     "note": "Knusprige, dunkel gebackene Croissants.",
+     "videoCount": 2,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-lille-bakery",
+     "name": "Lille Bakery",
+     "theme": "cafes",
+     "latitude": 55.69001,
+     "longitude": 12.61323,
+     "note": "Bäckerei in einer Halle auf Refshaleøen. Gut mit Reffen zu verbinden.",
+     "videoCount": 2,
+     "sourceID": "creator"
+    },
+    {
+     "id": "kopenhagen-rundetaarn",
+     "name": "Rundetårn",
+     "theme": "view",
+     "latitude": 55.6814,
+     "longitude": 12.5757,
+     "note": "Ohne Treppen: Eine breite Rampe führt bis fast ganz nach oben."
+    },
+    {
+     "id": "kopenhagen-rosenborg",
+     "name": "Schloss Rosenborg",
+     "theme": "culture",
+     "latitude": 55.68555,
+     "longitude": 12.57778,
+     "note": "Kleines Schloss mit den Kronjuwelen, rundherum der Königsgarten."
+    },
+    {
+     "id": "kopenhagen-vor-frelsers",
+     "name": "Vor Frelsers Kirke",
+     "theme": "view",
+     "latitude": 55.67276,
+     "longitude": 12.59411,
+     "note": "Die Treppe windet sich außen um die Turmspitze. Nichts bei Höhenangst."
+    },
+    {
+     "id": "kopenhagen-culture-box",
+     "name": "Culture Box",
+     "theme": "nightlife",
+     "latitude": 55.68641,
+     "longitude": 12.58394,
+     "note": "Der bekannteste Club der Stadt für elektronische Musik.",
+     "signal": "Von Visit Copenhagen empfohlen",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "kopenhagen-jolene",
+     "name": "Jolene Bar",
+     "theme": "nightlife",
+     "latitude": 55.66737,
+     "longitude": 12.56114,
+     "note": "Lockere Bar mit DJs im Meatpacking District, queer und offen für alle.",
+     "signal": "Von Visit Copenhagen empfohlen",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "kopenhagen-hangaren",
+     "name": "Hangaren",
+     "theme": "nightlife",
+     "latitude": 55.69138,
+     "longitude": 12.61691,
+     "note": "Große Halle auf Refshaleøen. Nur an einzelnen Terminen, Programm prüfen.",
+     "signal": "In den Techno-Tipps der Stadt",
+     "sourceID": "techno"
+    }
+   ],
+   "trips": [
+    {
+     "id": "kopenhagen-drei-tage",
+     "title": "Kopenhagen in drei Tagen",
+     "subtitle": "Gebäck, Design und Wasser",
+     "days": [
+      {
+       "title": "Nyhavn und Innenstadt",
+       "placeIDs": [
+        "kopenhagen-atelier-september",
+        "kopenhagen-rosenborg",
+        "kopenhagen-rundetaarn",
+        "kopenhagen-nyhavn",
+        "kopenhagen-broens"
+       ]
+      },
+      {
+       "title": "Nørrebro und Tivoli",
+       "placeIDs": [
+        "kopenhagen-andersen-maillard",
+        "kopenhagen-assistens",
+        "kopenhagen-hart-bageri",
+        "kopenhagen-tivoli"
+       ]
+      },
+      {
+       "title": "Design und Refshaleøen",
+       "placeIDs": [
+        "kopenhagen-juno",
+        "kopenhagen-designmuseum",
+        "kopenhagen-vor-frelsers",
+        "kopenhagen-reffen"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "kopenhagen-nachtleben",
+     "title": "Kopenhagen am Wochenende",
+     "subtitle": "Zwei Tage mit Kaffee, Design und Clubs",
+     "days": [
+      {
+       "title": "Innenstadt und Culture Box",
+       "placeIDs": [
+        "kopenhagen-la-cabra",
+        "kopenhagen-hay-house",
+        "kopenhagen-nyhavn",
+        "kopenhagen-gasoline-grill",
+        "kopenhagen-culture-box"
+       ]
+      },
+      {
+       "title": "Christianshavn und Meatpacking",
+       "placeIDs": [
+        "kopenhagen-buka",
+        "kopenhagen-vor-frelsers",
+        "kopenhagen-broens",
+        "kopenhagen-tivoli",
+        "kopenhagen-jolene"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "budapest",
+   "name": "Budapest",
+   "country": "Ungarn",
+   "aliases": [
+    "budapest"
+   ],
+   "timeZoneIdentifier": "Europe/Budapest",
+   "latitude": 47.4979,
+   "longitude": 19.0402,
+   "sources": [
+    {
+     "id": "insta",
+     "title": "20 Instagram-Spots in Budapest (Flying Scots Girl)",
+     "url": "https://flyingscotsgirl.com/2026/05/11/20-best-instagram-spots-in-budapest/"
+    },
+    {
+     "id": "wlb",
+     "title": "Budapests bekannteste Social-Media-Orte (We Love Budapest)",
+     "url": "https://welovebudapest.com/en/toplist/most-popular-budapest-spots-on-social-media-are-they-worth-visiting/"
+    },
+    {
+     "id": "clubs",
+     "title": "Budapest Nightlife (Just Budapest)",
+     "url": "https://justbudapest.com/budapest-nightlife/"
+    },
+    {
+     "id": "news",
+     "title": "Citadella wieder offen (Daily News Hungary)",
+     "url": "https://dailynewshungary.com/citadella-reopening-budapest-top-panorama-free-park-exhibition"
+    }
+   ],
+   "places": [
+    {
+     "id": "budapest-fischerbastei",
+     "name": "Fischerbastei",
+     "theme": "view",
+     "latitude": 47.50204,
+     "longitude": 19.03457,
+     "note": "Weiße Türmchen und das Parlament genau gegenüber. Zum Sonnenaufgang fast leer.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "budapest-szechenyi-bad",
+     "name": "Széchenyi-Bad",
+     "theme": "highlights",
+     "latitude": 47.51875,
+     "longitude": 19.08158,
+     "note": "Warmes Thermalbad im gelben Palast, auch im Winter draußen. Badeschuhe mitnehmen.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "budapest-parlament",
+     "name": "Parlament",
+     "theme": "highlights",
+     "latitude": 47.5071,
+     "longitude": 19.0456,
+     "note": "Innen nur mit Führung, vorab buchen. Abends vom anderen Ufer aus anschauen.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "budapest-matthiaskirche",
+     "name": "Matthiaskirche",
+     "theme": "culture",
+     "latitude": 47.50195,
+     "longitude": 19.03421,
+     "note": "Buntes Ziegeldach, direkt neben der Fischerbastei.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "budapest-new-york-cafe",
+     "name": "New York Café",
+     "theme": "cafes",
+     "latitude": 47.49872,
+     "longitude": 19.07045,
+     "note": "Gold, Stuck und Kronleuchter. Mit Reservierung geht es an der Schlange vorbei.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "budapest-szabo-ervin",
+     "name": "Szabó-Ervin-Bibliothek",
+     "theme": "culture",
+     "latitude": 47.48941,
+     "longitude": 19.06451,
+     "note": "Leseräume in einem alten Palais. Leise sein, hier wird wirklich gelernt.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "budapest-freiheitsbruecke",
+     "name": "Freiheitsbrücke",
+     "theme": "view",
+     "latitude": 47.48585,
+     "longitude": 19.0551,
+     "note": "Grüne Eisenbrücke, zu Fuß am schönsten kurz vor Sonnenuntergang.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "budapest-vajdahunyad",
+     "name": "Burg Vajdahunyad",
+     "theme": "highlights",
+     "latitude": 47.51496,
+     "longitude": 19.08298,
+     "note": "Märchenburg im Stadtwäldchen, fünf Minuten vom Széchenyi-Bad.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "budapest-oper",
+     "name": "Staatsoper",
+     "theme": "culture",
+     "latitude": 47.50258,
+     "longitude": 19.05841,
+     "note": "Führung am Nachmittag oder günstige Karte für den Abend.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "budapest-markthalle",
+     "name": "Große Markthalle",
+     "theme": "shopping",
+     "latitude": 47.48705,
+     "longitude": 19.05833,
+     "note": "Unten Paprika und Gemüse, oben Lángos. Sonntags meist geschlossen.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "budapest-burggartenbasar",
+     "name": "Burggartenbasar",
+     "theme": "highlights",
+     "latitude": 47.496,
+     "longitude": 19.04,
+     "note": "Gärten und Arkaden am Fuß der Burg, der schönste Weg hinauf.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "budapest-citadella",
+     "name": "Citadella",
+     "theme": "view",
+     "latitude": 47.48727,
+     "longitude": 19.04587,
+     "note": "Der höchste Blick über die Donau, mit neuem Park in den alten Mauern.",
+     "signal": "Nach elf Jahren seit April 2026 wieder offen",
+     "sourceID": "news"
+    },
+    {
+     "id": "budapest-stephansbasilika",
+     "name": "St.-Stephans-Basilika",
+     "theme": "view",
+     "latitude": 47.5009,
+     "longitude": 19.054,
+     "note": "Von der Kuppel sieht man in alle Richtungen. Davor ein großer Platz mit Cafés."
+    },
+    {
+     "id": "budapest-gelarto-rosa",
+     "name": "Gelarto Rosa",
+     "theme": "cafes",
+     "latitude": 47.50143,
+     "longitude": 19.05304,
+     "note": "Eis in Form einer Rose, gleich bei der Basilika.",
+     "signal": "Bekannt aus den sozialen Medien",
+     "sourceID": "wlb"
+    },
+    {
+     "id": "budapest-fluffy-and-me",
+     "name": "Fluffy & Me",
+     "theme": "cafes",
+     "latitude": 47.50055,
+     "longitude": 19.0605,
+     "note": "Wackelige Soufflé-Pfannkuchen, frisch gemacht. Etwas Zeit mitbringen.",
+     "signal": "Bekannt aus den sozialen Medien",
+     "sourceID": "wlb"
+    },
+    {
+     "id": "budapest-karavan",
+     "name": "Karaván",
+     "theme": "food",
+     "latitude": 47.49723,
+     "longitude": 19.0631,
+     "note": "Kleiner Streetfood-Hof direkt neben dem Szimpla Kert."
+    },
+    {
+     "id": "budapest-szimpla-kert",
+     "name": "Szimpla Kert",
+     "theme": "nightlife",
+     "latitude": 47.49688,
+     "longitude": 19.06286,
+     "note": "Die bekannteste Ruinenbar der Stadt. Früh am Abend kommt ihr noch ohne Schlange hinein.",
+     "signal": "In den Nachtleben-Tipps für 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "budapest-instant-fogas",
+     "name": "Instant-Fogas",
+     "theme": "nightlife",
+     "latitude": 47.5005,
+     "longitude": 19.06526,
+     "note": "Riesiger Komplex mit vielen Tanzflächen in alten Wohnhäusern.",
+     "signal": "In den Nachtleben-Tipps für 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "budapest-doboz",
+     "name": "Doboz",
+     "theme": "nightlife",
+     "latitude": 47.49791,
+     "longitude": 19.06677,
+     "note": "Club mit Innenhof und einem großen Gorilla am Baum.",
+     "signal": "In den Nachtleben-Tipps für 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "budapest-akvarium",
+     "name": "Akvárium Klub",
+     "theme": "nightlife",
+     "latitude": 47.49825,
+     "longitude": 19.05403,
+     "note": "Konzerte und Partys unter einem Wasserbecken mitten im Zentrum.",
+     "signal": "In den Nachtleben-Tipps für 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "budapest-a38",
+     "name": "A38",
+     "theme": "nightlife",
+     "latitude": 47.47658,
+     "longitude": 19.06262,
+     "note": "Konzertclub auf einem alten Schiff auf der Donau.",
+     "signal": "In den Nachtleben-Tipps für 2026",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "budapest-bar-360",
+     "name": "360 Bar",
+     "theme": "nightlife",
+     "latitude": 47.50375,
+     "longitude": 19.06143,
+     "note": "Dachbar an der Andrássy út mit Rundumblick. Im Winter sitzt man in Glaskuppeln.",
+     "signal": "In den Nachtleben-Tipps für 2026",
+     "sourceID": "clubs"
+    }
+   ],
+   "trips": [
+    {
+     "id": "budapest-drei-tage",
+     "title": "Budapest in drei Tagen",
+     "subtitle": "Burg, Bäder und Donau",
+     "days": [
+      {
+       "title": "Burgviertel",
+       "placeIDs": [
+        "budapest-burggartenbasar",
+        "budapest-fischerbastei",
+        "budapest-matthiaskirche",
+        "budapest-parlament",
+        "budapest-gelarto-rosa"
+       ]
+      },
+      {
+       "title": "Stadtwäldchen und Andrássy út",
+       "placeIDs": [
+        "budapest-szechenyi-bad",
+        "budapest-vajdahunyad",
+        "budapest-oper",
+        "budapest-new-york-cafe"
+       ]
+      },
+      {
+       "title": "Pest und Gellértberg",
+       "placeIDs": [
+        "budapest-stephansbasilika",
+        "budapest-szabo-ervin",
+        "budapest-markthalle",
+        "budapest-freiheitsbruecke",
+        "budapest-citadella"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "budapest-nachtleben",
+     "title": "Budapest und die Ruinenbars",
+     "subtitle": "Zwei Tage mit Thermalbad und langen Nächten",
+     "days": [
+      {
+       "title": "Jüdisches Viertel",
+       "placeIDs": [
+        "budapest-new-york-cafe",
+        "budapest-stephansbasilika",
+        "budapest-fluffy-and-me",
+        "budapest-karavan",
+        "budapest-szimpla-kert"
+       ]
+      },
+      {
+       "title": "Bad und Dachbar",
+       "placeIDs": [
+        "budapest-szechenyi-bad",
+        "budapest-vajdahunyad",
+        "budapest-oper",
+        "budapest-bar-360",
+        "budapest-instant-fogas"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prag",
+   "name": "Prag",
+   "country": "Tschechien",
+   "aliases": [
+    "prag",
+    "prague",
+    "praha"
+   ],
+   "timeZoneIdentifier": "Europe/Prague",
+   "latitude": 50.0875,
+   "longitude": 14.4213,
+   "sources": [
+    {
+     "id": "insta",
+     "title": "Instagram-Spots in Prag (Madison’s Footsteps)",
+     "url": "https://www.madisonsfootsteps.com/prague-instagram-spots/"
+    },
+    {
+     "id": "food",
+     "title": "Lonely Planet: Essen und Trinken in Prag",
+     "url": "https://www.lonelyplanet.com/articles/local-flavor-where-to-eat-and-drink-in-prague"
+    },
+    {
+     "id": "clubs",
+     "title": "Beste Clubs in Prag (Prague Trip)",
+     "url": "https://www.prague-trip.com/nightlife/best-clubs/"
+    },
+    {
+     "id": "djmag",
+     "title": "DJ Mag Top 100 Clubs 2026",
+     "url": "https://edm-lab.com/en/aroun/dj-mag-top-100-clubs-2026/"
+    }
+   ],
+   "places": [
+    {
+     "id": "prag-karlsbruecke",
+     "name": "Karlsbrücke",
+     "theme": "highlights",
+     "latitude": 50.0865,
+     "longitude": 14.4114,
+     "note": "Vor acht Uhr gehört sie fast euch allein.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-lennon-mauer",
+     "name": "Lennon-Mauer",
+     "theme": "highlights",
+     "latitude": 50.08624,
+     "longitude": 14.40678,
+     "note": "Die Wand sieht jede Woche anders aus. Wenige Schritte von der Karlsbrücke.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-altstaedter-ring",
+     "name": "Altstädter Ring",
+     "theme": "highlights",
+     "latitude": 50.08756,
+     "longitude": 14.42118,
+     "note": "Rathausuhr, Teynkirche und viel Leben. Die Uhr spielt zu jeder vollen Stunde am Tag.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-goldenes-gaesschen",
+     "name": "Prager Burg und Goldenes Gässchen",
+     "theme": "highlights",
+     "latitude": 50.09219,
+     "longitude": 14.4039,
+     "note": "Winzige bunte Häuser in der Burg. In einem hat Kafka geschrieben.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-u-prince",
+     "name": "Terasa U Prince",
+     "theme": "view",
+     "latitude": 50.0867,
+     "longitude": 14.42028,
+     "note": "Dachterrasse über dem Altstädter Ring. Der Blick ist besser als das Preis-Leistungs-Verhältnis.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-tanzendes-haus",
+     "name": "Tanzendes Haus",
+     "theme": "view",
+     "latitude": 50.07543,
+     "longitude": 14.41396,
+     "note": "Schiefes Haus am Fluss mit einer Bar auf dem Dach.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-petrin",
+     "name": "Petřín",
+     "theme": "view",
+     "latitude": 50.08352,
+     "longitude": 14.39508,
+     "note": "Aussichtsturm im Park, im Frühling zwischen blühenden Bäumen.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-kafka-kopf",
+     "name": "Kafka-Kopf",
+     "theme": "culture",
+     "latitude": 50.08158,
+     "longitude": 14.42093,
+     "note": "Spiegelnder Kopf aus drehenden Scheiben. Er bewegt sich zu festen Zeiten.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-buecherturm",
+     "name": "Bücherturm der Stadtbibliothek",
+     "theme": "culture",
+     "latitude": 50.08741,
+     "longitude": 14.41736,
+     "note": "Turm aus Tausenden Büchern, der endlos wirkt. Ein paar Minuten anstehen lohnt sich.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-vrtba-garten",
+     "name": "Vrtba-Garten",
+     "theme": "highlights",
+     "latitude": 50.08665,
+     "longitude": 14.40292,
+     "note": "Versteckter Barockgarten auf der Kleinseite. Im Winter geschlossen.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-strahov",
+     "name": "Kloster Strahov",
+     "theme": "culture",
+     "latitude": 50.08632,
+     "longitude": 14.38926,
+     "note": "Zwei prächtige Bibliothekssäle und gleich daneben ein weiter Blick über die Stadt.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-letna",
+     "name": "Letná",
+     "theme": "view",
+     "latitude": 50.09472,
+     "longitude": 14.41591,
+     "note": "Vom Metronom sieht man alle Brücken hintereinander. Dazu ein Bier im Park.",
+     "signal": "Beliebter Fotospot auf Instagram",
+     "sourceID": "insta"
+    },
+    {
+     "id": "prag-eska",
+     "name": "Eska",
+     "theme": "food",
+     "latitude": 50.09134,
+     "longitude": 14.45441,
+     "note": "Bäckerei und Restaurant in einer alten Fabrik in Karlín.",
+     "signal": "Von Lonely Planet empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "prag-lokal",
+     "name": "Lokál Dlouhááá",
+     "theme": "food",
+     "latitude": 50.09066,
+     "longitude": 14.42577,
+     "note": "Langer Gastraum, frisches Pilsner und tschechische Küche.",
+     "signal": "Von Lonely Planet empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "prag-mysak",
+     "name": "Myšák",
+     "theme": "cafes",
+     "latitude": 50.08123,
+     "longitude": 14.42474,
+     "note": "Alte Konditorei mit Torten, Windbeuteln und tschechischem Frühstück.",
+     "signal": "Von Lonely Planet empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "prag-kuchyn",
+     "name": "Kuchyň",
+     "theme": "food",
+     "latitude": 50.08943,
+     "longitude": 14.39779,
+     "note": "Tschechische Küche gleich neben der Burg, mit Terrasse über den Dächern.",
+     "signal": "Von Lonely Planet empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "prag-cafe-savoy",
+     "name": "Café Savoy",
+     "theme": "cafes",
+     "latitude": 50.08101,
+     "longitude": 14.40727,
+     "note": "Frühstück unter einer alten Kassettendecke. Am Wochenende reservieren."
+    },
+    {
+     "id": "prag-hemingway-bar",
+     "name": "Hemingway Bar",
+     "theme": "nightlife",
+     "latitude": 50.084,
+     "longitude": 14.414,
+     "note": "Kleine Cocktailbar mit sehr guten Drinks. Ohne Reservierung wird es schwer.",
+     "signal": "Von Lonely Planet empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "prag-duplex",
+     "name": "Duplex",
+     "theme": "nightlife",
+     "latitude": 50.08245,
+     "longitude": 14.42655,
+     "note": "Club auf dem Dach am Wenzelsplatz, mit Terrasse und Blick über die Stadt.",
+     "signal": "Platz 38 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    },
+    {
+     "id": "prag-cross-club",
+     "name": "Cross Club",
+     "theme": "nightlife",
+     "latitude": 50.1082,
+     "longitude": 14.4433,
+     "note": "Labyrinth aus bewegten Metallteilen und Licht, mit Drum and Bass und Techno.",
+     "signal": "In den Clubtipps für Prag",
+     "sourceID": "clubs"
+    },
+    {
+     "id": "prag-chapeau-rouge",
+     "name": "Chapeau Rouge",
+     "theme": "nightlife",
+     "latitude": 50.08805,
+     "longitude": 14.42465,
+     "note": "Rote Bar oben, Club im Keller, mitten in der Altstadt.",
+     "signal": "In den Clubtipps für Prag",
+     "sourceID": "clubs"
+    }
+   ],
+   "trips": [
+    {
+     "id": "prag-drei-tage",
+     "title": "Prag in drei Tagen",
+     "subtitle": "Brücken, Burg und gutes Essen",
+     "days": [
+      {
+       "title": "Altstadt",
+       "placeIDs": [
+        "prag-altstaedter-ring",
+        "prag-buecherturm",
+        "prag-karlsbruecke",
+        "prag-lennon-mauer",
+        "prag-cafe-savoy"
+       ]
+      },
+      {
+       "title": "Burg und Kleinseite",
+       "placeIDs": [
+        "prag-strahov",
+        "prag-goldenes-gaesschen",
+        "prag-kuchyn",
+        "prag-vrtba-garten",
+        "prag-petrin"
+       ]
+      },
+      {
+       "title": "Neustadt, Karlín und Letná",
+       "placeIDs": [
+        "prag-mysak",
+        "prag-kafka-kopf",
+        "prag-tanzendes-haus",
+        "prag-eska",
+        "prag-letna"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "prag-nachtleben",
+     "title": "Prag bis spät in die Nacht",
+     "subtitle": "Zwei Tage mit Aussicht, Bars und Clubs",
+     "days": [
+      {
+       "title": "Altstadt und Duplex",
+       "placeIDs": [
+        "prag-karlsbruecke",
+        "prag-buecherturm",
+        "prag-lokal",
+        "prag-hemingway-bar",
+        "prag-duplex"
+       ]
+      },
+      {
+       "title": "Letná und Cross Club",
+       "placeIDs": [
+        "prag-mysak",
+        "prag-kafka-kopf",
+        "prag-letna",
+        "prag-eska",
+        "prag-cross-club"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tokio",
+   "name": "Tokio",
+   "country": "Japan",
+   "aliases": [
+    "tokio",
+    "tokyo",
+    "東京"
+   ],
+   "timeZoneIdentifier": "Asia/Tokyo",
+   "latitude": 35.6762,
+   "longitude": 139.6503,
+   "videoTotal": 1090,
+   "sources": [
+    {
+     "id": "creator",
+     "title": "Triply Creator Picks: 1.090 Creator-Videos",
+     "url": "https://triplyplanner.com/creator-picks/tokyo"
+    },
+    {
+     "id": "food",
+     "title": "TikTok-Restaurants in Tokio (Plotline)",
+     "url": "https://getplotline.app/blog/best-tokyo-restaurants-tiktok"
+    },
+    {
+     "id": "djmag",
+     "title": "DJ Mag Top 100 Clubs 2026",
+     "url": "https://edm-lab.com/en/aroun/dj-mag-top-100-clubs-2026/"
+    }
+   ],
+   "places": [
+    {
+     "id": "tokio-tokyo-tower",
+     "name": "Tokyo Tower",
+     "theme": "view",
+     "latitude": 35.65861,
+     "longitude": 139.74554,
+     "note": "Am schönsten von unten, aus dem Shiba-Park. Abends leuchtet er orange.",
+     "videoCount": 50,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-shibuya-crossing",
+     "name": "Shibuya Crossing",
+     "theme": "highlights",
+     "latitude": 35.6595,
+     "longitude": 139.7005,
+     "note": "Einmal mitlaufen, dann von oben zuschauen, zum Beispiel vom Bahnhof aus.",
+     "videoCount": 42,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-sensoji",
+     "name": "Sensō-ji",
+     "theme": "highlights",
+     "latitude": 35.71476,
+     "longitude": 139.79665,
+     "note": "Tokios ältester Tempel. Vor acht Uhr oder nach Einbruch der Dunkelheit ist es ruhig.",
+     "videoCount": 35,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-shibuya-sky",
+     "name": "Shibuya Sky",
+     "theme": "view",
+     "latitude": 35.65836,
+     "longitude": 139.70221,
+     "note": "Offene Dachterrasse. Das Zeitfenster zum Sonnenuntergang ist Wochen vorher weg.",
+     "videoCount": 35,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-akihabara",
+     "name": "Akihabara",
+     "theme": "shopping",
+     "latitude": 35.69893,
+     "longitude": 139.77132,
+     "note": "Elektronik, Anime und Spielhallen auf vielen Etagen.",
+     "videoCount": 29,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-takeshita",
+     "name": "Takeshita Street",
+     "theme": "shopping",
+     "latitude": 35.671,
+     "longitude": 139.705,
+     "note": "Bunte Mode, Crêpes und viel Gedränge in Harajuku.",
+     "videoCount": 22,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-skytree",
+     "name": "Tokyo Skytree",
+     "theme": "view",
+     "latitude": 35.7101,
+     "longitude": 139.8107,
+     "note": "Der höchste Turm Japans. Bei klarer Sicht sieht man den Fuji.",
+     "videoCount": 21,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-ueno-park",
+     "name": "Ueno-Park",
+     "theme": "highlights",
+     "latitude": 35.71405,
+     "longitude": 139.77408,
+     "note": "Museen, Teich und im Frühling die Kirschblüte.",
+     "videoCount": 21,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-meiji-jingu",
+     "name": "Meiji-Schrein",
+     "theme": "highlights",
+     "latitude": 35.67611,
+     "longitude": 139.70053,
+     "note": "Breiter Waldweg zum Schrein, gleich hinter dem Trubel von Harajuku.",
+     "videoCount": 20,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-omoide-yokocho",
+     "name": "Omoide Yokocho",
+     "theme": "food",
+     "latitude": 35.693,
+     "longitude": 139.69939,
+     "note": "Schmale Gasse mit Laternen und winzigen Grillbars. Bargeld mitnehmen.",
+     "videoCount": 19,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-yanaka-ginza",
+     "name": "Yanaka Ginza",
+     "theme": "shopping",
+     "latitude": 35.7277,
+     "longitude": 139.76535,
+     "note": "Alte Einkaufsstraße mit Snacks und Katzenmotiven, ganz ohne Hochhäuser.",
+     "videoCount": 16,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-teamlab-borderless",
+     "name": "teamLab Borderless",
+     "theme": "culture",
+     "latitude": 35.66207,
+     "longitude": 139.74326,
+     "note": "Räume aus Licht, durch die man sich treiben lässt. Karten vorab buchen.",
+     "videoCount": 15,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-tocho",
+     "name": "Rathaus Tokio",
+     "theme": "view",
+     "latitude": 35.68951,
+     "longitude": 139.6918,
+     "note": "Aussichtsetage im 45. Stock mit freiem Eintritt.",
+     "videoCount": 14,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-ameyoko",
+     "name": "Ameyoko",
+     "theme": "shopping",
+     "latitude": 35.70992,
+     "longitude": 139.77495,
+     "note": "Lebhafter Markt unter den Bahngleisen in Ueno.",
+     "videoCount": 14,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-shinjuku-gyoen",
+     "name": "Shinjuku Gyoen",
+     "theme": "highlights",
+     "latitude": 35.68507,
+     "longitude": 139.70952,
+     "note": "Großer Garten mit weiten Wiesen. Montags meist geschlossen.",
+     "videoCount": 13,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-nezu-schrein",
+     "name": "Nezu-Schrein",
+     "theme": "highlights",
+     "latitude": 35.7202,
+     "longitude": 139.76077,
+     "note": "Rote Torbögen wie in Kyoto, aber fast ohne Menschen.",
+     "videoCount": 12,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-tsukiji",
+     "name": "Tsukiji Outer Market",
+     "theme": "food",
+     "latitude": 35.66559,
+     "longitude": 139.77028,
+     "note": "Frühstück mit Sushi und Spießen. Gegen Mittag schließen viele Stände.",
+     "videoCount": 12,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-ichiran",
+     "name": "ICHIRAN Shibuya",
+     "theme": "food",
+     "latitude": 35.66111,
+     "longitude": 139.70091,
+     "note": "Ramen in der Einzelkabine, bestellt am Automaten. Rund um die Uhr beliebt.",
+     "videoCount": 11,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-teamlab-planets",
+     "name": "teamLab Planets",
+     "theme": "culture",
+     "latitude": 35.64904,
+     "longitude": 139.78987,
+     "note": "Barfuß durch Wasser und Blumen. Hose, die sich hochkrempeln lässt.",
+     "videoCount": 10,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-afuri",
+     "name": "AFURI Ebisu",
+     "theme": "food",
+     "latitude": 35.6483,
+     "longitude": 139.71086,
+     "note": "Leichte Ramen mit Yuzu, ein guter Einstieg.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "tokio-fuunji",
+     "name": "Fūunji",
+     "theme": "food",
+     "latitude": 35.68689,
+     "longitude": 139.69661,
+     "note": "Nudeln zum Dippen in dicker Brühe, wenige Minuten vom Bahnhof Shinjuku.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "tokio-shirohige",
+     "name": "Shiro-Hige’s Cream Puff Factory",
+     "theme": "cafes",
+     "latitude": 35.65895,
+     "longitude": 139.66277,
+     "note": "Windbeutel in Form von Totoro. Früh kommen, sie sind schnell ausverkauft.",
+     "signal": "Oft auf TikTok empfohlen",
+     "sourceID": "food"
+    },
+    {
+     "id": "tokio-golden-gai",
+     "name": "Golden Gai",
+     "theme": "nightlife",
+     "latitude": 35.6941,
+     "longitude": 139.7047,
+     "note": "Gassen voller Bars mit nur wenigen Plätzen. Manche nehmen eine Sitzgebühr.",
+     "videoCount": 11,
+     "sourceID": "creator"
+    },
+    {
+     "id": "tokio-zouk-tokyo",
+     "name": "Zouk Tokyo",
+     "theme": "nightlife",
+     "latitude": 35.67075,
+     "longitude": 139.76001,
+     "note": "Großer, glänzender Club in Ginza. Ausweis mitnehmen.",
+     "signal": "Platz 51 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    },
+    {
+     "id": "tokio-warp-shinjuku",
+     "name": "WARP Shinjuku",
+     "theme": "nightlife",
+     "latitude": 35.69511,
+     "longitude": 139.70126,
+     "note": "EDM und Pop mitten in Kabukichō.",
+     "signal": "Platz 73 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    },
+    {
+     "id": "tokio-womb",
+     "name": "WOMB",
+     "theme": "nightlife",
+     "latitude": 35.6584,
+     "longitude": 139.69496,
+     "note": "House und Techno in Shibuya mit einer riesigen Discokugel.",
+     "signal": "Platz 88 der DJ Mag Top 100 Clubs 2026",
+     "sourceID": "djmag"
+    }
+   ],
+   "trips": [
+    {
+     "id": "tokio-drei-tage",
+     "title": "Tokio in drei Tagen",
+     "subtitle": "Die meistgezeigten Orte, sinnvoll sortiert",
+     "days": [
+      {
+       "title": "Asakusa und Ueno",
+       "placeIDs": [
+        "tokio-sensoji",
+        "tokio-skytree",
+        "tokio-ueno-park",
+        "tokio-ameyoko",
+        "tokio-akihabara"
+       ]
+      },
+      {
+       "title": "Harajuku und Shibuya",
+       "placeIDs": [
+        "tokio-meiji-jingu",
+        "tokio-takeshita",
+        "tokio-shibuya-crossing",
+        "tokio-shibuya-sky",
+        "tokio-ichiran"
+       ]
+      },
+      {
+       "title": "Tsukiji bis Shinjuku",
+       "placeIDs": [
+        "tokio-tsukiji",
+        "tokio-teamlab-borderless",
+        "tokio-tokyo-tower",
+        "tokio-shinjuku-gyoen",
+        "tokio-omoide-yokocho"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "tokio-nachtleben",
+     "title": "Tokio bis spät in die Nacht",
+     "subtitle": "Zwei Tage mit Aussicht, Ramen und Clubs",
+     "days": [
+      {
+       "title": "Shinjuku",
+       "placeIDs": [
+        "tokio-shinjuku-gyoen",
+        "tokio-fuunji",
+        "tokio-tocho",
+        "tokio-omoide-yokocho",
+        "tokio-golden-gai"
+       ]
+      },
+      {
+       "title": "Ebisu und Shibuya",
+       "placeIDs": [
+        "tokio-teamlab-planets",
+        "tokio-afuri",
+        "tokio-shibuya-crossing",
+        "tokio-shibuya-sky",
+        "tokio-womb"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

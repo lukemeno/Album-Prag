@@ -559,6 +559,34 @@ private struct PlaceResolutionSnapshot: Equatable {
         return saved
     }
 
+    /// Schreibt mehrere Orte in einem Schritt: alle oder keiner. Zum Löschen bleibt `upsert`, weil es Bilder aufräumt.
+    @discardableResult func saveTogether(_ inputs: [Place]) -> Bool {
+        guard !loadFailed, !inputs.isEmpty, !inputs.contains(where: \.deleted) else { return false }
+        let previous = data
+        let commitDate = Date()
+        for input in inputs {
+            var place = input
+            place.updatedAt = commitDate
+            let index = data.places.firstIndex { $0.id == place.id }
+            let existing = index.map { data.places[$0] }
+            if place.franked != (existing?.franked ?? false) || place.plannedDate != existing?.plannedDate
+                || place.day != existing?.day || place.dayOrder != existing?.dayOrder {
+                place.planningUpdatedAt = commitDate
+            }
+            if let index { data.places[index] = place } else { data.places.append(place) }
+            data.dirty.insert(place.id)
+        }
+        guard persist() else {
+            data = previous
+            return false
+        }
+        scheduleSync()
+        for place in inputs where place.image == nil && !place.automaticPhotoSuppressed {
+            photoResolutionCoordinator?.enqueue(place: place, context: tripRegionContext(for: place))
+        }
+        return true
+    }
+
     /// Resumes persisted automatic work after launch, foregrounding or sync.
     func resumeAutomaticPhotoResolution() {
         // Older stores predate the sidecar queue. Bootstrap eligible existing
@@ -1016,7 +1044,7 @@ private struct PlaceResolutionSnapshot: Equatable {
             : .alreadyPresent(placeID: existing.id, planned: existing.plannedDate != nil || existing.day != nil)
     }
 
-    private static func normalizedDiscoveryTitle(_ value: String) -> String {
+    static func normalizedDiscoveryTitle(_ value: String) -> String {
         let folded = value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
         let scalars = folded.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? Character($0) : " " }
         return String(scalars).split(whereSeparator: \.isWhitespace).joined(separator: " ")
