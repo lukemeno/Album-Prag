@@ -701,6 +701,9 @@ struct NativeDayPlanView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
+                if let share = store.sharedPlan {
+                    ToolbarItem(placement: .primaryAction) { TripShareButton(share: share) }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Neue Idee", systemImage: "plus") { adding = true }
                 }
