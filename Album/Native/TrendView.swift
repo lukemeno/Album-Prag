@@ -264,6 +264,11 @@ struct TrendTripDetailView: View {
         .foregroundStyle(ReiseStil.tinte)
         .navigationTitle("Fertige Reise")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let share = TripShare(city: city, trip: trip) {
+                ToolbarItem(placement: .topBarTrailing) { TripShareButton(share: share) }
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         .alert("Das hat nicht geklappt", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") { failure = nil }
