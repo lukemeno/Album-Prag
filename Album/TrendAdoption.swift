@@ -126,13 +126,13 @@ extension AlbumStore {
         return sameName ?? data.places.first { $0.id == item.placeID }
     }
 
-    private func trendIdea(_ item: TrendPlace, in city: TrendCity) -> Place {
+    func trendIdea(_ item: TrendPlace, in city: TrendCity) -> Place {
         let note = [item.note, city.reason(for: item)].compactMap { $0 }.joined(separator: "\n")
         return Place(id: item.placeID, title: item.name, note: note, category: item.theme.category,
                      author: me, lat: item.latitude, lng: item.longitude)
     }
 
-    private static func reopened(_ place: Place) -> Place {
+    static func reopened(_ place: Place) -> Place {
         var place = place
         place.deleted = false
         place.franked = false
