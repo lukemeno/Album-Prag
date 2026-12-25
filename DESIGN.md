@@ -36,11 +36,11 @@ colors:
   mat-lilac: "#E3D5F2"
   mat-lilac-night: "#E3D5F2"
 typography:
-  display: "Inter Bold 36 pt für Hauptüberschriften, Times New Roman 52 oder 42 pt für den Reisetitel"
-  place: "Times New Roman, 22 bis 41 pt für Ortsnamen"
-  body: "Inter und native Textstile mit Dynamic Type"
+  display: "Inter Bold 34 pt (seitentitel) und 26 pt (titel)"
+  place: "Times New Roman 40 pt (ortGross) und 24 pt (ort)"
+  body: "Inter 17, 15 und 13 pt (text, neben, klein) mit Dynamic Type"
   code: "SF Pro Medium mit tabellarischen Ziffern"
-  button: "Inter Semibold, 16 pt bei Standardgröße"
+  button: "Inter Semibold, 17 pt bei Standardgröße"
 spacing: [4, 8, 12, 16, 24, 32, 48]
 page-margin: 20
 rounded:
@@ -130,15 +130,40 @@ Hauptaktionen nutzen die invertierten Rollen für Tinte und Papier. Für weiße 
 
 [TageslichtPaletteTests](AlbumTests/TageslichtPaletteTests.swift) enthält für die ersten drei Zeilen alle 1.440 Minuten in drei Darstellungen. Fotos, Statusleiste und Systemmaterial brauchen eine separate Sichtprüfung und einen UI-Audit.
 
+## Verbindliche Regeln
+
+Stand 25.12.2026. Diese Regeln gelten für jeden neuen oder geänderten Screen. Grundlage sind Apples Human Interface Guidelines, ergänzt um die Abstandsregeln von Material Design 3. Bei Widerspruch gilt Apple, weil Album eine iPhone-App ist. Fluent, Carbon, Atlassian und Ant Design richten sich vor allem an Büro- und Verwaltungssoftware und werden hier nicht verwendet.
+
+| Thema | Regel für Album | Quelle |
+| --- | --- | --- |
+| Reihenfolge | Das Wichtigste steht oben. Weniger Wichtiges liegt in Menüs, Details oder weiter unten. | [Layout](https://developer.apple.com/design/human-interface-guidelines/layout) |
+| Abstand | Nur Werte aus `Stitch.Space`: 4, 8, 12, 16, 24, 32, 48. Dazu 20 pt Seitenrand, 2 pt innerhalb eines Textpaars und 14 pt in der Reiseübersicht. | Album |
+| Gruppen | Was zusammengehört, steht enger zusammen als das, was getrennt ist. Gleiche Elemente haben gleiche Abstände, Bildgrößen und Kanten. | [Material 3, Spacing](https://m3.material.io/foundations/layout/grids-spacing/spacing) |
+| Knöpfe | Mindestens 44 × 44 pt Trefferfläche. Eine Hauptaktion je Screen, unterschieden durch Stil und nicht durch Größe. Löschen ist nie die Hauptaktion. | [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) |
+| Gesten | Eine eigene Geste ist nie der einzige Weg. Abstimmen geht per Wischen und im Menü der Karte. | [Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures) |
+| Tabbar | Tabs führen nur zu Bereichen und bleiben immer sichtbar und bedienbar. Ein leerer Bereich erklärt, was fehlt. | [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) |
+| Blätter | Immer nur ein Blatt zugleich. Herunterwischen schließt. Bei ungesicherten Änderungen fragt die App vorher nach. | [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) |
+| Rückmeldung | Sie steht nah an dem, was sich geändert hat, und verdeckt weder Titel noch Bedienung. Warnungen gibt es nur vor unerwartetem Verlust. | [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback) |
+| Lesbarkeit | Text bis 17 pt braucht 4,5 zu 1 Kontrast, in Hell und Dunkel. Nichts unter 11 pt. Text wächst mit der Systemschrift auf mindestens 200 Prozent und beachtet „Fetter Text“. | [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility), [Typography](https://developer.apple.com/design/human-interface-guidelines/typography) |
+
+Zwei bewusste Abweichungen von Apple: Speichern steht als breiter Knopf unten statt oben rechts, weil Hauptaktionen in Album unten liegen. Blätter tragen den Titel links und das Schließen rechts.
+
 ## Schrift, Abstände und Bedienung
 
-| Verwendung | Schrift und Ausgangsgröße in pt |
-| --- | --- |
-| Reise | Times New Roman 52, bei kompakter Höhe 42 |
-| Fokuskarte, Ideen, Unterlagen | Times New Roman 40 bis 41 für Ortsnamen, 32 bis 34 im Wallet |
-| Rückblick | Times New Roman für Titel, Systemschrift mit tabellarischen Ziffern für Zahlen |
-| Allgemeine Überschriften | Inter 36 und 28 fett, Abschnitt 21 fett |
-| Inhalt und Steuerung | Inter und native Textstile mit Body 17, Subheadline 15, Footnote 13 und Caption 12 |
+Acht Stile aus `AlbumSchrift` in [Stitch.swift](Album/Stitch/Stitch.swift), verwendet über `.schrift(…)`:
+
+| Stil | Schrift und Ausgangsgröße in pt | Verwendung |
+| --- | --- | --- |
+| `seitentitel` | Inter 34 fett | Titel eines Bereichs |
+| `titel` | Inter 26 fett | Titel eines Blatts |
+| `abschnitt` | Inter 20 halbfett | Abschnitt |
+| `text` | Inter 17, halbfett für Zeilentitel und Knöpfe | Inhalt und Steuerung |
+| `neben` | Inter 15 | Nebentext |
+| `klein` | Inter 13 | Zeit, Kategorie, Hinweis |
+| `ortGross` | Times New Roman 40 | Ort auf einer Bühne |
+| `ort` | Times New Roman 24 | Ort in Karte und Zeile |
+
+Times New Roman steht nur für Orte, Reiseziele und Titel leerer Zustände. Eigene Größen behalten Rückblick, Bordkarte, Dock und der Schriftzug „Album“.
 
 Dynamic Type skaliert über native Textstile und `Font.custom` mit Bezug auf einen Textstil. Bei wenig Platz wechseln Zeilen in eine vertikale Anordnung. Flächenbuttons verwenden zentrierte, mehrzeilige Schrift mit 16 pt seitlich, 12 pt vertikal und mindestens 55 pt Höhe. Symbolknöpfe und Textaktionen brauchen mindestens 44 × 44 pt Trefferfläche.
 
