@@ -152,10 +152,7 @@ struct CollectionDetailView: View {
     @State private var selectedPlace: Place?
     @State private var error: String?
     @State private var confirmDelete = false
-    @State private var placeCandidates: [CollectionPlaceSuggestion] = []
-    @State private var findingPlaces = false
-    @State private var placeSearchTask: Task<Void, Never>?
-    @State private var placesSearched = false
+    @State private var importingPlaces = false
     @State private var refreshingPreview = false
     @State private var captionExpanded = false
     private var livePost: CollectionEntry { store.data.collectionEntries.first(where: { $0.id == post.id }) ?? post
@@ -257,47 +254,13 @@ struct CollectionDetailView: View {
                 }
             }
             .sheet(item: $selectedPlace) { place in PlaceDetail(placeID: place.id) }
-            .onDisappear { placeSearchTask?.cancel() }
-            .onChange(of: livePost.id) { _, _ in
-                placeSearchTask?.cancel(); placeCandidates = []; placesSearched = false
-            }
+            .sheet(isPresented: $importingPlaces) { PlaceImportView(postID: livePost.id) }
         }
     }
 
-    @ViewBuilder private var placeSuggestionSection: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            // Bei großer Schrift steht der Knopf unter der Überschrift, sonst wären beide nebeneinander zu eng.
-            let stacked = dynamicTypeSize.isAccessibilitySize
-            let header = stacked
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
-                : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
-            header {
-                Text("Orte aus dem Beitrag").font(Stitch.Face.section).foregroundStyle(Stitch.ink)
-                if !stacked { Spacer(minLength: 0) }
-                Button(findingPlaces ? "Suche …" : "Orte erkennen") { findPlaces() }
-                    .font(.footnote.weight(.semibold)).disabled(findingPlaces)
-                    .frame(minHeight: Stitch.Size.touch, alignment: .leading)
-            }
-            if findingPlaces { ProgressView().controlSize(.small) }
-            if placesSearched && placeCandidates.isEmpty {
-                Text("Kein Ort erkannt").font(.subheadline).foregroundStyle(Stitch.inkSoft)
-            }
-            ForEach(placeCandidates) { suggestion in
-                Button {
-                    let draft = Place(title: suggestion.name, note: "Aus dem Beitrag erkannt: \(suggestion.candidate.query)", sourceURL: livePost.url ?? "", author: store.me, address: suggestion.address, lat: suggestion.coordinate.latitude, lng: suggestion.coordinate.longitude)
-                    addingPlace = draft
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(suggestion.name).font(.body.weight(.medium)).foregroundStyle(Stitch.ink)
-                        if !suggestion.address.isEmpty { Text(suggestion.address).font(.caption).foregroundStyle(Stitch.inkSoft) }
-                        Text("Als Ort speichern").font(.caption.weight(.semibold)).foregroundStyle(Stitch.action)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, Stitch.Space.xxs)
-                }
-                .buttonStyle(.plain)
-            }
-        }
+    private var placeSuggestionSection: some View {
+        Button { importingPlaces = true } label: { Label("Orte erkennen", systemImage: "text.magnifyingglass") }
+            .buttonStyle(StitchButton())
     }
 
     @ViewBuilder private func actionButtons(axis: Axis.Set) -> some View {
@@ -331,24 +294,6 @@ struct CollectionDetailView: View {
     private func unlink(_ place: Place) { do { _ = try store.unlinkCollectionPlace(postID: livePost.id, placeID: place.id) } catch { self.error = error.localizedDescription } }
     private func deleteComment(_ item: CollectionEntry) { do { _ = try store.tombstoneCollectionEntry(id: item.id) } catch { self.error = error.localizedDescription } }
     private func deletePost() { do { _ = try store.tombstoneCollectionEntry(id: livePost.id); dismiss() } catch { self.error = error.localizedDescription } }
-
-    private func findPlaces() {
-        placeSearchTask?.cancel()
-        let id = livePost.id
-        let sharedText = [livePost.text] + store.collectionComments(for: id).compactMap(\.text)
-        let candidates = CollectionPlaceExtractor.candidates(title: livePost.displayTitle, caption: livePost.caption, comments: sharedText.compactMap { $0 })
-        let context = store.tripRegionContext
-        findingPlaces = true; placesSearched = true; placeCandidates = []
-        guard ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] == nil else {
-            findingPlaces = false
-            return
-        }
-        placeSearchTask = Task { @MainActor in
-            let resolved = await CollectionPlaceResolver.resolve(candidates, context: context, limit: 6)
-            guard !Task.isCancelled, livePost.id == id, store.tripRegionContext == context else { return }
-            placeCandidates = resolved; findingPlaces = false
-        }
-    }
 
     private func refreshPreview() {
         refreshingPreview = true
