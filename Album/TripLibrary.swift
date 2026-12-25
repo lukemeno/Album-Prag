@@ -80,6 +80,8 @@ struct LegacyMigrationReceipt: Codable, Equatable {
     var lastOpenedID: UUID? { indexLastOpenedID }
     var isManagingAccount = false
     var error: String?
+    /// Reise, die nach dem Öffnen gleich ihre fertigen Reisen zeigt.
+    var readyTripsID: UUID?
 
     @ObservationIgnored private let availableCapacity: () -> Int64?
     @ObservationIgnored private let copier: (URL, URL) throws -> Void

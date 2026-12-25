@@ -127,7 +127,7 @@ struct AlbumExperienceRoot: View {
         .background(Stitch.paper.ignoresSafeArea())
         .environment(newIdeas)
         .id(library.activeID)
-        .sheet(item: $sheet) { route in
+        .sheet(item: $sheet, onDismiss: { showReadyTripsIfRequested() }) { route in
             if let store = library.activeStore {
                 Group {
                     switch route {
@@ -216,7 +216,7 @@ struct AlbumExperienceRoot: View {
             guard let activeID = library.activeID,
                   let store = library.activeStore,
                   store.myName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  !explicitQAName else { return }
+                  !explicitQAName else { showReadyTripsIfRequested(); return }
             // A library card can open a store while the create sheet is still
             // dismissing. Defer the prompt one turn so SwiftUI never stacks
             // two presentations; this also covers cold-start restore.
@@ -240,6 +240,15 @@ struct AlbumExperienceRoot: View {
         .readyTripsAfterCreate($readyTripsFor, sheet: $sheet, activeID: library.activeID)
         .onChange(of: newIdeas.order) { _, order in
             if !order.isEmpty { island.confirm("Idee hinzugefügt", identifier: "idea-added-toast") }
+        }
+    }
+
+    /// Nach „Los nach …“ öffnet die neue Reise ihre fertigen Reisen, nach einer offenen Namensfrage.
+    private func showReadyTripsIfRequested() {
+        Task { @MainActor in
+            await Task.yield()
+            guard sheet == nil, library.takeReadyTripsRequest() else { return }
+            sheet = .readyTrips
         }
     }
 

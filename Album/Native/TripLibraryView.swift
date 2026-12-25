@@ -142,6 +142,7 @@ struct TripLibraryView: View {
                                 .accessibilityIdentifier("library-examples")
                         }
                         #endif
+                        SurpriseLink()
                         invitationPaste
                     }
                 }
