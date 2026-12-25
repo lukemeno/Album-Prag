@@ -16,50 +16,85 @@ struct HeaderIconLabel: View {
     }
 }
 
-/// Kopf jeder Registerkarte: links runder Zurück-Knopf zur Reisebibliothek, Titel, rechts optional Mehr, dann „+“.
+/// Kopf jeder Registerkarte, überall an derselben Stelle: runder Zurück-Knopf, Titel mit Unterzeile, rechts höchstens zwei Dinge.
 struct TabHeader<Trailing: View>: View {
     @Environment(\.dynamicTypeSize) private var type
     let title: String
+    var subtitle: String?
     let onBack: () -> Void
-    /// Ohne Aktion entfällt das „+“ (Reise-Tab: Ideen legt man dort über „Idee einwerfen“ an).
-    let onAdd: (() -> Void)?
-    var addLabel = "Neue Idee"
     var backLabel = "Deine Reisen"
     @ViewBuilder var trailing: Trailing
 
+    private var stacked: Bool { type >= .xxLarge }
+
     private var heading: some View {
-        Text(title)
-            .schrift(.seitentitel).foregroundStyle(Stitch.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).schrift(.titel).foregroundStyle(Stitch.ink)
+                .accessibilityAddTraits(.isHeader)
+            if let subtitle {
+                Text(subtitle).schrift(.klein).foregroundStyle(ReiseStil.sekundaer).monospacedDigit()
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            headerRow
-            if type.isAccessibilitySize { heading }
+            HStack(spacing: Stitch.Space.s) {
+                Button(action: onBack) { Image(systemName: "chevron.left") }
+                    .buttonStyle(HeaderIconButton())
+                    .accessibilityLabel(backLabel)
+                    .accessibilityIdentifier("trip-back-library")
+                if !stacked { heading }
+                Spacer(minLength: 0)
+                trailing
+            }
+            .frame(minHeight: 50)
+            if stacked { heading }
         }
         .padding(.horizontal, Stitch.Space.page)
-        .padding(.vertical, Stitch.Space.xs)
-        .background(Stitch.paper)
+        .padding(.top, Stitch.Space.xs)
+        .padding(.bottom, Stitch.Space.m)
     }
+}
 
-    private var headerRow: some View {
-        HStack(spacing: Stitch.Space.s) {
-            Button(action: onBack) { Image(systemName: "chevron.left") }
-                .buttonStyle(HeaderIconButton())
-                .accessibilityLabel(backLabel)
-                .accessibilityIdentifier("trip-back-library")
-            if !type.isAccessibilitySize { heading }
-            Spacer(minLength: 0)
-            trailing
-            if let onAdd {
-                Button(action: onAdd) { Image(systemName: "plus") }
-                    .buttonStyle(HeaderIconButton())
-                    .accessibilityLabel(addLabel)
-                    .accessibilityIdentifier("native-new-place")
-            }
+/// Die Mitreisenden im Kopf; Tippen öffnet Gruppe und Einladung.
+struct KopfPersonen: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            StudioPeople().frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Reisegruppe und Einladungen")
+        .accessibilityIdentifier("trip-people")
+    }
+}
+
+/// Weißer Knopf mit Wort im Kopf, so hoch wie die runden Knöpfe.
+struct KopfTextButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .schrift(.neben.semibold).foregroundStyle(Stitch.ink)
+            .padding(.horizontal, Stitch.Space.m)
+            .frame(minHeight: Stitch.Size.touch)
+            .background(Stitch.card, in: Capsule())
+            .stitchElevation(.pinned)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// Der eine runde Knopf rechts neben der Leiste.
+struct PlusKreis: View {
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.system(size: 24, weight: .semibold))
+            .frame(width: TageslichtMetrics.plus, height: TageslichtMetrics.plus)
+            .foregroundStyle(ReiseStil.papier)
+            .background(ReiseStil.tinte, in: Circle())
+            .stitchElevation(.floating)
+            .contentShape(Circle())
     }
 }
 
@@ -198,21 +233,6 @@ struct ActionRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// Zettel: gelb, leicht schief, handschriftlich (Caveat). Nur für das „Warum du hin willst“.
-struct NoteSlip: View {
-    let text: String
-    var body: some View {
-        Text(text)
-            .font(Stitch.Face.note).foregroundStyle(Stitch.Stamp.ink)
-            .multilineTextAlignment(.leading)
-            .padding(Stitch.Space.m)
-            .frame(maxWidth: 240, alignment: .leading)
-            .background(Stitch.Stamp.note, in: RoundedRectangle(cornerRadius: Stitch.Radius.photo, style: .continuous))
-            .stitchElevation(.object)
-            .rotationEffect(.degrees(-3))
     }
 }
 
@@ -399,20 +419,33 @@ struct LabeledFieldBox<Content: View>: View {
     }
 }
 
-/// Kachel mit Symbol und Beschriftung (Route, Plan, Teilen, Website). `selected`: Himmelblau.
-struct TileFace: View {
+/// Kleine Nebenaktion im Raster: Symbol und Wort nebeneinander auf Weiß.
+struct Kachel: View {
     let title: String
     let symbol: String
-    var selected = false
     var body: some View {
-        VStack(spacing: Stitch.Space.xs) {
-            Image(systemName: symbol).font(.title3.weight(.medium)).frame(height: 24)
-            Text(title).schrift(.klein)
-        }
-        .foregroundStyle(selected ? Stitch.Stamp.ink : Stitch.ink)
-        .frame(maxWidth: .infinity, minHeight: 64)
-        .background(selected ? Stitch.Stamp.sky : Stitch.paper, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+        Label(title, systemImage: symbol)
+            .labelStyle(.titleAndIcon)
+            .schrift(.neben.semibold)
+            .foregroundStyle(Stitch.ink)
+            .padding(.horizontal, Stitch.Space.xs)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+            .contentShape(Rectangle())
+    }
+}
+
+/// Graue Kapsel in einer weißen Karte, für eine Aktion neben dem Text.
+struct LeiserKnopf: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .schrift(.neben.semibold)
+            .foregroundStyle(Stitch.ink)
+            .padding(.horizontal, Stitch.Space.m)
+            .frame(minHeight: Stitch.Size.touch)
+            .background(ReiseStil.auswahl, in: Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(Capsule())
     }
 }
 
@@ -440,10 +473,27 @@ extension View {
         let buttons = content()
         return safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: Stitch.Space.s) { buttons }
-                .padding(.horizontal, Stitch.Space.page).padding(.vertical, Stitch.Space.xs)
+                .padding(.horizontal, Stitch.Space.page).padding(.top, Stitch.Space.xs)
+                // Auf jedem Blatt an derselben Stelle: 14 pt über dem unteren sicheren Rand.
+                .padding(.bottom, 14)
                 .frame(maxWidth: .infinity)
                 .background { PaperBackground() }
                 .overlay(alignment: .top) { WeicherRand().offset(y: -24) }
+        }
+    }
+
+    /// Die eine Hauptaktion eines Tabs, immer an derselben Stelle direkt über der Leiste.
+    /// Eine leise Textaktion darf darüber stehen, damit der Knopf nicht verrutscht.
+    func tabAktion<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        let buttons = content()
+        return safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: Stitch.Space.xxs) { buttons }
+                .padding(.horizontal, Stitch.Space.page)
+                .padding(.top, Stitch.Space.xs)
+                .frame(maxWidth: .infinity)
+                .background(ReiseStil.papier)
+                .overlay(alignment: .top) { WeicherRand(color: ReiseStil.papier).offset(y: -24) }
+                .meldetFesteHoehe()
         }
     }
 
@@ -547,19 +597,6 @@ struct BesuchtMarke: View {
             .frame(width: size, height: size)
             .background(Stitch.Stamp.mint, in: Circle())
             .accessibilityLabel("Besucht")
-    }
-}
-
-/// Kurz nach dem Abhaken lässt sich „Besucht“ zurücknehmen.
-struct BesuchtRueckgaengig: View {
-    @Environment(AlbumStore.self) private var store
-    let placeID: String
-    var body: some View {
-        if store.visitUndoID == placeID {
-            Button("Rückgängig", systemImage: "arrow.uturn.backward") { store.unmarkVisited(placeID: placeID) }
-                .buttonStyle(TextActionButton())
-                .accessibilityIdentifier("besucht-rueckgaengig")
-        }
     }
 }
 

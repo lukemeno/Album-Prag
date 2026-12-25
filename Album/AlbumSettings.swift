@@ -5,10 +5,54 @@ enum SharedTripNotice {
     static let device = "Album nutzt auf diesem Gerät eine anonyme Sitzung bei Supabase. Auf einem neuen iPhone kannst du mit einem gültigen Link als Mitglied beitreten. Du siehst dort nur bereits abgeglichene Daten. Eigentümerrechte werden dabei nicht übertragen."
 }
 
+/// Der vollständige Text zu den geteilten Daten, beim Verschicken und beim Annehmen derselbe.
+struct GeteilteDatenBlatt: View {
+    let intro: String
+    var introID: String?
+    /// „sharing“ oder „invitation-sharing“.
+    let idPrefix: String
+    var dataSuffix = "-data"
+    var deviceSuffix = "-device"
+    let onClose: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Stitch.Space.l) {
+                    Text(intro).accessibilityIdentifier(introID ?? "")
+                    VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                        Text("Was die Gruppe sieht")
+                            .schrift(.text.semibold)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(SharedTripNotice.data)
+                            .accessibilityIdentifier(idPrefix + dataSuffix)
+                    }
+                    VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                        Text("Beim Gerätewechsel")
+                            .schrift(.text.semibold)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(SharedTripNotice.device)
+                            .accessibilityIdentifier(idPrefix + deviceSuffix)
+                    }
+                }
+                .schrift(.text)
+                .foregroundStyle(ReiseStil.tinte)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Stitch.Space.page)
+            }
+            .background(ReiseStil.papier.ignoresSafeArea())
+            .blattKopf("Geteilte Daten", closeLabel: "Fertig", closeIdentifier: idPrefix + "-done",
+                       onClose: onClose)
+        }
+    }
+}
+
 struct AlbumSettings: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var type
+    @State private var showingDetails = false
     @State private var preparing = false
     @State private var localError: String?
     @State private var invitation: TripInvitationStatus?
@@ -19,59 +63,45 @@ struct AlbumSettings: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Stitch.Space.l) {
-                    Text(store.isShared ? "Reisegruppe" : "Gemeinsam planen")
-                        .schrift(.seitentitel).foregroundStyle(ReiseStil.tinte)
-                        .accessibilityAddTraits(.isHeader)
-
-                    ReiseKontext(people: true)
+                VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                    preview
+                    if store.isShared {
+                        let names = ReiseInitialen.companions(store.data.trip.travelers ?? [], me: store.me)
+                        Text("Dabei: " + (names + ["Du"]).joined(separator: ", "))
+                            .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
+                    }
                     VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                        Text("Dein Name").schrift(.klein.semibold).foregroundStyle(ReiseStil.sekundaer)
+                        Text("Dein Name").schrift(.neben.semibold).foregroundStyle(ReiseStil.tinte)
                         StitchTextField(placeholder: "Vorname", text: Binding(get: { store.myName }, set: { store.myName = $0 }),
                                         focused: $nameFocused) { nameFocused = false }
                             .textContentType(.givenName)
                     }
 
-                    VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                        Text("Einladung").schrift(.abschnitt).foregroundStyle(ReiseStil.tinte)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(store.isShared
-                             ? "Supabase speichert diese Reise. Alle mit einem gültigen Link können beitreten. Teile ihn nur mit Menschen, denen du vertraust."
-                             : "Wenn du eine Einladung erstellst, speichert Supabase diese Reise. Alle mit einem gültigen Link können beitreten.")
-                            .schrift(.text).foregroundStyle(ReiseStil.tinte)
-                            .accessibilityIdentifier("sharing-access-info")
-                        Text(SharedTripNotice.data)
-                            .schrift(.neben)
-                            .foregroundStyle(ReiseStil.sekundaer)
-                            .accessibilityIdentifier("sharing-data-info")
-                        Text(SharedTripNotice.device)
-                            .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
-                            .accessibilityIdentifier("sharing-device-info")
-
+                    VStack(alignment: .leading, spacing: Stitch.Space.s) {
                         if store.isShared {
-                            invitationControls
+                            fact("eye", "Supabase speichert diese Reise. Alle mit einem gültigen Link können beitreten. Teile ihn nur mit Menschen, denen du vertraust.")
+                                .accessibilityIdentifier("sharing-access-info")
                         } else {
-                            Text("Mit „Einladung erstellen“ stimmst du zu, dass Supabase diese Reise speichert. Der Link gilt 30 Tage.")
-                                .schrift(.klein).foregroundStyle(ReiseStil.tinte)
-                            Button {
-                                preparing = true
-                                Task {
-                                    defer { preparing = false }
-                                    do { _ = try await store.createSharedTrip() }
-                                    catch { localError = error.localizedDescription }
-                                }
-                            } label: {
-                                if preparing { ProgressView().tint(ReiseStil.papier) } else { Label("Einladung erstellen", systemImage: "link") }
-                            }
-                            .buttonStyle(StitchButton(primary: true)).disabled(preparing || store.syncing)
+                            fact("eye", "Alle mit dem Link sehen eure Ideen, Pläne, Fotos und Ausgaben, auch Unterlagen und Buchungscodes.")
+                            fact("clock", "Der Link gilt 30 Tage.")
+                            fact("nosign", "Du kannst ihn jederzeit durch einen neuen ersetzen.")
                         }
-                        Label(store.syncStatus, systemImage: store.isShared ? "arrow.triangle.2.circlepath" : "iphone")
-                            .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+                        Button { showingDetails = true } label: {
+                            Label("Mehr zu geteilten Daten", systemImage: "chevron.right")
+                        }
+                        .buttonStyle(TextActionButton(tint: ReiseStil.link))
+                        .accessibilityIdentifier("sharing-more")
+                        .padding(.leading, Stitch.Space.xl)
                     }
-                    .stitchCard(.flat, padding: Stitch.Space.m)
+                    Label(store.syncStatus, systemImage: store.isShared ? "arrow.triangle.2.circlepath" : "iphone")
+                        .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+                    // Bei Bedienhilfe-Größen scrollt die Aktion mit, sonst bliebe für den Inhalt kein Platz.
+                    if type.isAccessibilitySize { actions }
                 }
-                .padding(Stitch.Space.page)
+                .padding(.horizontal, Stitch.Space.page)
+                .padding(.vertical, Stitch.Space.xs)
             }
+            .festeAktion { if !type.isAccessibilitySize { actions } }
             .scrollDismissesKeyboard(.interactively)
             .background(ReiseStil.papier.ignoresSafeArea())
             .task(id: store.data.collaboration?.tripID) { await checkInvitation() }
@@ -90,9 +120,69 @@ struct AlbumSettings: View {
             } message: { _ in
                 Text("Der bisherige Link wird sofort ungültig. Alle bisherigen Mitglieder behalten ihren Zugang. Der neue Link gilt 30 Tage.")
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .blattKopf(store.isShared ? "Reisegruppe" : "Gemeinsam planen", onClose: { dismiss() })
+            .sheet(isPresented: $showingDetails) {
+                GeteilteDatenBlatt(intro: store.isShared
+                                   ? "Supabase speichert diese Reise. Alle mit einem gültigen Link können beitreten. Teile ihn nur mit Menschen, denen du vertraust."
+                                   : "Wenn du eine Einladung erstellst, speichert Supabase diese Reise. Alle mit einem gültigen Link können beitreten.",
+                                   introID: store.isShared ? nil : "sharing-access-info",
+                                   idPrefix: "sharing", dataSuffix: "-data-info", deviceSuffix: "-device-info") { showingDetails = false }
+            }
             .alert("Einladung hat nicht geklappt", isPresented: Binding(get: { localError != nil }, set: { if !$0 { localError = nil } })) { Button("OK") { localError = nil } } message: { Text(localError ?? "") }
+        }
+    }
+
+    /// So sieht die eingeladene Person die Reise: wer, wohin, wann.
+    private var preview: some View {
+        let name = store.myName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let destination = store.data.trip.destination?.nilIfEmpty ?? store.tripName
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(name.isEmpty ? "Einladung" : "\(name) lädt dich ein").schrift(.neben.semibold)
+            Text(destination).schrift(.ortGross)
+            if let dates = ReiseStil.zeitraum(store.data.trip) {
+                Text(dates).schrift(.neben.semibold)
+            }
+        }
+        .foregroundStyle(.white)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(Stitch.Space.page)
+        .frame(maxWidth: .infinity, minHeight: 216, alignment: .bottomLeading)
+        .background { ReiseMotiv(destination: destination) }
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func fact(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.m) {
+            Image(systemName: symbol).schrift(.neben.semibold).foregroundStyle(ReiseStil.link)
+                .frame(width: Stitch.Space.l)
+                .accessibilityHidden(true)
+            Text(text).schrift(.neben).foregroundStyle(ReiseStil.tinte)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var actions: some View {
+        if store.isShared {
+            invitationControls
+        } else {
+            Text("Mit „Einladung erstellen“ stimmst du zu, dass Supabase diese Reise speichert.")
+                .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                preparing = true
+                Task {
+                    defer { preparing = false }
+                    do { _ = try await store.createSharedTrip() }
+                    catch { localError = error.localizedDescription }
+                }
+            } label: {
+                if preparing { ProgressView().tint(ReiseStil.papier) } else { Label("Einladung erstellen", systemImage: "square.and.arrow.up") }
+            }
+            .buttonStyle(StitchButton(primary: true)).disabled(preparing || store.syncing)
         }
     }
 

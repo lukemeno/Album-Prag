@@ -16,7 +16,7 @@ final class AssistantUITests: XCTestCase {
         openTripIfNeeded(app)
 
         if app.buttons["Los geht’s"].waitForExistence(timeout: 3) { app.buttons["Los geht’s"].tap() }
-        app.openTripRow("assistant-launch")
+        app.openAssistant()
         let input = app.textFields["assistant-input"]
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap(); input.typeText("Was passt jetzt?")
@@ -32,7 +32,7 @@ final class AssistantUITests: XCTestCase {
         app.launch()
         openTripIfNeeded(app)
         XCTAssertFalse(app.buttons["Los geht’s"].waitForExistence(timeout: 3))
-        app.openTripRow("assistant-launch")
+        app.openAssistant()
         let input = app.textFields["assistant-input"]
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap(); input.typeText("Hallo")
@@ -42,7 +42,7 @@ final class AssistantUITests: XCTestCase {
         app.buttons["Schließen"].tap()
         app.terminate(); app.launch()
         openTripIfNeeded(app)
-        app.openTripRow("assistant-launch")
+        app.openAssistant()
         XCTAssertTrue(app.staticTexts["Antwort aus dem Test"].waitForExistence(timeout: 5))
     }
 }

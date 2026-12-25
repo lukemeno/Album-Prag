@@ -119,6 +119,8 @@ struct AlbumExperienceRoot: View {
                             guard target != .plan, library.restoreLastOpenedTrip() else { return }
                             section = target
                         }), ideasCount: openIdeas)
+                        .padding(.horizontal, Stitch.Space.page)
+                        .padding(.vertical, TageslichtMetrics.dockAbstand)
                         .task(id: library.lastOpenedID) {
                             openIdeas = library.openIdeaCount(for: isExampleTrip ? "Du" : myName)
                         }
@@ -136,7 +138,6 @@ struct AlbumExperienceRoot: View {
                     switch route {
                     case .add(let place): PlaceEditor(place: place)
                     case .detail(let id): PlaceDetail(placeID: id)
-                    case .dayPlan(let day): NativeDayPlanView(initialDay: day)
                     case .documents: TripDocumentsView()
                     case .sharing where isExampleTrip, .name where isExampleTrip, .assistant where isExampleTrip:
                         exampleNotice
@@ -345,12 +346,11 @@ enum NativeTripSection: String, CaseIterable, Identifiable {
 }
 
 enum NativeSheet: Identifiable {
-    case add(Place), detail(String), dayPlan(TripDay), documents, sharing, name, extraction(ExtractedTrip), assistant, expenses, memories, cameraMemories, recap, collectionComposer, addExpense, editTrip(focusDates: Bool)
+    case add(Place), detail(String), documents, sharing, name, extraction(ExtractedTrip), assistant, expenses, memories, cameraMemories, recap, collectionComposer, addExpense, editTrip(focusDates: Bool)
     var id: String {
         switch self {
         case .add(let place): "add-\(place.id)"
         case .detail(let id): "detail-\(id)"
-        case .dayPlan(let day): "day-plan-\(day.rawValue)"
         case .documents: "documents"
         case .sharing: "sharing"
         case .name: "name"

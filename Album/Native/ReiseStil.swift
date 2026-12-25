@@ -258,7 +258,7 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
             }
             actions
                 .padding(.horizontal, Stitch.Space.page)
-                .padding(.vertical, Stitch.Space.xs)
+                .padding(.top, Stitch.Space.xs)
                 .overlay(alignment: .top) { WeicherRand().offset(y: -24) }
                 .meldetFesteHoehe()
         }

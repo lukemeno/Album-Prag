@@ -46,7 +46,10 @@ final class NativePrototypeUITests: XCTestCase {
     /// Reise-Tab, dann zum Element der früheren Gruppe scrollen und tippen.
     private func tapGroup(_ id: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         tap("native-tab-plan", in: app, file: file, line: line)
-        reveal(id, in: app, file: file, line: line)
+        let row = reveal(id, in: app, file: file, line: line)
+        // Die feste Hauptaktion liegt über der Liste; die Zeile muss ganz darüber stehen.
+        let primary = app.buttons["trip-add-idea"]
+        if primary.exists, row.frame.maxY > primary.frame.minY { app.swipeUp() }
         tap(id, in: app, file: file, line: line)
     }
 
@@ -125,6 +128,8 @@ final class NativePrototypeUITests: XCTestCase {
         capture("ideas")
         app.openMapFromDay()
         capture("map")
+        // Die Karte hat keine Leiste: erst zurück, dann zum Reise-Tab.
+        app.buttons["trip-back-library"].tap()
         tap("native-tab-plan", in: app)
         XCTAssertTrue(reveal("native-group-expenses", in: app).isHittable)
         XCTAssertTrue(app.buttons["native-group-documents"].exists)
@@ -157,12 +162,13 @@ final class NativePrototypeUITests: XCTestCase {
         let fab = app.buttons["native-fab"]
         XCTAssertTrue(fab.waitForExistence(timeout: 5))
         let center = fab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        center.press(forDuration: 0.45, thenDragTo: center.withOffset(CGVector(dx: -170, dy: 0)))
+        // Spalte über dem Plus: „Ausgabe“ ist die dritte Zeile von unten.
+        center.press(forDuration: 0.45, thenDragTo: center.withOffset(CGVector(dx: -90, dy: -196)))
         XCTAssertTrue(app.textFields["expense-title"].waitForExistence(timeout: 8))
         capture("fan-drag-expense")
     }
 
-    func testFanSuggestionUsesRealAssistantSessionWithFixture() {
+    func testFanOpensAssistantFromQuickMenu() {
         let app = launch()
         tap("native-trip-prag", in: app)
         tap("native-fab", in: app)
@@ -171,10 +177,7 @@ final class NativePrototypeUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [expanded], timeout: 4), .completed, app.debugDescription)
         XCTAssertTrue(app.buttons["native-fan-doc"].waitForExistence(timeout: 4), app.debugDescription)
         tap("native-fan-ai", in: app)
-        XCTAssertTrue(app.buttons["native-fan-sub-food"].waitForExistence(timeout: 5))
-        capture("fan-submenu")
-        tap("native-fan-sub-food", in: app)
-        XCTAssertTrue(app.staticTexts["Antwort aus dem Testalbum."].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.descendants(matching: .any)["assistant-input"].waitForExistence(timeout: 12), app.debugDescription)
         capture("assistant")
     }
 
@@ -239,7 +242,7 @@ final class NativePrototypeUITests: XCTestCase {
         app.textFields["expense-amount"].tap()
         app.textFields["expense-amount"].typeText("12,50")
         tap("expense-save", in: app)
-        tap("Aktionen für Korrekturtest", in: app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Korrekturtest,")).firstMatch.tap()
         tap("Ausgabe Korrekturtest bearbeiten", in: app)
         XCTAssertEqual(app.textFields["expense-title"].value as? String, "Korrekturtest")
         replace(app.textFields["expense-title"], with: "Korrigiert")
@@ -248,11 +251,11 @@ final class NativePrototypeUITests: XCTestCase {
         capture("expense-edited")
         app.terminate(); app.launch()
         openExpenses()
-        tap("Aktionen für Korrigiert", in: app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Korrigiert,")).firstMatch.tap()
         tap("Ausgabe Korrigiert bearbeiten", in: app)
         XCTAssertEqual(app.textFields["expense-amount"].value as? String, "20,00")
         tap("Abbrechen", in: app)
-        tap("Aktionen für Korrigiert", in: app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Korrigiert,")).firstMatch.tap()
         tap("Ausgabe Korrigiert löschen", in: app)
         let confirmation = app.buttons.matching(identifier: "expense-delete-confirm").firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
@@ -326,7 +329,7 @@ final class NativePrototypeUITests: XCTestCase {
         let app = launch()
         tap("native-trip-prag", in: app)
         tapGroup("native-group-memories", in: app)
-        XCTAssertTrue(app.buttons["memories-camera"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["memories-camera"].waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(app.buttons["memories-library"].exists)
         capture("memories")
     }

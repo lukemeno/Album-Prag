@@ -21,10 +21,7 @@ struct TageslichtDock: View {
                 }
             }
         }
-        .frame(maxWidth: 294)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: 288)
     }
 
     private var compactTabs: some View {
@@ -42,7 +39,7 @@ struct TageslichtDock: View {
                             .frame(height: 24)
                         if labels { Text(tab.rawValue).font(.caption2.weight(.semibold)) }
                     }
-                    .frame(minWidth: labels ? tabWidth : TageslichtMetrics.hit, maxWidth: .infinity, minHeight: 54)
+                    .frame(minWidth: labels ? tabWidth : TageslichtMetrics.hit, maxWidth: .infinity, minHeight: 56)
                     .foregroundStyle(selected ? ReiseStil.tinte : ReiseStil.sekundaer)
                     .contentShape(Rectangle())
                 }
@@ -70,7 +67,7 @@ struct TageslichtDock: View {
             }
             .allowsHitTesting(false)
         }
-        .padding(5)
+        .padding(Stitch.Space.xxs)
         .background {
             Capsule().fill(.regularMaterial)
                 .overlay(Capsule().fill(palette.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))

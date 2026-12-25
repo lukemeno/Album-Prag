@@ -276,33 +276,31 @@ final class FullJourneyUITests: XCTestCase {
     func testMemoriesJourneyRotatesAndDismisses() throws {
         defer { restorePortrait() }
         let app = try launchFixture(today: "2026-10-10", demoMemories: true)
-        let memories = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Album ansehen'" )).firstMatch
-        XCTAssertTrue(memories.waitForExistence(timeout: wait))
-        reveal(memories, in: app)
-        memories.tap()
+        let album = app.buttons["native-tab-album"]
+        XCTAssertTrue(album.waitForExistence(timeout: wait))
+        album.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Reiseerinnerungen").firstMatch.waitForExistence(timeout: 5))
         for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight, .portrait] {
             rotate(app, orientation)
-            XCTAssertTrue(app.buttons["Fertig"].isHittable)
+            XCTAssertTrue(app.buttons["native-tab-album"].isHittable)
         }
-        app.buttons["Fertig"].tap()
-        XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 5))
+        app.buttons["native-tab-plan"].tap()
+        XCTAssertTrue(app.buttons["native-tab-plan"].isSelected)
     }
 
     func testMemoriesPhotoPullAndNestedReturn() throws {
         defer { restorePortrait() }
         let app = try launchFixture(today: "2026-10-10", demoMemories: true)
-        let memories = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Album ansehen'" )).firstMatch
-        XCTAssertTrue(memories.waitForExistence(timeout: wait))
-        reveal(memories, in: app)
-        memories.tap()
+        let album = app.buttons["native-tab-album"]
+        XCTAssertTrue(album.waitForExistence(timeout: wait))
+        album.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Reiseerinnerungen").firstMatch.waitForExistence(timeout: 5))
 
         let stackedPhoto = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Foto von Letná'" )).firstMatch
         XCTAssertTrue(stackedPhoto.waitForExistence(timeout: 5), "Das Demo-Stapelfoto muss im Erinnerungsrückblick erreichbar sein")
         reveal(stackedPhoto, in: app)
         stackedPhoto.tap()
-        let viewerPhoto = app.images["Foto von Letná"]
+        let viewerPhoto = app.images["Foto von Letná"].firstMatch
         XCTAssertTrue(viewerPhoto.waitForExistence(timeout: 5))
         let close = app.buttons["Foto schließen"]
         XCTAssertTrue(close.waitForExistence(timeout: 5))

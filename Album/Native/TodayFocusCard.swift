@@ -1,118 +1,156 @@
 import SwiftUI
 
+/// Der Halt, um den es gerade geht: großes Bild, Name, Zeit. Tippen öffnet den Ort.
 struct TodayFocusCard: View {
     @Environment(AlbumStore.self) private var store
-    @Environment(TageslichtIslandState.self) private var island
-    @Environment(\.tageslichtPalette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let plan: TodayPresentation
-    let focus: PlanStop?
+    let stop: PlanStop
     let live: Bool
     let previewingTime: Bool
     let open: (Place) -> Void
-    @State private var confirmedID: String?
 
-    private var confirmed: PlanStop? {
-        guard live, let confirmedID else { return nil }
-        return plan.stops.first { $0.id == confirmedID && $0.place.visited }
+    private var status: String {
+        if live { return stop.isRunning(at: plan.defaultMinute) ? "Jetzt" : "Als Nächstes" }
+        return previewingTime ? "Zeitvorschau" : "Erster Halt"
     }
 
     var body: some View {
-        if let stop = confirmed ?? focus {
-            VStack(spacing: 0) {
-                photo(stop)
-                if live {
-                    VisitedTrack(visited: stop.place.visited) {
-                        guard confirmedID == nil, store.markVisited(placeID: stop.id, on: plan.day) else { return false }
-                        confirmedID = stop.id
-                        island.confirm("\(stop.place.title) besucht")
-                        return true
-                    }
-                    .id(stop.id)
-                    .padding(12)
-                    if let undoID = store.visitUndoID, plan.stops.contains(where: { $0.id == undoID }) {
-                        BesuchtRueckgaengig(placeID: undoID)
-                            .padding(.bottom, Stitch.Space.xs)
-                    }
+        Button { open(stop.place) } label: {
+            VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                Text(status).schrift(.klein.semibold)
+                Text(stop.place.title)
+                    .schrift(.ortGross)
+                    .ohneWortbruch(stop.place.title)
+                Text([stop.zeitraum, stop.note].compactMap { $0 }.joined(separator: ", "))
+                    .schrift(.neben).monospacedDigit()
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(.white)
+            .padding(Stitch.Space.page)
+            .frame(maxWidth: .infinity, minHeight: 204, alignment: .bottomLeading)
+            .background {
+                ZStack {
+                    ReiseOrtsbild(place: stop.place, root: store.root, width: 900)
+                    LinearGradient(stops: [.init(color: .clear, location: 0),
+                                           .init(color: .black.opacity(0.5), location: 0.5),
+                                           .init(color: .black.opacity(0.8), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
                 }
+                .accessibilityHidden(true)
             }
-            .background(palette.card)
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .foregroundStyle(palette.ink)
-            .task(id: confirmedID) {
-                guard confirmedID != nil else { return }
-                do { try await Task.sleep(for: .milliseconds(reduceMotion ? 450 : 1100)) } catch { return }
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) { confirmedID = nil }
-            }
-            .onChange(of: live) { confirmedID = nil }
-            .onChange(of: plan.day) { confirmedID = nil }
-        }
-    }
-
-    private func photo(_ stop: PlanStop) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if confirmed == nil {
-                Text(live ? (stop.isRunning(at: plan.defaultMinute) ? "Jetzt" : "Als Nächstes") : previewingTime ? "Zeitvorschau" : "Erster Halt")
-                    .schrift(.klein.semibold)
-                    .padding(.horizontal, Stitch.Space.s)
-                    .padding(.vertical, Stitch.Space.xs)
-                    .background(.black.opacity(0.52), in: Capsule())
-            }
-            Spacer(minLength: confirmed == nil ? Stitch.Space.xl : 90)
-            Button { open(stop.place) } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(stop.place.title)
-                        .schrift(.ortGross)
-                        .multilineTextAlignment(.leading)
-                        .ohneWortbruch(stop.place.title)
-                    Text([stop.arrivalMinute.map { SunArcScale.label($0) + " Uhr" } ?? stop.slot.capitalized,
-                          stop.durationMinutes.map { "ca. \($0) Min." },
-                          stop.walkingMinutes.map { "\($0) Min. zu Fuß" }, stop.note]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .schrift(.neben)
-                        .multilineTextAlignment(.leading)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .accessibilityIdentifier("native-next-stop")
-            if stop.place.coordinate != nil {
-                Button { openWalkingRoute(to: stop.place) } label: {
-                    Label("Route starten", systemImage: "location.fill")
-                        .schrift(.neben.semibold).padding(.horizontal, 16)
-                        .padding(.vertical, Stitch.Space.s)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(.white, in: Capsule())
-                        .foregroundStyle(.black)
-                }
-                .accessibilityIdentifier("native-next-route")
-            }
+            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.white)
-        .padding(Stitch.Space.page)
-        .frame(maxWidth: .infinity, minHeight: 254, alignment: .bottomLeading)
-        .background {
-            ZStack {
-                ReiseOrtsbild(place: stop.place, root: store.root, width: 900)
-                LinearGradient(stops: [.init(color: .clear, location: 0),
-                                       .init(color: .black.opacity(0.55), location: 0.44),
-                                       .init(color: .black.opacity(0.82), location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-            }.accessibilityHidden(true)
-        }
-        .overlay(alignment: .topTrailing) {
-            if confirmed != nil {
-                VisitedStamp()
-                    .background { if !reduceMotion { VisitSparkles() } }
-                    .padding(14).allowsHitTesting(false)
-            }
-        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Öffnet den Ort")
+        .accessibilityIdentifier("native-next-stop")
     }
 }
 
-private struct VisitSparkles: View {
+extension PlanStop {
+    /// „10:06 bis 10:51“, ohne feste Uhrzeit die Tageszeit.
+    var zeitraum: String {
+        guard let start = arrivalMinute else { return slot.capitalized }
+        guard let duration = durationMinutes else { return SunArcScale.label(start) }
+        return "\(SunArcScale.label(start)) bis \(SunArcScale.label(start + duration))"
+    }
+    var uhrzeit: String { arrivalMinute.map(SunArcScale.label) ?? slot.capitalized }
+    var fussweg: String? { walkingMinutes.map { "\($0) Min. zu Fuß" } }
+}
+
+/// Die Nummer eines Halts: Haken für „Besucht“, dunkel für den nächsten Halt.
+struct HaltKreis: View {
+    let number: Int
+    var visited = false
+    var next = false
+    var size: CGFloat = 30
+
+    var body: some View {
+        Group {
+            if visited { Image(systemName: "checkmark") } else { Text("\(number)") }
+        }
+        .font(.system(size: size * 0.46, weight: .bold))
+        .foregroundStyle(visited ? Stitch.Stamp.ink : next ? ReiseStil.papier : ReiseStil.tinte)
+        .frame(width: size, height: size)
+        .background(visited ? Stitch.Stamp.mint : next ? ReiseStil.link : ReiseStil.auswahl, in: Circle())
+        .accessibilityLabel(visited ? "Besucht" : "Halt \(number)")
+    }
+}
+
+/// Der gepunktete Weg zwischen zwei Halten.
+struct WegPunkte: View {
+    var body: some View {
+        GeometryReader { proxy in
+            Path { path in
+                path.move(to: CGPoint(x: proxy.size.width / 2, y: 0))
+                path.addLine(to: CGPoint(x: proxy.size.width / 2, y: proxy.size.height))
+            }
+            .stroke(ReiseStil.sekundaer.opacity(0.5), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [0.1, 5]))
+        }
+        .frame(width: 2)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Ein Halt als Zeile in einer weißen Karte: Nummer, Name, eine Unterzeile, rechts die Uhrzeit.
+struct HaltZeile: View {
+    @Environment(\.dynamicTypeSize) private var type
+    let number: Int
+    let stop: PlanStop
+    var next = false
+    let detail: String
+    /// Gepunkteter Weg zum nächsten Halt.
+    var connected = false
+    var showsArrow = false
+
+    var body: some View {
+        let compact = type >= .xxLarge
+        HStack(alignment: .top, spacing: Stitch.Space.s) {
+            VStack(spacing: Stitch.Space.xxs) {
+                HaltKreis(number: number, visited: stop.place.visited, next: next && !stop.place.visited)
+                if connected { WegPunkte() }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                if compact { time }
+                Text(stop.place.title).schrift(.ort).foregroundStyle(ReiseStil.tinte)
+                    .ohneWortbruch(stop.place.title)
+                Text(detail).schrift(next && !stop.place.visited ? .klein.semibold : .klein)
+                    .foregroundStyle(next && !stop.place.visited ? ReiseStil.link : ReiseStil.sekundaer)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.bottom, connected ? Stitch.Space.m : 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !compact { time.padding(.top, Stitch.Space.xxs) }
+            if showsArrow { ZeilenPfeil().padding(.top, Stitch.Space.xs) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, Stitch.Space.xs)
+        .padding(.bottom, connected ? 0 : Stitch.Space.xs)
+        .contentShape(Rectangle())
+    }
+
+    private var time: some View {
+        Text(stop.uhrzeit).schrift(.neben.semibold).foregroundStyle(ReiseStil.tinte).monospacedDigit()
+    }
+}
+
+/// „Route zu …“, der dunkle Hauptknopf unterwegs.
+struct RouteKnopf: View {
+    let place: Place
+    var title: String?
+    var body: some View {
+        Button { openWalkingRoute(to: place) } label: {
+            Label(title ?? "Route zu \(place.title)", systemImage: "location").lineLimit(2)
+        }
+        .buttonStyle(StitchButton(primary: true))
+        .accessibilityHint("Öffnet den Fußweg in Apple Karten")
+    }
+}
+
+struct VisitSparkles: View {
     @State private var expanded = false
     var body: some View {
         ZStack {

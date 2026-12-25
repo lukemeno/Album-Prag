@@ -59,8 +59,7 @@ struct AlbumRecap {
     }
 }
 
-/// Das Album nach der Reise: pro Tag die besuchten Orte und die eigenen Fotos (siehe `AlbumRecap`).
-/// Foto-Stapel und Vollbild-Viewer verwenden dieselben Gesten wie das Ortsdetail.
+/// Das Album: pro Tag die Fotos offen, darunter Ort und eigener Satz (siehe `AlbumRecap`).
 struct TripMemoriesView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -74,6 +73,8 @@ struct TripMemoriesView: View {
     @State private var viewing: PhotoViewing?
 
     var embedded = false
+    /// Im Tab: Der Kopf scrollt mit und führt hierüber zu „Deine Reisen“.
+    var onBack: (() -> Void)? = nil
     var onPhotos: (() -> Void)? = nil
     var openMap: () -> Void
 
@@ -84,43 +85,16 @@ struct TripMemoriesView: View {
         let isEmpty = recap.days.isEmpty && recap.otherPhotos.isEmpty
         let showStory = !isEmpty && calendar.phase == .after
         let showDone = !embedded && dynamicTypeSize.isAccessibilitySize
-        let hasActions = showStory || onPhotos != nil || showDone
         return NavigationStack {
             Group {
                 if isEmpty {
-                    TripIntro(title: "Platz für Erinnerungen", message: "Hier findest du deine Fotos und besuchten Orte nach Reisetag.", variant: 1,
-                              link: TripIntroLink(title: "Karte öffnen", symbol: "map", identifier: "Karte öffnen", action: openMap)) {
-                        EmptyView()
-                    } details: {
-                        EmptyView()
-                    } actions: {
-                        if hasActions {
-                            actionBar(recap, isEmpty: true, showStory: false, showDone: showDone)
-                        }
-                    }
+                    emptyState(showDone: showDone)
+                } else if !showStory && !showDone {
+                    album(recap)
+                } else if embedded {
+                    album(recap).tabAktion { actions(recap, showStory: showStory, showDone: showDone) }
                 } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: Stitch.Space.xl) {
-                            albumCover(photos: recap.days.flatMap(\.photos) + recap.otherPhotos, subtitle: summary(recap))
-                                .padding(.top, Stitch.Space.xs)
-                            ForEach(recap.days) { daySection($0) }
-                            if !recap.otherPhotos.isEmpty {
-                                VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                                    SectionTitle(title: "Weitere Fotos") {
-                                        Text(photoCount(recap.otherPhotos.count)).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
-                                    }
-                                    photoGrid(recap.otherPhotos)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, Stitch.Space.page)
-                        .padding(.top, Stitch.Space.s)
-                        .padding(.bottom, hasActions ? Stitch.Space.m : Stitch.Space.xxl)
-                        .frame(maxWidth: 680)
-                        .frame(maxWidth: .infinity)
-                        .id(NachOben.anfang)
-                    }
-                    .modifier(NachOben())
+                    album(recap).festeAktion { actions(recap, showStory: showStory, showDone: showDone) }
                 }
             }
             .scrollIndicators(.hidden)
@@ -128,14 +102,6 @@ struct TripMemoriesView: View {
             .blattKopf(embedded || dynamicTypeSize.isAccessibilitySize ? "" : "Album", closeLabel: "Fertig",
                        showsClose: !embedded && !dynamicTypeSize.isAccessibilitySize, onClose: { dismiss() })
             .toolbar(embedded ? .hidden : .visible, for: .navigationBar)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if hasActions && !isEmpty {
-                    actionBar(recap, isEmpty: false, showStory: showStory, showDone: showDone)
-                        .background { PaperBackground() }
-                        .overlay(alignment: .top) { WeicherRand().offset(y: -24) }
-                        .meldetFesteHoehe()
-                }
-            }
             .sheet(item: $selectedPlace) { PlaceDetail(placeID: $0.id) }
             .photoViewer($viewing, root: store.root)
             .fullScreenCover(item: $story, onDismiss: {
@@ -149,189 +115,214 @@ struct TripMemoriesView: View {
         .accessibilityIdentifier("Reiseerinnerungen")
     }
 
-    private func albumCover(photos: [TripMemoryPhoto], subtitle: String?) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            if verticalSizeClass != .compact {
-                Color.clear.aspectRatio(2, contentMode: .fit)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(store.tripName)
-                    .schrift(verticalSizeClass == .compact ? .ort : .ortGross)
-                    .accessibilityAddTraits(.isHeader)
-                if let subtitle { Text(subtitle).schrift(.neben.semibold) }
-            }
-            .foregroundStyle(.white)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(verticalSizeClass == .compact ? 12 : 20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .background {
-            if let photo = photos.first,
-               let image = UIImage(contentsOfFile: store.tripMemoryURL(for: photo, thumbnail: true).path) {
-                GeometryReader { proxy in
-                    Image(uiImage: image).resizable().scaledToFill()
-                        .frame(width: proxy.size.width, height: proxy.size.height).clipped()
-                }
-                .overlay(LinearGradient(stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: .black.opacity(0.64), location: 0.52),
-                    .init(color: .black.opacity(0.88), location: 0.78),
-                    .init(color: .black.opacity(0.95), location: 1)
-                ], startPoint: .top, endPoint: .bottom))
-                .accessibilityHidden(true)
-            } else {
-                ReiseMotiv(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName)
+    @ViewBuilder private var header: some View {
+        if let onBack {
+            TabHeader(title: "Album", subtitle: ReiseStil.zeitraum(store.data.trip) ?? "Reisedaten noch offen", onBack: onBack) {
+                EmptyView()
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
     }
 
-    private func actionBar(_ recap: AlbumRecap, isEmpty: Bool, showStory: Bool, showDone: Bool) -> some View {
-        let layout = verticalSizeClass == .compact
-            ? AnyLayout(HStackLayout(spacing: Stitch.Space.s))
-            : AnyLayout(VStackLayout(spacing: Stitch.Space.xs))
-        let shortLabels = dynamicTypeSize.isAccessibilitySize && (verticalSizeClass == .compact || dynamicTypeSize >= .accessibility3)
-        return layout {
-            if showStory {
-                Button(shortLabels ? "Rückblick" : "Rückblick ansehen", systemImage: "play.fill") {
-                    let snapshot = TripRecapSnapshot(recap: recap, title: store.tripName, calendar: calendar) {
-                        $0.available(root: store.root)
+    private func album(_ recap: AlbumRecap) -> some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                header
+                LazyVStack(alignment: .leading, spacing: Stitch.Space.l) {
+                    ForEach(recap.days) { daySection($0) }
+                    if !recap.otherPhotos.isEmpty {
+                        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                            SectionTitle(title: "Weitere Fotos") { count(photoCount(recap.otherPhotos.count)) }
+                            photos(recap.otherPhotos.map { .memory($0) })
+                        }
                     }
-                    guard !snapshot.slides.isEmpty else { return }
-                    island?.storyPresented = true
-                    story = snapshot
                 }
-                .buttonStyle(StitchButton(primary: true))
-                .accessibilityLabel("Rückblick ansehen")
-                .accessibilityIdentifier("recap-open")
+                .padding(.horizontal, Stitch.Space.page)
+                .padding(.top, onBack == nil ? Stitch.Space.s : 0)
+                .padding(.bottom, Stitch.Space.xl)
             }
-            if let onPhotos {
-                let title = isEmpty ? "Erstes Foto hinzufügen" : "Kamera und Fotos"
-                let label = isEmpty && dynamicTypeSize.isAccessibilitySize ? "Foto hinzufügen" : title
-                Button(shortLabels ? "Fotos" : label, systemImage: isEmpty ? "photo.badge.plus" : "camera", action: onPhotos)
-                    .buttonStyle(StitchButton(primary: isEmpty))
-                    .accessibilityLabel(title)
-                    .accessibilityIdentifier("album-add-photos")
-            }
-            if showDone {
-                Button("Fertig") { dismiss() }
-                    .buttonStyle(StitchButton(primary: !showStory))
-            }
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
+            .id(NachOben.anfang)
         }
-        .padding(.horizontal, isEmpty ? 0 : Stitch.Space.page)
-        .padding(.vertical, isEmpty ? 0 : Stitch.Space.xs)
-        .frame(maxWidth: 680)
-        .frame(maxWidth: .infinity)
-        .background(ReiseStil.papier)
+        .modifier(NachOben())
+        // Ohne Navigationsleiste liefe der Inhalt sonst lesbar unter die Statusleiste.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if embedded { Color.clear.frame(height: 0).background(ReiseStil.papier) }
+        }
     }
 
-    private func summary(_ recap: AlbumRecap) -> String {
-        let placeCount = recap.days.reduce(0) { $0 + $1.places.count }
-        let photos = recap.days.reduce(recap.otherPhotos.count) { $0 + $1.photos.count }
-        let places = placeCount == 1 ? "1 Ort" : "\(placeCount) Orte"
-        return photos == 0 ? places : "\(places) · \(photoCount(photos))"
+    private func emptyState(showDone: Bool) -> some View {
+        VStack(spacing: 0) {
+            header
+            TripIntro(title: "Platz für Erinnerungen", message: "Hier findest du deine Fotos und besuchten Orte nach Reisetag.", variant: 1,
+                      link: TripIntroLink(title: "Karte öffnen", symbol: "map", identifier: "Karte öffnen", action: openMap)) {
+                EmptyView()
+            } details: {
+                EmptyView()
+            } actions: {
+                VStack(spacing: Stitch.Space.xs) {
+                    if let onPhotos {
+                        Button(dynamicTypeSize.isAccessibilitySize ? "Foto hinzufügen" : "Erstes Foto hinzufügen",
+                               systemImage: "photo.badge.plus", action: onPhotos)
+                            .buttonStyle(StitchButton(primary: true))
+                            .accessibilityLabel("Erstes Foto hinzufügen")
+                            .accessibilityIdentifier("album-empty-add-photos")
+                    }
+                    if showDone {
+                        Button("Fertig") { dismiss() }.buttonStyle(StitchButton(primary: true))
+                    }
+                }
+                .frame(maxWidth: 680)
+            }
+        }
+    }
+
+    @ViewBuilder private func actions(_ recap: AlbumRecap, showStory: Bool, showDone: Bool) -> some View {
+        if showStory {
+            let short = dynamicTypeSize.isAccessibilitySize && (verticalSizeClass == .compact || dynamicTypeSize >= .accessibility3)
+            Button(short ? "Rückblick" : "Rückblick ansehen", systemImage: "play.fill") {
+                let snapshot = TripRecapSnapshot(recap: recap, title: store.tripName, calendar: calendar) {
+                    $0.available(root: store.root)
+                }
+                guard !snapshot.slides.isEmpty else { return }
+                island?.storyPresented = true
+                story = snapshot
+            }
+            .buttonStyle(StitchButton(primary: true))
+            .accessibilityLabel("Rückblick ansehen")
+            .accessibilityIdentifier("recap-open")
+        }
+        if showDone {
+            Button("Fertig") { dismiss() }
+                .buttonStyle(StitchButton(primary: !showStory))
+        }
     }
 
     private func photoCount(_ count: Int) -> String { count == 1 ? "1 eigenes Foto" : "\(count) eigene Fotos" }
 
+    private func count(_ text: String) -> some View {
+        Text(text).schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
+    }
+
+    /// Je Ort seine Fotos, darunter Name und Satz; Fotos ohne Ort folgen am Ende des Tages.
     private func daySection(_ entry: AlbumRecap.Day) -> some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
+        var rest = entry.photos
+        let places = entry.places.map { place in
+            let own = rest.filter { $0.placeID == place.id || ($0.placeID == nil && AlbumRecap.isNearby($0, place: place)) }
+            rest.removeAll { photo in own.contains { $0.id == photo.id } }
+            return (place: place, pictures: own.map { TripRecapSnapshot.Photo.memory($0) } + place.photoAssets.map { .place($0) })
+        }
+        return VStack(alignment: .leading, spacing: Stitch.Space.xs) {
             SectionTitle(title: entry.day.map(calendar.dayTitle)
                          ?? (entry.places.contains(where: { $0.day != nil }) ? "Alter Reisetag prüfen" : "Ohne Reisetag")) {
-                Text([entry.places.isEmpty ? nil : (entry.places.count == 1 ? "1 Ort" : "\(entry.places.count) Orte"),
-                      entry.photos.isEmpty ? nil : (entry.photos.count == 1 ? "1 Foto" : "\(entry.photos.count) Fotos")]
-                        .compactMap { $0 }.joined(separator: " · "))
-                    .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+                count(entry.places.isEmpty ? (entry.photos.count == 1 ? "1 Foto" : "\(entry.photos.count) Fotos")
+                      : (entry.places.count == 1 ? "1 Ort" : "\(entry.places.count) Orte"))
             }
-            ForEach(entry.places) { place in placeMemory(place, day: entry.day) }
-            if !entry.photos.isEmpty { photoGrid(entry.photos) }
+            ForEach(places, id: \.place.id) { group in
+                photos(group.pictures, place: group.place)
+                caption(group.place)
+            }
+            if !rest.isEmpty { photos(rest.map { .memory($0) }) }
         }
     }
 
-    /// Eigene Fotos eines Tages als Raster; Tippen öffnet das Foto groß.
-    private func photoGrid(_ photos: [TripMemoryPhoto]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: Stitch.Space.xs)], spacing: Stitch.Space.xs) {
-            ForEach(photos) { photo in
-                Button { viewing = store.viewing(photo, in: photos) } label: {
-                    Color.clear.aspectRatio(1, contentMode: .fit)
-                        .overlay {
-                            if let image = UIImage(contentsOfFile: store.tripMemoryURL(for: photo, thumbnail: true).path) {
-                                Image(uiImage: image).resizable().scaledToFill()
-                            } else {
-                                ReiseMotiv(destination: store.data.trip.destination ?? store.tripName, thumbnail: true)
-                            }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous))
-                        .contentShape(Rectangle())
+    /// Erstes Foto groß, die übrigen zu zweit darunter; Tippen öffnet das Foto groß.
+    private func photos(_ pictures: [TripRecapSnapshot.Photo], place: Place? = nil) -> some View {
+        VStack(spacing: Stitch.Space.xs) {
+            if let first = pictures.first { tile(first, in: pictures, place: place, big: true) }
+            ForEach(Array(stride(from: 1, to: pictures.count, by: 2)), id: \.self) { index in
+                HStack(spacing: Stitch.Space.xs) {
+                    tile(pictures[index], in: pictures, place: place)
+                    if index + 1 < pictures.count { tile(pictures[index + 1], in: pictures, place: place) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(photo.caption.isEmpty ? "Eigenes Foto, vergrößern" : "Eigenes Foto: \(photo.caption), vergrößern")
-                .accessibilityIdentifier("album-photo-\(photo.id)")
             }
         }
     }
 
-    private func placeMemory(_ place: Place, day: TripDay?) -> some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            if place.photoAssets.count > 1 {
-                PhotoStack(photos: place.photoAssets, root: store.root, title: place.title,
-                           subtitle: day.map(shortDate) ?? place.category) { asset, source in
-                    viewing = place.viewing(asset, from: source)
-                }
-                .frame(height: 300)
-            } else if let asset = place.image {
-                MemorySinglePhoto(place: place, asset: asset, root: store.root,
-                                  subtitle: day.map(shortDate) ?? place.category) { photo, source in
-                    viewing = place.viewing(photo, from: source)
-                }
-                .frame(height: 300)
-            }
-
-            Button { selectedPlace = place } label: {
-                if place.photoAssets.isEmpty {
-                    HStack(spacing: Stitch.Space.xxs) {
-                        OrtInhalt(place: place, root: store.root, subtitle: place.category)
-                        ZeilenPfeil()
-                    }
-                    .padding(Stitch.Space.s)
-                    .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-                } else {
-                    HStack(spacing: Stitch.Space.s) {
-                        Text(place.category).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
-                        Spacer(minLength: 0)
-                        Text("Ort ansehen").schrift(.neben.semibold).foregroundStyle(ReiseStil.link)
-                        Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(ReiseStil.link)
-                            .accessibilityHidden(true)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .frame(minHeight: Stitch.Size.touch)
-                    .contentShape(Rectangle())
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Ort ansehen: \(place.title)")
+    private func tile(_ picture: TripRecapSnapshot.Photo, in pictures: [TripRecapSnapshot.Photo],
+                      place: Place?, big: Bool = false) -> some View {
+        let label: String
+        var identifier = ""
+        switch picture {
+        case .memory(let photo):
+            label = photo.caption.isEmpty ? "Eigenes Foto, vergrößern" : "Eigenes Foto: \(photo.caption), vergrößern"
+            identifier = "album-photo-\(photo.id)"
+        case .place:
+            label = "Foto von \(place?.title ?? store.tripName), vergrößern"
         }
+        return AlbumTile(picture: picture, root: store.root, destination: store.data.trip.destination ?? store.tripName, big: big) { source in
+            switch picture {
+            case .memory(let photo):
+                let own = pictures.compactMap { if case .memory(let item) = $0 { item } else { nil } }
+                viewing = store.viewing(photo, in: own)
+            case .place(let asset):
+                viewing = place?.viewing(asset, from: source)
+            }
+        }
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func caption(_ place: Place) -> some View {
+        Button { selectedPlace = place } label: {
+            VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                Text(place.title).schrift(.ort).foregroundStyle(ReiseStil.tinte)
+                    .ohneWortbruch(place.title)
+                if !place.note.isEmpty {
+                    Text(place.note).schrift(.neben).foregroundStyle(ReiseStil.tinte)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
         .padding(.bottom, Stitch.Space.xs)
+        .accessibilityLabel("Ort ansehen: \(place.title)")
+        .accessibilityValue(place.note)
     }
-
-    private func shortDate(_ day: TripDay) -> String { calendar.dayMonth(day) }
 }
 
-/// Ein einzelnes Foto behält denselben Quellrahmen-Übergang wie die Karten im Stapel.
-private struct MemorySinglePhoto: View {
-    let place: Place
-    let asset: PlaceImageAsset
+/// Eine Fotofläche im Album. Merkt sich ihren Rahmen, damit der Betrachter aus dem Foto wächst.
+private struct AlbumTile: View {
+    let picture: TripRecapSnapshot.Photo
     let root: URL
-    let subtitle: String
-    var onOpen: (PlaceImageAsset, CGRect) -> Void
+    let destination: String
+    let big: Bool
+    let onOpen: (CGRect) -> Void
     @State private var frame: CGRect = .zero
+    /// Das Original für die große Fläche; bis dahin steht das Vorschaubild.
+    @State private var sharp: UIImage?
 
     var body: some View {
-        Button { onOpen(asset, frame) } label: {
-            PhotoCard(asset: asset, root: root, title: place.title, subtitle: subtitle, thumbnailWidth: 960)
+        Button { onOpen(frame) } label: {
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: big ? 250 : 128)
+                .overlay { image }
+                .clipShape(RoundedRectangle(cornerRadius: big ? Stitch.Radius.card : Stitch.Radius.small, style: .continuous))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-        .accessibilityLabel("Foto von \(place.title), vergrößern")
+        .task(id: picture) {
+            guard big, case .memory = picture else { return }
+            sharp = await picture.load(root: root)?.byPreparingForDisplay()
+        }
+    }
+
+    @ViewBuilder private var image: some View {
+        switch picture {
+        case .place(let asset):
+            AlbumPhoto(asset: asset, root: root, thumbnailWidth: 960)
+        case .memory(let photo):
+            if let image = sharp ?? UIImage(contentsOfFile: TripMemoryStorage.localURL(for: photo, thumbnail: true, root: root).path) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                ReiseMotiv(destination: destination, thumbnail: true)
+            }
+        }
     }
 }

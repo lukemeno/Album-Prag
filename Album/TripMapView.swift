@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import PhotosUI
 
 struct TripMapView: View {
     @Environment(AlbumStore.self) private var store
@@ -8,11 +9,15 @@ struct TripMapView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.tripClock) private var clock
     @Environment(\.tageslichtPalette) private var palette
-    var onRainPlan: (() -> Void)? = nil
+    var onBack: () -> Void = {}
+    var backLabel = "Zurück"
     var requestedDay: TripDay? = nil
     var openIdea: ((String) -> Void)? = nil
-    @Namespace private var drawerMorph
+    @Namespace private var mapScope
+    /// Der gewählte Tag; nil zeigt alle Tage.
     @State private var selectedDay: TripDay?
+    @State private var searching = false
+    @FocusState private var searchFocused: Bool
     @State private var routes: [MapDayRoute] = []
     @State private var routeRevision = 0
     @State private var drawnDays = Set<TripDay>()
@@ -41,7 +46,12 @@ struct TripMapView: View {
     /// Orte, die schon einmal auf der Karte gelandet sind. Nur neue fallen als Stecknadel.
     @AppStorage("album.landedPins") private var landedRaw = ""
 
-    var visible: [Place] { store.franked.filter { $0.coordinate != nil && filter.matches($0.category) && matchesQuery($0) } }
+    var visible: [Place] {
+        store.franked.filter {
+            $0.coordinate != nil && filter.matches($0.category) && matchesQuery($0)
+                && (selectedDay == nil || $0.plannedDate == selectedDay)
+        }
+    }
 
     /// Ideen ohne Reisetag, die noch keiner aussortiert hat: offen (Ring) oder schon zugestimmt (Punkt mit Haken).
     var ideas: [Place] {
@@ -56,6 +66,7 @@ struct TripMapView: View {
     }
     private var calendar: TripCalendar { clock?.calendar ?? store.tripCalendar }
     private var route: MapDayRoute? { routes.first { $0.day == selectedDay } }
+    private var nextStopID: String? { route?.places.first { !$0.visited }?.id }
 
     private struct RouteInput: Equatable {
         let calendar: TripCalendar.Snapshot
@@ -79,91 +90,55 @@ struct TripMapView: View {
             }
             return route.places.isEmpty ? nil : route
         }
-        let current = store.franked.first { $0.id == selectedID && filter.matches($0.category) && matchesQuery($0) }
-        selectedID = current?.id
-        if let day = current?.plannedDate, days.contains(day) { selectedDay = day }
-        if route == nil {
-            selectedDay = routes.first(where: { $0.day == calendar.todayInTrip })?.day
-                ?? routes.first(where: { !$0.lines.isEmpty })?.day ?? routes.first?.day
-        }
+        if let selectedDay, !calendar.contains(selectedDay) { self.selectedDay = nil }
+        if !visible.contains(where: { $0.id == selectedID }) { selectedID = nil }
         lastTappedClusterID = nil
         routeRevision += 1
     }
 
-    private func pickDay(_ day: TripDay) {
-        guard day != selectedDay, let route = routes.first(where: { $0.day == day }) else { return }
-        selectedDay = day
-        selectedID = nil
-        if let rect = Self.initialCameraRect(for: route.places.compactMap(\.coordinate)) {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { camera = .rect(rect) }
+    private func pickDay(_ day: TripDay?) {
+        guard day != selectedDay else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
+            selectedDay = day
+            selectedID = nil
+            lastTappedClusterID = nil
+            if let rect = Self.initialCameraRect(for: visible.compactMap(\.coordinate)) { camera = .rect(rect) }
         }
-    }
-
-    private var dayCarousel: MapDayCarousel {
-        MapDayCarousel(routes: routes, selectedDay: selectedDay, selectedID: selectedID, calendar: calendar,
-                       root: store.root, onPickDay: pickDay, onShow: show, onDetails: showDetails,
-                       onRainPlan: onRainPlan)
     }
 
     var body: some View {
         GeometryReader { geo in
             let isLandscape = geo.size.width > geo.size.height
+            let side = isLandscape ? min(coveredWidth, geo.size.width * 0.5) : 0
+            let bottom = isLandscape ? 0 : min(coveredHeight, geo.size.height * 0.5)
             ZStack(alignment: isLandscape ? .topLeading : .bottom) {
                 mapStage
-                    // Das Kartenfenster folgt dem eingerasteten Blattrand; im Querformat bleibt rechts Kartenfläche frei.
-                    .safeAreaPadding(.bottom, isLandscape ? 0 : min(coveredHeight, geo.size.height * 0.5))
-                    .safeAreaPadding(.leading, isLandscape ? min(coveredWidth, geo.size.width * 0.5) : 0)
-                    .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-                    .padding(.top, Stitch.Size.button + Stitch.Space.s + Stitch.Space.xs)
-                    .padding(.horizontal, Stitch.Space.page)
+                    // Kartenlogo und Rechtslink bleiben über dem Blatt, die Knöpfe oben verdecken keinen Halt.
+                    .safeAreaPadding(.bottom, bottom)
+                    .safeAreaPadding(.top, isLandscape ? 0 : 112)
+                    .safeAreaPadding(.leading, side)
+                    .ignoresSafeArea()
                     .accessibilityHidden(detent == .full && !isLandscape)
-                searchBar
-                    .padding(.leading, isLandscape ? min(coveredWidth, geo.size.width * 0.5) : 0)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                PlacesDrawer(detent: $detent, filter: $filter, query: query, selectedID: $selectedID, selectionRequest: $selectionRequest,
-                             coveredHeight: $coveredHeight, coveredWidth: $coveredWidth, namespace: drawerMorph,
-                             isLandscape: isLandscape, availableHeight: geo.size.height, availableWidth: geo.size.width,
-                             carousel: dayCarousel, onShow: show, onDetails: showDetails)
-                    .padding(.horizontal, isLandscape || detent == .full ? 0 : Stitch.Space.page)
-                if detent == .hidden {
-                    Button {
-                        withAnimation(reduceMotion ? nil : Stitch.Motion.panel) {
-                            detent = .half
-                        }
-                    } label: {
-                        HStack(spacing: Stitch.Space.s) {
-                            Image(systemName: "list.bullet")
-                                .font(.subheadline.weight(.semibold))
-                            Text(drawerTitle)
-                                .schrift(.neben.semibold)
-                                .matchedGeometryEffect(id: "places-drawer-title", in: drawerMorph, isSource: true)
-                        }
-                        .foregroundStyle(Stitch.ink)
-                        .padding(.horizontal, Stitch.Space.m)
-                        .frame(minHeight: Stitch.Size.touch)
-                        .background {
-                            Rectangle().fill(Stitch.card)
-                                .matchedGeometryEffect(id: "places-drawer-surface", in: drawerMorph, isSource: true)
-                                .clipShape(Capsule())
-                        }
-                        .stitchElevation(.floating)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Liste öffnen")
-                    .accessibilityValue(drawerTitle)
-                    .accessibilityHint("Öffnet die Ortsliste")
-                    .accessibilityIdentifier("map-drawer-reopen")
-                    .padding(.bottom, isLandscape ? 0 : Stitch.Space.m)
-                    .padding(.top, isLandscape ? Stitch.Space.s : 0)
-                    .padding(.leading, isLandscape ? Stitch.Space.s : 0)
-                    .transition(.opacity)
+                if detent != .full || isLandscape {
+                    controls
+                        .padding(.leading, side)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    MapUserLocationButton(scope: mapScope)
+                        .buttonBorderShape(.circle)
+                        .tint(ReiseStil.tinte)
+                        .padding(.trailing, Stitch.Space.page)
+                        .padding(.bottom, bottom + Stitch.Space.m)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
+                PlacesDrawer(detent: $detent, filter: $filter, query: query, day: selectedDay, selectedID: $selectedID,
+                             selectionRequest: $selectionRequest, coveredHeight: $coveredHeight, coveredWidth: $coveredWidth,
+                             isLandscape: isLandscape, availableHeight: geo.size.height, availableWidth: geo.size.width,
+                             onShow: show, onDetails: showDetails)
             }
         }
+        .mapScope(mapScope)
         .background(ReiseStil.papier.ignoresSafeArea())
         .preference(key: AssistantBottomClearanceKey.self, value: coveredHeight)
-        .navigationTitle("Karte")
-        .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $detail) { PlaceDetail(placeID: $0.id) }
         .task(id: store.tripRegionContext) {
             fitInitialCameraIfNeeded()
@@ -180,8 +155,8 @@ struct TripMapView: View {
                 select(current)
             }
         }
-        .onChange(of: routeInput, initial: true) { _, _ in refreshRoutes() }
         .onChange(of: requestedDay, initial: true) { _, day in if let day { pickDay(day) } }
+        .onChange(of: routeInput, initial: true) { _, _ in refreshRoutes() }
         .onChange(of: drawingKey, initial: true) { _, key in beginDrawing(key) }
         .onDisappear { stopDrawing() }
         .onChange(of: store.places.map(\.id)) { _, ids in
@@ -198,16 +173,77 @@ struct TripMapView: View {
         .onChange(of: store.tripRegionContext.name) { _, _ in resetCameraForTripChange() }
     }
 
-    /// Suchfeld und Filter über der Karte (Figma 05): Tippen filtert Karte und Liste nach Name oder Art.
+    /// Zurück, Suche und die Tage schweben über der Karte.
+    private var controls: some View {
+        VStack(spacing: Stitch.Space.s) {
+            HStack(spacing: Stitch.Space.s) {
+                Button(action: onBack) { Image(systemName: "chevron.left") }
+                    .buttonStyle(HeaderIconButton())
+                    .accessibilityLabel(backLabel)
+                    .accessibilityIdentifier("trip-back-library")
+                if searching {
+                    searchBar
+                } else {
+                    Spacer(minLength: 0)
+                    Button {
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { searching = true }
+                        searchFocused = true
+                    } label: { Image(systemName: "magnifyingglass") }
+                        .buttonStyle(HeaderIconButton())
+                        .accessibilityLabel("Orte durchsuchen")
+                        .accessibilityIdentifier("map-search")
+                }
+            }
+            .padding(.horizontal, Stitch.Space.page)
+            if !calendar.days.isEmpty { dayPills }
+        }
+        .padding(.top, Stitch.Space.xs)
+    }
+
+    private var dayPills: some View {
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(spacing: Stitch.Space.xs) {
+                    dayPill("Alle", spoken: "Alle Tage", day: nil).id("alle")
+                    ForEach(calendar.days) { day in
+                        dayPill("\(calendar.weekday(day)) \(day.dayOfMonth)", spoken: calendar.dayTitle(day), day: day).id(day.rawValue)
+                    }
+                }
+                .padding(.horizontal, Stitch.Space.page)
+                .padding(.vertical, Stitch.Space.xxs)
+            }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            .onChange(of: selectedDay, initial: true) { _, day in reader.scrollTo(day?.rawValue ?? "alle", anchor: .center) }
+        }
+        .accessibilityLabel("Reisetage")
+    }
+
+    private func dayPill(_ title: String, spoken: String, day: TripDay?) -> some View {
+        let selected = selectedDay == day
+        return Button { pickDay(day) } label: {
+            Text(title).schrift(.neben.semibold).monospacedDigit()
+                .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.tinte)
+                .padding(.horizontal, Stitch.Space.m)
+                .frame(minHeight: Stitch.Size.touch)
+                .background(selected ? ReiseStil.tinte : Stitch.card, in: Capsule())
+                .stitchElevation(.pinned)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spoken)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("map-day-\(day?.rawValue ?? "all")")
+    }
+
+    /// Suchfeld und Filter: Tippen filtert Karte und Liste nach Name oder Art.
     private var searchBar: some View {
-        HStack(spacing: Stitch.Space.xs) {
-            Image(systemName: "magnifyingglass").font(.body.weight(.semibold)).foregroundStyle(palette.ink)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .accessibilityHidden(true)
+        HStack(spacing: 0) {
             TextField("Orte durchsuchen", text: $query,
                       prompt: Text(dynamicTypeSize.isAccessibilitySize ? "Suche" : "Orte durchsuchen").foregroundColor(palette.secondaryInk))
                 .schrift(.text).foregroundStyle(palette.ink)
                 .frame(minHeight: Stitch.Size.touch)
+                .focused($searchFocused)
                 .submitLabel(.search)
                 .accessibilityLabel("Orte durchsuchen")
                 .accessibilityIdentifier("map-search")
@@ -225,19 +261,23 @@ struct TripMapView: View {
             }
             .accessibilityLabel(filter == .all ? "Filter" : "Filter: \(filter.title)")
             .accessibilityIdentifier("map-filter")
+            Button {
+                query = ""
+                filter = .all
+                searchFocused = false
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { searching = false }
+            } label: {
+                Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundStyle(palette.ink)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(width: Stitch.Size.touch, height: Stitch.Size.touch).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Suche beenden")
+            .accessibilityIdentifier("map-search-close")
         }
         .padding(.leading, Stitch.Space.m)
-        .padding(.trailing, Stitch.Space.xxs)
-        .frame(minHeight: Stitch.Size.button)
         .background(palette.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(palette.outline))
-        .padding(.horizontal, Stitch.Space.page)
-        .padding(.top, Stitch.Space.xs)
-    }
-
-    private var drawerTitle: String {
-        let count = store.franked.filter { filter.matches($0.category) && matchesQuery($0) }.count
-        return count == 1 ? "1 Ort" : "\(count) Orte"
+        .stitchElevation(.pinned)
     }
 
     /// MapKit nie ohne Ausschnitt zeigen: Sonst wählt es selbst einen nach dem Land des Geräts.
@@ -252,19 +292,23 @@ struct TripMapView: View {
 
     private var map: some View {
         MapReader { proxy in
-            Map(position: $camera) {
-                ForEach(routes) { entry in
-                    let selected = entry.day == selectedDay
-                    RouteDots(lines: selected ? partialLines ?? entry.lines : entry.lines,
-                              region: visibleRegion, width: mapSize.width, opacity: selected ? 1 : 0.35)
+            Map(position: $camera, scope: mapScope) {
+                ForEach(routes.filter { selectedDay == nil || $0.day == selectedDay }) { entry in
+                    RouteDots(lines: selectedDay == nil ? entry.lines : partialLines ?? entry.lines,
+                              region: visibleRegion, width: mapSize.width, opacity: selectedDay == nil ? 0.5 : 1)
                 }
                 ForEach(mapPinGroups) { group in
-                    Annotation(group.title, coordinate: group.coordinate, anchor: group.anchor) {
+                    Annotation(group.title, coordinate: group.coordinate, anchor: group.place == nil || route == nil ? group.anchor : .center) {
                         if let place = group.place {
                             let number = route?.places.firstIndex(where: { $0.id == place.id }).map { $0 + 1 }
                             Button { select(place) } label: {
-                                StampPin(place: place, root: store.root, selected: selectedID == place.id,
-                                         number: number, pending: pendingPins.contains(place.id))
+                                if let number {
+                                    HaltPin(place: place, number: number, next: nextStopID == place.id,
+                                            selected: selectedID == place.id, pending: pendingPins.contains(place.id))
+                                } else {
+                                    StampPin(place: place, root: store.root, selected: selectedID == place.id,
+                                             number: nil, pending: pendingPins.contains(place.id))
+                                }
                             }
                             .buttonStyle(.plain)
                             .accessibilityElement(children: .combine)
@@ -337,7 +381,7 @@ struct TripMapView: View {
             .onChange(of: visibleProjectionFingerprint) { _, _ in
                 refreshProjectedPins(using: proxy)
             }
-            .mapControls { MapUserLocationButton(); MapCompass() }
+            .mapControls { }
             .accessibilityLabel("Karte mit \(visible.count) beschlossenen Orten")
             .accessibilityHint("Karte verschieben oder zoomen; Stecknadeln wählen den Ort in der Liste aus und heben seinen Tag hervor")
         }
@@ -451,8 +495,9 @@ struct TripMapView: View {
 
     private func fitInitialCameraIfNeeded() {
         guard !hasAutoFittedCamera else { return }
-        // Auch offene Ideen zählen für den ersten Ausschnitt: man soll sehen, wo sie liegen, bevor man entscheidet.
-        if let rect = Self.initialCameraRect(for: (visible + ideas).compactMap(\.coordinate)) {
+        // Ist ein Tag gewählt, zählen seine Halte. Sonst auch offene Ideen: man soll sehen, wo sie liegen.
+        if let rect = Self.initialCameraRect(for: (selectedDay == nil ? visible + ideas : visible).compactMap(\.coordinate))
+            ?? Self.initialCameraRect(for: (visible + ideas).compactMap(\.coordinate)) {
             hasAutoFittedCamera = true
             camera = .rect(rect)
         } else if let region = store.tripRegionContext.region {
@@ -528,7 +573,6 @@ struct TripMapView: View {
 
     private func focus(_ place: Place) {
         selectedID = place.id
-        if let day = place.plannedDate, calendar.contains(day) { selectedDay = day }
         selectionRequest += 1
     }
 
@@ -541,9 +585,7 @@ struct TripMapView: View {
     private func select(_ place: Place) {
         withAnimation(reduceMotion ? nil : .snappy) {
             focus(place)
-            if detent == .hidden || (detent == .collapsed && route?.places.contains(where: { $0.id == place.id }) != true) {
-                detent = .half
-            }
+            if detent == .collapsed { detent = .half }
         }
     }
 
@@ -617,6 +659,36 @@ enum MapFilter: String, CaseIterable, Identifiable {
         case .sights: category == "Sehenswert"
         case .view: category == "Aussicht"
         }
+    }
+}
+
+/// Ein Halt des gewählten Tages: Nummer und Name wie im Tagesplan.
+private struct HaltPin: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let place: Place
+    let number: Int
+    let next: Bool
+    let selected: Bool
+    let pending: Bool
+
+    var body: some View {
+        HaltKreis(number: number, visited: place.visited, next: next)
+            .overlay(Circle().inset(by: -2).stroke(selected ? ReiseStil.link : Stitch.card, lineWidth: 3))
+            .stitchElevation(.object)
+            .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+            .contentShape(Circle())
+            .overlay(alignment: .bottom) {
+                Text(place.title).schrift(.klein.semibold).foregroundStyle(ReiseStil.tinte)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .lineLimit(1).fixedSize()
+                    .padding(.horizontal, Stitch.Space.xs).padding(.vertical, 2)
+                    .background(Stitch.card, in: Capsule())
+                    .offset(y: 20)
+                    .allowsHitTesting(false)
+            }
+            .offset(y: pending ? -36 : 0)
+            .opacity(pending ? 0 : 1)
+            .animation(reduceMotion || pending ? nil : .spring(response: 0.32, dampingFraction: 0.74), value: pending)
     }
 }
 
@@ -772,33 +844,44 @@ struct StampClusterPin: View {
 struct PlaceDetail: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.tripClock) private var clock
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var placeID: String
     @State private var editing = false
     @State private var choosingDay = false
-    @Environment(\.dynamicTypeSize) private var type
     @State private var viewing: PhotoViewing?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var place: Place? { store.places.first { $0.id == placeID } }
+    @State private var pickingPhoto = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photoFailed = false
+    /// Nur nach dem Abhaken auf diesem Screen, nicht bei jedem Öffnen.
+    @State private var celebrates = false
 
-    /// Ortsdetail nach Figma 10 (Kopf, Foto, Karte mit Kacheln, Fotos) und 11 (Weitere Infos: Ort und Adresse, Warum da hin, Planung, Bearbeiten).
+    var place: Place? { store.places.first { $0.id == placeID } }
+    private var calendar: TripCalendar { clock?.calendar ?? store.tripCalendar }
+
+    /// Bild bis an den Rand, Name, Zeit und eigener Satz. Unten steht fest, was unterwegs zählt: abhaken und hingehen.
     var body: some View {
         NavigationStack {
             if let place {
-                VStack(spacing: 0) {
-                    PlaceSheetHeader(title: place.franked ? "Ort" : "Idee", onClose: { dismiss() })
-                    ScrollView {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                        hero(place)
                         VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                            hero(place)
-                            summaryCard(place)
-                            if place.franked {
-                                VisitedTrack(visited: place.visited) { store.markVisited(placeID: place.id) }
-                                    .id(place.id)
+                            titleBlock(place)
+                            if !place.note.isEmpty {
+                                Text(place.note).schrift(.text).foregroundStyle(Stitch.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            if place.photoAssets.count > 1 { photosSection(place) }
-                            SectionTitle("Weitere Infos").padding(.top, Stitch.Space.xs)
-                            if !place.address.isEmpty || place.coordinate != nil { addressCard(place) }
-                            if !place.note.isEmpty { noteCard(place) }
-                            planningCard(place)
+                            if !place.address.isEmpty || place.coordinate != nil { mapCard(place) }
+                            tiles(place)
+                            photosSection(place)
+                            if let url = LinkValidation.url(place.sourceURL) {
+                                Link(destination: url) {
+                                    Label("Bei \(place.sourceLabel) ansehen", systemImage: "globe")
+                                }
+                                .buttonStyle(StitchButton())
+                            }
                             Button("Ort bearbeiten") { editing = true }
                                 .buttonStyle(StitchButton())
                                 .accessibilityLabel("Bearbeiten")
@@ -806,11 +889,20 @@ struct PlaceDetail: View {
                             if hasCredits(place) { credits(place) }
                         }
                         .padding(.horizontal, Stitch.Space.page)
-                        .padding(.bottom, Stitch.Space.xl)
                     }
-                    .accessibilityIdentifier("place-detail-scroll")
-                    .scrollIndicators(.hidden)
+                    .padding(.bottom, Stitch.Space.l)
                 }
+                .accessibilityIdentifier("place-detail-scroll")
+                .scrollIndicators(.hidden)
+                .ignoresSafeArea(edges: .top)
+                .overlay(alignment: .topTrailing) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                        .buttonStyle(HeaderIconButton())
+                        .accessibilityLabel("Schließen")
+                        .padding(.trailing, Stitch.Space.page)
+                        .padding(.top, Stitch.Space.m)
+                }
+                .festeAktion { actions(place) }
                 .background(PaperBackground())
                 .toolbar(.hidden, for: .navigationBar)
                 .sheet(isPresented: $editing) { PlaceEditor(place: place) }
@@ -818,154 +910,239 @@ struct PlaceDetail: View {
                     DayChoiceSheet(place: place, store: store) { choosingDay = false }
                 }
                 .photoViewer($viewing, root: store.root)
+                .photosPicker(isPresented: $pickingPhoto, selection: $photoItem, matching: .images)
+                .task(id: photoItem) { await savePhoto(for: place) }
+                .alert("Das Foto konnte nicht gespeichert werden", isPresented: $photoFailed) {
+                    Button("Schließen", role: .cancel) {}
+                }
+                .sensoryFeedback(.success, trigger: celebrates) { _, now in now }
             }
         }
         // Gelöscht (im Editor): Das Detail hat nichts mehr zu zeigen.
         .onChange(of: place == nil) { _, gone in if gone { dismiss() } }
     }
 
+    // MARK: Kopf
+
     private func hero(_ place: Place) -> some View {
-        Group {
-            if place.photoAssets.count > 1 {
-                PhotoStack(photos: place.photoAssets, root: store.root, title: place.title, subtitle: place.category, showsCaption: false) { photo, source in
-                    viewing = place.viewing(photo, from: source)
-                }
-                .frame(height: 300)
-            } else {
-                Color.clear.aspectRatio(1.7, contentMode: .fit)
-                    .background { ReiseOrtsbild(place: place, root: store.root, width: 1080) }
-                    .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
-            }
+        Button { viewing = place.viewing() } label: {
+            Color.clear.frame(maxWidth: .infinity).frame(height: 236)
+                .background { ReiseOrtsbild(place: place, root: store.root, width: 1080) }
+                .clipped()
+                .contentShape(Rectangle())
         }
-        .overlay(alignment: .topLeading) {
+        .buttonStyle(.plain)
+        .allowsHitTesting(!place.photoAssets.isEmpty)
+        .accessibilityLabel("Bild von \(place.title)")
+        .accessibilityHidden(place.photoAssets.isEmpty)
+        .overlay(alignment: .bottomTrailing) {
             if place.visited {
-                VisitedStamp().padding(Stitch.Space.m)
+                VisitedStamp()
+                    .background { if celebrates && !reduceMotion { VisitSparkles() } }
+                    .padding(.trailing, Stitch.Space.l)
+                    .offset(y: 36)
                     .transition(reduceMotion ? .opacity : .scale(scale: 1.8).combined(with: .opacity))
             }
         }
         .animation(reduceMotion ? Stitch.Motion.reducedFade : .spring(response: 0.34, dampingFraction: 0.55), value: place.visited)
+        .zIndex(1)
     }
 
-    /// Karte mit Name, Kategorie und Ort, Herkunft und den vier Kacheln Route, Plan, Teilen, Website.
-    private func summaryCard(_ place: Place) -> some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
+    private func titleBlock(_ place: Place) -> some View {
+        VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
             Text(place.title).schrift(.ortGross).foregroundStyle(Stitch.ink)
+                .ohneWortbruch(place.title)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(([place.category] + facts(place).prefix(1)).filter { !$0.isEmpty }.joined(separator: " · "))
-                .schrift(.neben).foregroundStyle(Stitch.inkSoft)
+                // Der Stempel ragt rechts in die erste Zeile.
+                .padding(.trailing, place.visited ? 112 : 0)
+                .accessibilityAddTraits(.isHeader)
+            Text(when(place)).schrift(.neben).foregroundStyle(Stitch.inkSoft).monospacedDigit()
             if let from = authorLine(place) { Text(from).schrift(.klein).foregroundStyle(Stitch.inkSoft) }
-            let count = LinkValidation.url(place.sourceURL) == nil ? 3 : 4
-            let columns = type.isAccessibilitySize ? 1 : (type >= .xLarge ? 2 : count)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
-                Button { openWalkingRoute(to: place) } label: { TileFace(title: "Route", symbol: "location") }
-                    .buttonStyle(.plain).disabled(place.coordinate == nil).opacity(place.coordinate == nil ? 0.45 : 1)
-                    .accessibilityLabel("Route")
-                Button { choosingDay = true } label: { TileFace(title: "Plan", symbol: "plus", selected: place.plannedDate != nil) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Plan")
-                    .accessibilityIdentifier("place-detail-plan")
-                shareTile(place)
-                websiteTile(place)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .stitchCard(.pinned, padding: Stitch.Space.m)
-    }
-
-    @ViewBuilder private func shareTile(_ place: Place) -> some View {
-        if let url = LinkValidation.url(place.sourceURL) {
-            ShareLink(item: url, subject: Text(place.title)) { TileFace(title: "Teilen", symbol: "square.and.arrow.up") }
-                .buttonStyle(.plain).accessibilityLabel("Teilen")
-        } else {
-            ShareLink(item: [place.title, place.address].filter { !$0.isEmpty }.joined(separator: ", ")) {
-                TileFace(title: "Teilen", symbol: "square.and.arrow.up")
-            }
-            .buttonStyle(.plain).accessibilityLabel("Teilen")
         }
     }
 
-    @ViewBuilder private func websiteTile(_ place: Place) -> some View {
-        if let url = LinkValidation.url(place.sourceURL) {
-            Link(destination: url) { TileFace(title: "Website", symbol: "globe") }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Bei \(place.sourceLabel) ansehen")
-        }
-    }
-
-    private func photosSection(_ place: Place) -> some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            SectionTitle(title: "Fotos") {
-                Button("Alle ansehen") { viewing = place.viewing() }
-                    .buttonStyle(TextActionButton())
-                    .accessibilityIdentifier("place-detail-gallery")
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Stitch.Space.xs) {
-                    ForEach(Array(place.photoAssets.enumerated()), id: \.offset) { offset, asset in
-                        Button { viewing = place.viewing(asset) } label: {
-                            AlbumPhoto(asset: asset, root: store.root, thumbnailWidth: 300)
-                                .frame(width: 116, height: 100)
-                                .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Foto von \(place.title)")
-                    }
-                }
-            }
-        }
-    }
-
-    private func addressCard(_ place: Place) -> some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text("Ort & Adresse").schrift(.abschnitt).foregroundStyle(Stitch.ink)
-            if !place.address.isEmpty {
-                Text(place.address).schrift(.neben).foregroundStyle(Stitch.inkSoft)
-            }
-            if place.coordinate != nil {
-                Button("In Karten öffnen") { openInMaps(place) }.buttonStyle(StitchButton())
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .stitchCard(.pinned, padding: Stitch.Space.m)
-    }
-
-    private func noteCard(_ place: Place) -> some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            Text("Warum da hin?").schrift(.abschnitt).foregroundStyle(Stitch.ink)
-            Text(place.note).schrift(.text).foregroundStyle(Stitch.ink)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .stitchCard(.pinned, padding: Stitch.Space.m)
-    }
-
-    private func planningCard(_ place: Place) -> some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text("Planung").schrift(.abschnitt).foregroundStyle(Stitch.ink)
-            Button { choosingDay = true } label: {
-                LabeledFieldBox(label: "Tag") {
-                    Text(place.plannedDate.map { store.tripCalendar.dayTitle($0) } ?? "Noch offen")
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(place.plannedDate.map { "Tag, \(store.tripCalendar.dayTitle($0))" } ?? "Tag, noch offen")
-            .accessibilityAddTraits(.isButton)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .stitchCard(.pinned, padding: Stitch.Space.m)
-    }
-
-    /// Adresse, Tag, Herkunft – nur was stimmt.
-    private func facts(_ place: Place) -> [String] {
-        var lines: [String] = []
-        if !place.address.isEmpty { lines.append(place.address) }
-        return lines
+    /// „Samstag, 10:06 bis 10:51“, ohne Tag die Art des Ortes.
+    private func when(_ place: Place) -> String {
+        guard let day = place.plannedDate, calendar.contains(day) else { return place.category }
+        let weekday = calendar.weekday(day, style: .wide)
+        guard let stop = store.stops(for: day, calendar: calendar).first(where: { $0.id == place.id }) else { return calendar.dayTitle(day) }
+        return "\(weekday), \(stop.zeitraum)"
     }
 
     private func authorLine(_ place: Place) -> String? {
         guard place.author != store.me, place.author.localizedCaseInsensitiveCompare("Wir") != .orderedSame else { return nil }
         return "Von \(place.author) eingeworfen"
+    }
+
+    // MARK: Karte und Kacheln
+
+    private func mapCard(_ place: Place) -> some View {
+        let plan = place.plannedDate.map { store.plan(for: $0) } ?? []
+        let number = plan.firstIndex { $0.id == place.id }.map { $0 + 1 }
+        let next = plan.first { !$0.visited }?.id == place.id
+        let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.s)) : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+        return VStack(spacing: 0) {
+            if let coordinate = place.coordinate {
+                Map(initialPosition: .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 420, longitudinalMeters: 420)), interactionModes: []) {
+                    Annotation(place.title, coordinate: coordinate) {
+                        Group {
+                            if let number { HaltKreis(number: number, visited: place.visited, next: next) } else { ortspunkt(place) }
+                        }
+                        .overlay(Circle().inset(by: -2).stroke(Stitch.card, lineWidth: 3))
+                    }
+                    .annotationTitles(.hidden)
+                }
+                .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+                .frame(height: 124)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            row {
+                Text(place.address.isEmpty ? store.data.trip.destination ?? store.tripName : place.address)
+                    .schrift(.neben.semibold).foregroundStyle(Stitch.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if place.coordinate != nil {
+                    Button("Karte öffnen") { openInMaps(place) }
+                        .buttonStyle(LeiserKnopf())
+                        .accessibilityHint("Öffnet Apple Karten")
+                }
+            }
+            .padding(.horizontal, Stitch.Space.m)
+            .padding(.vertical, Stitch.Space.s)
+        }
+        .background(Stitch.card)
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+    }
+
+    private func ortspunkt(_ place: Place) -> some View {
+        Image(systemName: place.symbol).font(.system(size: 14, weight: .bold))
+            .foregroundStyle(ReiseStil.papier)
+            .frame(width: 30, height: 30)
+            .background(ReiseStil.link, in: Circle())
+    }
+
+    private func tiles(_ place: Place) -> some View {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
+        return layout {
+            Button { pickingPhoto = true } label: { Kachel(title: "Foto", symbol: "camera") }
+                .accessibilityLabel("Foto hinzufügen")
+                .accessibilityIdentifier("place-detail-photo")
+            Button { choosingDay = true } label: { Kachel(title: "Tag", symbol: "calendar") }
+                .accessibilityLabel("Tag")
+                .accessibilityValue(place.plannedDate.map { calendar.dayTitle($0) } ?? "Noch offen")
+                .accessibilityIdentifier("place-detail-plan")
+            if let url = LinkValidation.url(place.sourceURL) {
+                ShareLink(item: url, subject: Text(place.title)) { Kachel(title: "Teilen", symbol: "square.and.arrow.up") }
+                    .accessibilityLabel("Teilen")
+            } else {
+                ShareLink(item: [place.title, place.address].filter { !$0.isEmpty }.joined(separator: ", ")) {
+                    Kachel(title: "Teilen", symbol: "square.and.arrow.up")
+                }
+                .accessibilityLabel("Teilen")
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Fotos
+
+    @ViewBuilder private func photosSection(_ place: Place) -> some View {
+        let own = store.tripMemories.filter { $0.placeID == place.id }
+        if !own.isEmpty {
+            VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                SectionTitle("Eure Fotos")
+                ScrollView(.horizontal) {
+                    HStack(spacing: Stitch.Space.xs) {
+                        ForEach(own) { photo in
+                            Button { viewing = store.viewing(photo, in: own) } label: {
+                                Color.clear.frame(width: 116, height: 100)
+                                    .background {
+                                        if let image = UIImage(contentsOfFile: store.tripMemoryURL(for: photo, thumbnail: true).path) {
+                                            Image(uiImage: image).resizable().scaledToFill()
+                                        } else {
+                                            Stitch.card
+                                        }
+                                    }
+                                    .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(photo.caption.isEmpty ? "Eigenes Foto von \(place.title)" : photo.caption)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+            }
+            .padding(.top, Stitch.Space.xs)
+        }
+        if place.photoAssets.count > 1 {
+            VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                SectionTitle(title: "Bilder vom Ort") {
+                    Button("Alle ansehen") { viewing = place.viewing() }
+                        .buttonStyle(TextActionButton())
+                        .accessibilityIdentifier("place-detail-gallery")
+                }
+                PhotoStack(photos: place.photoAssets, root: store.root, title: place.title, subtitle: place.category, showsCaption: false) { photo, source in
+                    viewing = place.viewing(photo, from: source)
+                }
+                .frame(height: 300)
+            }
+            .padding(.top, Stitch.Space.xs)
+        }
+    }
+
+    private func savePhoto(for place: Place) async {
+        guard let photoItem else { return }
+        let data = try? await photoItem.loadTransferable(type: Data.self)
+        guard !Task.isCancelled else { return }
+        if let data, store.addTripMemory(data: data, placeID: place.id) != nil {} else { photoFailed = true }
+        self.photoItem = nil
+    }
+
+    // MARK: Feste Aktionen
+
+    /// Vor dem Besuch „Besucht“ und „Route“, danach der Weg zum nächsten Halt. Eine offene Idee braucht zuerst einen Tag.
+    @ViewBuilder private func actions(_ place: Place) -> some View {
+        if !place.franked {
+            Button("Tag wählen", systemImage: "calendar") { choosingDay = true }
+                .buttonStyle(StitchButton(primary: true))
+        } else if place.visited {
+            let undo = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
+            undo {
+                Text(visitedLine(place)).schrift(.neben).foregroundStyle(Stitch.inkSoft).monospacedDigit()
+                Button("Rückgängig") {
+                    celebrates = false
+                    store.unmarkVisited(placeID: place.id)
+                }
+                .buttonStyle(TextActionButton())
+                .accessibilityHint("Nimmt den Besuch zurück")
+                .accessibilityIdentifier("besucht-rueckgaengig")
+            }
+            if let next = following(place) {
+                RouteKnopf(place: next, title: "Weiter zu \(next.title)")
+            }
+        } else {
+            let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+            pair {
+                BesuchtKnopf { if store.markVisited(placeID: place.id) { celebrates = true } }
+                if place.coordinate != nil { RouteKnopf(place: place, title: "Route") }
+            }
+        }
+    }
+
+    /// „Um 10:12 besucht“, an einem anderen Tag mit Wochentag. Ohne gemerkte Zeit nur „Besucht“.
+    private func visitedLine(_ place: Place) -> String {
+        guard let date = VisitTimes.date(for: place.id) else { return "Besucht" }
+        let time = SunArcScale.label(calendar.minute(of: date))
+        let day = calendar.day(from: date)
+        return day == calendar.today ? "Um \(time) besucht" : "\(calendar.weekday(day, style: .wide)) um \(time) besucht"
+    }
+
+    /// Der nächste offene Halt am selben Tag.
+    private func following(_ place: Place) -> Place? {
+        guard let day = place.plannedDate else { return nil }
+        return store.plan(for: day).first { !$0.visited && $0.coordinate != nil }
     }
 
     private func openInMaps(_ place: Place) {

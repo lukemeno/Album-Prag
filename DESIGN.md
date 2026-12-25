@@ -70,7 +70,7 @@ Ein Ortsfoto hat Vorrang. Fehlt es, zeigt derselbe Ort in der Liste, im Plan und
 
 Der Tagesplan öffnet den gewählten Tag. Datum und Reihenfolge lassen sich dort ändern. Im Album steht das erste eigene Foto oder die Stadtillustration auf dem Umschlag. Der Rückblick verwendet die vorhandenen Reiseinhalte.
 
-Im Album bleibt „Kamera und Fotos“ beim Scrollen direkt über der Tabbar. Nach Reiseende steht „Rückblick ansehen“ darüber, im Querformat links daneben. Bei sehr großer Schrift dürfen die sichtbaren Beschriftungen kürzer sein. Im leeren Album erscheint nur „Erstes Foto hinzufügen“ als feste Aktion. Der letzte Eintrag lässt sich vollständig über die Aktionen scrollen.
+Im Album steht „Rückblick ansehen“ fest über der Tabbar, neue Fotos kommen über das Plus daneben. Bei sehr großer Schrift dürfen die sichtbaren Beschriftungen kürzer sein. Im leeren Album ist „Erstes Foto hinzufügen“ die feste Aktion. Der letzte Eintrag lässt sich vollständig über die Aktionen scrollen.
 
 Im Tab „Ideen“ bilden Symbol und Zahl eine zentrierte Gruppe mit Abstand zum Rand der Auswahlmarkierung. Bei null offenen Ideen steht das Symbol allein. Ab 100 zeigt der Zähler „99+“, für VoiceOver bleibt die genaue Anzahl erhalten. Auch im schmalen Dock neben dem Plus und bei großer Schrift dürfen sich Symbol, Zähler und Auswahlrand nicht überdecken.
 
@@ -141,12 +141,27 @@ Stand 25.12.2026. Diese Regeln gelten für jeden neuen oder geänderten Screen. 
 | Gruppen | Was zusammengehört, steht enger zusammen als das, was getrennt ist. Gleiche Elemente haben gleiche Abstände, Bildgrößen und Kanten. | [Material 3, Spacing](https://m3.material.io/foundations/layout/grids-spacing/spacing) |
 | Knöpfe | Mindestens 44 × 44 pt Trefferfläche. Eine Hauptaktion je Screen, unterschieden durch Stil und nicht durch Größe. Löschen ist nie die Hauptaktion. | [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) |
 | Gesten | Eine eigene Geste ist nie der einzige Weg. Abstimmen geht per Wischen und im Menü der Karte. | [Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures) |
-| Tabbar | Tabs führen nur zu Bereichen und bleiben immer sichtbar und bedienbar. Ein leerer Bereich erklärt, was fehlt. | [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) |
+| Tabbar | Tabs führen nur zu Bereichen und bleiben immer sichtbar und bedienbar. Ein leerer Bereich erklärt, was fehlt. Ausnahme: die bildschirmfüllende Karte, sie führt mit „Zurück“ zurück. | [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) |
 | Blätter | Immer nur ein Blatt zugleich. Herunterwischen schließt. Bei ungesicherten Änderungen fragt die App vorher nach. | [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) |
 | Rückmeldung | Sie steht nah an dem, was sich geändert hat, und verdeckt weder Titel noch Bedienung. Warnungen gibt es nur vor unerwartetem Verlust. | [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback) |
 | Lesbarkeit | Text bis 17 pt braucht 4,5 zu 1 Kontrast, in Hell und Dunkel. Nichts unter 11 pt. Text wächst mit der Systemschrift auf mindestens 200 Prozent und beachtet „Fetter Text“. | [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility), [Typography](https://developer.apple.com/design/human-interface-guidelines/typography) |
 
 Zwei bewusste Abweichungen von Apple: Speichern steht als breiter Knopf unten statt oben rechts, weil Hauptaktionen in Album unten liegen. Blätter tragen den Titel links und das Schließen rechts.
+
+## Aufbau der Screens
+
+Stand 25.12.2026. Alexander hat die 13 überarbeiteten Screens freigegeben. Sie gelten vor älteren Beschreibungen in diesem Dokument.
+
+| Entscheidung | Regel |
+| --- | --- |
+| Kopf | Reise, Ideen, Tag und Album teilen `TabHeader`: Zurück, Titel mit Unterzeile, rechts die Gruppe oder eine Textaktion. |
+| Hauptaktion | Genau eine je Screen, fest unten. Auf der Reise: vorher „Idee hinzufügen“, unterwegs „Route“, danach Fotos oder Rückblick. |
+| Plus | Auf allen vier Tabs. Auf der Reise öffnet es eine Spalte über dem Knopf statt eines Fächers, die häufigste Aktion am nächsten zum Daumen. Die Karte hat kein Plus und keine Leiste. |
+| Tag | Tagesleiste über der Karte, darunter der Zeitstrang. „Ordnen“ macht aus demselben Screen die Liste mit Ziehgriffen. Einen eigenen Screen „Tag bearbeiten“ gibt es nicht. |
+| Besucht | Ein Tippen auf „Besucht“ im Ort, statt Schieben. Rückgängig und die Uhrzeit stehen darunter, die Uhrzeit bleibt auf dem iPhone. |
+| Karte | Ein Blatt mit zwei Höhen und der Liste des gewählten Tages. Kein Karussell, kein ganz geschlossenes Blatt. Eine Zeile öffnet die Ortsdetails. |
+| Ausgaben | Zuerst der eigene Stand, dann die Liste. Die ganze Zeile öffnet Bearbeiten und Löschen. |
+| Nach der Reise | Erst die eigenen Bilder, dann Fotos ergänzen, Tage, Ausgaben und Unterlagen als ruhige Zeilen. |
 
 ## Schrift, Abstände und Bedienung
 
@@ -182,11 +197,11 @@ Eingabefelder haben einen bleibenden Namen. Ein Beispiel im leeren Feld soll erk
 | Bereich | Verhalten | Bei reduzierter Bewegung |
 | --- | --- | --- |
 | [Heute](Album/Native/TodayHero.swift) und [Sonnenbogen](Album/Native/TodaySunArc.swift) | Ziel, Tag, Zeit und nächster offener Halt. Ein Tipp auf die Uhr blendet den Bogen ein. Er läuft von 06:00 bis 23:00. Einrasten innerhalb von zehn Minuten, Lösen jenseits von 14 Minuten. Außerhalb des Bogens bleibt die Uhrzeit korrekt. | Direkte Zeitauswahl im Menü und über Bedienelemente. Darstellungswechsel sofort statt Farbwechsel über 0,35 s. |
-| [Fokuskarte](Album/Native/TodayFocusCard.swift) und [Besucht](Album/Stitch/VisitedTrack.swift) | Loslassen ab 80 Prozent oder „Als besucht markieren“. Bestätigung und nächster Halt folgen auf erfolgreiche Speicherung. Bei Fehler bleibt der Halt erreichbar. | Häkchen ohne Partikel. |
+| [Fokuskarte](Album/Native/TodayFocusCard.swift) und [Besucht](Album/Stitch/VisitedTrack.swift) | Ein Tippen auf „Besucht“ im Ort. Stempel und nächster Halt folgen auf erfolgreiche Speicherung. Bei Fehler bleibt der Halt erreichbar. | Stempel ohne Partikel. |
 | [Unterlagen](Album/Native/TodayWalletView.swift) | Eine Karte mit bis zu zwei Stapelkanten. Geöffnet stehen passende Flüge, Unterkunft und Original-PDFs im Scrollfluss. Leere Reise bietet „Unterlagen hinzufügen“. | Sofort auf- und zuklappen. |
-| [Dock](Album/Native/TageslichtDock.swift), [Bogenmenü](Album/Native/NativeArcFAB.swift) und [Insel](Album/Native/TageslichtIsland.swift) | Reise, Ideen, Tag, Album. Das Dock belegt den unteren sicheren Bereich. Das Menü bündelt Aktionen. Die Insel zeigt Hinweise innerhalb der App, Bestätigungen haben Vorrang vor Sync-Meldungen. | Kompakte Menüalternative, unmittelbare Auswahl und Hinweise. |
+| [Dock](Album/Native/TageslichtDock.swift), [Schnellmenü](Album/Native/SchnellMenue.swift) und [Insel](Album/Native/TageslichtIsland.swift) | Reise, Ideen, Tag, Album. Das Dock belegt den unteren sicheren Bereich. Das Menü bündelt Aktionen: antippen oder halten, ziehen und loslassen. Die Insel zeigt Hinweise innerhalb der App, Bestätigungen haben Vorrang vor Sync-Meldungen. | Menü ohne Feder, unmittelbare Auswahl und Hinweise. |
 | [Ideen](Album/Native/TageslichtIdeaDeck.swift) | Nur die vordere Karte ist bedienbar. Nach rechts, links oder oben wischen. VoiceOver bietet die drei Aktionen direkt an der Karte an. Rückgängig bleibt als Taste erreichbar. Später gilt für diese Runde. Bei gemeinsamer Zustimmung kann das Match eine Tageswahl anbieten. | Statische Anzeige der letzten Entscheidung ohne Wurf. |
-| [Karte](Album/TripMapView.swift) und [Tagesroute](Album/Native/MapDayCarousel.swift) | Auswahl von Ort, Karte und Liste zusammenhalten. Fehlende Koordinaten unterbrechen die Linie. Gehzeit bleibt eine Schätzung. | Route direkt zeigen und Kamerafahrten auslassen. |
+| [Karte](Album/TripMapView.swift) und [Ortsliste](Album/PlacesDrawer.swift) | Auswahl von Ort, Karte und Liste zusammenhalten. Fehlende Koordinaten unterbrechen die Linie. Gehzeit bleibt eine Schätzung. | Route direkt zeigen und Kamerafahrten auslassen. |
 | [Album und Rückblick](Album/Native/TripRecapStory.swift) | Ohne Orte oder Fotos entfällt die Story. Titel, Zahlen und Schlusskarte werden bei passender Datenlage durch Höhepunkt und Verbindungen ergänzt. Die Schlusskarte ist eine lokale Vorschau. | Manuell blättern, ebenso bei VoiceOver, ab XX Large und bei kompakter Höhe. |
 
 Bei fehlenden Daten bleiben Hinzufügen und Rückweg erreichbar. Originale, lokale Fotos und Quellenhinweise haben Vorrang vor Beispielwerten. Bildauswahl, Import, Speichern und Abbrechen müssen bei großer Schrift und eingeblendeter Tastatur erreichbar bleiben. Für jeden Ablauf auch Rückkehr, Offline-Zustand, Schreibfehler und Neustart prüfen.

@@ -4,16 +4,18 @@ import SwiftUI
 struct DayPlanPreview: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// Ideen, die zusätzlich zu den beschlossenen Orten verteilt werden sollen.
+    var including: Set<String> = []
     @State private var keepAssigned = true
     @State private var proposal: DayPlanProposal?
     @State private var applied = 0
 
     /// Vorschlag im ReiseStil: warmes Papier, ruhige Tageskarten, eine dunkle Hauptaktion unten.
-    /// Die Navigationsleiste heißt weiter „Vorschlag“, „Übernehmen“ bleibt in der Leiste erreichbar.
+    /// „Übernehmen“ steht fest unten.
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: Stitch.Space.m) {
                     Text("Vorschlag · Änderungen werden erst nach Übernahme gespeichert. Nahe Orte landen am selben Tag, jeder Tag ist eine Runde ab dem Hotel. Öffnungszeiten stammen aus OpenStreetMap.")
                         .schrift(.neben)
                         .foregroundStyle(ReiseStil.sekundaer)
@@ -22,12 +24,12 @@ struct DayPlanPreview: View {
                         .schrift(.text.semibold)
                         .foregroundStyle(ReiseStil.tinte)
                         .tint(ReiseStil.link)
-                        .padding(.horizontal, 16).frame(minHeight: 55)
+                        .padding(.horizontal, Stitch.Space.m).frame(minHeight: 55)
                         .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                     if let proposal {
                         ForEach(store.tripCalendar.days) { day in
                             let stops = proposal.days[day] ?? []
-                            VStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: Stitch.Space.s) {
                                 Text(store.tripCalendar.dayTitle(day))
                                     .schrift(.abschnitt)
                                     .foregroundStyle(ReiseStil.tinte)
@@ -38,12 +40,12 @@ struct DayPlanPreview: View {
                                         .foregroundStyle(ReiseStil.sekundaer)
                                 }
                                 ForEach(stops) { stop in
-                                    HStack(alignment: .center, spacing: 12) {
+                                    HStack(alignment: .center, spacing: Stitch.Space.s) {
                                         AlbumPhoto(asset: stop.place.displayImage, root: store.root, thumbnailWidth: 120)
                                             .frame(width: 60, height: 60).background(stop.place.mat)
                                             .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                                             .accessibilityHidden(true)
-                                        VStack(alignment: .leading, spacing: 4) {
+                                        VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                                             Text(stop.place.title)
                                                 .schrift(.ort)
                                                 .foregroundStyle(ReiseStil.tinte)
@@ -55,7 +57,7 @@ struct DayPlanPreview: View {
                                         }
                                         Spacer(minLength: 0)
                                     }
-                                    .padding(12)
+                                    .padding(Stitch.Space.s)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                                     .accessibilityElement(children: .combine)
@@ -63,7 +65,7 @@ struct DayPlanPreview: View {
                             }
                         }
                         if !proposal.leftOver.isEmpty {
-                            VStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: Stitch.Space.s) {
                                 Text(store.unresolvedLegacyPlaces.isEmpty && store.outOfRangePlannedPlaces.isEmpty
                                      ? "Passt nicht mehr rein" : "Nicht eingeplant")
                                     .schrift(.abschnitt)
@@ -81,29 +83,22 @@ struct DayPlanPreview: View {
                             .foregroundStyle(ReiseStil.sekundaer)
                     }
                 }
-                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 28)
+                .padding(.horizontal, Stitch.Space.page).padding(.top, Stitch.Space.xs).padding(.bottom, Stitch.Space.l)
             }
             .accessibilityIdentifier("day-plan-preview-list")
             .scrollIndicators(.hidden)
             .background(ReiseStil.papier.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                Button("Vorschlag übernehmen") { applyProposal() }
-                    .buttonStyle(StitchButton(primary: true))
-                    .disabled(proposal == nil)
-                    .accessibilityIdentifier("day-plan-apply")
-                    .padding(.horizontal, 20).padding(.vertical, 8)
-                    .background { ReiseStil.papier.ignoresSafeArea() }
-            }
             .blattKopf("Vorschlag", closeLabel: "Abbrechen", onClose: { dismiss() })
             .festeAktion {
                 Button("Übernehmen") { applyProposal() }
                     .buttonStyle(StitchButton(primary: true))
                     .disabled(proposal == nil)
+                    .accessibilityIdentifier("day-plan-apply")
             }
             .task(id: keepAssigned) {
                 let requestedKeepAssigned = keepAssigned
                 proposal = nil
-                let nextProposal = await store.proposeDayPlan(keepAssigned: requestedKeepAssigned)
+                let nextProposal = await store.proposeDayPlan(keepAssigned: requestedKeepAssigned, including: including)
                 guard !Task.isCancelled, requestedKeepAssigned == keepAssigned else { return }
                 proposal = nextProposal
             }

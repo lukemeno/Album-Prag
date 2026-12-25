@@ -12,48 +12,37 @@ struct StudioTag: View {
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var heightClass
 
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @State private var mapRegion: MKCoordinateRegion?
     @State private var mapWidth: CGFloat = 0
+    @State private var ordering = false
+    @State private var proposing = false
     @ScaledMetric(relativeTo: .subheadline) private var timeWidth: CGFloat = 50
 
     private var calendar: TripCalendar { clock?.calendar ?? store.tripCalendar }
     private var city: String { store.data.trip.destination?.nilIfEmpty ?? store.tripName }
+    private var compact: Bool { type >= .xxLarge }
 
     var body: some View {
-        let day = selection.day(in: calendar)
-        if let day {
+        if let day = selection.day(in: calendar) {
             let stops = store.stops(for: day, calendar: calendar)
-            ScrollView {
-                VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                    dayHeader(day)
-                    TodayDayStrip(selected: day, calendar: calendar, days: calendar.days,
-                                  selection: selection, identifierPrefix: "studio-day")
-                    let split = heightClass == .compact && !type.isAccessibilitySize
-                    let route = split ? AnyLayout(HStackLayout(alignment: .top, spacing: Stitch.Space.m)) : AnyLayout(VStackLayout(spacing: Stitch.Space.m))
-                    route {
-                        routePreview(day: day, stops: stops)
-                        timeline(day: day, stops)
-                    }
-                    Button("Tag bearbeiten", systemImage: "pencil") { sheet = .dayPlan(day) }
-                        .buttonStyle(StitchButton(primary: true))
-                        .accessibilityHint("Öffnet den Tagesplan, in dem ihr Orte verschieben und Zeiten ändern könnt")
-                        .accessibilityIdentifier("studio-day-plan")
-                }
-                .padding(.horizontal, Stitch.Space.page)
-                .padding(.top, Stitch.Space.xs)
-                .padding(.bottom, Stitch.Space.l)
-                .id(NachOben.anfang)
+            Group {
+                if ordering && stops.count > 1 { orderList(day: day, stops) } else { overview(day: day, stops) }
             }
-            .modifier(NachOben())
-            .scrollIndicators(.hidden)
+            .tabAktion { mainAction(stops) }
             // Gescrollter Inhalt läuft unter der Statusleiste weich aus.
-            .overlay(alignment: .top) { WeicherRand(edge: .top, height: 32) }
+            // Nicht höher als der Abstand über dem Kopf, sonst verblasst der Titel.
+            .overlay(alignment: .top) { WeicherRand(edge: .top, height: ordering ? 0 : Stitch.Space.xs) }
             .foregroundStyle(ReiseStil.tinte)
             .buttonStyle(.plain)
             .background(ReiseStil.papier.ignoresSafeArea())
+            .onChange(of: day) { ordering = false }
+            .sheet(isPresented: $proposing) { DayPlanPreview() }
         } else {
             TripIntro(title: "Wann geht’s los?", message: "Mit einem Zeitraum kannst du deine Ideen auf die Reisetage verteilen.", variant: 2) {
-                dayHeader(nil).padding(.horizontal, Stitch.Space.page)
+                TabHeader(title: "Tag", subtitle: "Reisedaten noch offen", onBack: onHome) { KopfPersonen { sheet = .sharing } }
             } details: {
                 EmptyView()
             } actions: {
@@ -64,47 +53,83 @@ struct StudioTag: View {
         }
     }
 
-    private func dayHeader(_ day: TripDay?) -> some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.m) {
-            HStack {
-                Button(action: onHome) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.left").font(.footnote.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        Text(city).schrift(.neben.semibold).multilineTextAlignment(.leading)
+    // MARK: Übersicht
+
+    private func overview(day: TripDay, _ stops: [PlanStop]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                header(day: day, stops)
+                VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                    dayStrip(day)
+                    let split = heightClass == .compact && !type.isAccessibilitySize
+                    let route = split ? AnyLayout(HStackLayout(alignment: .top, spacing: Stitch.Space.m)) : AnyLayout(VStackLayout(spacing: Stitch.Space.m))
+                    route {
+                        routePreview(day: day, stops: stops)
+                        timeline(stops)
                     }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
                 }
-                .accessibilityHint("Öffnet die Reiseübersicht")
-                .accessibilityIdentifier("trip-back-library")
-                Spacer()
-                Button { sheet = .sharing } label: { StudioPeople().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-                    .accessibilityLabel("Reisegruppe und Einladungen")
+                .padding(.horizontal, Stitch.Space.page)
+                .padding(.bottom, Stitch.Space.l)
             }
-            Text(day.map { calendar.weekday($0, style: .wide) } ?? "Tagesplan")
-                .schrift(.seitentitel).minimumScaleFactor(0.82)
-                .accessibilityAddTraits(.isHeader)
+            .id(NachOben.anfang)
         }
-        .buttonStyle(.plain)
+        .modifier(NachOben())
+        .scrollIndicators(.hidden)
     }
 
-    private func routePreview(day: TripDay?, stops: [PlanStop]) -> some View {
+    private func header(day: TripDay, _ stops: [PlanStop]) -> some View {
+        let count = stops.count == 1 ? "1 Ort" : "\(stops.count) Orte"
+        return TabHeader(title: calendar.weekday(day, style: .wide),
+                         subtitle: "\(calendar.dayMonth(day)), \(stops.isEmpty ? "noch frei" : count)", onBack: onHome) {
+            if stops.count > 1 {
+                Button(ordering ? "Fertig" : "Ordnen") {
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { ordering.toggle() }
+                }
+                .buttonStyle(KopfTextButton())
+                .accessibilityHint(ordering ? "Zeigt den Tag wieder mit Karte" : "Reihenfolge der Orte ändern")
+                .accessibilityIdentifier("studio-day-plan")
+            }
+        }
+    }
+
+    private func dayStrip(_ day: TripDay) -> some View {
+        TodayDayStrip(selected: day, calendar: calendar, days: calendar.days,
+                      selection: selection, identifierPrefix: "studio-day")
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Unterwegs zählt der Weg zum nächsten Halt, an einem freien Tag ein Vorschlag.
+    @ViewBuilder private func mainAction(_ stops: [PlanStop]) -> some View {
+        if stops.isEmpty || ordering {
+            Button("Tagesplan vorschlagen", systemImage: "wand.and.stars") { proposing = true }
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("native-dayplan-propose")
+        } else if let next = stops.first(where: { !$0.place.visited && $0.place.coordinate != nil }) {
+            RouteKnopf(place: next.place).accessibilityIdentifier("studio-day-route")
+        } else {
+            Button("Karte öffnen", systemImage: "map", action: openMap)
+                .buttonStyle(StitchButton(primary: true))
+        }
+    }
+
+    // MARK: Karte
+
+    private func routePreview(day: TripDay, stops: [PlanStop]) -> some View {
         let places = stops.map(\.place)
         let coordinates = places.compactMap(\.coordinate)
-        let lines = day.map { MapDayRoute(day: $0, ordered: places).lines } ?? []
         let next = stops.first { !$0.place.visited }?.id
         let target = coordinates.isEmpty ? [clock?.destination].compactMap { $0 } : coordinates
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous)
         return Button(action: openMap) {
             ZStack(alignment: .topTrailing) {
                 if let rect = TripMapView.initialCameraRect(for: target) {
                     Map(position: .constant(.rect(rect)), interactionModes: []) {
-                        RouteDots(lines: lines, region: mapRegion, width: mapWidth)
+                        RouteDots(lines: MapDayRoute(day: day, ordered: places).lines, region: mapRegion, width: mapWidth)
                         ForEach(Array(places.enumerated()), id: \.element.id) { index, place in
                             if let coordinate = place.coordinate {
                                 Annotation(place.title, coordinate: coordinate) {
-                                    node(index + 1, visited: place.visited, next: next == place.id, size: 32)
-                                        .overlay(Circle().stroke(.white, lineWidth: 2))
+                                    HaltKreis(number: index + 1, visited: place.visited, next: next == place.id)
+                                        .overlay(Circle().inset(by: -2).stroke(Stitch.card, lineWidth: 3))
                                         .stitchElevation(.pinned)
                                 }
                                 .annotationTitles(.hidden)
@@ -118,22 +143,13 @@ struct StudioTag: View {
                 } else {
                     StudioArtwork(destination: city, variant: 1)
                 }
-                HStack(alignment: .top) {
-                    if !coordinates.isEmpty && !type.isAccessibilitySize {
-                        Text(coordinates.count == 1 ? "1 Stopp" : "\(coordinates.count) Stopps")
-                            .schrift(.klein)
-                            .padding(.horizontal, Stitch.Space.s).padding(.vertical, 6)
-                            .background(ReiseStil.papier.opacity(0.94), in: Capsule())
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 15, weight: .semibold)).frame(width: 36, height: 36)
-                        .background(ReiseStil.papier.opacity(0.92), in: Circle())
-                }
-                .padding(12)
-                .allowsHitTesting(false)
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 15, weight: .semibold)).frame(width: 36, height: 36)
+                    .background(Stitch.card, in: Circle())
+                    .padding(Stitch.Space.s)
+                    .allowsHitTesting(false)
             }
-            .frame(maxWidth: .infinity).frame(height: 211)
+            .frame(maxWidth: .infinity).frame(height: 164)
             .contentShape(shape)
             .clipShape(shape)
             .foregroundStyle(ReiseStil.tinte)
@@ -144,123 +160,126 @@ struct StudioTag: View {
         .accessibilityIdentifier("studio-day-map")
     }
 
-    /// Offene Ideen oder ein neuer Ort, in beiden Fällen für den gewählten Tag.
-    private func addPlace(on day: TripDay) -> some View {
-        let newPlace = {
-            var place = Place(title: "", author: store.me)
-            place.plannedDate = day
-            place.franked = true
-            place.planningSchemaVersion = 2
-            sheet = .add(place)
-        }
-        return Group {
-            if store.inbox.isEmpty {
-                Button("Ort ergänzen", action: newPlace)
-            } else {
-                Menu("Ort ergänzen") {
-                    Button("Neuer Ort", systemImage: "plus", action: newPlace)
-                    Section("Offene Ideen") {
-                        ForEach(store.inbox) { idea in
-                            Button(idea.title) { store.assign(idea, toDate: day) }
-                        }
-                    }
-                }
-            }
-        }
-        .schrift(.text.semibold)
-        .foregroundStyle(ReiseStil.link)
-        .tint(ReiseStil.link)
-        .frame(minHeight: 44)
-        .accessibilityIdentifier("studio-day-add")
-    }
+    // MARK: Zeitstrang
 
-    private func timeline(day: TripDay, _ stops: [PlanStop]) -> some View {
+    private func timeline(_ stops: [PlanStop]) -> some View {
         let next = stops.first { !$0.place.visited }?.id
-        let compact = type >= .xxLarge
-        let layout = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs)) : AnyLayout(HStackLayout())
         return VStack(alignment: .leading, spacing: 0) {
-            layout {
-                Text("Eure Route").schrift(.titel)
-                    .accessibilityAddTraits(.isHeader)
-                if !compact { Spacer() }
-                addPlace(on: day)
-            }
             if stops.isEmpty {
-                Text("Dieser Tag ist noch frei. Fügt einen Ort hinzu oder lasst euch eine Route vorschlagen.")
+                Text("Dieser Tag ist noch frei. Fügt mit dem Plus einen Ort hinzu oder lasst euch eine Route vorschlagen.")
                     .schrift(.text)
-                    .foregroundStyle(ReiseStil.sekundaer).padding(.vertical, 10)
+                    .foregroundStyle(ReiseStil.sekundaer)
             }
             ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
-                let place = stop.place
-                let time = stop.arrivalMinute.map(SunArcScale.label) ?? stop.slot.capitalized
-                let isNext = next == stop.id
-                let leg = stop.walkingMinutes.map { "ca. \($0) Min. zu Fuß" }
-                let walk = isNext ? stop.walkingMinutes.map { "\($0) Min. zu Fuß" } : leg
-                let state = place.visited ? "Besucht" : [isNext ? "Als Nächstes" : place.category, walk]
-                    .compactMap { $0?.nilIfEmpty }.joined(separator: "\n")
                 Button { sheet = .detail(stop.id) } label: {
-                    HStack(alignment: .top, spacing: Stitch.Space.xs) {
-                        if !compact {
-                            Text(time).schrift(.neben).monospacedDigit()
-                                .frame(width: timeWidth, alignment: .leading)
-                                .frame(minHeight: 25, alignment: .leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        GeometryReader { proxy in
-                            if index < stops.count - 1 {
-                                Path { path in
-                                    path.move(to: CGPoint(x: 12.5, y: 25))
-                                    path.addLine(to: CGPoint(x: 12.5, y: proxy.size.height + 32))
-                                }
-                                .stroke(ReiseStil.sekundaer.opacity(0.45), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 5]))
-                            }
-                            node(index + 1, visited: place.visited, next: isNext, size: 25)
-                        }
-                        .frame(width: 25)
-                        VStack(alignment: .leading, spacing: 4) {
-                            if compact {
-                                Text(time).schrift(.neben).monospacedDigit()
-                                    .foregroundStyle(ReiseStil.sekundaer)
-                            }
-                            Text(place.title)
-                                .schrift(.ort)
-                                .foregroundStyle(ReiseStil.tinte)
-                                .ohneWortbruch(place.title)
-                                .fixedSize(horizontal: false, vertical: true)
-                            if !state.isEmpty {
-                                Text(state)
-                                    .schrift(isNext ? .neben.semibold : .neben)
-                                    .foregroundStyle(isNext ? ReiseStil.link : ReiseStil.sekundaer)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.medium)).foregroundStyle(ReiseStil.sekundaer)
-                            .frame(height: 25)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .padding(Stitch.Space.s)
-                    .background {
-                        if isNext {
-                            RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous).fill(Stitch.card)
-                                .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.card).strokeBorder(Stitch.line))
-                        }
-                    }
-                    .contentShape(Rectangle())
+                    row(stop, number: index + 1, isNext: next == stop.id,
+                        walk: index + 1 < stops.count ? stops[index + 1].fussweg : nil, isLast: index + 1 == stops.count)
                 }
-                .padding(.vertical, Stitch.Space.xxs)
                 .accessibilityIdentifier("studio-stop-\(stop.id)")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func node(_ number: Int, visited: Bool, next: Bool, size: CGFloat) -> some View {
-        Group {
-            if visited { Image(systemName: "checkmark") }
-            else { Text("\(number)") }
+    private func status(_ stop: PlanStop, isNext: Bool) -> String {
+        stop.place.visited ? "Besucht" : isNext ? "Als Nächstes" : stop.place.category
+    }
+
+    /// Uhrzeit, Nummer mit gepunktetem Weg, Name und Bild. Der Fußweg steht zwischen zwei Halten.
+    private func row(_ stop: PlanStop, number: Int, isNext: Bool, walk: String?, isLast: Bool) -> some View {
+        HStack(alignment: .top, spacing: Stitch.Space.s) {
+            if !compact {
+                Text(stop.uhrzeit).schrift(.neben.semibold).monospacedDigit()
+                    .frame(width: timeWidth, alignment: .leading)
+                    .padding(.top, Stitch.Space.xxs)
+            }
+            VStack(spacing: Stitch.Space.xxs) {
+                HaltKreis(number: number, visited: stop.place.visited, next: isNext)
+                if !isLast { WegPunkte() }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                if compact {
+                    Text(stop.uhrzeit).schrift(.neben.semibold).monospacedDigit()
+                }
+                Text(stop.place.title).schrift(.ort).ohneWortbruch(stop.place.title)
+                Text([status(stop, isNext: isNext), stop.note].compactMap { $0?.nilIfEmpty }.joined(separator: ", "))
+                    .schrift(isNext ? .klein.semibold : .klein)
+                    .foregroundStyle(isNext ? ReiseStil.link : ReiseStil.sekundaer)
+                if !isLast {
+                    Group {
+                        if let walk { Label(walk, systemImage: "figure.walk").foregroundStyle(ReiseStil.sekundaer) } else { Color.clear.frame(height: 1) }
+                    }
+                    .schrift(.klein)
+                    .padding(.vertical, Stitch.Space.m)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !compact {
+                ReiseOrtsbild(place: stop.place, root: store.root)
+                    .frame(width: 52, height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+            }
         }
-        .font(.system(size: size * 0.48, weight: .semibold))
-        .foregroundStyle(visited ? Stitch.Stamp.ink : next ? ReiseStil.papier : ReiseStil.link)
-        .frame(width: size, height: size)
-        .background(visited ? Stitch.Stamp.mint : next ? ReiseStil.link : ReiseStil.auswahl, in: Circle())
+        .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(ReiseStil.tinte)
+        .contentShape(Rectangle())
+    }
+
+    // MARK: Ordnen
+
+    /// Derselbe Screen mit Ziehgriffen. Pfeile gibt es nur, wo Ziehen schwerfällt: mit VoiceOver und sehr großer Schrift.
+    private func orderList(day: TripDay, _ stops: [PlanStop]) -> some View {
+        VStack(spacing: 0) {
+            header(day: day, stops)
+            dayStrip(day).padding(.horizontal, Stitch.Space.page)
+            List {
+                ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
+                    HStack(spacing: Stitch.Space.s) {
+                        HaltKreis(number: index + 1, visited: stop.place.visited)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(stop.place.title).schrift(.ort).ohneWortbruch(stop.place.title)
+                            Text([stop.uhrzeit, stop.note].compactMap { $0?.nilIfEmpty }.joined(separator: ", "))
+                                .schrift(.klein).foregroundStyle(ReiseStil.sekundaer).monospacedDigit()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if voiceOver || type.isAccessibilitySize {
+                            moveButton(stop, up: true, at: index, in: stops, day: day)
+                            moveButton(stop, up: false, at: index, in: stops, day: day)
+                        }
+                    }
+                    .padding(.vertical, Stitch.Space.xs)
+                    .listRowBackground(Stitch.card)
+                    .listRowInsets(EdgeInsets(top: 0, leading: Stitch.Space.m, bottom: 0, trailing: Stitch.Space.m))
+                    .accessibilityIdentifier("dayplan-row-\(stop.id)")
+                }
+                .onMove { source, target in
+                    var ids = stops.map(\.id)
+                    ids.move(fromOffsets: source, toOffset: target)
+                    store.reorder(date: day, ids: ids)
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .contentMargins(.horizontal, Stitch.Space.page, for: .scrollContent)
+            .contentMargins(.top, Stitch.Space.m, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    @ViewBuilder private func moveButton(_ stop: PlanStop, up: Bool, at index: Int, in stops: [PlanStop], day: TripDay) -> some View {
+        let target = up ? index - 1 : index + 1
+        if stops.indices.contains(target) {
+            Button {
+                var ids = stops.map(\.id)
+                ids.swapAt(index, target)
+                store.reorder(date: day, ids: ids)
+            } label: {
+                Image(systemName: up ? "arrow.up" : "arrow.down").font(.subheadline.weight(.semibold))
+                    .frame(width: Stitch.Size.touch, height: Stitch.Size.touch).contentShape(Rectangle())
+            }
+            .accessibilityLabel("\(stop.place.title) \(up ? "nach oben" : "nach unten") verschieben")
+            .accessibilityIdentifier("dayplan-\(up ? "up" : "down")-\(stop.id)")
+        }
     }
 }

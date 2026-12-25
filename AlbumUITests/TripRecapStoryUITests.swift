@@ -47,29 +47,30 @@ final class TripRecapStoryUITests: XCTestCase {
         tap("recap-pause", in: app)
         XCTAssertEqual(app.buttons["recap-pause"].label, "Fortsetzen")
         try check(1, in: app, audit: true)
-        tap("recap-next", in: app)
+        forward(app)
         try check(2, in: app, audit: true)
-        tap("recap-previous", in: app)
+        app.coordinate(withNormalizedOffset: .init(dx: 0.12, dy: 0.4)).tap()
         try check(1, in: app)
-        tap("recap-next", in: app)
-        tap("recap-next", in: app)
+        forward(app)
+        forward(app)
         try check(3, in: app)
-        tap("recap-next", in: app)
+        forward(app)
         try check(4, in: app)
         XCTAssertTrue(app.staticTexts["Geschätzte Strecke zwischen besuchten Orten"].exists)
-        tap("recap-next", in: app)
+        forward(app)
         try check(5, in: app, audit: true)
-        XCTAssertFalse(app.buttons["recap-next"].isEnabled)
         tap("recap-gallery", in: app)
         tap("recap-open", in: app)
         tap("recap-close", in: app)
         tap("recap-open", in: app)
-        for _ in 0..<4 { tap("recap-next", in: app) }
+        for _ in 0..<4 { forward(app) }
         tap("recap-map", in: app)
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 8))
-        let map = app.buttons["native-tab-day"]
-        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: map)
-        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+    }
+
+    /// Ohne Bedienhilfen blättert ein Tippen rechts weiter.
+    private func forward(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: .init(dx: 0.85, dy: 0.4)).tap()
     }
 
     private func captureAlbum(_ name: String) {
@@ -87,11 +88,10 @@ final class TripRecapStoryUITests: XCTestCase {
         XCTAssertTrue(story.isHittable)
         let storyFrame = story.frame
         let initial = photos.frame
-        XCTAssertLessThanOrEqual(storyFrame.maxY, initial.minY)
         captureAlbum("proof-album")
         XCTAssertTrue(photos.isHittable)
-        XCTAssertGreaterThan(initial.midY, app.frame.height * 0.7)
-        XCTAssertLessThanOrEqual(initial.maxY, app.buttons["native-tab-album"].frame.minY)
+        XCTAssertLessThanOrEqual(storyFrame.maxY, app.buttons["native-tab-album"].frame.minY, "Die Hauptaktion steht über der Leiste")
+        XCTAssertFalse(storyFrame.intersects(initial))
 
         let last = app.buttons["album-photo-memory-photo-home"]
         for _ in 0..<8 {
@@ -116,18 +116,9 @@ final class TripRecapStoryUITests: XCTestCase {
         let photos = app.buttons["album-add-photos"]
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
-            let aligned = NSPredicate { _, _ in
-                let first = story.frame
-                let second = photos.frame
-                return orientation.isPortrait
-                    ? first.maxY <= second.minY && abs(first.midX - second.midX) < 1
-                    : first.maxX <= second.minX && abs(first.midY - second.midY) < 1
-            }
-            let layout = XCTNSPredicateExpectation(predicate: aligned, object: app)
-            XCTAssertEqual(XCTWaiter.wait(for: [layout], timeout: 5), .completed)
+            XCTAssertTrue(story.waitForExistence(timeout: 5))
             XCTAssertTrue(story.isHittable && photos.isHittable)
-            let tabs = app.buttons["native-tab-album"].frame
-            XCTAssertLessThanOrEqual(max(story.frame.maxY, photos.frame.maxY), tabs.minY)
+            XCTAssertLessThanOrEqual(story.frame.maxY, app.buttons["native-tab-album"].frame.minY)
             XCTAssertFalse(story.frame.intersects(photos.frame))
             captureAlbum(orientation.isPortrait ? "proof-gross" : "proof-quer")
         }
@@ -136,14 +127,13 @@ final class TripRecapStoryUITests: XCTestCase {
     func testEmptyAlbumOffersPhotosAndMapWithoutStory() {
         let app = launch(withMemories: false)
         XCTAssertTrue(app.staticTexts["Platz für Erinnerungen"].waitForExistence(timeout: 5))
-        let photos = app.buttons["album-add-photos"]
+        let photos = app.buttons["album-empty-add-photos"]
         XCTAssertTrue(photos.isHittable)
         XCTAssertGreaterThan(photos.frame.midY, app.frame.height * 0.7)
         XCTAssertLessThanOrEqual(photos.frame.maxY, app.buttons["native-tab-album"].frame.minY)
         XCTAssertFalse(app.buttons["recap-open"].exists)
         tap("Karte öffnen", in: app)
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.buttons["native-tab-album"].isSelected)
         XCTAssertEqual(app.buttons["trip-back-library"].label, "Zurück zu Album")
     }
 }

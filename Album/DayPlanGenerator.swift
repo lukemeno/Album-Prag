@@ -18,6 +18,8 @@ struct DayPlanProposal: Equatable {
     var leftOver: [Place]
     var calendarSnapshot: TripCalendar.Snapshot
     var sourceAlbumID: String? = nil
+    /// Ideen, die erst mit der Übernahme fest auf einen Tag kommen.
+    var included: Set<String> = []
 }
 
 /// Verteilt beschlossene Orte auf die gültigen Reisetage. Reine Rechnung ohne Netz.

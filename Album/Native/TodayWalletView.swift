@@ -33,6 +33,7 @@ enum TodayWalletCard {
 }
 
 struct TodayWalletView: View {
+    var title = "Unterlagen"
     let day: TripDay
     let calendar: TripCalendar
     let onDocuments: () -> Void
@@ -121,7 +122,7 @@ struct TodayWalletView: View {
     }
 
     private var heading: some View {
-        Text("Unterlagen").schrift(.titel)
+        Text(title).schrift(.abschnitt)
             .foregroundStyle(palette.ink).accessibilityAddTraits(.isHeader)
     }
 

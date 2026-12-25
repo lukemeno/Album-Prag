@@ -79,13 +79,15 @@ final class TageslichtUITests: XCTestCase {
     func testInvitationExplainsSharedDataBeforeUpload() {
         start()
         app.openTripRow("native-group-sharing")
+        tap("sharing-more")
         XCTAssertTrue(app.staticTexts["sharing-access-info"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["sharing-access-info"].label.contains("Supabase"))
         XCTAssertTrue(app.staticTexts["sharing-data-info"].label.contains("Buchungscodes"))
         XCTAssertTrue(app.staticTexts["sharing-device-info"].label.contains("neuen iPhone"))
-        XCTAssertTrue(app.buttons["Einladung erstellen"].exists)
         capture("Hinweise vor der Einladung")
-        app.buttons["Schließen"].tap()
+        app.buttons["Schließen"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Einladung erstellen"].waitForExistence(timeout: 5))
+        app.buttons["Schließen"].firstMatch.tap()
         XCTAssertTrue(arc.waitForExistence(timeout: 5))
     }
 
@@ -98,7 +100,7 @@ final class TageslichtUITests: XCTestCase {
         XCTAssertTrue(stop.label.contains("Karlsbrücke"))
         XCTAssertTrue(route.isHittable)
         XCTAssertLessThan(stop.frame.midY, app.frame.midY)
-        XCTAssertLessThanOrEqual(route.frame.maxY, day.frame.minY)
+        XCTAssertLessThanOrEqual(day.frame.maxY, stop.frame.minY)
         XCTAssertLessThanOrEqual(route.frame.maxY, app.buttons["native-tab-plan"].frame.minY)
         capture("Nächster Halt")
         tap("today-day-2026-10-06")
@@ -134,7 +136,7 @@ final class TageslichtUITests: XCTestCase {
         XCTAssertTrue(app.buttons["today-day-2026-10-06"].isSelected)
         tap("native-tab-ideas")
         tap("native-tab-plan")
-        XCTAssertTrue(app.buttons["Besucht-Spur"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["native-next-stop"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["today-day-2026-10-05"].isSelected)
         XCTAssertEqual(arc.value as? String, original)
         app.terminate()
@@ -142,17 +144,14 @@ final class TageslichtUITests: XCTestCase {
         XCTAssertEqual(arc.value as? String, original)
     }
 
-    func testBothDayPlanButtonsOpenThePreviewedDay() {
+    func testFullDayButtonOpensThePreviewedDay() {
         app.launchEnvironment["ALBUM_TODAY"] = "2026-10-06"
         start()
         tap("today-day-2026-10-05")
-        for id in ["native-open-dayplan", "native-open-dayplan-list"] {
-            app.openTripRow(id)
-            XCTAssertTrue(app.navigationBars["Tagesplan"].waitForExistence(timeout: 5))
-            XCTAssertEqual(app.buttons["dayplan-date"].label, "Montag, 5. Oktober")
-            tap("Schließen")
-            XCTAssertTrue(app.navigationBars["Tagesplan"].waitForNonExistence(timeout: 5))
-        }
+        app.openTripRow("native-open-dayplan")
+        XCTAssertTrue(app.buttons["native-tab-day"].isSelected)
+        XCTAssertTrue(app.buttons["studio-day-2026-10-05"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["studio-day-2026-10-05"].isSelected)
     }
 
     func testAppearancePersistsInLibraryAndAcrossLaunch() {
@@ -179,17 +178,15 @@ final class TageslichtUITests: XCTestCase {
         XCTAssertEqual(app.buttons["tageslicht-appearance"].value as? String, "Automatisch")
     }
 
-    func testShortDragCancelsAndSuccessfulVisitSurvivesRestart() {
+    func testVisitFromPlaceDetailSurvivesRestart() {
         start()
-        let track = app.buttons["Besucht-Spur"].firstMatch
-        XCTAssertTrue(track.waitForExistence(timeout: 8))
-        if !track.isHittable { app.swipeUp() }
-        let startPoint = track.coordinate(withNormalizedOffset: .init(dx: 0.09, dy: 0.5))
-        startPoint.press(forDuration: 0.1, thenDragTo: track.coordinate(withNormalizedOffset: .init(dx: 0.4, dy: 0.5)))
-        XCTAssertTrue((arc.value as? String)?.contains("Karlsbrücke") == true)
-        startPoint.press(forDuration: 0.1, thenDragTo: track.coordinate(withNormalizedOffset: .init(dx: 0.97, dy: 0.5)))
-        XCTAssertTrue(app.buttons["tageslicht-confirmation"].waitForExistence(timeout: 5))
+        tap("native-next-stop")
+        let visited = app.buttons["Besucht-Spur"].firstMatch
+        XCTAssertTrue(visited.waitForExistence(timeout: 8))
+        visited.tap()
+        XCTAssertTrue(app.buttons["besucht-rueckgaengig"].waitForExistence(timeout: 5))
         capture("Besucht")
+        tap("Schließen")
         app.terminate()
         start()
         XCTAssertTrue((arc.value as? String)?.contains("Altstädter Ring") == true)

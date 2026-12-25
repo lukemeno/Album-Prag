@@ -56,6 +56,8 @@ struct TripRecapSnapshot: Identifiable {
 
     let id = UUID()
     let title: String
+    /// Für das Panorama im Hintergrund.
+    let destination: String
     let dates: String?
     let dayCount: Int
     let placeCount: Int
@@ -75,6 +77,7 @@ struct TripRecapSnapshot: Identifiable {
 
     init(recap: AlbumRecap, title: String, calendar: TripCalendar, available: (Photo) -> Bool = { _ in true }) {
         self.title = title
+        destination = calendar.trip.destination?.nilIfEmpty ?? title
         dates = ReiseStil.zeitraum(calendar.trip, includeYear: true)
         dayCount = calendar.days.count
         let places = recap.days.flatMap(\.places)
@@ -168,6 +171,20 @@ struct TripRecapSnapshot: Identifiable {
         let km = (meters / 1000).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "de_DE")))
         return "\(km) km"
     }
+
+    /// Die Reise in einem Satz, etwa „6 Tage, 3 Orte und 1,1 km zu Fuß“.
+    var sentence: String {
+        var parts: [String] = []
+        if dayCount > 0 { parts.append(dayCount == 1 ? "1 Tag" : "\(dayCount) Tage") }
+        if placeCount > 0 { parts.append(placeCount == 1 ? "1 Ort" : "\(placeCount) Orte") }
+        if let estimatedMeters {
+            parts.append("etwa " + distance(estimatedMeters).replacingOccurrences(of: " ", with: "\u{00a0}") + " Luftlinie")
+        } else if placeCount == 0 {
+            parts.append(photoCount == 1 ? "1 Foto" : "\(photoCount) Fotos")
+        }
+        guard let last = parts.popLast() else { return "" }
+        return parts.isEmpty ? last : parts.joined(separator: ", ") + " und " + last
+    }
 }
 
 struct TripRecapStory: View {
@@ -180,7 +197,6 @@ struct TripRecapStory: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var heightClass
-    @ScaledMetric(relativeTo: .largeTitle) private var statisticSize = 66.0
     @State private var index = 0
     @State private var progress = 0.0
     @State private var paused = false
@@ -210,11 +226,13 @@ struct TripRecapStory: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .simultaneousGesture(DragGesture(minimumDistance: 0).updating($holding) { _, flag, _ in flag = true })
                 .simultaneousGesture(SpatialTapGesture().onEnded { event in
-                    guard !voiceOver, slide != .card else { return }
+                    // Auch auf der letzten Seite, sonst führt ohne Leiste nichts zurück.
+                    guard !voiceOver else { return }
                     advance(event.location.x < proxy.size.width * 0.4 ? -1 : 1)
                 })
             }
-            controls
+            share
+            if manual { controls }
         }
         .foregroundStyle(.white)
         .background { backdrop.ignoresSafeArea() }
@@ -222,6 +240,7 @@ struct TripRecapStory: View {
         .offset(y: reduceMotion ? 0 : pull)
         .simultaneousGesture(pullToClose)
         .statusBarHidden()
+        .task { shareImage = await TripRecapCard.image(of: snapshot, root: root) }
         // Die Schließen-Geste gehört zur ganzen Story, nicht zu jedem einzelnen Text.
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { dismiss() }
@@ -264,8 +283,8 @@ struct TripRecapStory: View {
     }
 
     private var header: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 4) {
+        VStack(spacing: Stitch.Space.xs) {
+            HStack(spacing: Stitch.Space.xs) {
                 ForEach(slides.indices, id: \.self) { i in
                     GeometryReader { proxy in
                         let fraction = i < index ? 1.0 : (i == index ? (slide == .card ? 1 : motion) : 0)
@@ -276,64 +295,76 @@ struct TripRecapStory: View {
                     }
                 }
             }
-            .frame(height: 3)
+            .frame(height: 4)
             .accessibilityHidden(true)
-            HStack {
-                Text(heading).font(.subheadline.weight(.semibold))
+            HStack(spacing: Stitch.Space.s) {
+                Text(snapshot.title).schrift(.neben.semibold)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: 44, alignment: .leading)
+                    .frame(minHeight: Stitch.Size.touch, alignment: .leading)
+                    .accessibilityLabel(heading)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("recap-progress")
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.body.bold())
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .frame(width: 44, height: 44)
-                        .background(.white.opacity(0.16), in: Circle())
+                Spacer(minLength: 0)
+                if !manual {
+                    round(paused ? "Fortsetzen" : "Pause", symbol: paused ? "play.fill" : "pause.fill", id: "pause") {
+                        paused.toggle()
+                    }
+                    .disabled(slide == .card)
                 }
-                .accessibilityLabel("Schließen")
-                .accessibilityIdentifier("recap-close")
+                round("Schließen", symbol: "xmark", id: "close") { dismiss() }
             }
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+        .padding(.horizontal, Stitch.Space.m)
+        .padding(.top, Stitch.Space.xs)
+    }
+
+    private func round(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.body.bold())
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+                .background(.white.opacity(0.16), in: Circle())
+        }
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("recap-\(id)")
     }
 
     @ViewBuilder private var backdrop: some View {
-        switch slide {
-        case .title, .highlight:
-            let photo = slide == .title ? snapshot.photos.first : snapshot.highlight?.photo
-            ZStack {
-                LinearGradient(colors: [.indigo, .black], startPoint: .topLeading, endPoint: .bottomTrailing)
-                if let photo {
-                    RecapPicture(photo: photo, root: root, zoom: manual ? 1 : 1.11 - motion * 0.1)
-                        .id(index)
-                } else {
-                    ReiseMotiv(destination: snapshot.title)
-                }
-                LinearGradient(stops: [.init(color: .black.opacity(0.84), location: 0),
-                                       .init(color: .black.opacity(0.18), location: 0.33),
-                                       .init(color: .black.opacity(0.65), location: 0.59),
-                                       .init(color: .black.opacity(0.96), location: 1)],
+        ZStack {
+            if slide == .highlight, let photo = snapshot.highlight?.photo {
+                StudioArtwork.night
+                RecapPicture(photo: photo, root: root, zoom: manual ? 1 : 1.11 - motion * 0.1)
+                    .id(index)
+            } else {
+                ReiseMotiv(destination: snapshot.destination)
+            }
+            switch slide {
+            case .title, .numbers, .highlight:
+                LinearGradient(stops: [.init(color: .black.opacity(0.56), location: 0),
+                                       .init(color: .clear, location: 0.24),
+                                       .init(color: StudioArtwork.night.opacity(type >= .xxLarge ? 0.8 : 0.32), location: 0.48),
+                                       .init(color: StudioArtwork.night.opacity(0.96), location: 0.72)],
                                startPoint: .top, endPoint: .bottom)
+            case .connections, .card:
+                StudioArtwork.night.opacity(0.64)
             }
-        case .numbers:
-            ZStack {
-                RadialGradient(colors: [.blue.opacity(0.56), .clear], center: .topLeading, startRadius: 0, endRadius: 440)
-                RadialGradient(colors: [.pink.opacity(0.45), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 320)
-            }
-        case .connections: Color.black.opacity(0.45)
-        case .card: LinearGradient(colors: [.black.opacity(0.32), .indigo.opacity(0.24)], startPoint: .top, endPoint: .bottom)
         }
     }
 
     @ViewBuilder private var page: some View {
         switch slide {
         case .title:
-            title(snapshot.title, subtitle: snapshot.dates, credit: snapshot.photos.first?.credit)
+            title(snapshot.title, subtitle: snapshot.dates, credit: nil)
         case .numbers:
-            numbers
+            VStack(alignment: .leading) {
+                Spacer(minLength: Stitch.Space.xl)
+                Text(snapshot.sentence).schrift(.seitentitel)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, Stitch.Space.xl)
+            }
         case .highlight:
             if let highlight = snapshot.highlight {
                 title(highlight.title, subtitle: "Ein Ort aus eurer Reise", credit: highlight.photo.credit)
@@ -341,112 +372,81 @@ struct TripRecapStory: View {
         case .connections:
             RecapConnections(snapshot: snapshot, progress: paused ? 1 : motion)
         case .card:
-            VStack(spacing: 14) {
+            VStack(spacing: Stitch.Space.xs) {
                 TripRecapCard(snapshot: snapshot, root: root)
                     .rotationEffect(.degrees(manual ? 0 : -2))
-                    .padding(.vertical, 16)
+                    .padding(.vertical, Stitch.Space.m)
                 Button { dismiss() } label: {
                     Label("Fotos und Orte ansehen", systemImage: "photo.on.rectangle")
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .padding(.vertical, 4)
-                        .foregroundStyle(.black)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 22))
+                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("recap-gallery")
-                if let shareImage {
-                    ShareLink(item: shareImage, preview: SharePreview(snapshot.title, image: shareImage)) {
-                        Label("Rückblick teilen", systemImage: "square.and.arrow.up")
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .padding(.vertical, 4)
-                            .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 22))
-                    }
-                    .accessibilityIdentifier("recap-share")
-                }
                 Button {
                     openMap()
                     dismiss()
                 } label: {
-                    Label("Karte öffnen", systemImage: "map").frame(minHeight: 44)
+                    Label("Karte öffnen", systemImage: "map")
+                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("recap-map")
             }
-            .font(.body.weight(.semibold))
+            .schrift(.text.semibold)
             .buttonStyle(.plain)
-            .task {
-                if shareImage == nil { shareImage = await TripRecapCard.image(of: snapshot, root: root) }
+        }
+    }
+
+    /// Die eine Hauptaktion: die Karte als Bild verschicken. Der Platz steht, bevor das Bild fertig ist.
+    private var share: some View {
+        Group {
+            if let shareImage {
+                ShareLink(item: shareImage, preview: SharePreview(snapshot.title, image: shareImage)) { shareLabel }
+            } else {
+                Button {} label: { shareLabel }.disabled(true)
             }
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Rückblick teilen")
+        .accessibilityIdentifier("recap-share")
+        .padding(.horizontal, Stitch.Space.page)
+        .padding(.vertical, Stitch.Space.s)
+    }
+
+    private var shareLabel: some View {
+        Label("Teilen", systemImage: "square.and.arrow.up")
+            .schrift(.text.semibold)
+            .foregroundStyle(.black)
+            .frame(maxWidth: .infinity, minHeight: Stitch.Size.button)
+            .background(.white, in: Capsule())
+            .contentShape(Capsule())
     }
 
     private func title(_ text: String, subtitle: String?, credit: String?) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Spacer(minLength: 40)
-            VStack(alignment: .leading, spacing: 8) {
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                RecapHeading(text: text, size: 62)
-                if let credit { Text(credit).font(.footnote) }
+        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+            Spacer(minLength: Stitch.Space.xl)
+            if let subtitle {
+                Text(subtitle)
+                    .schrift(.neben.semibold)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, Color(white: 0.04)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 100)
-                    Color(white: 0.04)
-                }
-                .padding(.top, -112).padding(.bottom, -32).padding(.horizontal, -Stitch.Space.page)
-            }
-            .padding(.bottom, 30)
+            RecapHeading(text: text, size: 62)
+            if let credit { Text(credit).schrift(.klein) }
         }
-    }
-
-    private var numbers: some View {
-        let fraction = paused ? 1.0 : 1 - pow(max(0, 1 - motion * 3.7), 4)
-        return VStack(alignment: .leading, spacing: 14) {
-            if snapshot.dayCount > 0 {
-                statistic("\(Int(Double(snapshot.dayCount) * fraction))", final: "\(snapshot.dayCount)",
-                          label: snapshot.dayCount == 1 ? "Reisetag" : "Reisetage")
-            }
-            statistic("\(Int(Double(snapshot.placeCount) * fraction))", final: "\(snapshot.placeCount)",
-                      label: snapshot.placeCount == 1 ? "Ort besucht" : "Orte besucht")
-            if let meters = snapshot.estimatedMeters {
-                statistic(snapshot.distance(meters * fraction), final: snapshot.distance(meters), label: "Geschätzte Strecke")
-            }
-            statistic("\(Int(Double(snapshot.photoCount) * fraction))", final: "\(snapshot.photoCount)",
-                      label: snapshot.photoCount == 1 ? "Eigenes Foto" : "Eigene Fotos im Album")
-        }
-        .padding(.vertical, 14)
-    }
-
-    private func statistic(_ value: String, final: String, label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.system(size: statisticSize, weight: .thin)).monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
-            Text(label).font(.body.weight(.semibold))
-            Divider().overlay(.white.opacity(0.3))
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(final) \(label)")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, Stitch.Space.xl)
     }
 
     private var controls: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Stitch.Space.xs) {
             control("Zurück", symbol: "chevron.left", id: "previous") { advance(-1) }
                 .disabled(index == 0)
-            if !manual && slide != .card {
-                control(paused ? "Fortsetzen" : "Pause", symbol: paused ? "play.fill" : "pause.fill", id: "pause") {
-                    paused.toggle()
-                }
-            }
             control("Weiter", symbol: "chevron.right", id: "next") { advance(1) }
                 .disabled(slide == .card)
         }
-        .font(.subheadline.weight(.semibold))
+        .schrift(.neben.semibold)
         .buttonStyle(StoryControlStyle())
-        .padding(12)
+        .padding(Stitch.Space.s)
         .background(.black.opacity(0.82))
     }
 
@@ -462,7 +462,7 @@ struct TripRecapStory: View {
 
     private func control(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 4) {
+            VStack(spacing: Stitch.Space.xxs) {
                 Image(systemName: symbol)
                 Text(title)
             }
@@ -520,7 +520,7 @@ private struct RecapConnections: View {
     private let colors: [Color] = [.orange, .yellow, .mint, .cyan, .purple, .pink]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Stitch.Space.m) {
             Canvas { context, size in
                 let side = max(1, min(size.width, size.height) - 30)
                 func position(_ p: CGPoint) -> CGPoint {
@@ -595,7 +595,7 @@ struct TripRecapCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
             if !snapshot.photos.isEmpty {
                 HStack(spacing: 4) {
                     picture(0)
@@ -642,7 +642,7 @@ struct TripRecapCard: View {
         let number = Text("\(value)").font(.title2.bold())
         return Text("\(number)\n\(label)")
             .font(.subheadline)
-            .lineSpacing(3)
+            .lineSpacing(4)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel("\(value) \(label)")

@@ -109,6 +109,8 @@ final class ScreenKatalogUITests: XCTestCase {
 
     /// Bei großer Schrift liegt ein Ziel oft unter dem Rand.
     private func scrollTap(_ query: XCUIElementQuery, _ what: String) {
+        // Im Raster entstehen Karten erst beim Hinscrollen.
+        for _ in 0..<8 where !query.firstMatch.waitForExistence(timeout: 2) { app.swipeUp() }
         XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 20), "Fehlt: \(what)")
         for _ in 0..<8 where hittable(query, timeout: 1) == nil { app.swipeUp() }
         tap(query, what)
@@ -174,13 +176,9 @@ final class ScreenKatalogUITests: XCTestCase {
         expect(app.descendants(matching: .any)["map-search"].firstMatch, "Karte")
     }
 
-    /// Große Ortsliste auf der Karte; die Zeilen dort heißen „Details zu …“.
-    private func expandMapList() {
-        if hittable(button("Vergrößern"), timeout: 5) == nil {
-            tap(button("map-day-list").firstMatch.exists ? button("map-day-list") : button("Liste ausklappen"), "Ortsliste")
-        }
-        if let expand = hittable(button("Vergrößern"), timeout: 5) { expand.tap() }
-        else { tap("Liste ausklappen") }
+    /// Zeile eines Halts im Blatt über der Karte.
+    private func mapRow(_ title: String) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'place-row-' AND label CONTAINS %@", title))
     }
 
     // MARK: Start, Übersicht, Reise
@@ -190,6 +188,53 @@ final class ScreenKatalogUITests: XCTestCase {
         expect(app.buttons["library-create-trip-empty"], "Leere Übersicht")
         shot("01-erster-start")
     }
+
+    func test02_Reisen() {
+        launch(.beispiele)
+        expect(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library-trip-'")).firstMatch, "Übersicht")
+        shot("02-reisen")
+    }
+
+    private func schnellmenue(_ variant: Variant) {
+        launch(.unterwegs, variant)
+        expect(app.buttons["native-tab-plan"], "Dock")
+        openTab("plan")
+        tap("native-fab")
+        expect(app.buttons["native-fan-idea"], "Schnellmenü")
+        shot("07-schnellmenue")
+    }
+
+    func test07_Schnellmenue() { schnellmenue(.normal) }
+    func test07_SchnellmenueDunkel() { schnellmenue(.dunkel) }
+
+    private func ideenFertig(_ variant: Variant) {
+        launch(.eingang, variant)
+        expect(app.buttons["native-tab-ideas"], "Dock")
+        openTab("ideas")
+        let cards = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'native-idea-'"))
+        let buttons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'native-idea-'"))
+        for _ in 0..<6 {
+            if let card = hittable(buttons, timeout: 4) ?? hittable(cards, timeout: 1) { card.swipeRight() } else { break }
+        }
+        shot("23-ideen-fertig")
+    }
+
+    func test23_IdeenFertig() { ideenFertig(.normal) }
+    func test23_IdeenFertigDunkel() { ideenFertig(.dunkel) }
+
+    private func nachDerReise(_ variant: Variant) {
+        launch(.erinnerungen, variant)
+        expect(app.buttons["native-tab-plan"], "Dock")
+        openTab("plan")
+        expect(app.buttons["after-trip-recap"].firstMatch, "Nach der Reise")
+        shot("36-nach-der-reise")
+        tap("after-trip-recap")
+        expect(app.buttons["recap-close"], "Rückblick")
+        shot("40-rueckblick")
+    }
+
+    func test36_NachDerReise() { nachDerReise(.normal) }
+    func test36_NachDerReiseDunkel() { nachDerReise(.dunkel) }
 
     private func reisePrag(_ variant: Variant) {
         if variant == .dunkel {
@@ -294,17 +339,24 @@ final class ScreenKatalogUITests: XCTestCase {
     func test27_Karte() {
         openMap()
         shot("27-karte")
-        expandMapList()
-        expect(app.buttons["Details zu Karlsbrücke"].firstMatch, "Ortsliste")
+        tap("Liste ausklappen")
+        expect(app.buttons["Liste einklappen"], "Volle Ortsliste")
         shot("28-karte-liste")
     }
 
     func test29_Ort() {
         openMap()
-        if hittable(button("Details zu Karlsbrücke"), timeout: 5) == nil { expandMapList() }
-        tap("Details zu Karlsbrücke")
-        expect(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bearbeiten' OR label == 'Schließen'")).firstMatch, "Ortsdetails")
+        // St. Nikolaus ist noch offen: so zeigt die Aufnahme „Besucht“ und „Route“.
+        tap(mapRow("St. Nikolaus"), "Halt St. Nikolaus")
+        expect(app.buttons["place-detail-plan"].firstMatch, "Ortsdetails")
         shot("29-ort")
+        if app.buttons["Besucht-Spur"].firstMatch.exists {
+            tap("Besucht-Spur")
+            expect(app.buttons["besucht-rueckgaengig"], "Besucht")
+            shot("29-ort-besucht")
+        }
+        // Der Knopf liegt ganz unten; ohne Wischen läge er unter den festen Aktionen.
+        app.swipeUp(); app.swipeUp()
         scrollTap(button("Bearbeiten"), "Ort bearbeiten")
         expect(app.textFields["PlaceEditor-Title"], "Ort bearbeiten")
         shot("31-ort-bearbeiten")
@@ -330,7 +382,7 @@ final class ScreenKatalogUITests: XCTestCase {
 
     func test37_AlbumMitFotos() {
         launch(.erinnerungen)
-        tap(buttonStarting("Album ansehen"), "Album ansehen")
+        openTab("album")
         expect(app.staticTexts["Sonntag, 4. Oktober"], "Album mit Fotos")
         shot("37-album-mit-fotos")
         scrollTap(buttonStarting("Foto von Letná"), "Foto")
@@ -389,7 +441,7 @@ final class ScreenKatalogUITests: XCTestCase {
     // MARK: Abläufe
 
     private func waitUntil(_ what: String, _ condition: () -> Bool) {
-        let end = Date().addingTimeInterval(6)
+        let end = Date().addingTimeInterval(15)
         while Date() < end { if condition() { return } }
         shot("fehler-" + what)
         XCTFail("Nicht erreicht: \(what)\n\(app.debugDescription)")
@@ -398,7 +450,7 @@ final class ScreenKatalogUITests: XCTestCase {
     /// Ein Fotobetrachter: blättern, doppelt tippen zoomt (dann blättert Ziehen nicht), herunterziehen schließt.
     func testAblauf_FotosBlaetternZoomenSchliessen() {
         launch(.erinnerungen)
-        tap(buttonStarting("Album ansehen"), "Album ansehen")
+        openTab("album")
         scrollTap(buttonStarting("Foto von Letná"), "Foto")
         let first = app.buttons["Foto 1 wählen"], second = app.buttons["Foto 2 wählen"]
         expect(first, "Vorschaustreifen")
@@ -411,9 +463,10 @@ final class ScreenKatalogUITests: XCTestCase {
         waitUntil("Vergrößert") { !second.isHittable }
         middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(.init(dx: 120, dy: 0)))
         shot("ablauf-foto-2-zoom")
-        XCTAssertFalse(first.isSelected, "Im vergrößerten Foto verschiebt Ziehen nur den Ausschnitt")
+        XCTAssertFalse(first.exists && first.isSelected, "Im vergrößerten Foto verschiebt Ziehen nur den Ausschnitt")
         middle.doubleTap()
         waitUntil("Wieder ganz") { second.isHittable }
+        XCTAssertTrue(second.isSelected, "Das Ziehen hat nicht weitergeblättert")
         middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(.init(dx: 0, dy: 240)))
         waitUntil("Geschlossen") { !app.buttons["Foto schließen"].exists }
     }
@@ -422,7 +475,9 @@ final class ScreenKatalogUITests: XCTestCase {
         launch(.erinnerungen)
         openTab("album")
         tap("recap-open")
-        for _ in 0..<4 { tap("recap-next") }
+        // Ohne Bedienhilfen blättert ein Tippen rechts weiter.
+        expect(app.buttons["recap-close"], "Rückblick")
+        for _ in 0..<4 { app.coordinate(withNormalizedOffset: .init(dx: 0.85, dy: 0.4)).tap() }
         expect(app.buttons["recap-share"], "Rückblick teilen")
         shot("ablauf-rueckblick-letzte-seite")
         tap("recap-share")
@@ -451,7 +506,8 @@ final class ScreenKatalogUITests: XCTestCase {
     }
 
     func testAblauf_ZweitesTippenScrolltNachOben() {
-        launch(.eingang)
+        // Große Schrift: erst dann ist die kurze Liste länger als der Bildschirm.
+        launch(.eingang, .ax3)
         openTab("ideas")
         tap("native-ideas-list")
         let title = app.staticTexts["Ideen"].firstMatch

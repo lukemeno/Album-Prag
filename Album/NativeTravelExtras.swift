@@ -6,6 +6,7 @@ import AVFoundation
 public struct NativeExpensesView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
     @State private var editorRoute: ExpenseEditorRoute?
     @State private var showingSettlement = false
     @State private var feedbackTick = 0
@@ -34,8 +35,8 @@ public struct NativeExpensesView: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Stitch.Space.l) {
-                    balanceHeader
+                VStack(alignment: .leading, spacing: Stitch.Space.xl) {
+                    balanceCard
                     if !expenses.isEmpty { expenseList }
                 }
                 .padding(.horizontal, Stitch.Space.page)
@@ -52,14 +53,10 @@ public struct NativeExpensesView: View {
                 editorRoute = .add
             }
             .blattKopf("Ausgaben", closeLabel: "Ausgaben schließen", onClose: { dismiss() })
-            .toolbar {
-                if !expenses.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { editorRoute = .add } label: { Image(systemName: "plus") }
-                            .accessibilityLabel("Ausgabe hinzufügen")
-                            .accessibilityIdentifier("expenses-add")
-                    }
-                }
+            .festeAktion {
+                Button("Ausgabe hinzufügen", systemImage: "plus") { editorRoute = .add }
+                    .buttonStyle(StitchButton(primary: true))
+                    .accessibilityIdentifier("expenses-add")
             }
             .sheet(item: $editorRoute) { route in
                 NativeExpenseEditor(expense: route.expense, participants: participants) { changedExpense in
@@ -76,7 +73,7 @@ public struct NativeExpensesView: View {
                 Text("„\(expense.title)“ wird aus der gemeinsamen Abrechnung entfernt.")
             }
             .sheet(isPresented: $showingSettlement) {
-                NativeSettlementView(transfers: transfers) { entries in
+                NativeSettlementView(transfers: transfers, me: store.me) { entries in
                     var trip = store.data.trip
                     trip.settlements = (trip.settlements ?? []) + entries
                     let saved = store.updateTrip(trip)
@@ -88,82 +85,144 @@ public struct NativeExpensesView: View {
         }
     }
 
-    private var balanceHeader: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            ReiseKontext()
-            Text(expenses.isEmpty ? "Noch keine Ausgabe eingetragen" : "Eure Reisekosten")
-                .schrift(.titel).padding(.top, 12)
-                .foregroundStyle(Stitch.ink)
-                .accessibilityAddTraits(.isHeader)
+    private var balanceCard: some View {
+        let mine = balances[store.me, default: 0]
+        let own = transfers.filter { $0.from == store.me || $0.to == store.me }
+        // Bin ich quitt, zeigt die Karte, was unter den anderen noch offen ist.
+        let shown = own.isEmpty ? transfers : own
+        return VStack(alignment: .leading, spacing: Stitch.Space.m) {
             if expenses.isEmpty {
-                Text("Trag ein, wer bezahlt hat und wer sich beteiligt. Album berechnet, wer wem noch Geld schuldet.")
-                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Erste Ausgabe eintragen", systemImage: "plus") { editorRoute = .add }
-                    .buttonStyle(StitchButton(primary: true))
-                    .accessibilityIdentifier("expenses-add")
+                VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                    Text("Noch keine Ausgabe eingetragen")
+                        .schrift(.abschnitt).foregroundStyle(Stitch.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Trag ein, wer bezahlt hat und wer sich beteiligt. Album berechnet, wer wem noch Geld schuldet.")
+                        .schrift(.neben).foregroundStyle(Stitch.inkSoft)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            } else if mine == 0 {
+                Text(transfers.isEmpty ? "Alles ausgeglichen" : "Du bist quitt")
+                    .schrift(.titel).foregroundStyle(Stitch.ink)
+                    .accessibilityAddTraits(.isHeader)
             } else {
-                let mine = balances[store.me, default: 0]
-                Text(balanceText(mine))
-                    .schrift(.abschnitt).foregroundStyle(mine == 0 ? Stitch.ink : Stitch.action)
-                Text("Gesamt \(money(expenses.reduce(0) { $0 + $1.amountCents })) · \(expenses.count) \(expenses.count == 1 ? "Ausgabe" : "Ausgaben")")
-                    .schrift(.neben).foregroundStyle(Stitch.inkSoft)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(mine > 0 ? "Du bekommst" : "Du schuldest")
+                        .schrift(.neben).foregroundStyle(Stitch.inkSoft)
+                    Text(euro(abs(mine)))
+                        .font(saldoSchrift).tracking(-0.9).monospacedDigit().foregroundStyle(Stitch.ink)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
             }
-            if !transfers.isEmpty {
-                Button("Ausgleichen") { showingSettlement = true }
-                    .buttonStyle(StitchButton(primary: true))
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("expenses-settle")
+            if !shown.isEmpty {
+                VStack(spacing: Stitch.Space.xs) {
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, transfer in
+                        transferRow(transfer, index: index)
+                    }
+                }
+                Button { showingSettlement = true } label: {
+                    Text("Ausgleichen").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LeiserKnopf())
+                .accessibilityIdentifier("expenses-settle")
             }
         }
-        .stitchCard(.pinned)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .stitchCard(.pinned, padding: Stitch.Space.page)
+    }
+
+    private func transferRow(_ transfer: TravelTransfer, index: Int) -> some View {
+        let other = transfer.from == store.me ? transfer.to : transfer.from
+        let text = transfer.from == store.me ? "an \(transfer.to)"
+            : transfer.to == store.me ? "von \(transfer.from)"
+            : "\(transfer.from) an \(transfer.to)"
+        return HStack(spacing: Stitch.Space.s) {
+            Text(String(other.prefix(1)).uppercased())
+                .schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .foregroundStyle(Color(white: 0.09))
+                .frame(width: 28, height: 28)
+                .background(index.isMultiple(of: 2)
+                            ? Color(red: 0.91, green: 0.855, blue: 0.784)
+                            : Color(red: 0.827, green: 0.875, blue: 0.886), in: Circle())
+                .accessibilityHidden(true)
+            Text(text).schrift(.neben).foregroundStyle(Stitch.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(euro(transfer.amountCents))
+                .schrift(.neben.semibold).monospacedDigit().foregroundStyle(Stitch.ink)
+                .fixedSize()
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var expenseList: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            SectionTitle("Eingetragen")
-            ForEach(expenses) { expense in
-                HStack(spacing: Stitch.Space.s) {
-                    Image(systemName: "receipt")
-                        .font(.title3).foregroundStyle(Stitch.action)
-                        .frame(width: 44, height: 44)
-                        .background(Stitch.paper, in: Circle())
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                        Text(expense.title).schrift(.text.semibold).foregroundStyle(Stitch.ink)
-                        Text("\(expense.payer) · für \(expense.participants.count)")
-                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
-                            .accessibilityLabel("\(expense.payer) bezahlt · \(expense.participants.count) Beteiligte")
+            SectionTitle(title: "Eingetragen") {
+                Text("\(euro(expenses.reduce(0) { $0 + $1.amountCents })) zusammen")
+                    .schrift(.neben).monospacedDigit().foregroundStyle(Stitch.inkSoft)
+            }
+            VStack(spacing: 0) {
+                ForEach(expenses) { expense in
+                    if expense.id != expenses.first?.id {
+                        Rectangle().fill(Stitch.line).frame(height: 1).accessibilityHidden(true)
                     }
-                    Spacer(minLength: 0)
-                    Text(money(expense.amountCents))
+                    expenseRow(expense)
+                }
+            }
+            .padding(.horizontal, Stitch.Space.m)
+            .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+            .stitchElevation(.pinned)
+        }
+    }
+
+    /// Die ganze Zeile öffnet Bearbeiten und Löschen.
+    private func expenseRow(_ expense: TravelExpense) -> some View {
+        let payer = expense.payer == store.me ? "Du" : expense.payer
+        let amount = euro(expense.amountCents)
+        let stacked = type >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
+            : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+        return Menu {
+            Button("Ausgabe bearbeiten", systemImage: "pencil") { editorRoute = .edit(expense) }
+                .accessibilityLabel("Ausgabe \(expense.title) bearbeiten")
+                .accessibilityIdentifier("expense-edit-\(expense.id)")
+            Button("Ausgabe löschen", systemImage: "trash", role: .destructive) {
+                expenseToDelete = expense
+                showingDeleteConfirmation = true
+            }
+            .accessibilityLabel("Ausgabe \(expense.title) löschen")
+            .accessibilityIdentifier("expense-delete-\(expense.id)")
+        } label: {
+            HStack(spacing: Stitch.Space.s) {
+                Image(systemName: "receipt")
+                    .font(.body).foregroundStyle(Stitch.ink)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(width: 40, height: 40)
+                    .background(Stitch.selection, in: Circle())
+                layout {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(expense.title).schrift(.text.semibold).foregroundStyle(Stitch.ink)
+                        Text("\(payer), für \(expense.participants.count)")
+                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(amount)
                         .schrift(.text.semibold).monospacedDigit().foregroundStyle(Stitch.ink)
                         .fixedSize()
-                    Menu {
-                        Button("Ausgabe bearbeiten", systemImage: "pencil") { editorRoute = .edit(expense) }
-                            .accessibilityLabel("Ausgabe \(expense.title) bearbeiten")
-                            .accessibilityIdentifier("expense-edit-\(expense.id)")
-                        Button("Ausgabe löschen", systemImage: "trash", role: .destructive) {
-                            expenseToDelete = expense
-                            showingDeleteConfirmation = true
-                        }
-                            .accessibilityLabel("Ausgabe \(expense.title) löschen")
-                                .accessibilityIdentifier("expense-delete-\(expense.id)")
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.title3)
-                            .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Aktionen für \(expense.title)")
-                    .accessibilityIdentifier("expense-actions-\(expense.id)")
                 }
-                .frame(minHeight: Stitch.Size.touch)
-                .stitchCard(padding: Stitch.Space.s)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("expense-row-\(expense.id)")
             }
+            .padding(.vertical, Stitch.Space.s)
+            .frame(minHeight: Stitch.Size.touch)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(expense.title), \(payer == "Du" ? "du hast" : "\(payer) hat") bezahlt, für \(expense.participants.count), \(amount)")
+        .accessibilityHint("Bearbeiten oder löschen")
+        .accessibilityIdentifier("expense-actions-\(expense.id)")
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("expense-row-\(expense.id)")
     }
 
     private func delete(_ expense: TravelExpense) {
@@ -171,19 +230,18 @@ public struct NativeExpensesView: View {
         expenseToDelete = nil
     }
 
-    private func balanceText(_ cents: Int) -> String {
-        if cents == 0 { return "Alles ausgeglichen" }
-        return cents > 0 ? "Du bekommst \(money(cents))" : "Du schuldest \(money(-cents))"
-    }
-
-    private func money(_ cents: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.numberStyle = .currency
-        formatter.currencyCode = "EUR"
-        return formatter.string(from: NSNumber(value: Double(cents) / 100)) ?? "\(cents) ct"
-    }
 }
+
+private func euro(_ cents: Int) -> String {
+    let formatter = NumberFormatter()
+    formatter.locale = Locale(identifier: "de_DE")
+    formatter.numberStyle = .currency
+    formatter.currencyCode = "EUR"
+    return formatter.string(from: NSNumber(value: Double(cents) / 100)) ?? "\(cents) ct"
+}
+
+/// Der eine große Betrag: Saldo und Betragsfeld.
+private let saldoSchrift = Font.custom("Inter", size: 44, relativeTo: .largeTitle).weight(.bold)
 
 private enum ExpenseEditorRoute: Identifiable {
     case add
@@ -210,6 +268,8 @@ private struct NativeExpenseEditor: View {
     @State private var addedParticipants: [String] = []
     @State private var error: String?
     @State private var confirmDiscard = false
+    @FocusState private var amountFocused: Bool
+    @FocusState private var titleFocused: Bool
 
     private var hasChanges: Bool {
         if initialExpense != nil { return false }
@@ -251,13 +311,14 @@ private struct NativeExpenseEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Ausgabe") {
-                    TextField("Titel", text: $title)
-                        .accessibilityIdentifier("expense-title")
+                Section("Betrag") {
                     let fields = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.s)) : AnyLayout(HStackLayout(spacing: Stitch.Space.m))
                     fields {
-                        TextField("Betrag", text: $amount)
+                        TextField("0,00", text: $amount)
+                            .font(saldoSchrift).tracking(-0.9).monospacedDigit()
                             .keyboardType(.decimalPad)
+                            .focused($amountFocused)
+                            .accessibilityLabel("Betrag")
                             .accessibilityIdentifier("expense-amount")
                         Picker("Währung", selection: $currency) {
                             ForEach(TravelCurrency.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -272,6 +333,11 @@ private struct NativeExpenseEditor: View {
                         Text("Manueller Kurs · \(rate.isEmpty ? "25" : rate) CZK = 1,00 EUR (Näherung)")
                             .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     }
+                }
+                Section("Wofür") {
+                    TextField("Titel", text: $title)
+                        .focused($titleFocused)
+                        .accessibilityIdentifier("expense-title")
                 }
                 Section("Bezahlt von") {
                     Picker("Person", selection: $payer) {
@@ -318,6 +384,12 @@ private struct NativeExpenseEditor: View {
                     .accessibilityIdentifier("expense-save")
             }
             .discardGuard(hasChanges: hasChanges, isPresented: $confirmDiscard) { dismiss() }
+            .task {
+                guard initialExpense == nil else { return }
+                // Erst nach dem Aufgleiten des Blatts nimmt das Feld den Fokus an.
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled && !titleFocused { amountFocused = true }
+            }
         }
         .presentationDetents([.large])
     }
@@ -339,6 +411,7 @@ private struct NativeExpenseEditor: View {
 private struct NativeSettlementView: View {
     @Environment(\.dismiss) private var dismiss
     let transfers: [TravelTransfer]
+    let me: String
     let onConfirm: ([TravelSettlement]) -> Bool
     @State private var error: String?
 
@@ -351,36 +424,31 @@ private struct NativeSettlementView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(transfers) { transfer in
                         HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.s) {
-                            Text("\(transfer.from) → \(transfer.to)")
+                            Text("\(transfer.from == me ? "Du" : transfer.from) an \(transfer.to == me ? "dich" : transfer.to)")
+                                .schrift(.text)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(money(transfer.amountCents)).schrift(.text.semibold).monospacedDigit()
+                            Text(euro(transfer.amountCents)).schrift(.text.semibold).monospacedDigit()
                                 .fixedSize()
                         }
                         .frame(minHeight: Stitch.Size.touch)
                         .stitchCard(padding: Stitch.Space.s)
+                        .accessibilityElement(children: .combine)
                     }
                     if let error { Text(error).schrift(.klein).foregroundStyle(Stitch.action) }
                 }
                 .padding(Stitch.Space.page)
             }
             .background(PaperBackground())
-            .safeAreaInset(edge: .bottom) {
+            .blattKopf("Ausgleichen", closeLabel: "Abbrechen", onClose: { dismiss() })
+            .festeAktion {
                 Button("Als ausgeglichen markieren") {
                     let entries = transfers.map { TravelSettlement(from: $0.from, to: $0.to, amountCents: $0.amountCents) }
                     if onConfirm(entries) { dismiss() } else { error = "Der Ausgleich konnte nicht gespeichert werden." }
                 }
                 .buttonStyle(StitchButton(primary: true))
-                .padding(Stitch.Space.page)
-                .background(.bar)
             }
-            .blattKopf("Ausgleichen", closeLabel: "Abbrechen", onClose: { dismiss() })
         }
         .presentationDetents([.medium, .large])
-    }
-
-    private func money(_ cents: Int) -> String {
-        let formatter = NumberFormatter(); formatter.locale = Locale(identifier: "de_DE"); formatter.numberStyle = .currency; formatter.currencyCode = "EUR"
-        return formatter.string(from: NSNumber(value: Double(cents) / 100)) ?? "\(cents) ct"
     }
 }
 

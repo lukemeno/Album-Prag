@@ -71,8 +71,6 @@ private struct PlaceResolutionSnapshot: Equatable {
     @ObservationIgnored private var placeResolutionAttempts = Set<String>()
     @ObservationIgnored private var placeImageAttempts = Set<String>()
     @ObservationIgnored private var placeImageInFlight = Set<String>()
-    /// Gerade abgehakter Ort: kurz „Rückgängig“ anbieten.
-    var visitUndoID: String?
     @ObservationIgnored private var visitsInProgress = Set<String>()
     @ObservationIgnored private var photoResolutionCoordinator: PhotoResolutionCoordinator?
     var places: [Place] { data.places.filter { !$0.deleted } }
@@ -502,11 +500,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         }
         place.visited = true
         guard upsert(place) else { return false }
-        visitUndoID = placeID
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(6))
-            if self?.visitUndoID == placeID { self?.visitUndoID = nil }
-        }
+        VisitTimes.set(tripCalendar.currentDate, for: placeID)
         return true
     }
 
@@ -515,7 +509,7 @@ private struct PlaceResolutionSnapshot: Equatable {
               var place = data.places.first(where: { $0.id == placeID && !$0.deleted }), place.visited else { return false }
         place.visited = false
         guard upsert(place) else { return false }
-        if visitUndoID == placeID { visitUndoID = nil }
+        VisitTimes.set(nil, for: placeID)
         return true
     }
 
@@ -795,23 +789,29 @@ private struct PlaceResolutionSnapshot: Equatable {
     /// Optionale Startkoordinate aus dem tatsächlichen Reiseziel, ohne Prag-Fallback.
     var hotelCoordinate: CLLocationCoordinate2D? { tripAnchorCoordinate }
 
-    private func currentDayPlan(keepAssigned: Bool) -> DayPlanProposal {
-        var proposal = DayPlanGenerator.plan(places: franked, hotel: hotelCoordinate, flights: data.trip.flights ?? [],
+    /// Beschlossene Orte und dazu die genannten Ideen.
+    private func plannable(including ideas: Set<String>) -> [Place] {
+        franked + places.filter { !$0.franked && ideas.contains($0.id) }
+    }
+
+    private func currentDayPlan(keepAssigned: Bool, including ideas: Set<String>) -> DayPlanProposal {
+        var proposal = DayPlanGenerator.plan(places: plannable(including: ideas), hotel: hotelCoordinate, flights: data.trip.flights ?? [],
                                              calendar: tripCalendar, keepAssigned: keepAssigned)
         proposal.sourceAlbumID = data.albumID
+        proposal.included = ideas
         return proposal
     }
 
     /// Holt fehlende Öffnungszeiten (einmal pro Ort) und rechnet einen Tagesplan-Vorschlag.
-    func proposeDayPlan(keepAssigned: Bool) async -> DayPlanProposal {
-        let candidates = franked.filter { $0.openingHours == nil && $0.coordinate != nil && $0.category != "Unterkunft" }
+    func proposeDayPlan(keepAssigned: Bool, including ideas: Set<String> = []) async -> DayPlanProposal {
+        let candidates = plannable(including: ideas).filter { $0.openingHours == nil && $0.coordinate != nil && $0.category != "Unterkunft" }
         let resolver = openingHoursResolver
         var results: [OpeningHoursFetchResult] = []
 
         // Drei gleichzeitige Abfragen begrenzen die Netzlast; fehlende Ergebnisse bleiben offen.
         for batchStart in stride(from: 0, to: candidates.count, by: 3) {
             guard !Task.isCancelled else {
-                return currentDayPlan(keepAssigned: keepAssigned)
+                return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
             }
             let batch = Array(candidates[batchStart..<min(batchStart + 3, candidates.count)])
             let batchResults = await withTaskGroup(of: OpeningHoursFetchResult.self) { group in
@@ -848,13 +848,13 @@ private struct PlaceResolutionSnapshot: Equatable {
                 return collected
             }
             guard !Task.isCancelled else {
-                return currentDayPlan(keepAssigned: keepAssigned)
+                return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
             }
             results.append(contentsOf: batchResults)
         }
 
         guard !Task.isCancelled else {
-            return currentDayPlan(keepAssigned: keepAssigned)
+            return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
         }
 
         for result in results {
@@ -870,7 +870,7 @@ private struct PlaceResolutionSnapshot: Equatable {
             current.openingHours = hours
             _ = upsert(current)
         }
-        return currentDayPlan(keepAssigned: keepAssigned)
+        return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
     }
 
     /// Übernimmt den Vorschlag als einen atomaren Persistenzschritt.
@@ -885,9 +885,10 @@ private struct PlaceResolutionSnapshot: Equatable {
         for (day, stops) in proposal.days {
             for (index, stop) in stops.enumerated() {
                 // Vorschläge dürfen keine veralteten, gelöschten oder nicht mehr beschlossenen Orte schreiben.
-                guard var place = franked.first(where: { $0.id == stop.id }) else { continue }
+                guard var place = plannable(including: proposal.included).first(where: { $0.id == stop.id }) else { continue }
                 guard place.plannedDate != day || place.dayOrder != index else { continue }
                 place.plannedDate = day
+                place.franked = true
                 place.planningSchemaVersion = 2
                 place.day = nil
                 place.dayOrder = index

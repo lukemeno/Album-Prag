@@ -5,7 +5,7 @@ import MapKit
 
 final class AlbumTests: XCTestCase {
     private let drawerExtents: [DrawerDetent: CGFloat] = [
-        .hidden: 0, .collapsed: 150, .half: 400, .full: 800
+        .collapsed: 150, .half: 400, .full: 800
     ]
 
     func testShortDrawerDragDoesNotFollowAnExtremeSystemProjection() {
@@ -28,13 +28,13 @@ final class AlbumTests: XCTestCase {
                 predictedTranslation: 560,
                 extents: drawerExtents
             ),
-            .hidden
+            .collapsed
         )
     }
 
-    func testCollapsedDrawerLongDragReachesHiddenWithRealHeaderExtent() {
+    func testCollapsedDrawerLongDragStaysCollapsedWithRealHeaderExtent() {
         let extents: [DrawerDetent: CGFloat] = [
-            .hidden: 0, .collapsed: 210, .half: 400, .full: 800
+            .collapsed: 210, .half: 400, .full: 800
         ]
 
         XCTAssertEqual(
@@ -44,13 +44,13 @@ final class AlbumTests: XCTestCase {
                 predictedTranslation: 130,
                 extents: extents
             ),
-            .hidden
+            .collapsed
         )
     }
 
     func testCollapsedDrawerShortDragStaysCollapsedWithRealHeaderExtent() {
         let extents: [DrawerDetent: CGFloat] = [
-            .hidden: 0, .collapsed: 210, .half: 400, .full: 800
+            .collapsed: 210, .half: 400, .full: 800
         ]
 
         XCTAssertEqual(

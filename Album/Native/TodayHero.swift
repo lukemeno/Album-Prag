@@ -1,50 +1,6 @@
 import SwiftUI
 
-struct TodayHero<Actions: View>: View {
-    @Environment(AlbumStore.self) private var store
-    @Environment(\.dynamicTypeSize) private var type
-    let onBack: () -> Void
-    let onPeople: () -> Void
-    @ViewBuilder let actions: Actions
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            HStack(spacing: Stitch.Space.s) {
-                Button(action: onBack) { Image(systemName: "chevron.left") }
-                    .buttonStyle(HeaderIconButton())
-                    .accessibilityLabel("Deine Reisen")
-                    .accessibilityIdentifier("trip-back-library")
-                if type < .xxLarge { title }
-                Spacer(minLength: 0)
-                Button(action: onPeople) {
-                    StudioPeople().frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Reisegruppe und Einladungen")
-                .accessibilityIdentifier("trip-people")
-                actions
-            }
-            if type >= .xxLarge { title }
-        }
-        .padding(.horizontal, TageslichtMetrics.page)
-        .padding(.top, Stitch.Space.xs)
-    }
-
-    private var title: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(store.tripName)
-                .schrift(.titel)
-                .foregroundStyle(ReiseStil.tinte)
-                .accessibilityAddTraits(.isHeader)
-            Text(ReiseStil.zeitraum(store.data.trip) ?? "Reisedaten noch offen")
-                .schrift(.klein)
-                .foregroundStyle(ReiseStil.sekundaer)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
+/// Tagesleiste, Datum mit Zeitvorschau und darunter der Halt des Tages.
 struct TodayDayPicker<Activity: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsTime = false
@@ -55,16 +11,8 @@ struct TodayDayPicker<Activity: View>: View {
     @ViewBuilder let activity: Activity
 
     var body: some View {
-        VStack(spacing: Stitch.Space.s) {
-            if !showsTime { activity }
-            dayControls
-            // Beim Verschieben der Uhrzeit darf ein wechselnder Halt den Regler nicht verschieben.
-            if showsTime { activity }
-        }
-    }
-
-    private var dayControls: some View {
         VStack(spacing: Stitch.Space.xs) {
+            TodayDayStrip(selected: plan.day, calendar: plan.clock.calendar, days: days, selection: selection)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Stitch.Space.xs) {
                     dayMetadata.fixedSize()
@@ -78,7 +26,6 @@ struct TodayDayPicker<Activity: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .foregroundStyle(ReiseStil.tinte)
-            TodayDayStrip(selected: plan.day, calendar: plan.clock.calendar, days: days, selection: selection)
             if showsTime {
                 TodaySunArc(minute: selection.previewMinute ?? plan.defaultMinute,
                         isPreview: selection.previewMinute != nil || !plan.isToday,
@@ -89,13 +36,14 @@ struct TodayDayPicker<Activity: View>: View {
                         onNow: { selection.now(in: plan.clock.calendar) },
                         canReturnToNow: selection.previewMinute != nil || plan.clock.calendar.todayInTrip != nil)
             }
+            activity
         }
     }
 
     private var dayMetadata: some View {
         let date = plan.clock.calendar.dayTitle(plan.day)
         return Text(date)
-            .schrift(.text.semibold)
+            .schrift(.abschnitt)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("trip-day-of")
@@ -111,13 +59,12 @@ struct TodayDayPicker<Activity: View>: View {
                 if !showsTime { selection.select(selection.selectedDay) }
             }
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "clock")
+            HStack(spacing: Stitch.Space.xxs) {
+                Image(systemName: showsTime ? "chevron.up" : "clock")
                 Text(time).monospacedDigit()
-                Image(systemName: showsTime ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold))
             }
-            .schrift(.klein.semibold)
-            .frame(minHeight: 44)
+            .schrift(.neben)
+            .frame(minHeight: Stitch.Size.touch)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -147,7 +94,7 @@ struct TodayDayStrip: View {
                         tile(day, count: counts[day] ?? 0).id(day)
                     }
                 }
-                .padding(4)
+                .padding(Stitch.Space.xxs)
             }
             .defaultScrollAnchor(.center)
             .onChange(of: selected, initial: true) { _, day in
@@ -174,7 +121,7 @@ struct TodayDayStrip: View {
                 Circle().frame(width: 4, height: 4).opacity(count == 0 ? 0 : 1)
             }
             .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.tinte)
-            .padding(.vertical, 5)
+            .padding(.vertical, Stitch.Space.xxs)
             .frame(minWidth: max(44, width))
             .containerRelativeFrame(.horizontal) { length, _ in
                 max(width, (length - 8) / CGFloat(min(days.count, 7)))
@@ -190,7 +137,7 @@ struct TodayDayStrip: View {
 }
 
 /// Keep gesture updates below the view that computes the itinerary.
-struct TodayCanvas<Header: View, Content: View>: View {
+struct TodayCanvas<Header: View, Content: View, Action: View>: View {
     @Environment(TageslichtIslandState.self) private var island
     @Environment(\.tageslichtPalette) private var real
     @AppStorage(TageslichtAppearance.key) private var appearance: TageslichtAppearance = .automatic
@@ -198,6 +145,7 @@ struct TodayCanvas<Header: View, Content: View>: View {
     let selection: TodaySelection
     @ViewBuilder let header: Header
     @ViewBuilder let content: (PlanStop?, Bool) -> Content
+    @ViewBuilder let action: (PlanStop?) -> Action
 
     private func palette(for minute: Int?) -> TageslichtPalette {
         guard let plan, minute != nil || !plan.isToday else { return real }
@@ -211,17 +159,18 @@ struct TodayCanvas<Header: View, Content: View>: View {
         let light = palette(for: minute)
         let settled = palette(for: selection.settledMinute)
         ScrollView {
-            VStack(alignment: .leading, spacing: Stitch.Space.m) {
+            VStack(alignment: .leading, spacing: 0) {
                 header.environment(\.tageslichtPalette, light)
                 content(plan?.focus(previewMinute: minute), live)
                     .padding(.horizontal, TageslichtMetrics.page)
-                    .padding(.bottom, 20)
+                    .padding(.bottom, Stitch.Space.l)
                     .environment(\.tageslichtPalette, settled)
             }
             .id(NachOben.anfang)
         }
         .modifier(NachOben())
         .scrollIndicators(.hidden)
+        .tabAktion { action(plan?.focus(previewMinute: minute)) }
         .background(ReiseStil.papier.ignoresSafeArea())
         .environment(\.colorScheme, settled.scheme(previous: nil))
         .onChange(of: TageslichtStopSummary(plan: plan, previewMinute: minute), initial: true) { _, summary in

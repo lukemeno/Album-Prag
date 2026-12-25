@@ -175,7 +175,8 @@ final class BetaChecklistUITests: XCTestCase {
         openIdeas(app)
         for _ in 0..<3 { app.swipeUp() }
         // Voraussetzung: wirklich gescrollt (Kopfzeile außerhalb).
-        XCTAssertFalse(app.buttons["native-new-place"].isHittable, "Test-Voraussetzung: Liste ist nicht gescrollt")
+        XCTAssertFalse(app.buttons["trip-back-library"].isHittable,
+                       "Test-Voraussetzung: Liste ist nicht gescrollt")
 
         let screen = app.windows.firstMatch.frame
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "native-idea-"))
@@ -199,7 +200,8 @@ final class BetaChecklistUITests: XCTestCase {
 
         app.openMapFromDay()
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.buttons["native-tab-ideas"].waitForExistence(timeout: 8))
+        // Die Karte hat keine Leiste: erst zurück, dann zum Ideen-Tab.
+        app.buttons["trip-back-library"].tap()
         tap("native-tab-ideas", in: app)
         XCTAssertTrue(app.buttons["native-ideas-list"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["native-ideas-list"].isSelected, "Die Liste bleibt beim Tabwechsel ausgewählt")
