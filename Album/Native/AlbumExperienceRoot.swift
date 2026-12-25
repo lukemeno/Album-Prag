@@ -12,6 +12,7 @@ struct AlbumExperienceRoot: View {
     @State private var showingTrip = false
     @State private var section: NativeTripSection = .plan
     @State private var sheet: NativeSheet?
+    @State private var readyTripsFor: UUID?
     @State private var assistantSession: AssistantSession?
     @State private var assistantPrompt: String?
     @State private var fanOpen = false
@@ -109,6 +110,7 @@ struct AlbumExperienceRoot: View {
             } else {
                 VStack(spacing: 0) {
                     TripLibraryView()
+                        .environment(\.showReadyTrips, { readyTripsFor = $0 })
                     if !library.entries.isEmpty {
                         TageslichtDock(selection: Binding(get: { .plan }, set: { target in
                             guard target != .plan, library.restoreLastOpenedTrip() else { return }
@@ -235,6 +237,7 @@ struct AlbumExperienceRoot: View {
             })
         }
 #endif
+        .readyTripsAfterCreate($readyTripsFor, sheet: $sheet, activeID: library.activeID)
         .onChange(of: newIdeas.order) { _, order in
             if !order.isEmpty { island.confirm("Idee hinzugefügt", identifier: "idea-added-toast") }
         }
