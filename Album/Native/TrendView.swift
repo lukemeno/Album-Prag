@@ -20,8 +20,14 @@ struct TrendPlacesView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             filters
+            if theme == nil { TonightSection(city: city) }
+            let day = BestMoment.referenceDay(today: city.localClock.today, tripStart: store.data.trip.startDate)
+            Text("Sonnenzeiten für den \(TrendSources.germanDate(day)), Ortszeit. Ob ein Ort dann offen ist, bitte vorher prüfen.")
+                .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                .fixedSize(horizontal: false, vertical: true)
             ForEach(city.ranked(theme)) { place in
-                TrendPlaceRow(place: place, reason: city.reason(for: place), status: store.trendStatus(place)) {
+                TrendPlaceRow(city: city, place: place, moment: city.bestMoment(for: place, on: day),
+                              status: store.trendStatus(place)) {
                     if !store.adoptTrendPlace(place, in: city) { saveFailed = true }
                 }
             }
@@ -57,8 +63,9 @@ struct TrendPlacesView: View {
 
 private struct TrendPlaceRow: View {
     @Environment(\.dynamicTypeSize) private var type
+    let city: TrendCity
     let place: TrendPlace
-    let reason: String?
+    let moment: BestMoment?
     let status: TrendPlaceStatus?
     let adopt: () -> Void
 
@@ -73,10 +80,12 @@ private struct TrendPlaceRow: View {
                     .font(Stitch.Face.place(22))
                     .foregroundStyle(ReiseStil.tinte)
                     .accessibilityAddTraits(.isHeader)
-                Text(reason ?? "Klassiker")
+                Text(city.reason(for: place) ?? "Klassiker")
                     .font(Stitch.Face.footnote.weight(.semibold)).foregroundStyle(Stitch.action)
                 Text(place.note)
                     .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                if let moment { BestMomentLine(moment: moment) }
+                TourSearchLink(city: city, place: place)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,9 +161,11 @@ private struct TrendSources: View {
         .accessibilityIdentifier("trend-sources")
     }
 
-    private var date: String {
-        let parts = asOf.rawValue.split(separator: "-").compactMap { Int($0) }
-        return parts.count == 3 ? "\(parts[2]).\(parts[1]).\(parts[0])" : asOf.rawValue
+    private var date: String { Self.germanDate(asOf) }
+
+    static func germanDate(_ day: TripDay) -> String {
+        let parts = day.rawValue.split(separator: "-").compactMap { Int($0) }
+        return parts.count == 3 ? "\(parts[2]).\(parts[1]).\(parts[0])" : day.rawValue
     }
 }
 
