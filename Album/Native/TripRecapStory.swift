@@ -323,13 +323,18 @@ struct TripRecapStory: View {
                         .background(.white, in: RoundedRectangle(cornerRadius: 22))
                 }
                 .accessibilityIdentifier("recap-gallery")
-                Button {
-                    openMap()
-                    dismiss()
-                } label: {
-                    Label("Karte öffnen", systemImage: "map").frame(minHeight: 44)
+                // Nebeneinander, damit die Seite nicht höher wird; bei großer Schrift untereinander.
+                let links = type >= .xxLarge ? AnyLayout(VStackLayout(spacing: 14)) : AnyLayout(HStackLayout(spacing: 32))
+                links {
+                    RecapVideoButton()
+                    Button {
+                        openMap()
+                        dismiss()
+                    } label: {
+                        Label("Karte öffnen", systemImage: "map").frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("recap-map")
                 }
-                .accessibilityIdentifier("recap-map")
             }
             .font(.body.weight(.semibold))
             .buttonStyle(.plain)
