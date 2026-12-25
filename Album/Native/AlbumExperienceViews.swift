@@ -329,7 +329,7 @@ struct NativeTripView: View {
     }
 
     private var hasReadyTrips: Bool {
-        TrendCatalog.bundled?.city(for: store.data.trip.destination ?? store.tripName) != nil
+        TrendCatalog.current?.city(for: store.data.trip.destination ?? store.tripName) != nil
     }
 
     private var addIdea: some View {

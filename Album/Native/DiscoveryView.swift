@@ -12,7 +12,7 @@ struct NativeDiscoveryView: View {
     @State private var message: String?
     @State private var mode = Mode.search
     private var discovery: DiscoverySession? { session }
-    private var trendCity: TrendCity? { TrendCatalog.bundled?.city(for: destination) }
+    private var trendCity: TrendCity? { TrendCatalog.current?.city(for: destination) }
     private var destination: String { store.data.trip.destination ?? store.tripName }
 
     private enum Mode: Int { case trends, trips, search }
@@ -26,7 +26,7 @@ struct NativeDiscoveryView: View {
                                 selection: Binding(get: { mode.rawValue }, set: { mode = Mode(rawValue: $0) ?? .search }))
                     switch mode {
                     case .trends:
-                        if let trendCity, let catalog = TrendCatalog.bundled {
+                        if let trendCity, let catalog = TrendCatalog.current {
                             TrendPlacesView(city: trendCity, asOf: catalog.asOf)
                         } else { noTrends }
                     case .trips:
@@ -85,7 +85,7 @@ struct NativeDiscoveryView: View {
     }
 
     private var availableCities: String {
-        (TrendCatalog.bundled?.cities.map(\.name) ?? []).formatted(.list(type: .and).locale(Locale(identifier: "de_DE")))
+        (TrendCatalog.current?.cities.map(\.name) ?? []).formatted(.list(type: .and).locale(Locale(identifier: "de_DE")))
     }
 
     private func interests(_ session: DiscoverySession) -> some View {

@@ -108,6 +108,8 @@ import UIKit
                                      summaryProvider: invitationSummary)
                 }
                 .task {
+                    // Neuere Liste angesagter Orte, höchstens einmal pro Woche. In Tests liefert live() nichts.
+                    Task { await TrendCatalogUpdater.live()?.refreshIfDue() }
                     ensureActiveTrip()
                     guard let store = library.activeStore else { return }
                     configureQA(store)

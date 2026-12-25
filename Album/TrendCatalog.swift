@@ -138,7 +138,8 @@ struct TrendCity: Codable, Identifiable, Hashable {
     }
 }
 
-/// Mitgelieferte Liste angesagter Orte und fertiger Reisen. Funktioniert ohne Internet.
+/// Liste angesagter Orte und fertiger Reisen. Die mitgelieferte funktioniert ohne Internet,
+/// angezeigt wird `current` (siehe `TrendCatalogUpdate.swift`).
 struct TrendCatalog: Codable {
     let version: Int
     let asOf: TripDay
