@@ -15,12 +15,7 @@ concurrency:
 
 jobs:
   test:
-    # Zwei Rechnerarten, weil die ARM-Macs zeitweise ausgebucht sind.
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-26, macos-26-intel]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -60,6 +55,9 @@ jobs:
             -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath UI.xcresult \
             -only-testing:AlbumUITests/NativePrototypeUITests/testTrendPlaceAndReadyTripFillTheTrip \
             -only-testing:AlbumUITests/NativePrototypeUITests/testDiscoveryInterestCityAdoptionAndRelaunch \
+            -only-testing:AlbumUITests/TripLibraryUITests/testReadyTripFillsNewTrip \
+            -only-testing:AlbumUITests/TripLibraryUITests/testReadyTripWithLargeText \
+            -only-testing:AlbumUITests/TripLibraryUITests/testTripDatesCanBeSetAfterCreation \
             | grep -E "error:|failed|Executed|TEST"
       - name: Bilder verschlüsseln
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -91,11 +89,17 @@ jobs:
           -----END CERTIFICATE-----
           PEM
           xcrun xcresulttool export attachments --path UI.xcresult --output-path shots
-          tar czf shots.tgz shots
+          mkdir small
+          python3 - <<'PY'
+          import json, subprocess
+          for test in json.load(open("shots/manifest.json")):
+              for item in test["attachments"]:
+                  name = item["exportedFileName"]
+                  if name.endswith((".png", ".heic", ".jpg", ".jpeg")):
+                      label = item["suggestedHumanReadableName"].rsplit("_", 2)[0].replace("/", "-").replace(" ", "-")
+                      subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "70", "--resampleWidth", "600",
+                                      f"shots/{name}", "--out", f"small/{label}.jpg"], check=True, stdout=subprocess.DEVNULL)
+          PY
+          tar czf shots.tgz small
           openssl smime -encrypt -binary -aes-256-cbc -in shots.tgz -out shots.enc -outform DER cert.pem
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        with:
-          name: shots-${{ matrix.runner }}
-          path: shots.enc
-          retention-days: 1
+          echo "SHOTS-BEGIN"; base64 -b 4000 -i shots.enc; echo "SHOTS-END"

@@ -232,6 +232,15 @@ struct NativeIdeasView<Header: View>: View {
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("native-ideas-collection")
                     } else {
+                        if showsCompletion || !stack.isEmpty {
+                            Button { discoveryPresented = true } label: {
+                                Image(systemName: "sparkles").font(.body.weight(.medium))
+                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .accessibilityLabel("Orte entdecken")
+                            .accessibilityIdentifier("native-discover")
+                        }
                         Button { sheet = .add(Place(title: "", author: store.me)) } label: {
                             Image(systemName: "plus").font(.body.weight(.medium))
                                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

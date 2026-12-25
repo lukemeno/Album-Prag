@@ -130,6 +130,7 @@ struct AlbumExperienceRoot: View {
                 Group {
                     switch route {
                     case .add(let place): PlaceEditor(place: place)
+                    case .readyTrips: NativeDiscoveryView(startsWithTrips: true)
                     case .detail(let id): PlaceDetail(placeID: id)
                     case .dayPlan(let day): NativeDayPlanView(initialDay: day)
                     case .documents: TripDocumentsView()
@@ -327,10 +328,11 @@ enum NativeTripSection: String, CaseIterable, Identifiable {
 }
 
 enum NativeSheet: Identifiable {
-    case add(Place), detail(String), dayPlan(TripDay), documents, sharing, name, extraction(ExtractedTrip), assistant, expenses, memories, cameraMemories, recap, collectionComposer, addExpense, editTrip(focusDates: Bool)
+    case add(Place), readyTrips, detail(String), dayPlan(TripDay), documents, sharing, name, extraction(ExtractedTrip), assistant, expenses, memories, cameraMemories, recap, collectionComposer, addExpense, editTrip(focusDates: Bool)
     var id: String {
         switch self {
         case .add(let place): "add-\(place.id)"
+        case .readyTrips: "ready-trips"
         case .detail(let id): "detail-\(id)"
         case .dayPlan(let day): "day-plan-\(day.rawValue)"
         case .documents: "documents"

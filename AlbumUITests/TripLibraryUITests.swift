@@ -281,6 +281,50 @@ final class TripLibraryUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Nur in Paris")).firstMatch.waitForExistence(timeout: 8), app.debugDescription)
     }
 
+    /// Neue Reise ohne Datum: eine fertige Reise legt Zeitraum und Tagesplan in einem Schritt an.
+    func testReadyTripFillsNewTrip() {
+        let app = launch()
+        create("Paris", destination: "Paris", in: app)
+        XCTAssertTrue(app.buttons["trip-ready-trips"].waitForExistence(timeout: 8))
+        capture("ready-start", from: app)
+        tap("trip-ready-trips", in: app)
+        XCTAssertTrue(app.buttons["trend-trip-paris-drei-tage"].waitForExistence(timeout: 8))
+        capture("ready-trips", from: app)
+        tap("discovery-mode-trends", in: app)
+        XCTAssertTrue(app.buttons["trend-theme-all"].waitForExistence(timeout: 5))
+        capture("ready-places", from: app)
+        tap("discovery-mode-trips", in: app)
+        tap("trend-trip-paris-drei-tage", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["trend-start-date"].waitForExistence(timeout: 5))
+        capture("ready-detail", from: app)
+        tap("trend-adopt-plan", in: app)
+        XCTAssertTrue(app.staticTexts["trend-adopted"].waitForExistence(timeout: 5))
+        capture("ready-adopted", from: app)
+        tap("trend-done", in: app)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'today-day-'")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["trip-ready-trips"].exists)
+        capture("ready-plan", from: app)
+    }
+
+    /// Große Schrift: Texte brechen um, die Hauptaktion bleibt erreichbar.
+    func testReadyTripWithLargeText() {
+        let app = launch(largeText: true)
+        create("Tokio", destination: "Tokio", in: app)
+        capture("ready-large-start", from: app)
+        tap("trip-ready-trips", in: app)
+        XCTAssertTrue(app.buttons["trend-trip-tokio-drei-tage"].waitForExistence(timeout: 8))
+        capture("ready-large-trips", from: app)
+        tap("discovery-mode-trends", in: app)
+        XCTAssertTrue(app.buttons["trend-theme-all"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        capture("ready-large-places", from: app)
+        tap("discovery-mode-trips", in: app)
+        tap("trend-trip-tokio-drei-tage", in: app)
+        XCTAssertTrue(app.buttons["trend-adopt-plan"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["trend-adopt-plan"].isHittable)
+        capture("ready-large-detail", from: app)
+    }
+
     /// Ohne Datum kann man sofort Ideen sammeln und später den Zeitraum festlegen.
     func testTripDatesCanBeSetAfterCreation() {
         let app = launch()

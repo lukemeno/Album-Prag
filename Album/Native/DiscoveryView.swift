@@ -5,6 +5,7 @@ struct NativeDiscoveryView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.dismiss) private var dismiss
+    var startsWithTrips = false
     @State private var session: DiscoverySession?
     @State private var cityQuery = ""
     @State private var task: Task<Void, Never>?
@@ -45,7 +46,7 @@ struct NativeDiscoveryView: View {
                 if session == nil {
                     session = store.discoverySession
                     cityQuery = destination
-                    if trendCity != nil { mode = .trends }
+                    if trendCity != nil { mode = startsWithTrips ? .trips : .trends }
                 }
                 if let session, session.selectedCity != nil, task == nil {
                     task = Task {

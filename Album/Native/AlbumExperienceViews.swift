@@ -316,8 +316,19 @@ struct NativeTripView: View {
             if calendar.phase == .after { memoriesEntry.padding(.horizontal, Stitch.Space.page) }
             if store.isShared { syncLine }
         } actions: {
-            addIdea
+            VStack(spacing: Stitch.Space.xs) {
+                if hasReadyTrips {
+                    Button("Fertige Reise ansehen", systemImage: "sparkles") { sheet = .readyTrips }
+                        .buttonStyle(StitchButton())
+                        .accessibilityIdentifier("trip-ready-trips")
+                }
+                addIdea
+            }
         }
+    }
+
+    private var hasReadyTrips: Bool {
+        TrendCatalog.bundled?.city(for: store.data.trip.destination ?? store.tripName) != nil
     }
 
     private var addIdea: some View {
