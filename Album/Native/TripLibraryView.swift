@@ -16,6 +16,7 @@ struct TripLibraryView: View {
     @Environment(\.dynamicTypeSize) private var type
     @Environment(TripLibrary.self) private var library
     @Environment(\.openInvitation) private var openInvitation
+    @Environment(\.showReadyTrips) private var showReadyTrips
     @Environment(\.isExampleTrip) private var isExampleTrip
     #if DEBUG
     @Environment(\.openExamples) private var openExamples
@@ -52,6 +53,7 @@ struct TripLibraryView: View {
                                                        startDate: startDate, endDate: endDate) else { return false }
                 return library.open(id)
             }
+            .onReadyCity { if let id = library.activeID { showReadyTrips(id) } }
             .environment(library)
         }
         .tripRemoval(request: $removalRequest)
@@ -428,6 +430,16 @@ struct TripCreateView: View {
     private let initialEnd: Date
     /// Beim Anlegen reicht das Ziel; ein eigener Name ist erst beim Bearbeiten nötig.
     private let editing: Bool
+    /// Angetippte Stadt mit fertigen Reisen. Nur dann gehen diese nach dem Anlegen von selbst auf.
+    @State private var pickedCity: String?
+    @FocusState private var destinationFocused: Bool
+    private var readyCityAction: () -> Void = {}
+
+    func onReadyCity(_ action: @escaping () -> Void) -> TripCreateView {
+        var copy = self
+        copy.readyCityAction = action
+        return copy
+    }
 
     init(heading: String = "Neue Reise", initial: TripInfo? = nil, focusDates: Bool = false,
          onSave: @escaping (String, String?, TripDay?, TripDay?) -> Bool) {
@@ -492,7 +504,16 @@ struct TripCreateView: View {
                     TextField(editing ? "Reiseziel" : "Wohin geht’s?", text: $destination)
                         .textContentType(.addressCity)
                         .submitLabel(.done)
+                        .focused($destinationFocused)
                         .accessibilityIdentifier("trip-create-destination")
+                    // Beim Tippen machen die Städte Platz, damit der Zeitraum über der Tastatur bleibt.
+                    if !editing && (destination.isEmpty || !destinationFocused) {
+                        ReadyCityChips(selected: TrendCatalog.bundled?.city(for: destination)?.id) { city in
+                            destination = city.name
+                            pickedCity = city.id
+                            destinationFocused = false
+                        }
+                    }
                 }
                 .listRowBackground(Stitch.card)
                 Section("Zeitraum") {
@@ -542,6 +563,7 @@ struct TripCreateView: View {
                             saveError = "Die Reise konnte nicht gespeichert werden."
                             return
                         }
+                        if let pickedCity, TrendCatalog.bundled?.city(for: cleanDestination)?.id == pickedCity { readyCityAction() }
                         dismiss()
                     }
                     .disabled((editing ? title : destination).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
