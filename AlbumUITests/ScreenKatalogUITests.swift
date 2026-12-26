@@ -354,11 +354,11 @@ final class ScreenKatalogUITests: XCTestCase {
     /// In sehr großer Schrift darf der feste Knopf unten der Liste nicht den Platz nehmen.
     func test28_KartenlisteAX3() {
         openMap(.ax3)
-        shot("27-karte", .ax3)
+        shot("27-karte")
         tap("Liste ausklappen")
         let button = app.buttons["map-show-map"]
         expect(button, "Karte wieder anzeigen")
-        shot("28-karte-liste", .ax3)
+        shot("28-karte-liste")
         XCTAssertLessThan(button.frame.height, 110)
     }
 
