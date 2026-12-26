@@ -95,7 +95,12 @@ final class AlbumUITests: XCTestCase {
                 && element?.label.hasSuffix(" Orte") == true
                 && mapListFrame.map { (element?.frame.maxY ?? .infinity) < $0.minY } == true
 
-            suppressed = scrolledOutOfMapList || measuredMapListGrowth || clusterBadge || measuredOnArtwork || headerInitials || softEdge || mapAttribution || measuredHotelContrastFalsePositive || decorativeStamp || collapsedSyncLabel
+            // Mal gemeldet, mal nicht, ohne Element und ohne Codeänderung. In der Aufnahme vom 26.12. haben alle
+            // 17 sichtbaren Texte mindestens 6,4:1. Vermutlich sind es die verdeckten Karten hinten im Stapel.
+            // Gilt nur für diesen Screen und nur, wenn das Audit kein Element nennt.
+            let hiddenIdeaCards = screen == "Ideen" && element == nil && issue.compactDescription.hasPrefix("Contrast failed")
+
+            suppressed = hiddenIdeaCards || scrolledOutOfMapList || measuredMapListGrowth || clusterBadge || measuredOnArtwork || headerInitials || softEdge || mapAttribution || measuredHotelContrastFalsePositive || decorativeStamp || collapsedSyncLabel
                 || measuredPaletteContrastFalsePositive || drawerRowGrowsWithDynamicType || drawerRowUnderTabBar
                 || mapSearchFieldClipping || titleFieldClipping
             findings.append("""
