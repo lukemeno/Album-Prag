@@ -104,12 +104,13 @@ import UIKit
                     if url.isFileURL && url.pathExtension.lowercased() == "pdf" {
                         if library.activeStore == nil { library.restoreLastOpenedTrip() }
                         do {
-                            guard let store = library.activeStore else { library.error = "Öffne zuerst eine Reise."; return }
+                            guard let store = library.activeStore else { library.error = "Lege zuerst eine Reise an. Danach kannst du das PDF hinzufügen."; return }
                             let id = UUID().uuidString
                             try store.importPDF(url, id: id)
                             if let doc = store.data.documents.first(where: { $0.id == id }) {
                                 let extracted = store.extraction(from: doc)
-                                if !extracted.isEmpty { store.pendingExtraction = extracted }
+                                // Auch ein leeres Ergebnis zeigen, sonst wirkt das Öffnen folgenlos.
+                                store.pendingExtraction = extracted
                             }
                         } catch { library.error = error.localizedDescription }
                     } else if InvitationLink.token(from: url) != nil {
@@ -152,22 +153,24 @@ import UIKit
                     store.resumeAutomaticPhotoResolution()
                     if !isUnitTestHost && !isIsolatedStoreTest { await store.sync(); await store.refreshPlaceImages(automatic: true) }
                 }
-                .alert("Album", isPresented: Binding(get: { presentedError != nil }, set: { if !$0 { clearPresentedError() } })) {
-                    Button("OK") { clearPresentedError() }
-                } message: { Text(presentedError ?? "") }
+                .onChange(of: presentedError, initial: true) { _, message in
+                    if message != nil { VordersteAnsicht.showMessage { takePresentedError() } }
+                }
         }
     }
 
     private func startInvitation(_ url: URL) {
         guard !library.isManagingAccount else { return }
         let greeting = InvitationLink.greeting(from: url)
-        library.isShowingInvitation = true
-        invitation = InvitationRequest(sender: greeting.sender, destination: greeting.destination) {
-            do {
-                library.joinedInvitationID = try await library.joinInvitation(url)
-                return nil
-            } catch {
-                return "Das hat nicht geklappt. \(error.localizedDescription)"
+        VordersteAnsicht.closeSheets {
+            library.isShowingInvitation = true
+            invitation = InvitationRequest(sender: greeting.sender, destination: greeting.destination) {
+                do {
+                    library.joinedInvitationID = try await library.joinInvitation(url)
+                    return nil
+                } catch {
+                    return "Das hat nicht geklappt. \(error.localizedDescription)"
+                }
             }
         }
     }
@@ -179,7 +182,7 @@ import UIKit
             library.error = "Dieser Link mit Orten ist unvollständig oder ungültig."
             return
         }
-        sharedPlaces = SharedPlacesRequest(places: places)
+        VordersteAnsicht.closeSheets { sharedPlaces = SharedPlacesRequest(places: places) }
     }
 
     private func ensureActiveTrip() {
@@ -235,10 +238,7 @@ import UIKit
         library.error ?? library.activeStore?.error
     }
 
-    private func clearPresentedError() {
-        library.error = nil
-        library.activeStore?.error = nil
-    }
+    private func takePresentedError() -> String? { library.takeError() ?? library.activeStore?.takeError() }
 
     private func invitationSummary() -> String {
         guard let store = library.activeStore else { return "Reise bereit" }
@@ -359,6 +359,45 @@ import UIKit
     #else
     private func configureQA(_ store: AlbumStore) {}
     #endif
+}
+
+/// SwiftUI zeigt an der Wurzel nichts, solange irgendwo ein Blatt offen ist. Meldungen und angetippte Links
+/// brauchen aber immer eine sichtbare Antwort.
+@MainActor private enum VordersteAnsicht {
+    private static var root: UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let windows = (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.windows ?? []
+        return (windows.first(where: \.isKeyWindow) ?? windows.first)?.rootViewController
+    }
+
+    private static var stack: [UIViewController] {
+        var result: [UIViewController] = [], next = root?.presentedViewController
+        while let controller = next { result.append(controller); next = controller.presentedViewController }
+        return result
+    }
+
+    /// Zeigt die Meldung über allem, was gerade offen ist. `take` holt sie erst im letzten Moment ab,
+    /// damit eine Ansicht sie vorher selbst zeigen kann.
+    static func showMessage(_ take: @escaping () -> String?) {
+        Task {
+            // Ein Blatt, das gerade kommt oder geht, darf die Meldung nicht mitnehmen.
+            for _ in 0..<40 where root == nil || stack.contains(where: { $0.isBeingPresented || $0.isBeingDismissed || $0 is UIAlertController }) {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard let top = stack.last ?? root, let message = take() else { return }
+            let alert = UIAlertController(title: "Album", message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            top.present(alert, animated: true)
+        }
+    }
+
+    /// Macht den Platz für einen angetippten Link frei. Ein Formular mit ungespeicherten Eingaben bleibt offen,
+    /// der Link folgt dann, sobald es zu ist.
+    static func closeSheets(then show: @escaping () -> Void) {
+        guard let root, let first = root.presentedViewController, !stack.contains(where: \.isModalInPresentation),
+              !(first is UIAlertController) else { show(); return }
+        root.dismiss(animated: true) { Task { show() } }
+    }
 }
 
 #if DEBUG

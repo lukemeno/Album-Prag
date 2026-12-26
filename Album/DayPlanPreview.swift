@@ -200,7 +200,7 @@ struct DayPlanPreview: View {
                 let checked = await store.proposeDayPlan(keepAssigned: requestedKey.keepAssigned, including: requestedKey.including)
                 guard !Task.isCancelled, requestedKey == proposalKey else { return }
                 checkingHours = false
-                if let error = store.error, error != previousError {
+                if store.error != previousError, let error = store.takeError() {
                     loadingError = error
                 }
                 // Ein späteres Netzergebnis darf die gerade geprüfte Reihenfolge nicht ersetzen.
@@ -234,7 +234,7 @@ struct DayPlanPreview: View {
         saveError = nil
         guard let proposal else { return }
         guard store.apply(proposal) else {
-            saveError = store.error ?? "Der Vorschlag konnte nicht gespeichert werden. Bitte erneut versuchen."
+            saveError = store.takeError() ?? "Der Vorschlag konnte nicht gespeichert werden. Bitte erneut versuchen."
             return
         }
         applied += 1

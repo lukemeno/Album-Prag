@@ -130,7 +130,7 @@ struct AlbumExperienceRoot: View {
             assistantSession?.cancel()
             assistantSession = nil
             assistantPrompt = nil
-            showReadyTripsIfRequested()
+            if library.activeStore?.pendingExtraction != nil { showPendingExtraction() } else { showReadyTripsIfRequested() }
         }) { route in
             if let store = library.activeStore {
                 Group {
@@ -228,6 +228,10 @@ struct AlbumExperienceRoot: View {
                 sheet = .name
             }
         }
+        .onChange(of: library.activeStore?.pendingExtraction?.id) { _, id in
+            // Ein PDF aus Mail oder Dateien landet auch in einer Reise, die schon offen ist. Ein offenes Blatt geht vor.
+            if id != nil, sheet == nil { showPendingExtraction() }
+        }
         .onChange(of: sheet?.id) { oldID, newID in
             if oldID == "extraction", newID == nil { library.activeStore?.pendingExtraction = nil }
         }
@@ -260,6 +264,14 @@ struct AlbumExperienceRoot: View {
             try? await Task.sleep(for: .milliseconds(700))
             guard library.activeID == id, sheet == nil else { return }
             sheet = .name
+        }
+    }
+
+    private func showPendingExtraction() {
+        Task { @MainActor in
+            await Task.yield()
+            guard sheet == nil, let extraction = library.activeStore?.pendingExtraction else { return }
+            sheet = .extraction(extraction)
         }
     }
 

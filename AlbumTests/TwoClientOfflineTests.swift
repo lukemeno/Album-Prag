@@ -114,6 +114,50 @@ final class TwoClientOfflineTests: XCTestCase {
         }
     }
 
+    /// Eine Person ändert die Unterkunft, die andere gleichzeitig ohne Netz die Notizen, dazu verschiedene Felder desselben Orts.
+    func testEditsToDifferentFieldsOnTwoPhonesBothSurvive() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let server = OfflineTripServer()
+        server.online = true
+        func open(_ name: String) -> AlbumStore {
+            let folder = root.appendingPathComponent(name)
+            let store = AlbumStore(root: folder, shareInbox: ShareInbox(root: folder.appendingPathComponent("inbox")),
+                                   publishesShareContext: false, localName: name)
+            store.syncService = OfflineTripClient(server)
+            store.data.collaboration = CollaborationState(tripID: server.id, inviteToken: nil)
+            store.data.trip = server.trip
+            store.data.places = []
+            store.data.dirty = []
+            return store
+        }
+        let a = open("Ada"), b = open("Ben")
+        XCTAssertTrue(a.upsert(Place(id: "museum", title: "Museum", planningSchemaVersion: 2), photoAutomation: .suppress))
+        for store in [a, b, a, b, a] { _ = await store.sync() }
+        XCTAssertEqual(b.places.map(\.id), ["museum"])
+
+        func edit(_ store: AlbumStore, _ change: (inout TripInfo, inout Place) -> Void) throws {
+            var trip = store.data.trip
+            var place = try XCTUnwrap(store.places.first)
+            change(&trip, &place)
+            XCTAssertTrue(store.updateTrip(trip))
+            XCTAssertTrue(store.upsert(place, photoAutomation: .suppress))
+        }
+        try edit(b) { trip, place in trip.notes = "Pässe einpacken"; place.note = "Montags zu" }
+        try edit(a) { trip, place in trip.hotel = "Hotel am Fluss"; place.address = "Hauptstraße 1" }
+        for store in [a, b, a, b] {
+            let synced = await store.sync()
+            XCTAssertTrue(synced, store.error ?? "")
+        }
+        for store in [a, b] {
+            XCTAssertEqual(store.data.trip.hotel, "Hotel am Fluss")
+            XCTAssertEqual(store.data.trip.notes, "Pässe einpacken")
+            XCTAssertEqual(store.places.first?.address, "Hauptstraße 1")
+            XCTAssertEqual(store.places.first?.note, "Montags zu")
+            await store.shutdown()
+        }
+    }
+
     func testLaterServerWriteDoesNotAcknowledgeNewerOfflineTripEdit() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

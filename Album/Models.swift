@@ -669,6 +669,79 @@ struct TripInfo: Codable, Equatable {
     }
 }
 
+/// Felder, die beim Zusammenführen gemeinsam gelten, etwa Beginn und Ende einer Reise.
+struct MergeGroup<Root> {
+    private let checks: [(Root, Root) -> Bool]
+    private let copies: [(Root, inout Root) -> Void]
+
+    init<each Value: Equatable>(_ path: repeat WritableKeyPath<Root, each Value>) {
+        var checks: [(Root, Root) -> Bool] = [], copies: [(Root, inout Root) -> Void] = []
+        func add<V: Equatable>(_ path: WritableKeyPath<Root, V>) {
+            checks.append { $0[keyPath: path] == $1[keyPath: path] }
+            copies.append { $1[keyPath: path] = $0[keyPath: path] }
+        }
+        repeat add(each path)
+        self.checks = checks
+        self.copies = copies
+    }
+
+    func isSame(_ a: Root, _ b: Root) -> Bool { checks.allSatisfy { $0(a, b) } }
+    func copy(from source: Root, to target: inout Root) { for copy in copies { copy(source, &target) } }
+
+    /// Drei-Wege-Vergleich gegen den letzten gemeinsamen Stand: Wer als Einziger geändert hat, gewinnt.
+    /// Haben beide dasselbe Feld geändert, bleibt, was schon in `result` steht.
+    func resolve(local: Root, remote: Root, base: Root, into result: inout Root) {
+        if isSame(local, base) { copy(from: remote, to: &result) }
+        else if isSame(remote, base) { copy(from: local, to: &result) }
+    }
+}
+
+extension TripInfo {
+    /// Alles außer Ausgaben, Ausgleich und Mitreisenden; die werden einzeln vereint.
+    static let mergeGroups: [MergeGroup<TripInfo>] = [
+        .init(\.title), .init(\.destination, \.timeZoneIdentifier), .init(\.startDate, \.endDate),
+        .init(\.hotel, \.hotelDetails), .init(\.flights, \.outbound, \.arrival, \.route, \.flightNumber),
+        .init(\.bookingNumber), .init(\.notes)
+    ]
+
+    /// Trägt die Unterkunft so ein, dass Karte, Übersicht und Unterlagen dasselbe zeigen.
+    mutating func setHotel(name: String, address: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        hotel = name
+        guard !name.isEmpty || !address.isEmpty else { hotelDetails = nil; return }
+        guard hotelDetails != nil || !address.isEmpty else { return }
+        var details = hotelDetails ?? HotelDetails()
+        details.name = name.isEmpty ? nil : name
+        details.address = address.isEmpty ? nil : address
+        hotelDetails = details
+    }
+
+    /// Tage, um die sich eine gleich lange Reise verschoben hat. Nil, wenn sich mehr als der Beginn geändert hat.
+    func shift(from previous: TripInfo) -> Int? {
+        guard let oldStart = previous.startDate, let oldEnd = previous.endDate, let start = startDate, let end = endDate,
+              start != oldStart, let days = oldStart.days(until: start), oldEnd.days(until: end) == days else { return nil }
+        return days
+    }
+
+    /// Stand eines Formulars, übertragen auf die inzwischen gespeicherte Reise. Nur im Formular geänderte Felder gewinnen.
+    func applyingChanges(since baseline: TripInfo, to current: TripInfo) -> TripInfo {
+        var result = current
+        for group in Self.mergeGroups where !group.isSame(self, baseline) { group.copy(from: self, to: &result) }
+        return result
+    }
+}
+
+extension Place {
+    /// Alles außer Stimmen und Planung, die eigene Regeln haben.
+    static let mergeGroups: [MergeGroup<Place>] = [
+        .init(\.title), .init(\.note), .init(\.sourceURL), .init(\.category), .init(\.author),
+        // Titel und Fundort dürfen einzeln wechseln, Adresse und Koordinate nur zusammen.
+        .init(\.address, \.lat, \.lng), .init(\.image, \.gallery), .init(\.automaticPhotoSuppressed),
+        .init(\.openingHours), .init(\.selectedGooglePlace), .init(\.deleted), .init(\.visited), .init(\.deferred)
+    ]
+}
+
 /// Beliebiger JSON-Wert, der nur gelesen und unverändert wieder geschrieben wird.
 enum PreservedJSON: Codable, Equatable {
     case null
@@ -764,6 +837,39 @@ struct AlbumData: Codable {
 
     private enum CodingKeys: String, CodingKey {
         case albumID, schemaVersion, places, trip, documents, dirty, collaboration, collectionEntries, collectionSync, tripMemories, tripMemorySync, formerNames
+    }
+
+    /// Trennt die Kopie von der Gruppe: Alles bleibt, gehört ab jetzt aber nur noch zu dieser Reise und kann neu
+    /// geteilt werden. `hasFile` bekommt Pfade im Reiseordner; was nie geladen wurde, kann niemand weitergeben.
+    mutating func continueAsOwnTrip(hasFile: (String) -> Bool) {
+        collaboration = nil
+        places.removeAll(where: \.deleted)
+        for index in places.indices {
+            guard case .uploaded(var image) = places[index].image else { continue }
+            image.storagePath = nil
+            places[index].image = .uploaded(image)
+        }
+        documents.removeAll { !hasFile($0.filename) }
+        collectionEntries.removeAll(where: \.deleted)
+        collectionSync = Dictionary(uniqueKeysWithValues: collectionEntries.map {
+            ($0.id, CollectionSyncMetadata(serverVersion: nil, mutationToken: UUID().uuidString, lastErrorCode: nil))
+        })
+        tripMemories.removeAll { $0.deleted || !hasFile("trip-memories/" + $0.filename) || !hasFile("trip-memories/" + $0.thumbnailFilename) }
+        for index in tripMemories.indices {
+            tripMemories[index].authorID = ""
+            tripMemories[index].storagePath = nil
+        }
+        tripMemorySync = Dictionary(uniqueKeysWithValues: tripMemories.map {
+            ($0.id, TripMemorySyncMetadata(serverVersion: nil, mutationToken: UUID().uuidString))
+        })
+        dirty = everythingDirty
+    }
+
+    /// Merker für alles, was beim Teilen auf den Server gehört.
+    var everythingDirty: Set<String> {
+        Set(places.map(\.id)).union(documents.map { "doc-" + $0.id })
+            .union(collectionEntries.map { "collection:" + $0.id })
+            .union(tripMemories.map { "photo-" + $0.id }).union(["trip"])
     }
 
     init() {}
@@ -868,9 +974,14 @@ enum AlbumMerge {
         case mine(Set<String>)
     }
 
-    static func place(local: Place?, remote: Place, votes: VoteRule = .union) -> Place {
+    /// `base` ist der Stand, den beide Seiten zuletzt gemeinsam hatten. Mit ihm überleben Änderungen an
+    /// verschiedenen Feldern, ohne ihn gilt die jüngere Fassung im Ganzen.
+    static func place(local: Place?, remote: Place, base: Place? = nil, votes: VoteRule = .union) -> Place {
         guard let local else { return remote }
         var merged = remote.updatedAt > local.updatedAt ? remote : local
+        if let base {
+            for group in Place.mergeGroups { group.resolve(local: local, remote: remote, base: base, into: &merged) }
+        }
         // Votes are independent of plan state; preserve both devices' decisions.
         switch votes {
         case .union:
@@ -904,6 +1015,9 @@ enum AlbumMerge {
         merged.dayOrder = plan.dayOrder
         merged.planningSchemaVersion = plan.planningSchemaVersion
         merged.planningUpdatedAt = plan.planningUpdatedAt
+        if base != nil, merged != remote, merged.updatedAt == remote.updatedAt {
+            merged.updatedAt = remote.updatedAt.addingTimeInterval(0.001)
+        }
         return merged
     }
 
@@ -912,21 +1026,32 @@ enum AlbumMerge {
         return (a + b).filter { seen.insert($0).inserted }
     }
 
-    static func trip(local: TripInfo, remote: TripInfo) -> TripInfo {
+    static func trip(local: TripInfo, remote: TripInfo, base: TripInfo? = nil) -> TripInfo {
         // A newly shared trip and the empty join placeholder can both have no edit timestamp.
         var placeholder = TripInfo()
         placeholder.planningSchemaVersion = local.planningSchemaVersion
         let takeRemote = remote.updatedAt > local.updatedAt || (remote.updatedAt == local.updatedAt && local == placeholder)
         var merged = takeRemote ? remote : local
+        if let base {
+            for group in TripInfo.mergeGroups { group.resolve(local: local, remote: remote, base: base, into: &merged) }
+            let before = base.travelers ?? [], mine = local.travelers ?? [], others = remote.travelers ?? []
+            let gone = Set(before).subtracting(mine)
+            let travelers = others.filter { !gone.contains($0) } + mine.filter { !before.contains($0) && !others.contains($0) }
+            merged.travelers = travelers.isEmpty && remote.travelers == nil ? nil : travelers
+        }
         // Expenses and settlements are independent entries. Union them even when
         // another trip field was changed more recently on one device.
         merged.expenses = ledgerUnion(local.expenses, remote.expenses)
         merged.settlements = ledgerUnion(local.settlements, remote.settlements)
         // Treten zwei gleichzeitig bei, tragen beide Fassungen denselben Zeitstempel. Keiner darf den anderen verdrängen.
-        if !takeRemote, remote.updatedAt == local.updatedAt, let others = remote.travelers {
+        if base == nil, !takeRemote, remote.updatedAt == local.updatedAt, let others = remote.travelers {
             merged.travelers = others + (local.travelers ?? []).filter { !others.contains($0) }
         }
         merged.updatedAt = max(local.updatedAt, remote.updatedAt)
+        if base != nil, merged != remote, merged.updatedAt == remote.updatedAt {
+            // Die zusammengeführte Fassung ist neuer als beide, sonst übernähme sie niemand.
+            merged.updatedAt = remote.updatedAt.addingTimeInterval(0.001)
+        }
         return merged
     }
 

@@ -191,7 +191,7 @@ struct ExtractedTripSheet: View {
         Task {
             guard await store.applyExtraction(extracted) else {
                 applying = false
-                saveError = store.error ?? "Die Daten konnten nicht gespeichert werden."
+                saveError = store.takeError() ?? "Die Daten konnten nicht gespeichert werden."
                 return
             }
             applying = false
