@@ -161,6 +161,24 @@ struct LegacyMigrationReceipt: Codable, Equatable {
         } ?? entries.first(where: { $0.unavailableReason == nil && folderExists($0.id) })?.id
     }
 
+    /// Neuer eigener Name für alle Reisen auf diesem iPhone. Die offene Reise ändert ihr Store,
+    /// die anderen werden direkt in ihrer Datei umgeschrieben und beim nächsten Öffnen abgeglichen.
+    func renameMe(to input: String) {
+        let name = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let store = activeStore, !name.isEmpty else { return }
+        let old = store.me
+        store.myName = name
+        guard old != name else { return }
+        store.renameMe(from: old, to: name)
+        refreshActiveEntry()
+        for entry in entries where entry.id != activeID && entry.unavailableReason == nil {
+            guard var data = loadAlbum(at: tripURL(entry.id)), data.renameParticipant(from: old, to: name),
+                  let bytes = try? JSONEncoder().encode(data) else { continue }
+            do { try bytes.write(to: tripURL(entry.id).appendingPathComponent("album.json"), options: .atomic) }
+            catch { self.error = "Dein neuer Name konnte nicht in allen Reisen gespeichert werden." }
+        }
+    }
+
     func openIdeaCount(for name: String) -> Int {
         guard let id = resumeID, let data = loadAlbum(at: tripURL(id)) else { return 0 }
         let me = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -213,8 +231,8 @@ struct LegacyMigrationReceipt: Codable, Equatable {
     @discardableResult
     func showLibrary() -> Bool {
         refreshActiveEntry()
+        // Das Teilen-Ziel bleibt die zuletzt geöffnete Reise, auch wenn die Übersicht zu sehen ist.
         if let store = activeStore { store.stopOwnedCallbacks(); Task { await store.shutdown() } }
-        try? shareInbox.clearContext()
         activeStore = nil; activeID = nil
         return persistIndex()
     }
@@ -319,6 +337,7 @@ struct LegacyMigrationReceipt: Codable, Equatable {
         }
         entries.remove(at: index)
         if previousID == id { indexLastOpenedID = nil }
+        defer { dropStaleShareContext() }
         guard persistIndex(), markMigrationRemoved(entry) else {
             entries.insert(entry, at: index)
             indexLastOpenedID = previousID
@@ -331,6 +350,13 @@ struct LegacyMigrationReceipt: Codable, Equatable {
             return false
         }
         return true
+    }
+
+    /// Vergisst das Teilen-Ziel, wenn es die Reise hier nicht mehr gibt.
+    func dropStaleShareContext() {
+        guard let context = shareInbox.loadContext(),
+              !entries.contains(where: { $0.albumID == context.albumID && $0.unavailableReason == nil }) else { return }
+        try? shareInbox.clearContext()
     }
 
     private func markMigrationRemoved(_ entry: TripLibraryEntry) -> Bool {

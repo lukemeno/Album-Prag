@@ -130,11 +130,22 @@ struct TodayPresentation {
 
     func focus(previewMinute: Int?) -> PlanStop? {
         guard let minute = previewMinute else {
-            return isToday ? stops.first { !$0.place.visited } : stops.first
+            return isToday ? stops.nextOpen(at: clock.minute) : stops.first
         }
         return stops.first { stop in
             guard let start = stop.arrivalMinute else { return false }
             return start + (stop.durationMinutes ?? 1) > minute
         }
+    }
+}
+
+extension [PlanStop] {
+    /// Der nächste Halt, auch wenn unterwegs niemand „Besucht“ tippt: Hat ein späterer Halt schon begonnen,
+    /// ist der frühere vorbei. Nach dem letzten Halt bleibt dieser stehen, bis er abgehakt ist.
+    func nextOpen(at minute: Int?) -> PlanStop? {
+        let open = filter { !$0.place.visited }
+        guard let minute, let started = open.lastIndex(where: { ($0.arrivalMinute ?? .max) <= minute }) else { return open.first }
+        let over = open[started].arrivalMinute.map { $0 + (open[started].durationMinutes ?? 0) <= minute } ?? false
+        return over && open.indices.contains(started + 1) ? open[started + 1] : open[started]
     }
 }

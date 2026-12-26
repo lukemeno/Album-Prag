@@ -71,6 +71,9 @@ import UIKit
                     }
                 }
                 #endif
+                .modifier(ConnectionWatcher {
+                    if !isUnitTestHost && !isIsolatedStoreTest { library.activeStore?.connectionRestored() }
+                })
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         ensureActiveTrip()
@@ -197,7 +200,7 @@ import UIKit
            library.shareInbox.items().contains(where: { $0.tripKey == context.tripKey && $0.state == .pending }) {
             library.open(entry.id)
         } else {
-            try? library.shareInbox.clearContext()
+            library.dropStaleShareContext()
         }
     }
 

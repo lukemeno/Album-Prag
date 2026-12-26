@@ -371,6 +371,32 @@ struct Place: Codable, Identifiable, Equatable {
     /// Weitere Fotos neben `image` für den Foto-Streifen (höchstens zwei). Nil: noch nicht gesucht.
     var gallery: [ExternalPlaceImage]?
     var updatedAt = Date()
+    /// Stand eines Formulars, übertragen auf den inzwischen gespeicherten Ort. Nur im Formular geänderte Felder gewinnen;
+    /// Stimmen, Fotos und Planung, die währenddessen dazukamen, bleiben erhalten.
+    func applyingChanges(since baseline: Place, to current: Place) -> Place {
+        var result = current
+        func take<Value: Equatable>(_ field: WritableKeyPath<Place, Value>) {
+            if self[keyPath: field] != baseline[keyPath: field] { result[keyPath: field] = self[keyPath: field] }
+        }
+        take(\.title); take(\.note); take(\.sourceURL); take(\.category); take(\.author)
+        // Titel, Adresse und Koordinate beschreiben gemeinsam einen Ort.
+        if address != baseline.address || lat != baseline.lat || lng != baseline.lng {
+            result.address = address; result.lat = lat; result.lng = lng
+        }
+        if image != baseline.image || gallery != baseline.gallery {
+            result.image = image; result.gallery = gallery
+        }
+        take(\.automaticPhotoSuppressed); take(\.openingHours); take(\.selectedGooglePlace)
+        take(\.deleted); take(\.visited); take(\.approvals); take(\.passedBy)
+        if franked != baseline.franked || deferred != baseline.deferred || plannedDate != baseline.plannedDate
+            || day != baseline.day || dayOrder != baseline.dayOrder {
+            result.franked = franked; result.deferred = deferred
+            result.plannedDate = plannedDate; result.day = day; result.dayOrder = dayOrder
+            result.planningSchemaVersion = planningSchemaVersion
+        }
+        return result
+    }
+
     var coordinate: CLLocationCoordinate2D? {
         guard let lat, let lng, lat.isFinite, lng.isFinite,
               (-90...90).contains(lat), (-180...180).contains(lng) else { return nil }
@@ -733,9 +759,11 @@ struct AlbumData: Codable {
     var collectionSync: [String: CollectionSyncMetadata] = [:]
     var tripMemories: [TripMemoryPhoto] = []
     var tripMemorySync: [String: TripMemorySyncMetadata] = [:]
+    /// Frühere eigene Namen in dieser Reise. Nur lokal: Stimmen unter diesen Namen gehören weiter zu diesem iPhone.
+    var formerNames: [String] = []
 
     private enum CodingKeys: String, CodingKey {
-        case albumID, schemaVersion, places, trip, documents, dirty, collaboration, collectionEntries, collectionSync, tripMemories, tripMemorySync
+        case albumID, schemaVersion, places, trip, documents, dirty, collaboration, collectionEntries, collectionSync, tripMemories, tripMemorySync, formerNames
     }
 
     init() {}
@@ -753,16 +781,103 @@ struct AlbumData: Codable {
         collectionSync = try values.decodeIfPresent([String: CollectionSyncMetadata].self, forKey: .collectionSync) ?? [:]
         tripMemories = try values.decodeIfPresent([TripMemoryPhoto].self, forKey: .tripMemories) ?? []
         tripMemorySync = try values.decodeIfPresent([String: TripMemorySyncMetadata].self, forKey: .tripMemorySync) ?? [:]
+        formerNames = try values.decodeIfPresent([String].self, forKey: .formerNames) ?? []
+    }
+
+    /// Trägt den eigenen Namen in die Reise ein, sonst sehen die anderen nicht, wer dabei ist.
+    /// Der Zeitstempel rückt nur minimal vor, damit eine gleichzeitige Änderung an Titel oder Daten gewinnt.
+    /// Geht der Eintrag dabei verloren, holt ihn der nächste Abgleich nach.
+    @discardableResult mutating func registerTraveler(_ me: String) -> Bool {
+        let name = me.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != "Ich" else { return false }
+        var names = trip.travelers ?? []
+        guard !names.contains(where: { TravelLedger.isSamePerson($0, name) }) else { return false }
+        // Hat eine ältere Fassung der Reise die Umbenennung überschrieben, verschwindet der frühere Name wieder.
+        names.removeAll { formerNames.contains($0) }
+        trip.travelers = names + [name]
+        trip.updatedAt = trip.updatedAt.addingTimeInterval(0.01)
+        dirty.insert("trip")
+        return true
+    }
+
+    /// Schreibt den eigenen Namen in Stimmen, Ideen und Ausgaben um. Ohne das zählt eine umbenannte Person doppelt.
+    /// Heißt schon jemand anderes in der Reise so, bleibt alles stehen, damit keine fremden Einträge verschmelzen.
+    @discardableResult mutating func renameParticipant(from old: String, to new: String, now: Date = Date()) -> Bool {
+        guard !old.isEmpty, !new.isEmpty, old != new else { return false }
+        let ledger = (trip.expenses ?? []).flatMap { [$0.payer] + $0.participants }
+            + (trip.settlements ?? []).flatMap { [$0.from, $0.to] }
+        let used = Set(places.flatMap { $0.approvals + $0.passedBy + [$0.author] } + ledger + (trip.travelers ?? []))
+        guard used.contains(old), !used.contains(new) else { return false }
+        func renamed(_ name: String) -> String { name == old ? new : name }
+
+        for index in places.indices {
+            let place = places[index]
+            guard place.author == old || place.approvals.contains(old) || place.passedBy.contains(old) else { continue }
+            places[index].author = renamed(place.author)
+            places[index].approvals = place.approvals.map(renamed)
+            places[index].passedBy = place.passedBy.map(renamed)
+            places[index].updatedAt = max(now, place.updatedAt.addingTimeInterval(0.001))
+            dirty.insert(place.id)
+        }
+        if ledger.contains(old) || trip.travelers?.contains(old) == true {
+            trip.travelers = trip.travelers?.map(renamed)
+            trip.expenses = trip.expenses?.map { expense in
+                guard expense.payer == old || expense.participants.contains(old) else { return expense }
+                var changed = expense
+                changed.payer = renamed(expense.payer)
+                changed.participants = expense.participants.map(renamed)
+                changed.updatedAt = max(now, expense.updatedAt.addingTimeInterval(0.001))
+                if expense.deletedAt != nil { changed.deletedAt = changed.updatedAt }
+                return changed
+            }
+            trip.settlements = trip.settlements?.map { settlement in
+                guard settlement.from == old || settlement.to == old else { return settlement }
+                var changed = settlement
+                changed.from = renamed(settlement.from)
+                changed.to = renamed(settlement.to)
+                changed.updatedAt = max(now, settlement.updatedAt.addingTimeInterval(0.001))
+                return changed
+            }
+            trip.updatedAt = max(now, trip.updatedAt)
+            dirty.insert("trip")
+        }
+        formerNames.removeAll { $0 == new }
+        if !formerNames.contains(old) { formerNames.append(old) }
+        return true
     }
 }
 
 enum AlbumMerge {
-    static func place(local: Place?, remote: Place) -> Place {
+    /// Wem die lokalen Stimmen gehören. Der Server kennt zu jedem Ort nur Namenslisten; ohne diese Angabe
+    /// lässt sich ein geändertes oder zurückgenommenes Ja nicht von einem fehlenden unterscheiden.
+    enum VoteRule {
+        /// Beide Listen vereinen, wenn keine Seite Vorrang hat.
+        case union
+        /// Hier steht nichts Eigenes aus: Der Serverstand gilt.
+        case remote
+        /// Hier steht noch eine Änderung aus: Die eigenen Stimmen gelten lokal, alle anderen kommen vom Server.
+        case mine(Set<String>)
+    }
+
+    static func place(local: Place?, remote: Place, votes: VoteRule = .union) -> Place {
         guard let local else { return remote }
         var merged = remote.updatedAt > local.updatedAt ? remote : local
         // Votes are independent of plan state; preserve both devices' decisions.
-        merged.approvals = union(local.approvals, remote.approvals)
-        merged.passedBy = union(local.passedBy, remote.passedBy)
+        switch votes {
+        case .union:
+            merged.approvals = union(local.approvals, remote.approvals)
+            merged.passedBy = union(local.passedBy, remote.passedBy)
+        case .remote:
+            merged.approvals = remote.approvals
+            merged.passedBy = remote.passedBy
+        case .mine(let names):
+            let decidedRemotely = Set(remote.approvals + remote.passedBy).subtracting(names)
+            func combined(_ own: [String], _ other: [String]) -> [String] {
+                union(own.filter { !decidedRemotely.contains($0) }, other.filter { !names.contains($0) })
+            }
+            merged.approvals = combined(local.approvals, remote.approvals)
+            merged.passedBy = combined(local.passedBy, remote.passedBy)
+        }
 
         // Plan fields form one group. A stamped edit wins over an unstamped
         // legacy row; two legacy rows retain the previous updatedAt last-writer rule.
@@ -798,6 +913,10 @@ enum AlbumMerge {
         // another trip field was changed more recently on one device.
         merged.expenses = ledgerUnion(local.expenses, remote.expenses)
         merged.settlements = ledgerUnion(local.settlements, remote.settlements)
+        // Treten zwei gleichzeitig bei, tragen beide Fassungen denselben Zeitstempel. Keiner darf den anderen verdrängen.
+        if !takeRemote, remote.updatedAt == local.updatedAt, let others = remote.travelers {
+            merged.travelers = others + (local.travelers ?? []).filter { !others.contains($0) }
+        }
         merged.updatedAt = max(local.updatedAt, remote.updatedAt)
         return merged
     }

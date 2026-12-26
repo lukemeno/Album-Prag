@@ -3,6 +3,12 @@ import XCTest
 
 @MainActor
 final class TripLibraryTests: XCTestCase {
+    // Ein Name aus einem früheren Test würde sich sonst als Mitreisender eintragen.
+    override func setUp() {
+        super.setUp()
+        UserDefaults.standard.removeObject(forKey: "album.myName")
+    }
+
     func testIllustratedCardDatesKeepAmbiguousYears() {
         var trip = TripInfo()
         XCTAssertNil(ReiseStil.zeitraum(trip))
@@ -750,7 +756,7 @@ final class TripLibraryTests: XCTestCase {
         XCTAssertEqual(inbox.items().first?.state, .pending)
     }
 
-    func testLibraryOverviewClearsContextButRetainsTripQueue() throws {
+    func testLibraryOverviewKeepsShareTargetAndTripQueue() throws {
         let root = try temporaryRoot()
         let inbox = ShareInbox(root: root.appendingPathComponent("share"))
         let library = TripLibrary(root: root.appendingPathComponent("library"),
@@ -762,7 +768,8 @@ final class TripLibraryTests: XCTestCase {
         let contextA = try XCTUnwrap(inbox.loadContext())
         try inbox.save(ShareQueueItem(payload: "A queue item", url: nil, tripKey: contextA.tripKey))
         XCTAssertTrue(library.showLibrary())
-        XCTAssertNil(inbox.loadContext())
+        XCTAssertEqual(inbox.loadContext()?.tripKey, contextA.tripKey)
+        XCTAssertEqual(inbox.loadContext()?.tripTitle, "A")
         XCTAssertEqual(inbox.items().count, 1)
         XCTAssertTrue(library.open(tripB))
         XCTAssertNotEqual(inbox.loadContext()?.tripKey, contextA.tripKey)
@@ -770,6 +777,8 @@ final class TripLibraryTests: XCTestCase {
         XCTAssertTrue(library.open(tripA))
         XCTAssertEqual(inbox.loadContext()?.tripKey, contextA.tripKey)
         XCTAssertTrue(inbox.items().isEmpty)
+        XCTAssertTrue(library.removeTripFromDevice(tripA))
+        XCTAssertNil(inbox.loadContext(), "Eine entfernte Reise darf kein Teilen-Ziel bleiben")
     }
 
     func testShutdownStopsRealtimeAndLocalCallbacks() async throws {

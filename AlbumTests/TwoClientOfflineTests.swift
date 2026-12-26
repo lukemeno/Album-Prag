@@ -4,6 +4,56 @@ import XCTest
 
 @MainActor
 final class TwoClientOfflineTests: XCTestCase {
+    // Ein Name aus einem früheren Test würde sich sonst als Mitreisender eintragen.
+    override func setUp() {
+        super.setUp()
+        UserDefaults.standard.removeObject(forKey: "album.myName")
+    }
+
+    func testEveryoneOnASharedTripAppearsAsCompanion() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let server = OfflineTripServer()
+        server.online = true
+        server.trip.title = "Porto"
+        var stores: [AlbumStore] = []
+        for name in ["Lena", "Marek"] {
+            let folder = root.appendingPathComponent(name)
+            let store = AlbumStore(root: folder, shareInbox: ShareInbox(root: folder.appendingPathComponent("inbox")),
+                                   publishesShareContext: false, localName: name)
+            store.syncService = OfflineTripClient(server)
+            store.data.collaboration = CollaborationState(tripID: server.id, inviteToken: nil)
+            store.data.trip = server.trip
+            store.data.dirty = []
+            stores.append(store)
+        }
+        for store in stores + stores + stores {
+            let synced = await store.sync()
+            XCTAssertTrue(synced, store.error ?? "")
+        }
+        XCTAssertEqual(server.trip.title, "Porto")
+        XCTAssertEqual(Set(server.trip.travelers ?? []), ["Lena", "Marek"])
+        XCTAssertEqual(ReiseInitialen.companions(stores[0].data.trip.travelers ?? [], me: "Lena"), ["Marek"])
+        XCTAssertEqual(ReiseInitialen.companions(stores[1].data.trip.travelers ?? [], me: "Marek"), ["Lena"])
+        XCTAssertTrue(stores.allSatisfy { $0.data.dirty.isEmpty })
+        for store in stores { await store.shutdown() }
+    }
+
+    func testRegisteringKeepsBookingNamesAndConcurrentTripEdits() {
+        var data = AlbumData()
+        data.trip.travelers = ["Mia Muster", "Tom Beispiel"]
+        XCTAssertFalse(data.registerTraveler("Mia"), "Dieselbe Person steht schon aus der Buchung da")
+        XCTAssertFalse(data.registerTraveler("Ich"))
+        XCTAssertEqual(ReiseInitialen.companions(data.trip.travelers ?? [], me: "Mia"), ["Tom Beispiel"])
+        data.trip.updatedAt = Date(timeIntervalSince1970: 100)
+        XCTAssertTrue(data.registerTraveler("Ada"))
+        var edited = data.trip
+        edited.title = "Neuer Titel"
+        edited.travelers = nil
+        edited.updatedAt = Date(timeIntervalSince1970: 101)
+        XCTAssertEqual(AlbumMerge.trip(local: data.trip, remote: edited).title, "Neuer Titel")
+    }
+
     func testOfflineRestartAndRepeatedSyncPreserveBothLedgersAndOneIdea() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -31,6 +81,7 @@ final class TwoClientOfflineTests: XCTestCase {
                                                           payer: name, participants: ["A", "B"])))
             let synced = await store.sync()
             XCTAssertFalse(synced)
+            XCTAssertNil(store.error, "Kein Netz ist unterwegs normal und öffnet kein Hinweisfenster")
             await store.shutdown()
         }
         XCTAssertEqual(server.writes, 0)

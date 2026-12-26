@@ -159,8 +159,15 @@ struct ReiseInitialen: View {
     @Environment(\.colorScheme) private var colorScheme
 
     static func companions(_ travelers: [String], me: String) -> [String] {
-        var seen = Set(["wir", "ich", "du", me.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()])
-        return travelers.compactMap {
+        let own = me.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var seen = Set(["wir", "ich", "du", own])
+        var others = travelers
+        // Aus einer Buchung kommt „Mia Muster“, in der App heißt dieselbe Person „Mia“. Sie ist „Du“ und steht nicht doppelt da.
+        if !others.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == own }),
+           let booked = others.firstIndex(where: { TravelLedger.isSamePerson($0, me) }) {
+            others.remove(at: booked)
+        }
+        return others.compactMap {
             let name = $0.trimmingCharacters(in: .whitespacesAndNewlines)
             return !name.isEmpty && seen.insert(name.lowercased()).inserted ? name : nil
         }

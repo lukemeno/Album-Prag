@@ -118,6 +118,21 @@ final class DownloadRegressionTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: imageURL), oldImage)
     }
 
+    func testBrokenRemoteImageStillDeliversTheIdea() async throws {
+        let tripID = UUID()
+        let image = UploadedPlaceImage(id: "broken", storagePath: "\(tripID.uuidString)/idea/broken.jpg", pixelWidth: 10, pixelHeight: 10)
+        let remote = Place(id: "idea", title: "Letná", image: .uploaded(image), updatedAt: Date(timeIntervalSince1970: 1_000))
+        let store = AlbumStore(root: root)
+        store.data.places = []
+        let sync = SupabaseSync(storageDownloadTransport: DownloadProbe(bytes: Data("kaputt".utf8)))
+        do {
+            try await sync.reconcilePlaceForTesting(store: store, remote: remote, tripID: tripID)
+            XCTFail("Das kaputte Bild muss gemeldet werden")
+        } catch {}
+        XCTAssertEqual(store.data.places.map(\.title), ["Letná"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: PlaceImageStorage.localURL(for: image, root: root).path))
+    }
+
     func testNewerDirtyLocalVersionsAreNeverReplacedByOlderRemoteFiles() async throws {
         let tripID = UUID()
         let localDate = Date(timeIntervalSince1970: 2_000)

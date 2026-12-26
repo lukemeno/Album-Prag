@@ -172,6 +172,28 @@ enum TravelLedger {
         return base + (index < remainder ? 1 : 0)
     }
 
+    /// Wer sich Kosten teilen kann, ohne eine Person doppelt zu zählen: Aus einer Buchung kommt „Mia Muster“,
+    /// in der App heißt dieselbe Person „Mia“. Schon gebuchte Namen bleiben immer erhalten.
+    static func people(me: String, travelers: [String], expenses: [TravelExpense]) -> [String] {
+        func clean(_ name: String) -> String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var result: [String] = []
+        for name in ([me] + visibleExpenses(expenses).flatMap { [$0.payer] + $0.participants }).map(clean)
+        where !name.isEmpty && !result.contains(name) { result.append(name) }
+        for name in travelers.map(clean) where !name.isEmpty && !result.contains(where: { isSamePerson($0, name) }) {
+            result.append(name)
+        }
+        return result.sorted {
+            if $0 == me || $1 == me { return $0 == me && $1 != me }
+            return $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+        }
+    }
+
+    /// Gleicher Name, oder einer der beiden ist nur der Vorname des anderen.
+    static func isSamePerson(_ left: String, _ right: String) -> Bool {
+        let a = left.lowercased().split(separator: " "), b = right.lowercased().split(separator: " ")
+        return a == b || (a.first == b.first && min(a.count, b.count) == 1)
+    }
+
     static func balances(expenses: [TravelExpense], settlements: [TravelSettlement] = []) -> [String: Int] {
         var result: [String: Int] = [:]
         for expense in visibleExpenses(expenses) {

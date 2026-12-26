@@ -172,7 +172,7 @@ private struct QANativeShareSheet: UIViewControllerRepresentable {
 
 /// Einmal beim ersten Start: Wie heißt du? Der Name steht an den eigenen Ideen.
 struct NamePrompt: View {
-    @Environment(AlbumStore.self) private var store
+    @Environment(TripLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @FocusState private var focused: Bool
@@ -218,7 +218,7 @@ struct NamePrompt: View {
     private func save() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        store.myName = trimmed
+        library.renameMe(to: trimmed)
         dismiss()
     }
 }

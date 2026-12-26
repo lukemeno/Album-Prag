@@ -53,6 +53,7 @@ struct GeteilteDatenBlatt: View {
 
 struct AlbumSettings: View {
     @Environment(AlbumStore.self) private var store
+    @Environment(TripLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var type
@@ -64,6 +65,8 @@ struct AlbumSettings: View {
     @State private var checking = false
     @State private var checkMessage: String?
     @FocusState private var nameFocused: Bool
+    /// Erst der fertige Name gilt. Beim Tippen hieße die Person sonst nacheinander „L“, „Lu“, „Luk“.
+    @State private var nameDraft: String?
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -77,8 +80,9 @@ struct AlbumSettings: View {
                     VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                         Text("Dein Name").schrift(.neben.semibold).foregroundStyle(ReiseStil.tinte)
                             .accessibilityAddTraits(.isHeader)
-                        StitchTextField(placeholder: "Vorname", text: Binding(get: { store.myName }, set: { store.myName = $0 }),
+                        StitchTextField(placeholder: "Vorname", text: Binding(get: { nameDraft ?? store.myName }, set: { nameDraft = $0 }),
                                         focused: $nameFocused) { nameFocused = false }
+                            .onChange(of: nameFocused) { _, focused in if !focused { commitName() } }
                             .textContentType(.givenName)
                             .accessibilityLabel("Dein Name")
                     }
@@ -119,6 +123,7 @@ struct AlbumSettings: View {
             .festeAktion { if !type.isAccessibilitySize { actions } }
             .scrollDismissesKeyboard(.interactively)
             .background(ReiseStil.papier.ignoresSafeArea())
+            .onDisappear { commitName() }
             .task(id: store.data.collaboration?.tripID) { await checkInvitation() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active, !preparing { Task { await checkInvitation() } }
@@ -147,9 +152,15 @@ struct AlbumSettings: View {
         }
     }
 
+    private func commitName() {
+        guard let nameDraft else { return }
+        library.renameMe(to: nameDraft)
+        self.nameDraft = nil
+    }
+
     /// So sieht die eingeladene Person die Reise: wer, wohin, wann.
     private var preview: some View {
-        let name = store.myName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = (nameDraft ?? store.myName).trimmingCharacters(in: .whitespacesAndNewlines)
         let destination = store.data.trip.destination?.nilIfEmpty ?? store.tripName
         return VStack(alignment: .leading, spacing: 0) {
             Text(name.isEmpty ? "Einladung" : "\(name) lädt dich ein").schrift(.neben.semibold)
@@ -197,6 +208,7 @@ struct AlbumSettings: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Button {
+                commitName()
                 preparing = true
                 Task {
                     defer { preparing = false }

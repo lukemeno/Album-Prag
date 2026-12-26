@@ -50,7 +50,6 @@ import CoreLocation
             do {
                 let reply = try await self.service.send(store: self.store, message: trimmed, history: requestHistory, preferences: currentPreferences, location: location, webSearch: wantsWeb)
                 guard !Task.isCancelled, self.requestToken == token else { return }
-                self.savePlaceSuggestions(from: reply)
                 let assistantMessage = AssistantMessage(role: "assistant", text: reply.answer, reply: reply)
                 self.messages.append(assistantMessage)
                 self.actions[assistantMessage.id] = action
@@ -129,15 +128,6 @@ import CoreLocation
     private func load() {
         guard let data = try? Data(contentsOf: historyFile), let envelope = try? JSONDecoder().decode(Envelope.self, from: data) else { return }
         messages = Array(envelope.messages.suffix(100)); preferences = Array(envelope.preferences.prefix(20))
-        for reply in messages.compactMap(\.reply) { savePlaceSuggestions(from: reply) }
-    }
-
-    private func savePlaceSuggestions(from reply: AssistantReply) {
-        guard !reply.places.isEmpty else { return }
-        let result = store.saveAssistantIdeas(reply.places)
-        if result.added + result.restored == 0 && result.existing == 0 {
-            lastError = "Die Ortsvorschläge konnten nicht in euren Ideen gespeichert werden."
-        }
     }
 
     private func persist() {

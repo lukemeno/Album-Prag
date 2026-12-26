@@ -135,7 +135,6 @@ struct TripDocumentsView: View {
                     if let doc = store.data.documents.first(where: { $0.id == id }) { extraction = store.extraction(from: doc) }
                 } catch {
                     importError = error.localizedDescription
-                    store.error = error.localizedDescription
                 }
             }
             .sheet(item: $extraction) { ExtractedTripSheet(extracted: $0) }

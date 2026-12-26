@@ -95,6 +95,7 @@ struct PlaceEditor: View {
                                     message: "Er verschwindet auch auf dem anderen iPhone.",
                                     onDelete: {
                     place.deleted = true
+                    adoptCurrentState()
                     guard store.upsert(place) else { return }
                     endEditor(preservePendingPhoto: false)
                     dismiss()
@@ -497,6 +498,7 @@ struct PlaceEditor: View {
                 Button("Zurück zu den Ideen") {
                     place.franked = false; place.deferred = false
                     place.plannedDate = nil; place.day = nil; place.dayOrder = nil
+                    adoptCurrentState()
                     guard store.upsert(place) else { return }
                     endEditor(preservePendingPhoto: true)
                     dismiss()
@@ -548,9 +550,17 @@ struct PlaceEditor: View {
         .buttonStyle(.plain)
     }
 
+    /// Während das Formular offen war, kann der Abgleich Stimmen oder Fotos gebracht haben. Die dürfen beim Speichern nicht verschwinden.
+    private func adoptCurrentState() {
+        guard let baseline, let current = store.places.first(where: { $0.id == place.id }) else { return }
+        place = place.applyingChanges(since: baseline, to: current)
+        self.baseline = current
+    }
+
     private func save() {
         // Eingefügten Text oder Link ohne Schema zur sauberen https-Adresse machen.
         if let link = LinkValidation.url(place.sourceURL) { place.sourceURL = link.absoluteString }
+        adoptCurrentState()
         let isNew = !store.places.contains { $0.id == place.id }
         // Gelöschte zählen mit: Den Einwurf gibt es je Reise nur einmal.
         let isFirst = store.data.places.isEmpty
