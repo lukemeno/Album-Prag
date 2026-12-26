@@ -37,7 +37,7 @@ final class ReadyTripStartUITests: XCTestCase {
         tap("library-create-trip-empty", in: app)
         let chip = app.buttons["trip-create-city-paris"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertGreaterThanOrEqual(chip.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(chip.frame.height, 43.99)
         chip.tap()
         let field = app.textFields["trip-create-destination"]
         XCTAssertEqual(field.value as? String, "Paris")

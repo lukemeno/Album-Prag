@@ -92,8 +92,10 @@ final class AlbumMotionUITests: XCTestCase {
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.9) { shot("C-4-beitritt") }
         app.buttons["Einladung einlösen"].tap()
         }
-        XCTAssertTrue(app.buttons["Album wird geöffnet …"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Album geöffnet"].waitForExistence(timeout: 8))
+        // Der Zwischenstand steht nur gut eine Sekunde da und ist auf einem langsamen Rechner schon vorbei.
+        let opened = app.staticTexts["Album geöffnet"]
+        XCTAssertTrue(app.buttons["Album wird geöffnet …"].waitForExistence(timeout: 3) || opened.exists)
+        XCTAssertTrue(opened.waitForExistence(timeout: 8))
         sleep(1); shot("C-5-zettel")
         XCTAssertTrue(app.buttons["Reise öffnen"].isEnabled)
         app.buttons["Reise öffnen"].tap()
