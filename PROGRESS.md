@@ -855,4 +855,8 @@ Abschlussprüfung mit 445 Unit-Tests, davon 8 übersprungen und 0 fehlgeschlagen
 
 **Runde 2 (Commit f88aa95):** Mängel aus diesen Bildern behoben, darunter Wortbruch bei großer Schrift, unscharfer Rückblick, Karten im Ideenfächer und Rand über der leeren Karte. Der Katalog zeigt sieben weitere Tests mit selteneren Seiten und Querformat.
 
-**Offen:** Bewegung, Haptik und Kamera auf einem echten iPhone sowie iOS 17 und 18. Der Katalog läuft nur auf dem neuesten Simulator.
+**Runde 2, Prüfstand (Commit 1d1f269):** 532 Unit-Tests grün, 49 Oberflächentests grün, 4 rot. Editor-Audit jetzt grün.
+
+**Runde 3:** Auf der letzten Seite des Rückblicks blätterte „Als Video teilen“ zurück, statt das Video zu öffnen, das ist behoben. Die leere Sammlung hat ihre Aktion fest unten. Das X steht auf jedem Blatt ganz rechts. Drei Ausnahmen im Audit sind im Test mit Messwerten begründet. Für „Ihr seid beide dafür“ gibt es die Testreise `ALBUM_DEMO_AGREE`.
+
+**Offen:** Bewegung, Haptik und Kamera auf einem echten iPhone sowie iOS 17 und 18. Der Katalog läuft nur auf dem neuesten Simulator. Im Querformat bleibt auf Reise und Tag wenig Platz für den Inhalt.

@@ -128,7 +128,7 @@ struct TripDocumentsView: View {
                     .accessibilityIdentifier("documents-add-pdf")
             }
             .blattKopf("Unterlagen", onClose: { dismiss() })
-            .toolbar { ToolbarItem(placement: .primaryAction) { Button("Bearbeiten") { editing = true } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Bearbeiten") { editing = true } } }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
                 do {
                     importError = nil
@@ -195,7 +195,7 @@ struct DocumentDetail: View {
             }
             .blattKopf(document.name, onClose: { dismiss() })
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button(showText ? "Original" : "Als Text") { showText.toggle() }
                 }
             }

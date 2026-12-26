@@ -205,9 +205,8 @@ struct ReiseInitialen: View {
     private var isMeColor: Color { ReiseStil.tinte }
 
     private func mark(_ text: String, color: Color, isMe: Bool = false) -> some View {
-        Text(text).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        Text(text).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .foregroundStyle(isMe ? ReiseStil.papier : Color(white: 0.09))
-            .padding(Stitch.Space.xxs)
             .frame(minWidth: 32, minHeight: 32)
             .background(color, in: Circle())
             .overlay(Circle().stroke(ReiseStil.papier, lineWidth: 2))

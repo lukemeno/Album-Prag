@@ -561,7 +561,7 @@ public struct NativeMemoriesView: View {
             .blattKopf("Fotos", closeLabel: "Fotos schließen", onClose: { dismiss() })
             .toolbar {
                 if !photoPlaces.isEmpty || !tripPhotos.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button { photoPickerPresented = true } label: { Label("Foto aus Mediathek", systemImage: "photo.on.rectangle") }
                             .accessibilityIdentifier("memories-library")
                     }

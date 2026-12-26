@@ -78,7 +78,7 @@ struct AssistantView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .blattKopf("Reisehilfe", onClose: { dismiss() })
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("Vorlieben bearbeiten", systemImage: "heart") { showPreferences = true }
                         Button("Unterhaltung löschen", systemImage: "trash", role: .destructive) { showClearConfirmation = true }

@@ -264,7 +264,6 @@ struct TageslichtIdeaDeck: View {
                     .padding(.top, Stitch.Space.s)
                 }
                 .schrift(.klein)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .buttonStyle(.plain)
                 .foregroundStyle(ReiseStil.sekundaer)
                 .padding(.horizontal, 4)

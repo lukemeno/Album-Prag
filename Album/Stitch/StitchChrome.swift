@@ -80,6 +80,8 @@ struct KopfPersonen: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Reisegruppe und Einladungen")
+        // Die Kreise wachsen im Kopf nur begrenzt, langes Drücken zeigt sie bei großer Schrift groß.
+        .accessibilityShowsLargeContentViewer { Label("Reisegruppe", systemImage: "person.2") }
         .accessibilityIdentifier("trip-people")
     }
 }

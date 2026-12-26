@@ -343,8 +343,10 @@ struct SurpriseView: View {
                 .opacity(deck.answers.isEmpty ? 0 : 1)
                 .accessibilityHidden(deck.answers.isEmpty)
                 .accessibilityIdentifier("surprise-undo")
+                .frame(maxWidth: .infinity)
                 .overlay {
-                    if deck.answers.isEmpty { likeHint.fixedSize(horizontal: false, vertical: true) }
+                    // Bei großer Schrift bräuchte der Satz mehrere Zeilen, dort genügt der leere Knopf darunter.
+                    if deck.answers.isEmpty, !type.isAccessibilitySize { likeHint }
                 }
             if let target = deck.destination(picked: picked) {
                 Button("Los nach \(target.city.name)") { onGo(target.city) }

@@ -44,7 +44,6 @@ struct CollectionHomeView: View {
 /// Scrollfläche und Navigationsleiste, weil der Ideen-Tab schon scrollt.
 struct CollectionFeed: View {
     @Environment(AlbumStore.self) private var store
-    let compose: () -> Void
     @State private var selected: CollectionEntry?
 
     var body: some View {
@@ -59,9 +58,8 @@ struct CollectionFeed: View {
                     Text("Speichere Links und Nachrichten für deine Reise. Du kannst sie auch offline lesen.")
                         .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button(action: compose) { Label("In Sammlung", systemImage: "plus") }
-                        .buttonStyle(StitchButton(primary: true))
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .stitchCard(.flat, padding: Stitch.Space.page)
             } else {
                 LazyVStack(spacing: Stitch.Space.xs) {
@@ -271,6 +269,9 @@ struct CollectionDetailView: View {
                                     .onSubmit { if canSendComment { addComment() } }
                                     .accessibilityLabel("Kommentar")
                                     .accessibilityIdentifier("Collection-Comment")
+                                    .padding(.horizontal, Stitch.Space.m)
+                                    .padding(.vertical, Stitch.Space.s)
+                                    .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                                 Button(action: addComment) {
                                     Image(systemName: "arrow.up.circle.fill")
                                         .font(.title2)
@@ -291,7 +292,7 @@ struct CollectionDetailView: View {
             .background(PaperBackground())
             .blattKopf("Beitrag", closeLabel: "Fertig", onClose: { dismiss() })
             .festeAktion { placeButton }
-            .toolbar { ToolbarItem(placement: .primaryAction) { Button("Beitrag löschen", systemImage: "trash", role: .destructive) { confirmDelete = true } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Beitrag löschen", systemImage: "trash", role: .destructive) { confirmDelete = true } } }
             .confirmationDialog("Diesen Beitrag löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) { deletePost() }
             }
