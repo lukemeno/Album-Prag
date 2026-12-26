@@ -60,3 +60,4 @@ noscript { display: block; padding: 1.25rem; text-align: center; }
 .lesen a { overflow-wrap: anywhere; }
 .lesen .haupt { color: var(--auf-aktion); max-width: 22rem; }
 .lesen .fuss { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--linie); }
+.lesen ul + p { margin-top: .75rem; }

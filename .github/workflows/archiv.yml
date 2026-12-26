@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   archiv:
-    if: contains(github.event.head_commit.message, 'Archiv: ja')
+    if: "contains(github.event.head_commit.message, 'Archiv: ja')"
     runs-on: macos-26
     timeout-minutes: 90
     steps:
