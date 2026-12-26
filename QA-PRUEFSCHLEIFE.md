@@ -19,7 +19,7 @@ Jeder Push auf einen Branch `claude/…` baut die App auf einem macOS-Rechner vo
 
 ## Regeln
 
-* Es laufen höchstens fünf macOS-Jobs gleichzeitig, für alle Branches zusammen. Änderungen bündeln und während der Arbeit nur betroffene Tests wählen. Ein neuer Push bricht den alten Lauf desselben Branches ab. Bei Engpässen findet GitHub manchmal keinen Mac und bricht den wartenden Job nach 15 bis 30 Minuten ab („not acquired by Runner“). Dann nur die abgebrochenen Jobs neu starten: `gh api -X POST repos/lukemeno/album-prag/actions/runs/<Lauf>/rerun-failed-jobs`.
+* Es laufen höchstens fünf macOS-Jobs gleichzeitig, für alle Branches zusammen. Änderungen bündeln und während der Arbeit nur betroffene Tests wählen. Ein neuer Push bricht den alten Lauf desselben Branches ab. Bei Engpässen findet GitHub manchmal keinen Mac und bricht den wartenden Job nach 15 bis 30 Minuten ab („not acquired by Runner“). Neu starten geht nur auf der GitHub-Seite, die Cloud-Threads dürfen es nicht. Dort läuft die Prüfung mit dem nächsten Push oder auf dem Sammelbranch mit.
 * `.github/pruefen/bekannt-rot.txt` nennt Tests, die schon vor der Einrichtung rot waren. Sie laufen mit, färben den Lauf aber nicht rot. Reparierte Tests austragen, neue Fehler nie eintragen.
 * Neue Screens bekommen einen Test in `ScreenKatalogUITests`, sonst fehlen sie in den Bildern. Neue Funktionen bekommen einen Test, der sie bedient. Neue Testdateien müssen auch in `Album.xcodeproj` eingetragen sein.
 * Protokolle und Artefakte sind öffentlich. Bilder und Meldungen werden deshalb verschlüsselt abgelegt. Den Schlüssel sucht `QA/pruefen.py` unter `PRUEF_SCHLUESSEL`, sonst im gemeinsamen Projektordner. Er gehört nie ins Repo.
