@@ -10,8 +10,9 @@ on:
 permissions:
   contents: read
 
+# Ein neuer Push bricht den alten Lauf ab. Auf dem Sammelbranch läuft jeder Stand zu Ende.
 concurrency:
-  group: pruefen-${{ github.ref }}
+  group: pruefen-${{ github.ref }}${{ github.ref == 'refs/heads/claude/project-thread-7fhkq1' && github.sha || '' }}
   cancel-in-progress: true
 
 jobs:
