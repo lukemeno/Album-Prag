@@ -419,6 +419,12 @@ struct PlacesDrawer: View {
             .onChange(of: detent) { _, _ in
                 updateListPosition(using: proxy)
             }
+            // Die Karte öffnet erst ohne, dann mit Tag. Der Sprung zu heute zählt erst, wenn „Alle“ zu sehen ist.
+            .onChange(of: day) { _, day in
+                pendingInitialScrollTarget = nil
+                initialScrollApplied = false
+                if day == nil { updateListPosition(using: proxy) }
+            }
             .onAppear {
                 updateListPosition(using: proxy)
             }

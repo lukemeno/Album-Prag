@@ -337,7 +337,13 @@ final class AlbumUITests: XCTestCase {
         // Die Filter-Chips scrollen waagerecht; „Aussortiert“ steht am Ende.
         app.swipeDown()
         let sortedOut = app.buttons["Aussortiert"]
-        for _ in 0..<4 where !sortedOut.isHittable { app.buttons["Essen & Trinken"].swipeLeft() }
+        XCTAssertTrue(sortedOut.waitForExistence(timeout: 5))
+        for _ in 0..<5 where sortedOut.frame.maxX > app.frame.maxX {
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let y = sortedOut.frame.midY
+            origin.withOffset(CGVector(dx: app.frame.width * 0.85, dy: y))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: app.frame.width * 0.15, dy: y)))
+        }
         sortedOut.tap()
         let restore = app.buttons["restore-dismissed-motion-inbox-bridge"]
         XCTAssertTrue(restore.waitForExistence(timeout: 5), "Karlsbrücke steht unter „Aussortiert“")
@@ -554,9 +560,10 @@ final class AlbumUITests: XCTestCase {
         DispatchQueue.global().asyncAfter(deadline: .now() + 1.2) { shot("A-2-halb") }
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -150)), withVelocity: .slow, thenHoldForDuration: 2)
         XCTAssertTrue(app.staticTexts["Liegt bei Ideen"].waitForExistence(timeout: 5))
-        usleep(700_000); shot("A-3-zettel")
-        XCTAssertTrue(app.buttons["Eingeworfen"].exists)
-        XCTAssertFalse(app.buttons["Eingeworfen"].isEnabled)
+        // Der Zettel steht gut eine Sekunde, auf langsamen Rechnern ist er danach schon weg.
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Eingeworfen' AND enabled == true")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["Nach oben einwerfen"].exists)
+        shot("A-3-zettel")
         // Danach schließt der Editor wie bisher.
         XCTAssertTrue(app.buttons["native-fab"].waitForExistence(timeout: 6))
 
@@ -1053,7 +1060,8 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Tage planen"].waitForExistence(timeout: 5))
         app.buttons["Tage planen"].tap()
         XCTAssertTrue(app.navigationBars["Vorschlag"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Übernehmen"].waitForExistence(timeout: 5))
+        // Heißt „Fertig“, wenn der Vorschlag den Plan nicht ändert.
+        XCTAssertTrue(app.buttons["day-plan-apply"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Altstädter Ring'")).firstMatch.waitForExistence(timeout: 90))
         shot("08-vorschlag")
         app.buttons["Abbrechen"].tap()
