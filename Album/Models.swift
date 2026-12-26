@@ -913,6 +913,10 @@ enum AlbumMerge {
         // another trip field was changed more recently on one device.
         merged.expenses = ledgerUnion(local.expenses, remote.expenses)
         merged.settlements = ledgerUnion(local.settlements, remote.settlements)
+        // Treten zwei gleichzeitig bei, tragen beide Fassungen denselben Zeitstempel. Keiner darf den anderen verdrängen.
+        if !takeRemote, remote.updatedAt == local.updatedAt, let others = remote.travelers {
+            merged.travelers = others + (local.travelers ?? []).filter { !others.contains($0) }
+        }
         merged.updatedAt = max(local.updatedAt, remote.updatedAt)
         return merged
     }

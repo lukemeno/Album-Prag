@@ -238,7 +238,7 @@ final class SyncRegressionTests: XCTestCase {
     }
 
     func testDirtyPlaceMergesStampedPlanWithNewerRemoteVoteAndKeepsDirtyMarker() async throws {
-        let store = AlbumStore(root: root)
+        let store = AlbumStore(root: root, localName: "Luke")
         let id = "dirty-plan-vote"
         let planDate = try XCTUnwrap(TripDay(rawValue: "2027-05-01"))
         let localPlanStamp = Date(timeIntervalSinceReferenceDate: 100)

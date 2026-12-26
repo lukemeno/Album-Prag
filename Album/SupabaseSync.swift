@@ -876,7 +876,8 @@ private struct V2RevisionCache: Codable {
     private func applyTripRow(_ row: TripRow, store: AlbumStore) {
         let merged = AlbumMerge.trip(local: store.data.trip, remote: row.payload)
         store.data.trip = merged
-        if merged.expenses != row.payload.expenses || merged.settlements != row.payload.settlements {
+        let joinedAtTheSameTime = merged.updatedAt == row.payload.updatedAt && merged.travelers != row.payload.travelers
+        if merged.expenses != row.payload.expenses || merged.settlements != row.payload.settlements || joinedAtTheSameTime {
             store.data.dirty.insert("trip")
         } else if merged == row.payload {
             // A recent server write can still contain an older offline edit.

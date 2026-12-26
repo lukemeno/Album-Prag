@@ -28,7 +28,8 @@ final class TodayPresentationTests: XCTestCase {
     }
 
     func testNextStopMovesOnWhenNobodyMarksVisits() {
-        let stops = [600, 720, 900].map {
+        let minutes: [Int] = [600, 720, 900]
+        let stops: [PlanStop] = minutes.map {
             PlanStop(place: Place(id: "\($0)", title: "Halt"), slot: "", arrivalMinute: $0, durationMinutes: 45)
         }
         XCTAssertEqual(stops.nextOpen(at: 540)?.id, "600")
