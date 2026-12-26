@@ -105,6 +105,10 @@ extension AlbumUITests {
         let drawerHandle = app.buttons.matching(NSPredicate(format: "label IN %@", ["Liste ausklappen", "Liste einklappen"])).firstMatch
         XCTAssertTrue(drawerHandle.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["place-row-\(expectedPlaceID)"].waitForExistence(timeout: 8), "Pin und Kartenzeile müssen dieselbe Place-ID verwenden")
+        for cluster in clusterQuery.allElementsBoundByIndex where cluster.exists {
+            XCTAssertFalse(cluster.frame.insetBy(dx: 4, dy: 4).intersects(pin.frame.insetBy(dx: 4, dy: 4)),
+                           "Eine Gruppe darf nicht hinter der gewählten Marke hervorschauen")
+        }
         attachAccessibilityScreen(app, name: "Karte mit ausgewähltem Ort")
         try auditAccessibility(app, screen: "Karte mit ausgewähltem Ort")
     }
