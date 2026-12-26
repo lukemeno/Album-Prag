@@ -3,6 +3,18 @@ import UIKit
 
 // Gemeinsame Bausteine der Hauptansichten (Welle A): Kopf, Umschalter, Aktionszeile, Chips, Leerzustand.
 
+/// Druckzustand für Karten und Fotos als Knopf: gibt leicht nach und dunkelt kaum ab.
+/// Für Zeilen und Text bleibt `.plain`.
+struct KartenDruck: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .brightness(configuration.isPressed ? -0.03 : 0)
+            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.975 : 1)
+            .animation(reduceMotion ? nil : Stitch.Motion.press, value: configuration.isPressed)
+    }
+}
+
 /// Runder weißer Knopf mit Symbol, als Label für `Menu` (gleiche Optik wie `HeaderIconButton`).
 struct HeaderIconLabel: View {
     let symbol: String
@@ -107,6 +119,7 @@ struct SegmentPair: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Environment(\.dynamicTypeSize) private var type
+    @Namespace private var auswahl
 
     var body: some View {
         Group {
@@ -140,7 +153,11 @@ struct SegmentPair: View {
                     .padding(.vertical, Stitch.Space.xs)
                     .foregroundStyle(selection == index ? Stitch.ink : Stitch.inkSoft)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(selection == index ? Stitch.card : Color.clear, in: Capsule())
+                    .background {
+                        if selection == index {
+                            Capsule().fill(Stitch.card).matchedGeometryEffect(id: "auswahl", in: auswahl)
+                        }
+                    }
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -268,13 +285,6 @@ struct DeleteConfirmSheet<Preview: View>: View {
                             .accessibilityAddTraits(.isHeader)
                         Text(message).schrift(.neben).foregroundStyle(Stitch.ink)
                             .fixedSize(horizontal: false, vertical: true)
-                        Button("Behalten", action: onKeep)
-                            .buttonStyle(StitchButton(primary: true))
-                            .accessibilityIdentifier("delete-keep")
-                        Button("Löschen", role: .destructive, action: onDelete)
-                            .buttonStyle(TextActionButton(tint: deleteConfirmDestructiveTint))
-                            .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
-                            .accessibilityIdentifier("delete-confirm")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .stitchCard(.pinned, padding: Stitch.Space.m)
@@ -282,6 +292,14 @@ struct DeleteConfirmSheet<Preview: View>: View {
                 .padding(Stitch.Space.page)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .festeAktion {
+                Button("Löschen", role: .destructive, action: onDelete)
+                    .buttonStyle(TextActionButton(tint: deleteConfirmDestructiveTint))
+                    .accessibilityIdentifier("delete-confirm")
+                Button("Behalten", action: onKeep)
+                    .buttonStyle(StitchButton(primary: true))
+                    .accessibilityIdentifier("delete-keep")
+            }
         }
         .background(PaperBackground())
         .presentationDetents([.large])

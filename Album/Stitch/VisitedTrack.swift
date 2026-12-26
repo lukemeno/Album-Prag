@@ -53,7 +53,7 @@ struct BesuchtKnopf: View {
                 .background(Stitch.Stamp.mint, in: RoundedRectangle(cornerRadius: Stitch.Size.button / 2, style: .continuous))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .accessibilityLabel("Als besucht markieren")
         .accessibilityIdentifier("Besucht-Spur")
     }

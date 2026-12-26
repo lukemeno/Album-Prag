@@ -71,9 +71,9 @@ struct NativeHomeView: View {
                                 .padding(Stitch.Space.l)
                             }
                             .frame(height: 236)
-                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                            .background(Stitch.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Stitch.line))
+                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+                            .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous).strokeBorder(Stitch.line))
                         }
                         .buttonStyle(.plain)
                         .matchedGeometryEffect(id: "trip-card", in: namespace)
@@ -517,8 +517,8 @@ struct NativeTripView: View {
             Color.clear.frame(minHeight: 214)
                 .overlay {
                     ZStack {
-                        if let first = photos.first, let image = UIImage(contentsOfFile: store.tripMemoryURL(for: first).path) {
-                            Image(uiImage: image).resizable().scaledToFill()
+                        if let first = photos.first {
+                            LokaleFotoflaeche(url: store.tripMemoryURL(for: first)) { ReiseMotiv(destination: destination) }
                         } else {
                             ReiseMotiv(destination: destination)
                         }
@@ -541,11 +541,7 @@ struct NativeTripView: View {
                     ForEach(small) { photo in
                         Color.clear.frame(height: 118)
                             .overlay {
-                                if let image = UIImage(contentsOfFile: store.tripMemoryURL(for: photo, thumbnail: true).path) {
-                                    Image(uiImage: image).resizable().scaledToFill()
-                                } else {
-                                    Stitch.card
-                                }
+                                LokaleFotoflaeche(url: store.tripMemoryURL(for: photo, thumbnail: true)) { Stitch.card }
                             }
                             .clipped()
                             .accessibilityHidden(true)
@@ -643,7 +639,7 @@ struct NativeTripView: View {
             .contentShape(Rectangle())
             .stitchCard()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Album ansehen")
@@ -663,7 +659,7 @@ struct NativeTripView: View {
     private var tripArtwork: some View {
         ReiseMotiv(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName)
             .aspectRatio(2, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
             .accessibilityHidden(true)
     }
 
@@ -808,16 +804,18 @@ struct DayChoiceSheet: View {
                         }
                     }
                     .stitchCard(.pinned, padding: Stitch.Space.m)
-                    Button("Noch offen lassen") {
-                        if place.franked { store.assign(place, toDate: nil) }
-                        close()
-                    }
-                    .buttonStyle(StitchButton())
-                    .accessibilityIdentifier("native-day-open")
                 }
-                .padding(.horizontal, Stitch.Space.page).padding(.bottom, Stitch.Space.xl)
+                .padding(.horizontal, Stitch.Space.page).padding(.bottom, Stitch.Space.l)
             }
             .scrollIndicators(.hidden)
+            .festeAktion {
+                Button("Noch offen lassen") {
+                    if place.franked { store.assign(place, toDate: nil) }
+                    close()
+                }
+                .buttonStyle(StitchButton())
+                .accessibilityIdentifier("native-day-open")
+            }
         }
         .background(PaperBackground())
         .presentationDetents([.medium, .large])

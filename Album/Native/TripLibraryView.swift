@@ -126,7 +126,7 @@ struct TripLibraryView: View {
                             firstCover(title: "Prag", subtitle: "Beispielreisen ansehen", destination: "Prag")
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(KartenDruck())
                         .accessibilityLabel("Beispielreisen ansehen")
                         .accessibilityIdentifier("library-examples")
                         #else
@@ -343,7 +343,7 @@ struct TripLibraryView: View {
             .clipShape(RoundedRectangle(cornerRadius: big ? Stitch.Radius.stage : Stitch.Radius.card, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .accessibilityValue(current ? "Zuletzt geöffnet" : "")
         .contextMenu {
             if !isExampleTrip {
