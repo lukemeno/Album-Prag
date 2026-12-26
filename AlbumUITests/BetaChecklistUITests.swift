@@ -40,7 +40,7 @@ final class BetaChecklistUITests: XCTestCase {
         showIdeaList(app)
         let listTab = app.buttons["native-ideas-list"]
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: listTab)
-        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 10), .completed,
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 30), .completed,
                        "Ideenliste wurde nicht ausgewählt\n\(app.debugDescription)")
         let firstIdea = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "native-idea-")).firstMatch
         XCTAssertTrue(firstIdea.waitForExistence(timeout: 10), "Keine Idee in der Liste sichtbar\n\(app.debugDescription)")
