@@ -50,6 +50,7 @@ targets:
         UIAppFonts: [Inter-Variable.ttf, Caveat-Variable.ttf]
         NSLocationWhenInUseUsageDescription: "Dein Standort zeigt auf der Karte, wo du gerade bist und wie weit die nächsten Orte entfernt sind."
         NSCameraUsageDescription: Album darf die Kamera verwenden, um eigene Reiseerinnerungen zu speichern.
+        NSPhotoLibraryAddUsageDescription: Album legt Bilder, die du aus dem Teilen-Menü sicherst, in deiner Fotomediathek ab.
         UIFileSharingEnabled: false
         LSSupportsOpeningDocumentsInPlace: true
         AlbumWebURL: $(ALBUM_WEB_URL)

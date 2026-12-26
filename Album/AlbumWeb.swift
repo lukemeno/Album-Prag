@@ -4,9 +4,21 @@ import Foundation
 /// Solange `ALBUM_WEB_URL` leer ist, gibt es keine. Dann verschickt die App `album://`-Links mit Anleitung
 /// und zeigt die mitgelieferte Liste, ohne etwas abzurufen. Einrichtung: `web/README.md`.
 enum AlbumWeb {
-    static let base: URL? = base(from: Bundle.main.object(forInfoDictionaryKey: "AlbumWebURL") as? String)
+    static let base: URL? = {
+        #if DEBUG
+        // Im Test eine Adresse vorgeben, damit die Zeilen zu Hilfe und Datenschutz sichtbar sind.
+        let env = ProcessInfo.processInfo.environment
+        if env["ALBUM_TEST_STORE"] != nil, let url = base(from: env["ALBUM_DEMO_WEB_URL"]) { return url }
+        #endif
+        return base(from: Bundle.main.object(forInfoDictionaryKey: "AlbumWebURL") as? String)
+    }()
     /// Seite im App Store, erst nach der Veröffentlichung gesetzt.
     static let appStore: URL? = base(from: Bundle.main.object(forInfoDictionaryKey: "AlbumStoreURL") as? String)
+
+    /// Pflichtseiten für den App Store. Ohne Web-Adresse fehlen sie, dann lehnt `QA/check-archive.py` das signierte Archiv ab.
+    static let datenschutz = page("datenschutz")
+    static let hilfe = page("hilfe")
+    static let melden = page("hilfe", fragment: "melden")
 
     /// Nur eine saubere https-Adresse ohne Anmeldedaten, Abfrage und Anker.
     static func base(from value: String?) -> URL? {

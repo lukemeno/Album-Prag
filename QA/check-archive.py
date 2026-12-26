@@ -64,9 +64,13 @@ def main():
         require((app / name).is_file() and (app / name).stat().st_size, f"Ressource fehlt: {name}")
     require((share / "PrivacyInfo.xcprivacy").is_file() and (share / "PrivacyInfo.xcprivacy").stat().st_size,
             "Datenschutzmanifest in AlbumShare fehlt")
-    for key in ["NSCameraUsageDescription", "NSLocationWhenInUseUsageDescription"]:
+    for key in ["NSCameraUsageDescription", "NSLocationWhenInUseUsageDescription", "NSPhotoLibraryAddUsageDescription"]:
         require(info.get(key, "").strip(), f"Nutzungstext fehlt: {key}")
+    if not args.unsigned:
+        require(info.get("AlbumWebURL", "").startswith("https://"),
+                "ALBUM_WEB_URL ist leer. Ohne sie fehlen in der App die Links zu Datenschutz und Hilfe (Richtlinie 5.1.1)")
     app_privacy = read_plist(app / "PrivacyInfo.xcprivacy")
+    require(app_privacy.get("NSPrivacyCollectedDataTypes"), "Das Datenschutzmanifest nennt keine erhobenen Daten")
     accessed = {
         entry.get("NSPrivacyAccessedAPIType"): set(entry.get("NSPrivacyAccessedAPITypeReasons", []))
         for entry in app_privacy.get("NSPrivacyAccessedAPITypes", [])

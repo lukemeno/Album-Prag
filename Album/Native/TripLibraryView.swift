@@ -440,6 +440,16 @@ private struct ProfilSheet: View {
                         .accessibilityIdentifier("library-delete-account")
                     }
                     .stitchCard(.flat, padding: Stitch.Space.m)
+                    if let hilfe = AlbumWeb.hilfe, let datenschutz = AlbumWeb.datenschutz {
+                        VStack(alignment: .leading, spacing: 0) {
+                            WebZeile(title: "Hilfe und Kontakt", symbol: "questionmark.circle", url: hilfe)
+                                .accessibilityIdentifier("library-help")
+                            Divider()
+                            WebZeile(title: "Datenschutz", symbol: "hand.raised", url: datenschutz)
+                                .accessibilityIdentifier("library-privacy")
+                        }
+                        .stitchCard(.flat, padding: Stitch.Space.m)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(Stitch.Space.page)

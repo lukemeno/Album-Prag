@@ -30,6 +30,10 @@ def ergebnis(fall):
     return letzter, letzter not in ROT and any(k.get("result") in ROT for k in laeufe)
 
 
+# Vorlagen für die Bilder im App Store, siehe store/README.md. Sie bleiben zusätzlich in voller Auflösung erhalten.
+STORE = {"15-ideen", "26-tagesplan", "27-karte", "62-fertige-reise", "64-ueberraschung-karte", "41-rueckblick-titel"}
+
+
 def verkleinern(quelle, ziel):
     subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "75", "--resampleWidth", "804",
                     str(quelle), "--out", str(ziel)], check=True, stdout=subprocess.DEVNULL)
@@ -64,6 +68,9 @@ def main():
 
     for bild in pathlib.Path("roh", name).rglob("*.png"):
         verkleinern(bild, paket / "bilder" / f"{bild.stem}.jpg")
+        if bild.stem in STORE:
+            (paket / "store").mkdir(exist_ok=True)
+            (paket / "store" / bild.name).write_bytes(bild.read_bytes())
     ordner = pathlib.Path("roh", f"{name}-rot")
     if (ordner / "manifest.json").exists():
         for test in json.loads((ordner / "manifest.json").read_text()):

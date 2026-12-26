@@ -188,7 +188,7 @@ import UIKit
         let environment = ProcessInfo.processInfo.environment
         if environment["ALBUM_TEST_STORE"] != nil, environment["ALBUM_LIBRARY_QA"] != "1" {
             if !library.restoreLastOpenedTrip(),
-               let id = library.createBlankTrip(title: "QA-Reise", destination: "Prag") {
+               let id = library.createBlankTrip(title: environment["ALBUM_DEMO_TITLE"] ?? "QA-Reise", destination: "Prag") {
                 library.open(id)
             }
             return
