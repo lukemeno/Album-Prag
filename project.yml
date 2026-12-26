@@ -47,9 +47,6 @@ targets:
           UIColorName: LaunchPaper
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
         UIAppFonts: [Inter-Variable.ttf, Caveat-Variable.ttf]
         NSLocationWhenInUseUsageDescription: "Dein Standort zeigt auf der Karte, wo du gerade bist und wie weit die nächsten Orte entfernt sind."
         NSCameraUsageDescription: Album darf die Kamera verwenden, um eigene Reiseerinnerungen zu speichern.

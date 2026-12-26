@@ -14,7 +14,7 @@ Native SwiftUI-App mit einer Bibliothek eigener Reisen. Neuinstallationen und ne
 
 Jede Reise hat einen eigenen lokalen Ordner, eigene Ideen, Unterlagen, Fotos und Ausgaben. Ein Einladungslink öffnet eine zusätzliche passende Reise, statt das aktuelle Album zu überschreiben. Der bisherige Ordner `Application Support/Album` bleibt bei der Übernahme unverändert; aktive Daten liegen unter `Application Support/AlbumLibrary/Trips/<UUID>`.
 
-Das Projekt ist bereits mit dem Album-Supabase-Backend konfiguriert; für den normalen Start müssen keine Zugangsdaten eingegeben werden. Die App unterstützt Hoch- und Querformat sowie beide Drehrichtungen. Im Querformat wechselt das Ortsblatt auf die linke Seite. Karte, Ortssuche und TikTok-oEmbed benötigen Internet. Instagram wird nicht ausgelesen.
+Das Projekt ist bereits mit dem Album-Supabase-Backend konfiguriert; für den normalen Start müssen keine Zugangsdaten eingegeben werden. Die App läuft vorerst nur im Hochformat (`UISupportedInterfaceOrientations` in `Info.plist` und `project.yml`). Karte, Ortssuche und TikTok-oEmbed benötigen Internet. Instagram wird nicht ausgelesen.
 
 ## Eigenes Supabase-Projekt (optional)
 

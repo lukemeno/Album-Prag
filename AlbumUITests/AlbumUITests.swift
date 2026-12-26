@@ -265,27 +265,9 @@ final class AlbumUITests: XCTestCase {
         fullPhotoScreenshot.name = "Ganzes Foto im Vollbild"
         fullPhotoScreenshot.lifetime = .keepAlways
         add(fullPhotoScreenshot)
-        for (orientation, name) in [
-            (UIDeviceOrientation.landscapeLeft, "Vollbildfoto Querformat links"),
-            (.landscapeRight, "Vollbildfoto Querformat rechts")
-        ] {
-            XCUIDevice.shared.orientation = orientation
-            sleep(2)
-            XCTAssertTrue(app.buttons["Foto schließen"].isHittable, "Foto schließen bleibt in \(name) erreichbar")
-            let frame = app.windows.firstMatch.frame
-            XCTAssertGreaterThan(frame.width, frame.height, "Das Vollbildfoto muss sich an \(name) anpassen")
-            XCTAssertEqual(viewerPhoto.frame.midX, frame.midX, accuracy: 40, "Das Foto muss in \(name) im sichtbaren Fenster zentriert bleiben")
-            XCTAssertEqual(viewerPhoto.frame.midY, frame.midY, accuracy: 40, "Das Foto muss in \(name) auch vertikal im sichtbaren Fenster zentriert bleiben")
-            if orientation == .landscapeLeft {
-                let landscapeScreenshot = XCTAttachment(screenshot: app.screenshot())
-                landscapeScreenshot.name = name
-                landscapeScreenshot.lifetime = .keepAlways
-                add(landscapeScreenshot)
-            }
-        }
-        XCUIDevice.shared.orientation = .portrait
-        sleep(2)
-        XCTAssertLessThan(app.windows.firstMatch.frame.width, app.windows.firstMatch.frame.height)
+        let photoFrame = app.windows.firstMatch.frame
+        XCTAssertEqual(viewerPhoto.frame.midX, photoFrame.midX, accuracy: 40, "Das Foto steht in der Mitte")
+        XCTAssertEqual(viewerPhoto.frame.midY, photoFrame.midY, accuracy: 40, "Das Foto steht auch senkrecht in der Mitte")
         app.buttons["Foto schließen"].tap()
 
         let photo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Foto von Altstädter Ring'")).firstMatch
@@ -916,31 +898,8 @@ final class AlbumUITests: XCTestCase {
         reopenGrabber.tap()
         XCTAssertTrue(placesList.waitForExistence(timeout: 4), "Die geschlossene Ortsliste lässt sich nicht wieder öffnen")
         XCTAssertTrue(app.buttons["Liste ausklappen"].waitForExistence(timeout: 4))
-
-        // iOS ignoriert Hochkant umgedreht auf iPhone-Modellen ohne Home-Button.
-        for (orientation, name) in [
-            (UIDeviceOrientation.landscapeLeft, "map-landscape-left"),
-            (.landscapeRight, "map-landscape-right")
-        ] {
-            XCUIDevice.shared.orientation = orientation
-            sleep(3)
-            XCTAssertTrue(app.mapScreen.exists, "Karte bleibt in \(name) sichtbar")
-            let expectsLandscape = orientation == .landscapeLeft || orientation == .landscapeRight
-            let frame = app.windows.firstMatch.frame
-            XCTAssertEqual(frame.width > frame.height, expectsLandscape, "Fenstergeometrie passt nicht zu \(name): \(frame)")
-            XCTAssertEqual(XCUIDevice.shared.orientation, orientation, "Simulator meldet nicht \(name)")
-            shot(name)
-        }
-        XCUIDevice.shared.orientation = .portrait
-        sleep(3)
-        XCTAssertTrue(app.mapScreen.exists, "Karte kehrt ins Hochformat zurück")
-        let portraitFrame = app.windows.firstMatch.frame
-        XCTAssertLessThan(portraitFrame.width, portraitFrame.height, "Fenstergeometrie bleibt nach der Rotation im Querformat")
-        XCTAssertEqual(XCUIDevice.shared.orientation, .portrait)
-        shot("map-portrait-restored")
     }
 
-    /// Zusammengefasste Fotomarken zoomen in den Bereich; ein einzelner Pin öffnet denselben Ort in der Liste.
     /// Texte in der Ortsliste wachsen mit der Schriftgröße. Das Audit kann das an der springenden Liste nicht messen.
     func testMapListGrowsWithDynamicType() throws {
         guard let store = ProcessInfo.processInfo.environment["ALBUM_PLAN_STORE"] else {
@@ -972,6 +931,7 @@ final class AlbumUITests: XCTestCase {
         }
     }
 
+    /// Zusammengefasste Fotomarken zoomen in den Bereich; ein einzelner Pin öffnet denselben Ort in der Liste.
     func testMapPinClustersZoomToPlaces() throws {
         guard let store = ProcessInfo.processInfo.environment["ALBUM_PLAN_STORE"] else {
             throw XCTSkip("Keine vorbereiteten Orte")
