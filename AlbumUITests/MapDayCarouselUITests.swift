@@ -15,7 +15,7 @@ final class MapDayCarouselUITests: XCTestCase {
 
     private func tap(_ id: String) {
         let button = app.buttons[id].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), id)
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "\(id)\n\(app.debugDescription)")
         button.tap()
     }
 
