@@ -116,19 +116,15 @@ final class TripRecapStoryUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Fotos schließen"].waitForExistence(timeout: 5))
     }
 
-    func testAlbumActionsWithLargeTextAndInLandscape() {
+    func testAlbumActionsWithLargeText() {
         let app = launch(withMemories: true, largeText: true)
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
         let story = app.buttons["recap-open"]
         let photos = app.buttons["album-add-photos"]
-        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
-            XCUIDevice.shared.orientation = orientation
-            XCTAssertTrue(story.waitForExistence(timeout: 5))
-            XCTAssertTrue(story.isHittable && photos.isHittable)
-            XCTAssertLessThanOrEqual(story.frame.maxY, app.buttons["native-tab-album"].frame.minY)
-            XCTAssertFalse(story.frame.intersects(photos.frame))
-            captureAlbum(orientation.isPortrait ? "proof-gross" : "proof-quer")
-        }
+        XCTAssertTrue(story.waitForExistence(timeout: 5))
+        XCTAssertTrue(story.isHittable && photos.isHittable)
+        XCTAssertLessThanOrEqual(story.frame.maxY, app.buttons["native-tab-album"].frame.minY)
+        XCTAssertFalse(story.frame.intersects(photos.frame))
+        captureAlbum("proof-gross")
     }
 
     func testEmptyAlbumOffersPhotosAndMapWithoutStory() {

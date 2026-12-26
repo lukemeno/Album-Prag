@@ -44,11 +44,9 @@ final class FullJourneyUITests: XCTestCase {
         XCUIDevice.shared.orientation = orientation
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 5))
-        if orientation == .portrait {
-            XCTAssertLessThan(window.frame.width, window.frame.height)
-        } else {
-            XCTAssertGreaterThan(window.frame.width, window.frame.height)
-        }
+        // Die App ist auf Hochformat festgelegt und dreht sich nicht mit.
+        sleep(1)
+        XCTAssertLessThan(window.frame.width, window.frame.height)
     }
 
     private func restorePortrait() {
@@ -280,7 +278,7 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertTrue(undoneTrack.waitForExistence(timeout: 5))
         XCTAssertEqual(undoneTrack.label, "Als besucht markieren", "Der Besuch ist über den aktuellen Toggle zurückgenommen")
 
-        // Keep the nested sheet path usable after the round trip in both landscapes.
+        // Keep the nested sheet path usable after the round trip with the device turned both ways.
         for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight, .portrait] {
             rotate(app, orientation)
             XCTAssertTrue(app.buttons["Schließen"].isHittable)
@@ -487,10 +485,7 @@ final class FullJourneyUITests: XCTestCase {
             }
         }
         for (orientation, name) in [
-            (UIDeviceOrientation.portrait, "Portrait"),
-            (.landscapeLeft, "Landscape links"),
-            (.landscapeRight, "Landscape rechts"),
-            (.portrait, "Portrait zurück")
+            (UIDeviceOrientation.portrait, "Portrait")
         ] {
             rotate(app, orientation)
             let collapseButton = app.buttons["Liste einklappen"]

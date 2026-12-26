@@ -859,4 +859,6 @@ Abschlussprüfung mit 445 Unit-Tests, davon 8 übersprungen und 0 fehlgeschlagen
 
 **Runde 3:** Auf der letzten Seite des Rückblicks blätterte „Als Video teilen“ zurück, statt das Video zu öffnen, das ist behoben. Die leere Sammlung hat ihre Aktion fest unten. Das X steht auf jedem Blatt ganz rechts. Drei Ausnahmen im Audit sind im Test mit Messwerten begründet. Für „Ihr seid beide dafür“ gibt es die Testreise `ALBUM_DEMO_AGREE`.
 
-**Offen:** Bewegung, Haptik und Kamera auf einem echten iPhone sowie iOS 17 und 18. Der Katalog läuft nur auf dem neuesten Simulator. Im Querformat bleibt auf Reise und Tag wenig Platz für den Inhalt.
+**Offen:** Bewegung, Haptik und Kamera auf einem echten iPhone sowie iOS 17 und 18. Der Katalog läuft nur auf dem neuesten Simulator.
+
+**Hochformat (26.12.2026):** Die App ist vorerst auf Hochformat festgelegt, weil im Querformat auf Reise und Tag kaum Platz für den Inhalt blieb. Auch Vollbildfotos drehen sich nicht mehr mit. Der Code für das seitliche Kartenblatt bleibt erhalten. Zurückdrehen: die drei anderen Ausrichtungen in `Album/Info.plist` und `project.yml` wieder eintragen und die Drehtests aus der Versionsgeschichte holen.

@@ -554,16 +554,18 @@ final class ScreenKatalogUITests: XCTestCase {
         shot("68-konto-loeschen")
     }
 
-    func test69_Querformat() {
+    /// Die App bleibt im Hochformat, auch wenn das iPhone quer gehalten wird.
+    func test69_BleibtImHochformat() {
         launch(.unterwegs)
         expect(app.buttons["native-tab-plan"], "Dock")
-        openTab("plan")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        shot("69-quer-reise")
-        openTab("day")
-        shot("69-quer-tag")
-        openTab("ideas")
-        shot("69-quer-ideen")
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight] {
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            let frame = app.windows.firstMatch.frame
+            XCTAssertLessThan(frame.width, frame.height)
+            XCTAssertTrue(app.buttons["native-tab-plan"].isHittable)
+        }
     }
 
     // MARK: Neu, leer, unterwegs
