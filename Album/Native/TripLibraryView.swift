@@ -132,7 +132,7 @@ struct TripLibraryView: View {
                         .accessibilityLabel("Beispielreisen ansehen")
                         .accessibilityIdentifier("library-examples")
                         #else
-                        firstCover(title: "Wohin geht’s?", subtitle: "Plane deine erste Reise", destination: "See")
+                        firstCover(title: "Wohin geht’s?", subtitle: "Plane deine erste Reise", destination: "Lissabon")
                         #endif
                     } else {
                         shelf

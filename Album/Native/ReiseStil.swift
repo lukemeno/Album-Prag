@@ -25,9 +25,7 @@ struct ReiseMotiv: View {
         switch StudioCity(destination) {
         case .prag: return thumbnail ? "ReisePragMini" : "ReisePrag"
         case .paris: return thumbnail ? "StudioParis" : "ReiseParis"
-        case .porto: return "ReisePorto"
-        case .luzern: return "ReiseLuzern"
-        case .other: return "ReiseSee"
+        case .landscape(let name): return name
         }
     }
 
@@ -89,16 +87,37 @@ struct ReiseKontext: View {
     }
 }
 
-private enum StudioCity {
-    case prag, paris, porto, luzern, other
+/// Städte mit eigenem Bild. Neue Motive entstehen in `Design/Stadtmotive`; alle anderen Ziele zeigen den See.
+private enum StudioCity: Equatable {
+    case prag, paris
+    case landscape(String)
+
+    private static let motifs: [String: String] = [
+        "porto": "ReisePorto", "oporto": "ReisePorto",
+        "luzern": "ReiseLuzern", "lucerne": "ReiseLuzern",
+        "rom": "ReiseRom", "rome": "ReiseRom", "roma": "ReiseRom",
+        "barcelona": "ReiseBarcelona",
+        "lissabon": "ReiseLissabon", "lisbon": "ReiseLissabon", "lisboa": "ReiseLissabon",
+        "london": "ReiseLondon",
+        "amsterdam": "ReiseAmsterdam",
+        "kopenhagen": "ReiseKopenhagen", "copenhagen": "ReiseKopenhagen", "københavn": "ReiseKopenhagen", "kobenhavn": "ReiseKopenhagen",
+        "budapest": "ReiseBudapest",
+        "tokio": "ReiseTokio", "tokyo": "ReiseTokio",
+        "berlin": "ReiseBerlin",
+        "wien": "ReiseWien", "vienna": "ReiseWien",
+        "istanbul": "ReiseIstanbul", "istambul": "ReiseIstanbul",
+        "madrid": "ReiseMadrid",
+        "dubrovnik": "ReiseDubrovnik",
+        "mexiko-stadt": "ReiseMexiko", "mexiko stadt": "ReiseMexiko", "mexico city": "ReiseMexiko",
+        "ciudad de méxico": "ReiseMexiko", "ciudad de mexico": "ReiseMexiko", "cdmx": "ReiseMexiko"
+    ]
 
     init(_ destination: String) {
-        switch destination.split(separator: ",").first?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        let name = destination.split(separator: ",").first?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        switch name {
         case "prag", "praha", "prague": self = .prag
         case "paris": self = .paris
-        case "porto", "oporto": self = .porto
-        case "luzern", "lucerne": self = .luzern
-        default: self = .other
+        default: self = .landscape(Self.motifs[name] ?? "ReiseSee")
         }
     }
 }
@@ -114,16 +133,14 @@ struct StudioArtwork: View {
         switch StudioCity(destination) {
         case .prag: return "StudioPrag" + light
         case .paris: return "StudioParis" + light
-        case .porto: return "ReisePorto"
-        case .luzern: return "ReiseLuzern"
-        case .other: return "ReiseSee"
+        case .landscape(let name): return name
         }
     }
 
     var body: some View {
         GeometryReader { geo in
             let city = StudioCity(destination)
-            let landscape = city == .other || city == .porto || city == .luzern
+            let landscape = city != .prag && city != .paris
             let height = portrait && landscape ? min(geo.size.height, geo.size.width * 1.08) : geo.size.height
             let offset = portrait && landscape ? max(0, 2 * height - geo.size.width) * 0.30 : 0
             Image(asset).resizable().scaledToFill()

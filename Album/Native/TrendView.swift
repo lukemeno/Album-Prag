@@ -11,10 +11,8 @@ struct TrendPlacesView: View {
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: Stitch.Space.m) {
-            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text(city.name)
-                    .schrift(.ortGross)
-                    .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                CityCover(city: city.name, title: city.name)
                 Text(introduction)
                     .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                     .fixedSize(horizontal: false, vertical: true)
@@ -58,6 +56,24 @@ struct TrendPlacesView: View {
             .padding(.horizontal, Stitch.Space.page)
         }
         .padding(.horizontal, -Stitch.Space.page)
+    }
+}
+
+/// Das Bild der Stadt mit dem Titel der Seite.
+private struct CityCover: View {
+    @Environment(\.dynamicTypeSize) private var type
+    let city: String
+    let title: String
+
+    var body: some View {
+        Text(title).schrift(.ortGross)
+            .ohneWortbruch(title)
+            .foregroundStyle(.white)
+            .accessibilityAddTraits(.isHeader)
+            .padding(Stitch.Space.m)
+            .frame(maxWidth: .infinity, minHeight: type.isAccessibilitySize ? 220 : 180, alignment: .bottomLeading)
+            .background { ReiseMotiv(destination: city) }
+            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
     }
 }
 
@@ -249,10 +265,8 @@ struct TrendTripDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                    Text(trip.title)
-                        .schrift(.ortGross)
-                        .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                    CityCover(city: city.name, title: trip.title)
                     Text(trip.subtitle)
                         .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                 }
