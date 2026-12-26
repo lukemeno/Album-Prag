@@ -457,7 +457,7 @@ struct NativeTripView: View {
             addIdea
         } else if calendar.phase == .during, let place = focus?.place, place.coordinate != nil {
             RouteKnopf(place: place).accessibilityIdentifier("native-next-route")
-        } else if calendar.phase == .during, let stops = presentation?.stops, !stops.isEmpty, stops.allSatisfy(\.visited) {
+        } else if calendar.phase == .during, let stops = presentation?.stops, !stops.isEmpty, stops.allSatisfy(\.place.visited) {
             Button("Fotos vom Tag hinzufügen", systemImage: "photo.badge.plus") { sheet = .memories }
                 .buttonStyle(StitchButton(primary: true))
                 .accessibilityIdentifier("trip-day-photos")

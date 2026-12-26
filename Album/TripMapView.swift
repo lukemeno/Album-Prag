@@ -1124,7 +1124,7 @@ struct PlaceDetail: View {
         let saved = withAnimation(reduceMotion ? nil : Stitch.Motion.decisionReturn) {
             data.flatMap { store.addTripMemory(data: $0, placeID: place.id) }
         }
-        if saved != nil { Haptik.erfolg() } else { photoFailed = true }
+        if saved != nil { Haptik.erfolg() } else { _ = store.takeError(); photoFailed = true }
         self.photoItem = nil
     }
 
