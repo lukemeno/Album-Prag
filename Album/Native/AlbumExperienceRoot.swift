@@ -303,10 +303,12 @@ struct AlbumExperienceRoot: View {
         let board = UIPasteboard.general
         let raw = board.url?.absoluteString ?? board.string
         clipboardOffer = false
-        guard let raw else { return }
-        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let parsed = URL(string: value), ["http", "https"].contains(parsed.scheme?.lowercased()) else { return }
-        sheet = .add(Place(title: "", sourceURL: value, author: store.me))
+        // Kopiert wird oft Text mit einem Link darin, nicht nur der Link allein.
+        guard let raw, let link = LinkValidation.url(raw) else {
+            island.confirm("Kein Link in der Zwischenablage")
+            return
+        }
+        sheet = .add(Place(title: "", sourceURL: link.absoluteString, author: store.me))
     }
 
     /// Looking at pasteboard metadata is permission safe. Contents are read only after the user taps Einfügen.

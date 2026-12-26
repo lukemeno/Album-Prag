@@ -371,6 +371,32 @@ struct Place: Codable, Identifiable, Equatable {
     /// Weitere Fotos neben `image` für den Foto-Streifen (höchstens zwei). Nil: noch nicht gesucht.
     var gallery: [ExternalPlaceImage]?
     var updatedAt = Date()
+    /// Stand eines Formulars, übertragen auf den inzwischen gespeicherten Ort. Nur im Formular geänderte Felder gewinnen;
+    /// Stimmen, Fotos und Planung, die währenddessen dazukamen, bleiben erhalten.
+    func applyingChanges(since baseline: Place, to current: Place) -> Place {
+        var result = current
+        func take<Value: Equatable>(_ field: WritableKeyPath<Place, Value>) {
+            if self[keyPath: field] != baseline[keyPath: field] { result[keyPath: field] = self[keyPath: field] }
+        }
+        take(\.title); take(\.note); take(\.sourceURL); take(\.category); take(\.author)
+        // Titel, Adresse und Koordinate beschreiben gemeinsam einen Ort.
+        if address != baseline.address || lat != baseline.lat || lng != baseline.lng {
+            result.address = address; result.lat = lat; result.lng = lng
+        }
+        if image != baseline.image || gallery != baseline.gallery {
+            result.image = image; result.gallery = gallery
+        }
+        take(\.automaticPhotoSuppressed); take(\.openingHours); take(\.selectedGooglePlace)
+        take(\.deleted); take(\.visited); take(\.approvals); take(\.passedBy)
+        if franked != baseline.franked || deferred != baseline.deferred || plannedDate != baseline.plannedDate
+            || day != baseline.day || dayOrder != baseline.dayOrder {
+            result.franked = franked; result.deferred = deferred
+            result.plannedDate = plannedDate; result.day = day; result.dayOrder = dayOrder
+            result.planningSchemaVersion = planningSchemaVersion
+        }
+        return result
+    }
+
     var coordinate: CLLocationCoordinate2D? {
         guard let lat, let lng, lat.isFinite, lng.isFinite,
               (-90...90).contains(lat), (-180...180).contains(lng) else { return nil }
@@ -756,6 +782,22 @@ struct AlbumData: Codable {
         tripMemories = try values.decodeIfPresent([TripMemoryPhoto].self, forKey: .tripMemories) ?? []
         tripMemorySync = try values.decodeIfPresent([String: TripMemorySyncMetadata].self, forKey: .tripMemorySync) ?? [:]
         formerNames = try values.decodeIfPresent([String].self, forKey: .formerNames) ?? []
+    }
+
+    /// Trägt den eigenen Namen in die Reise ein, sonst sehen die anderen nicht, wer dabei ist.
+    /// Der Zeitstempel rückt nur minimal vor, damit eine gleichzeitige Änderung an Titel oder Daten gewinnt.
+    /// Geht der Eintrag dabei verloren, holt ihn der nächste Abgleich nach.
+    @discardableResult mutating func registerTraveler(_ me: String) -> Bool {
+        let name = me.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != "Ich" else { return false }
+        var names = trip.travelers ?? []
+        guard !names.contains(where: { TravelLedger.isSamePerson($0, name) }) else { return false }
+        // Hat eine ältere Fassung der Reise die Umbenennung überschrieben, verschwindet der frühere Name wieder.
+        names.removeAll { formerNames.contains($0) }
+        trip.travelers = names + [name]
+        trip.updatedAt = trip.updatedAt.addingTimeInterval(0.01)
+        dirty.insert("trip")
+        return true
     }
 
     /// Schreibt den eigenen Namen in Stimmen, Ideen und Ausgaben um. Ohne das zählt eine umbenannte Person doppelt.

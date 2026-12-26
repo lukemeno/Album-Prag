@@ -324,6 +324,16 @@ final class SyncRegressionTests: XCTestCase {
         XCTAssertEqual(store.data.dirty, ["doc-missing"])
     }
 
+    func testSavingAnOpenFormKeepsVotesThatArrivedMeanwhile() {
+        let opened = Place(title: "Café", note: "alt", lat: 50, lng: 14, approvals: ["Mia"])
+        var edited = opened; edited.note = "neu"
+        var current = opened; current.approvals = ["Mia", "Tom"]; current.title = "Café Savoy"
+        let saved = edited.applyingChanges(since: opened, to: current)
+        XCTAssertEqual(saved.note, "neu")
+        XCTAssertEqual(saved.title, "Café Savoy")
+        XCTAssertEqual(saved.approvals, ["Mia", "Tom"])
+    }
+
     func testRenamingKeepsVotesAndExpensesWithTheSamePerson() async throws {
         let store = AlbumStore(root: root, localName: "Luk")
         store.data.places = [Place(id: "p", title: "Letná", author: "Luk", approvals: ["Luk", "Mia"])]

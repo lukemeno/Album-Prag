@@ -24,13 +24,7 @@ public struct NativeExpensesView: View {
     private var balances: [String: Int] { TravelLedger.balances(expenses: expenses, settlements: settlements) }
     private var transfers: [TravelTransfer] { TravelLedger.transfers(expenses: expenses, settlements: settlements) }
     private var participants: [String] {
-        var names = [store.me]
-        names.append(contentsOf: store.data.trip.travelers ?? [])
-        names.append(contentsOf: expenses.flatMap { [$0.payer] + $0.participants })
-        var seen = Set<String>()
-        return names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && seen.insert($0).inserted }
-            .sorted { $0 == store.me ? true : $1 == store.me ? false : $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        TravelLedger.people(me: store.me, travelers: store.data.trip.travelers ?? [], expenses: expenses)
     }
 
     public var body: some View {
@@ -471,26 +465,47 @@ private struct NativeSettlementView: View {
     let transfers: [TravelTransfer]
     let me: String
     let onConfirm: ([TravelSettlement]) -> Bool
+    /// Vorausgewählt ist, was mich betrifft. Bin ich quitt, sind es die offenen Beträge der anderen.
+    @State private var chosen: Set<String>
     @State private var error: String?
+
+    init(transfers: [TravelTransfer], me: String, onConfirm: @escaping ([TravelSettlement]) -> Bool) {
+        self.transfers = transfers
+        self.me = me
+        self.onConfirm = onConfirm
+        let own = transfers.filter { $0.from == me || $0.to == me }
+        _chosen = State(initialValue: Set((own.isEmpty ? transfers : own).map(\.id)))
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                    Text("Diese Ausgleiche werden nur im Album vermerkt.")
+                    Text(transfers.count == 1 ? "Der Ausgleich wird nur im Album vermerkt."
+                         : "Wähle, was schon bezahlt ist. Es wird nur im Album vermerkt.")
                         .schrift(.neben).foregroundStyle(Stitch.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(transfers) { transfer in
-                        HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.s) {
-                            Text("\(transfer.from == me ? "Du" : transfer.from) an \(transfer.to == me ? "dich" : transfer.to)")
-                                .schrift(.text)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(euro(transfer.amountCents)).schrift(.text.semibold).monospacedDigit()
-                                .fixedSize()
+                        let isChosen = chosen.contains(transfer.id)
+                        Button {
+                            if isChosen { chosen.remove(transfer.id) } else { chosen.insert(transfer.id) }
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.s) {
+                                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(isChosen ? Stitch.ink : Stitch.inkSoft)
+                                    .accessibilityHidden(true)
+                                Text("\(transfer.from == me ? "Du" : transfer.from) an \(transfer.to == me ? "dich" : transfer.to)")
+                                    .schrift(.text)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(euro(transfer.amountCents)).schrift(.text.semibold).monospacedDigit()
+                                    .fixedSize()
+                            }
+                            .frame(minHeight: Stitch.Size.touch)
+                            .stitchCard(padding: Stitch.Space.s)
                         }
-                        .frame(minHeight: Stitch.Size.touch)
-                        .stitchCard(padding: Stitch.Space.s)
+                        .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(isChosen ? .isSelected : [])
                     }
                     if let error { Text(error).schrift(.klein).foregroundStyle(Stitch.action) }
                 }
@@ -500,10 +515,12 @@ private struct NativeSettlementView: View {
             .blattKopf("Ausgleichen", closeLabel: "Abbrechen", onClose: { dismiss() })
             .festeAktion {
                 Button("Als ausgeglichen markieren") {
-                    let entries = transfers.map { TravelSettlement(from: $0.from, to: $0.to, amountCents: $0.amountCents) }
+                    let entries = transfers.filter { chosen.contains($0.id) }.map { TravelSettlement(from: $0.from, to: $0.to, amountCents: $0.amountCents) }
                     if onConfirm(entries) { dismiss() } else { error = "Der Ausgleich konnte nicht gespeichert werden." }
                 }
                 .buttonStyle(StitchButton(primary: true))
+                .disabled(chosen.isEmpty)
+                .accessibilityIdentifier("settlement-confirm")
             }
         }
         .presentationDetents([.medium, .large])

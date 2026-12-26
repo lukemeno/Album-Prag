@@ -339,9 +339,8 @@ struct AssistantView: View {
 
     private func errorView(_ error: String) -> some View {
         let fromAction = (error == lastErrorFromAction)
-        let fromSuggestionSave = error.contains("Ortsvorschläge konnten nicht")
-        let networkError = !AssistantService.isLocal && !fromAction && !fromSuggestionSave && isNetworkError(error)
-        let canRetry = !fromAction && !fromSuggestionSave && !session.lastUserText.isEmpty && !session.isLoading
+        let networkError = !AssistantService.isLocal && !fromAction && isNetworkError(error)
+        let canRetry = !fromAction && !session.lastUserText.isEmpty && !session.isLoading
         return HStack(alignment: .top, spacing: Stitch.Space.s) {
             Image(systemName: networkError ? "wifi.exclamationmark" : "exclamationmark.circle")
                 .foregroundStyle(Stitch.action)

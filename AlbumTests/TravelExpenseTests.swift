@@ -158,4 +158,12 @@ final class TravelExpenseTests: XCTestCase {
         XCTAssertEqual(merged.expenses?.first?.title, "neu")
         XCTAssertEqual(merged.settlements?.map(\.id), ["settlement"])
     }
+
+    func testBookingNamesDoNotCountTheSamePersonTwice() {
+        let expense = TravelExpense(title: "Essen", amountCents: 1000, payer: "Tom", participants: ["Mia", "Tom"])
+        XCTAssertEqual(TravelLedger.people(me: "Mia", travelers: ["Mia Muster", "Tom Beispiel", "Ada Muster"], expenses: [expense]),
+                       ["Mia", "Ada Muster", "Tom"])
+        XCTAssertEqual(TravelLedger.people(me: "Ich", travelers: ["Anna Klein", "Anna Groß"], expenses: []),
+                       ["Ich", "Anna Groß", "Anna Klein"])
+    }
 }

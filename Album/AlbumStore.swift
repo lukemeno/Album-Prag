@@ -412,7 +412,7 @@ private struct PlaceResolutionSnapshot: Equatable {
     func publishShareContext() {
         guard callbacksActive, shareContextActive, !loadFailed, persist() else { return }
         let key = data.collaboration.map { "trip:\($0.tripID.uuidString)" } ?? "local:\(data.albumID)"
-        try? shareInbox.saveContext(ShareContext(tripKey: key, albumID: data.albumID))
+        try? shareInbox.saveContext(ShareContext(tripKey: key, albumID: data.albumID, tripTitle: tripName))
     }
 
     func drainShareQueue() {
@@ -438,7 +438,8 @@ private struct PlaceResolutionSnapshot: Equatable {
             }
             // A single app-group inbox can contain items for another trip.
             // Leave those entries untouched until that trip becomes active.
-            guard item.tripKey == context.tripKey else { continue }
+            // Vor dem Einladen geteilte Beiträge tragen noch den Schlüssel der rein lokalen Reise.
+            guard item.tripKey == ownKey || item.tripKey == "local:\(data.albumID)" else { continue }
             do {
                 if let url = item.url {
                     _ = try addCollectionPost(text: "", url: url, caption: item.payload, deterministicID: item.id)
@@ -715,15 +716,15 @@ private struct PlaceResolutionSnapshot: Equatable {
 
             if let matchIndex {
                 var place = data.places[matchIndex]
-                if place.deleted { place.deleted = false }
-                let wasHidden = place.deferred || place.passedBy.contains(me)
+                let wasHidden = place.deleted || place.deferred || place.passedBy.contains(me)
+                place.deleted = false
                 place.deferred = false
                 place.passedBy.removeAll { $0 == me }
                 place.updatedAt = Date()
                 data.places[matchIndex] = place
                 if wasHidden { restored += 1 } else { existingCount += 1 }
-                if !place.deleted { data.dirty.insert(place.id) }
-                if !place.deleted { photoQueuePlaces.append(place) }
+                data.dirty.insert(place.id)
+                photoQueuePlaces.append(place)
             } else {
                 let place = Place(
                     title: title,
@@ -1624,6 +1625,7 @@ private struct PlaceResolutionSnapshot: Equatable {
             syncStatus = service.hasMissingFiles ? "Synchronisiert · Einzelne Dateien fehlen noch" : "Synchronisiert"
             lastSyncAlert = nil
             succeeded = true
+            registerMe()
         } catch {
             guard isActive(generation), revision == invitationRevision else { return false }
             switch error {
@@ -1661,6 +1663,15 @@ private struct PlaceResolutionSnapshot: Equatable {
         error = message
     }
 
+    /// Erst nach einem gelungenen Abgleich, damit eine noch leere Kopie nie den Stand der Gruppe überschreibt.
+    private func registerMe() {
+        let previous = data
+        guard data.registerTraveler(me) else { return }
+        guard persist() else { data = previous; return }
+        // Der laufende Durchgang ist fertig; der nächste bringt den Namen zu den anderen.
+        scheduleSync()
+    }
+
     /// Nach einem Funkloch: abgleichen, sobald wieder Netz da ist, ohne dass jemand die App neu öffnet.
     func connectionRestored() {
         guard isShared, data.collaboration?.requiresInvitation != true else { return }
@@ -1671,7 +1682,10 @@ private struct PlaceResolutionSnapshot: Equatable {
     @discardableResult func renameMe(from old: String, to new: String) -> Bool {
         guard callbacksActive, !loadFailed else { return false }
         let previous = data
-        guard data.renameParticipant(from: old, to: new) else { return false }
+        let renamed = data.renameParticipant(from: old, to: new)
+        // Wer erst nach dem Beitreten einen Namen angibt, kommt damit auch bei den anderen an.
+        let registered = isShared && data.registerTraveler(new)
+        guard renamed || registered else { return false }
         guard persist() else { data = previous; return false }
         scheduleSync()
         return true
@@ -1735,6 +1749,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         data.dirty.formUnion(data.places.map(\.id))
         data.dirty.formUnion(data.documents.map { "doc-" + $0.id })
         data.dirty.insert("trip")
+        data.registerTraveler(me)
         guard persist() else { throw CocoaError(.fileWriteUnknown) }
         data.collaboration = try await service.createTrip(store: self)
         guard isActive(generation) else { throw CancellationError() }
@@ -1786,6 +1801,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         discovery.switchToCurrentScope(copyLocal: false)
         if shareContextActive { service.startRealtime { [weak self] in await self?.sync() } }
         syncStatus = "Album verbunden"
+        registerMe()
     }
 
     private func service() throws -> AlbumSyncService {

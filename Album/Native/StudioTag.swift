@@ -31,7 +31,7 @@ struct StudioTag: View {
             Group {
                 if ordering && stops.count > 1 { orderList(day: day, stops) } else { overview(day: day, stops) }
             }
-            .tabAktion { mainAction(stops) }
+            .tabAktion { mainAction(stops, day: day) }
             // Gescrollter Inhalt läuft unter der Statusleiste weich aus.
             // Nicht höher als der Abstand über dem Kopf, sonst verblasst der Titel.
             .overlay(alignment: .top) { WeicherRand(edge: .top, height: ordering ? 0 : Stitch.Space.xs) }
@@ -65,7 +65,7 @@ struct StudioTag: View {
                     let route = split ? AnyLayout(HStackLayout(alignment: .top, spacing: Stitch.Space.m)) : AnyLayout(VStackLayout(spacing: Stitch.Space.m))
                     route {
                         routePreview(day: day, stops: stops)
-                        timeline(stops)
+                        timeline(stops, day: day)
                     }
                 }
                 .padding(.horizontal, Stitch.Space.page)
@@ -104,12 +104,17 @@ struct StudioTag: View {
             .accessibilityIdentifier("native-dayplan-propose")
     }
 
-    @ViewBuilder private func mainAction(_ stops: [PlanStop]) -> some View {
+    /// Derselbe nächste Halt wie auf der Reise-Seite. Die Uhrzeit zählt nur am heutigen Tag.
+    private func nextStop(_ stops: [PlanStop], day: TripDay) -> PlanStop? {
+        stops.nextOpen(at: day == calendar.todayInTrip ? clock?.minute : nil)
+    }
+
+    @ViewBuilder private func mainAction(_ stops: [PlanStop], day: TripDay) -> some View {
         if stops.isEmpty || ordering {
             planButton.buttonStyle(StitchButton(primary: true))
         } else {
             planButton.buttonStyle(TextActionButton(tint: ReiseStil.link))
-            if let next = stops.first(where: { !$0.place.visited && $0.place.coordinate != nil }) {
+            if let next = nextStop(stops.filter { $0.place.coordinate != nil }, day: day) {
                 RouteKnopf(place: next.place).accessibilityIdentifier("studio-day-route")
             } else {
                 Button("Karte öffnen", systemImage: "map", action: openMap)
@@ -123,7 +128,7 @@ struct StudioTag: View {
     private func routePreview(day: TripDay, stops: [PlanStop]) -> some View {
         let places = stops.map(\.place)
         let coordinates = places.compactMap(\.coordinate)
-        let next = stops.first { !$0.place.visited }?.id
+        let next = nextStop(stops, day: day)?.id
         let target = coordinates.isEmpty ? [clock?.destination].compactMap { $0 } : coordinates
         let shape = RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous)
         return Button(action: openMap) {
@@ -170,8 +175,8 @@ struct StudioTag: View {
 
     // MARK: Zeitstrang
 
-    private func timeline(_ stops: [PlanStop]) -> some View {
-        let next = stops.first { !$0.place.visited }?.id
+    private func timeline(_ stops: [PlanStop], day: TripDay) -> some View {
+        let next = nextStop(stops, day: day)?.id
         return VStack(alignment: .leading, spacing: 0) {
             if stops.isEmpty {
                 Text("Dieser Tag ist noch frei. Fügt mit dem Plus einen Ort hinzu oder lasst euch eine Route vorschlagen.")

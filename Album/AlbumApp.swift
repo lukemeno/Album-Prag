@@ -178,7 +178,7 @@ import UIKit
            library.shareInbox.items().contains(where: { $0.tripKey == context.tripKey && $0.state == .pending }) {
             library.open(entry.id)
         } else {
-            try? library.shareInbox.clearContext()
+            library.dropStaleShareContext()
         }
     }
 

@@ -330,15 +330,7 @@ struct NativeTripView: View {
     @Environment(\.tripClock) private var clock
 
     private var calendar: TripCalendar { clock?.calendar ?? store.tripCalendar }
-    private var travelers: [String] {
-        var names = store.data.trip.travelers ?? []
-        names.append(store.me)
-        return Array(Set(names.filter { !$0.isEmpty && $0.caseInsensitiveCompare("Wir") != .orderedSame })).sorted {
-            if $0 == store.me { return true }
-            if $1 == store.me { return false }
-            return $0 < $1
-        }
-    }
+    private var companions: [String] { ReiseInitialen.companions(store.data.trip.travelers ?? [], me: store.me) }
     private var presentation: TodayPresentation? {
         guard let clock, let day = selection.day(in: clock.calendar) else { return nil }
         return TodayPresentation(day: day, clock: clock, solar: clock.solar(on: day, store: store),
@@ -735,7 +727,7 @@ struct NativeTripView: View {
 
     private var moreCard: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ActionRow(title: "Mitreisende", subtitle: travelers.count > 1 ? travelers.map { $0 == store.me ? "Du" : $0 }.joined(separator: ", ") : "Gemeinsam planen",
+            ActionRow(title: "Mitreisende", subtitle: companions.isEmpty ? "Gemeinsam planen" : (companions + ["Du"]).joined(separator: ", "),
                       symbol: "person.2", mat: Stitch.Stamp.mint) { sheet = .sharing }
                 .accessibilityIdentifier("native-group-sharing")
             rule
