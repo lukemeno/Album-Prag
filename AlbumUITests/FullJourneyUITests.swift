@@ -389,6 +389,13 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertTrue(placesList.waitForExistence(timeout: 5), "Ortsliste nach dem Ausklappen")
 
         let qaPlaceDetails = app.buttons["place-details-qa-oldtown"]
+        /// Der Teil der Liste über dem festen Knopf „Karte wieder anzeigen“. Der Rahmen der Liste reicht bis darunter.
+        func freeList() -> CGRect {
+            let frame = placesList.frame
+            let button = app.buttons["map-show-map"]
+            guard button.exists else { return frame }
+            return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: max(0, button.frame.minY - frame.minY))
+        }
         func revealQADetails(_ phase: String) {
             var trace: [String] = []
             func dragPlaces(by deltaY: CGFloat, viewport: CGRect) {
@@ -421,7 +428,8 @@ final class FullJourneyUITests: XCTestCase {
                 }
                 let startY: CGFloat = deltaY < 0 ? 0.8 : 0.2
                 let startAbsoluteY = safeViewport.minY + safeViewport.height * startY
-                let startNormalizedY = (startAbsoluteY - viewport.minY) / viewport.height
+                let listFrame = placesList.frame
+                let startNormalizedY = (startAbsoluteY - listFrame.minY) / listFrame.height
                 let start = placesList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startNormalizedY))
                 let bounded = min(max(abs(deltaY), 36), maxDistance)
                 let signed = deltaY < 0 ? -bounded : bounded
@@ -443,7 +451,7 @@ final class FullJourneyUITests: XCTestCase {
                 let exists = qaPlaceDetails.exists
                 let hittable = exists && qaPlaceDetails.isHittable
                 if hittable { break }
-                let viewport = placesList.frame
+                let viewport = freeList()
                 let target = exists ? qaPlaceDetails.frame : .null
                 let overlay = app.descendants(matching: .any).matching(identifier: "AdditionalDimmingOverlay").firstMatch
                 let overlayFrame = overlay.exists ? String(describing: overlay.frame) : "absent"
@@ -496,15 +504,22 @@ final class FullJourneyUITests: XCTestCase {
             app.buttons["Fertig"].tap()
             XCTAssertGreaterThanOrEqual(placesList.frame.height, 100, "Die Large-Type-Liste muss in \(name) sichtbar nutzbare Höhe haben")
             let planDays = app.buttons["Tage planen"]
-            // In großer Schrift ist „Karte wieder anzeigen“ unten so hoch, dass ein Wisch über die ganze Liste
-            // auf dem Knopf beginnt und nichts bewegt. Darum nur im freien Teil der Liste ziehen.
-            for _ in 0..<20 where !(planDays.exists && planDays.isHittable) {
-                placesList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                    .press(forDuration: 0.05, thenDragTo: placesList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)),
+            // Ein Wisch über die ganze Liste kann auf dem festen Knopf beginnen und bewegt dann nichts.
+            func dragUp() {
+                let free = freeList()
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                origin.withOffset(CGVector(dx: free.midX, dy: free.minY + free.height * 0.85))
+                    .press(forDuration: 0.05,
+                           thenDragTo: origin.withOffset(CGVector(dx: free.midX, dy: free.minY + free.height * 0.1)),
                            withVelocity: .fast, thenHoldForDuration: 0)
             }
+            let planBefore = planDays.frame
+            dragUp()
+            XCTAssertLessThan(planDays.frame.minY, planBefore.minY - 20,
+                              "Die Liste muss nach dem Ordnen scrollen: vorher \(planBefore), nachher \(planDays.frame), frei \(freeList()), Liste \(placesList.frame)")
+            for _ in 0..<20 where !(planDays.exists && planDays.isHittable) { dragUp() }
             XCTAssertTrue(planDays.waitForExistence(timeout: 5), "Tage planen muss in \(name) erreichbar sein")
-            XCTAssertTrue(planDays.isHittable, "Tage planen muss in \(name) hittable sein")
+            XCTAssertTrue(planDays.isHittable, "Tage planen muss in \(name) hittable sein: \(planDays.frame), frei \(freeList())")
             revealQADetails(name + "-nach-Menue")
             XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 8), "Die QA-Detailaktion muss in \(name) im gemeinsamen Listen-ScrollView existieren")
             XCTAssertTrue(qaPlaceDetails.isHittable, "Die QA-Detailaktion muss in \(name) nach begrenztem Rückscrollen sichtbar sein")

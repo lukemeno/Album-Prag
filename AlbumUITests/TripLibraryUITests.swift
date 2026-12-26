@@ -242,8 +242,9 @@ final class TripLibraryUITests: XCTestCase {
             return XCTFail("Keine Nachbarzeile zum Umsortieren gefunden\n\(app.debugDescription)")
         }
         let grip = row.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5))
-        let destination = targetCell.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5))
-        grip.press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.3)
+        // Genau auf der Mitte der Nachbarzeile entscheidet ein Pixel, ob sie Platz macht. Darum klar darüber hinaus ziehen.
+        let destination = targetCell.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: targetCell.frame.midY > start ? 0.9 : 0.1))
+        grip.press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.5)
         XCTAssertNotEqual(row.frame.midY, start, accuracy: 4, "Die Reihenfolge hat sich geändert\n\(app.debugDescription)")
         let moved = row.frame.midY
         tap("studio-day-plan", in: app)
