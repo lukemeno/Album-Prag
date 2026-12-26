@@ -799,8 +799,8 @@ final class AlbumUITests: XCTestCase {
         proposalList.swipeUp(); shot("plan-2")
         proposalList.swipeUp(); shot("plan-3")
         apply.tap()
-        // Der Tagesplan lebt jetzt in der Liste auf der Karte.
-        XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 5))
+        // Der Tagesplan lebt jetzt in der Liste auf der Karte. Ausgeklappt verdeckt sie die Kartenleiste samt Suche.
+        XCTAssertTrue(app.navigationBars["Vorschlag"].waitForNonExistence(timeout: 5))
         let fullList = app.buttons["Liste einklappen"]
         if !fullList.waitForExistence(timeout: 5) {
             let expand = app.buttons["Liste ausklappen"]
