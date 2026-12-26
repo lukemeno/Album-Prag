@@ -49,6 +49,9 @@ begin
   values (p_trip_id, p_user_id) returning id into job;
   delete from public.trips where id = p_trip_id;
   if not found then raise exception 'Trip deletion failed'; end if;
+  if to_regclass('place_photo_private.private_cache') is not null then
+    execute 'delete from place_photo_private.private_cache where trip_id = $1' using p_trip_id;
+  end if;
   return jsonb_build_object('status', 'deleted', 'job', job);
 end;
 $$;

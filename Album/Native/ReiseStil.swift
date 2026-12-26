@@ -156,6 +156,7 @@ struct StudioPeople: View {
 
 struct ReiseInitialen: View {
     let names: [String]
+    @Environment(\.colorScheme) private var colorScheme
 
     static func companions(_ travelers: [String], me: String) -> [String] {
         var seen = Set(["wir", "ich", "du", me.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()])
@@ -172,15 +173,17 @@ struct ReiseInitialen: View {
                      ? Color(red: 0.91, green: 0.855, blue: 0.784)
                      : Color(red: 0.827, green: 0.875, blue: 0.886))
             }
-            mark("Du", color: Color(red: 0.09, green: 0.09, blue: 0.12))
+            mark("Du", color: isMeColor, isMe: true)
         }
         .accessibilityHidden(true)
     }
 
-    private func mark(_ text: String, color: Color) -> some View {
-        Text(text).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .foregroundStyle(text == "Du" ? .white : Color(white: 0.09))
-            .frame(width: 32, height: 32)
+    private var isMeColor: Color { ReiseStil.tinte }
+
+    private func mark(_ text: String, color: Color, isMe: Bool = false) -> some View {
+        Text(text).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .foregroundStyle(isMe ? ReiseStil.papier : Color(white: 0.09))
+            .frame(minWidth: 32, minHeight: 32)
             .background(color, in: Circle())
             .overlay(Circle().stroke(ReiseStil.papier, lineWidth: 2))
     }

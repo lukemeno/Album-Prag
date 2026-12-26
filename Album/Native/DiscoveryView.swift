@@ -15,7 +15,7 @@ struct NativeDiscoveryView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                    Text("Wähle ein oder mehrere Themen für eure Reise. Die Orte stammen aus Wikidata und Wikipedia.")
+                    Text("Wähle ein oder mehrere Themen für deine Reise. Die Orte stammen aus Wikidata und Wikipedia.")
                         .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                     if let discovery {
                         interests(discovery)
@@ -23,7 +23,7 @@ struct NativeDiscoveryView: View {
                             cityPicker(discovery)
                             phaseContent(discovery)
                         }
-                    } else { ProgressView("Vorschläge werden vorbereitet …") }
+                    } else { ProgressView("Vorschläge werden vorbereitet …").schrift(.neben) }
                 }.padding(Stitch.Space.page)
             }
             .background(ReiseStil.papier.ignoresSafeArea())
@@ -50,7 +50,7 @@ struct NativeDiscoveryView: View {
     private func interests(_ session: DiscoverySession) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
             Text("Was interessiert dich?").schrift(.text.semibold)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: type >= .xxLarge ? 1 : 2), alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: type >= .xxLarge ? 1 : 2), alignment: .leading, spacing: Stitch.Space.xs) {
                 ForEach(DiscoveryInterest.allCases) { interest in
                     let selected = session.interests.contains(interest)
                     Button {
@@ -61,10 +61,10 @@ struct NativeDiscoveryView: View {
                         Label(interest.title, systemImage: selected ? "checkmark.circle.fill" : "circle")
                             .schrift(.klein.semibold)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(10)
+                            .padding(Stitch.Space.s)
                             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                             .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.tinte)
-                            .background(selected ? ReiseStil.tinte : ReiseStil.papier, in: RoundedRectangle(cornerRadius: 16))
+                            .background(selected ? ReiseStil.tinte : ReiseStil.papier, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                     }.buttonStyle(.plain)
                         .accessibilityIdentifier("discovery-interest-\(interest.rawValue)")
                         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -78,11 +78,12 @@ struct NativeDiscoveryView: View {
 
     private func cityPicker(_ session: DiscoverySession) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text("Welche Stadt besucht ihr?").schrift(.text.semibold)
+            Text("Welche Stadt besuchst du?").schrift(.text.semibold)
             if let city = session.selectedCity {
                 let layout = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout())
                 layout {
                     Label("\(city.name), \(city.country)", systemImage: "mappin.and.ellipse")
+                        .schrift(.text)
                     if type < .xxLarge { Spacer() }
                     Button("Ändern") { session.clearCity() }.buttonStyle(TextActionButton())
                 }
@@ -91,15 +92,26 @@ struct NativeDiscoveryView: View {
                 let searchRow = type.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs))
                     : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
-                searchRow {
-                    TextField("Stadt suchen", text: $cityQuery).textInputAutocapitalization(.words)
-                        .submitLabel(.search)
-                        .onSubmit { if canSearchCities { startCitySearch(session) } }
-                        .accessibilityIdentifier("discovery-city-query")
-                    Button("Suchen") { startCitySearch(session) }
-                        .disabled(!canSearchCities)
-                        .frame(minHeight: Stitch.Size.touch)
-                        .accessibilityIdentifier("discovery-search-cities")
+                VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                    Text("Stadt")
+                        .schrift(.klein.semibold)
+                        .foregroundStyle(ReiseStil.sekundaer)
+                    searchRow {
+                        TextField("z. B. Prag", text: $cityQuery)
+                            .schrift(.text)
+                            .textInputAutocapitalization(.words)
+                            .submitLabel(.search)
+                            .onSubmit { if canSearchCities { startCitySearch(session) } }
+                            .padding(.horizontal, Stitch.Space.s)
+                            .frame(minHeight: Stitch.Size.touch)
+                            .background(ReiseStil.papier, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+                            .accessibilityLabel("Stadt suchen")
+                            .accessibilityIdentifier("discovery-city-query")
+                        Button("Suchen") { startCitySearch(session) }
+                            .buttonStyle(TextActionButton())
+                            .disabled(!canSearchCities)
+                            .accessibilityIdentifier("discovery-search-cities")
+                    }
                 }
                 if session.citySearchHadNoResults {
                     Text("Keine passende Stadt gefunden. Suche eine konkrete Stadt.")
@@ -108,8 +120,16 @@ struct NativeDiscoveryView: View {
                 }
                 ForEach(session.cityCandidates) { city in
                     Button { task?.cancel(); task = Task { await session.selectCity(city) } } label: {
-                        HStack { Text("\(city.name), \(city.country)"); Spacer(); Image(systemName: "chevron.right") }
-                    }.accessibilityIdentifier("discovery-city-\(city.qid)")
+                        HStack {
+                            Text("\(city.name), \(city.country)").schrift(.text).foregroundStyle(ReiseStil.tinte)
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(ReiseStil.sekundaer)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("discovery-city-\(city.qid)")
                 }
             }
         }.stitchCard()
@@ -124,7 +144,7 @@ struct NativeDiscoveryView: View {
 
     @ViewBuilder private func phaseContent(_ session: DiscoverySession) -> some View {
         if let catalog = session.catalog {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                 Text("\(catalog.coverage.radiusMeters / 1_000) km um das bestätigte Zentrum von \(catalog.city.name) · \(session.matchingItemCount) passende Orte")
                     .schrift(.klein.semibold)
                 if catalog.cacheStatus == .stale {
@@ -135,16 +155,16 @@ struct NativeDiscoveryView: View {
                 .accessibilityIdentifier("discovery-catalog-summary")
         }
         switch session.phase {
-        case .searchingCities: ProgressView("Städte werden gesucht …")
+        case .searchingCities: ProgressView("Städte werden gesucht …").schrift(.neben)
         case .loadingCatalog:
             VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                ProgressView("Orte werden geladen …")
+                ProgressView("Orte werden geladen …").schrift(.neben)
                 if session.catalog != nil { resultCards(session) }
             }
         case .needsInterests, .needsCity: EmptyView()
         case .cityChoices: Text("Bitte bestätige die passende Stadt.").schrift(.neben)
         case .failed(let error):
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 Text(errorText(error)).schrift(.neben)
                 Button("Erneut versuchen") { task?.cancel(); task = Task { await session.retry() } }
                     .buttonStyle(TextActionButton())
@@ -183,18 +203,26 @@ struct NativeDiscoveryView: View {
                 .schrift(.klein).foregroundStyle(Stitch.action)
             Text("Etwa \(item.distanceMeters.formatted()) m vom Stadtzentrum").schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
             if let image = item.image {
-                AsyncImage(url: image.imageURL) { phase in
+                RemoteImage(url: image.imageURL) { phase in
                     switch phase {
                     case .empty:
-                        ProgressView("Bild wird geladen …").frame(maxWidth: .infinity, minHeight: 150)
+                        ProgressView("Bild wird geladen …")
+                            .schrift(.klein)
+                            .frame(maxWidth: .infinity, minHeight: 150)
+                            .background(ReiseStil.papier)
                     case .success(let picture):
-                        picture.resizable().scaledToFill().frame(height: 150).clipped()
+                        picture.resizable().scaledToFill()
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 150)
+                            .clipped()
                     case .failure:
                         imagePlaceholder
                     @unknown default:
                         imagePlaceholder
                     }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+                .accessibilityLabel("Foto von \(item.name)")
             } else { imagePlaceholder }
             DisclosureGroup("Details") {
                 VStack(alignment: .leading, spacing: Stitch.Space.s) {
@@ -220,16 +248,23 @@ struct NativeDiscoveryView: View {
                     }
                 }.padding(.top, Stitch.Space.s)
             }
-            HStack {
-                Link("Wikidata", destination: item.sourceURL).schrift(.klein)
-                Spacer()
+            let footerLayout = type.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs))
+                : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+            footerLayout {
+                Link("Wikidata", destination: item.sourceURL)
+                    .schrift(.klein.semibold)
+                    .foregroundStyle(Stitch.action)
+                    .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch, alignment: .leading)
+                    .contentShape(Rectangle())
+                if !type.isAccessibilitySize { Spacer(minLength: 0) }
                 adoptionButton(store.discoveryAdoptionStatus(item), item: item)
             }
         }.stitchCard()
     }
     private var imagePlaceholder: some View {
         Label("Kein geprüftes Bild verfügbar", systemImage: "photo").schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
-            .frame(maxWidth: .infinity, minHeight: 72).background(ReiseStil.papier, in: RoundedRectangle(cornerRadius: Stitch.Radius.small))
+            .frame(maxWidth: .infinity, minHeight: 72).background(ReiseStil.papier, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
     }
     private var canShowMapTiles: Bool {
         #if DEBUG
@@ -247,16 +282,40 @@ struct NativeDiscoveryView: View {
     }
     @ViewBuilder private func adoptionButton(_ result: DiscoveryAdoptionResult?, item: DiscoveryItem) -> some View {
         switch result {
-        case .alreadyPresent(_, let planned): Text(planned ? "Bereits geplant" : "Bereits in euren Ideen").schrift(.klein).accessibilityIdentifier("discovery-existing-\(item.qid)")
-        case .removed(let id): Button("Entfernt · wiederherstellen") { if store.restoreDiscoveryPlace(id: id) { message = "Ort wiederhergestellt." } }.accessibilityIdentifier("discovery-restore-\(item.qid)")
-        case .added: Label("In euren Ideen", systemImage: "checkmark").schrift(.klein.semibold)
-        case .failed: Text("Speichern fehlgeschlagen").schrift(.klein)
-        case nil: Button("Als Idee übernehmen") { showAdoptionFeedback(item) }.schrift(.klein.semibold).frame(minHeight: Stitch.Size.touch).accessibilityIdentifier("discovery-adopt-\(item.qid)")
+        case .alreadyPresent(_, let planned):
+            Text(planned ? "Bereits geplant" : "Bereits in deinen Ideen")
+                .schrift(.klein)
+                .foregroundStyle(ReiseStil.sekundaer)
+                .accessibilityIdentifier("discovery-existing-\(item.qid)")
+        case .removed(let id):
+            Button("Entfernt · wiederherstellen") { if store.restoreDiscoveryPlace(id: id) { message = "Ort wiederhergestellt." } }
+                .buttonStyle(TextActionButton())
+                .accessibilityIdentifier("discovery-restore-\(item.qid)")
+        case .added:
+            Label("In deinen Ideen", systemImage: "checkmark")
+                .schrift(.klein.semibold)
+                .foregroundStyle(Stitch.action)
+        case .failed:
+            let failedLayout = type.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
+                : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
+            failedLayout {
+                Text("Speichern fehlgeschlagen")
+                    .schrift(.klein)
+                    .foregroundStyle(Stitch.action)
+                Button("Erneut versuchen") { showAdoptionFeedback(item) }
+                    .buttonStyle(TextActionButton())
+                    .accessibilityIdentifier("discovery-retry-\(item.qid)")
+            }
+        case nil:
+            Button("Als Idee übernehmen") { showAdoptionFeedback(item) }
+                .buttonStyle(TextActionButton())
+                .accessibilityIdentifier("discovery-adopt-\(item.qid)")
         }
     }
     private func showAdoptionFeedback(_ item: DiscoveryItem) {
         switch store.adoptDiscoveryItem(item) {
-        case .added: message = "Zur gemeinsamen Ideenliste hinzugefügt."
+        case .added: message = "Zu deinen Ideen hinzugefügt."
         case .failed: message = "Speichern fehlgeschlagen. Bitte erneut versuchen."
         default: break
         }

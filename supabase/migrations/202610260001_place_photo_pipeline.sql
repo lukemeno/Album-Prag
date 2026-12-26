@@ -67,6 +67,8 @@ alter table place_photo_private.public_cache enable row level security;
 alter table place_photo_private.private_cache enable row level security;
 alter table place_photo_private.resolution_runs enable row level security;
 alter table place_photo_private.upstream_calls enable row level security;
+alter table place_photo_private.upstream_lease enable row level security;
+alter table place_photo_private.endpoint_calls enable row level security;
 revoke all on all tables in schema place_photo_private from public, anon, authenticated;
 grant usage on schema place_photo_private to service_role;
 grant select, insert, update, delete on all tables in schema place_photo_private to service_role;

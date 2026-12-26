@@ -295,7 +295,7 @@ enum PlaceImageAsset: Codable, Equatable {
         guard let url = remoteURL else { return nil }
         guard case .external(let image) = self, image.provider == .wikimedia else { return url }
         let allowed = [120, 250, 330, 500, 960, 1280, 1920]
-        let bucket = allowed.first { $0 >= width } ?? allowed.last!
+        let bucket = allowed.first { $0 >= width } ?? allowed.last ?? width
         return url.replacingOccurrences(of: #"/\d+px-"#, with: "/\(bucket)px-", options: .regularExpression)
     }
 

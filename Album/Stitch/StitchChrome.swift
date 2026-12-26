@@ -89,7 +89,8 @@ struct KopfTextButton: ButtonStyle {
 struct PlusKreis: View {
     var body: some View {
         Image(systemName: "plus")
-            .font(.system(size: 24, weight: .semibold))
+            .font(.title2.weight(.semibold))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: TageslichtMetrics.plus, height: TageslichtMetrics.plus)
             .foregroundStyle(ReiseStil.papier)
             .background(ReiseStil.tinte, in: Circle())
@@ -211,11 +212,17 @@ struct ActionRow: View {
     let subtitle: String
     let symbol: String
     var mat: Color = Stitch.paper
+    var symbolColor: Color? = nil
     let action: () -> Void
+
+    private var resolvedSymbolColor: Color {
+        symbolColor ?? (mat == Stitch.paper ? Stitch.ink : Stitch.Stamp.ink)
+    }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: Stitch.Space.s) {
-                Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(Stitch.Stamp.ink)
+                Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(resolvedSymbolColor)
                     .frame(width: 40, height: 40).background(mat, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).schrift(.text.semibold).foregroundStyle(Stitch.ink)
@@ -238,7 +245,9 @@ struct ActionRow: View {
 
 // MARK: Löschen bestätigen (Figma 36) und Änderungen verwerfen (Welle B)
 
-/// Bestätigung im Briefmarke-Stil: Vorschau, Papierkorb-Symbol, „<Name>“ löschen?, rote Pille „Löschen“, weiße Pille „Behalten“.
+private let deleteConfirmDestructiveTint = Stitch.dynamic(light: (178, 56, 31), dark: (255, 176, 133))
+
+/// Bestätigung im Briefmarke-Stil: Kopfzeile mit Titel und Schließen, Vorschau, Papierkorb-Symbol, „<Name>“ löschen?, Hauptknopf „Behalten“ und ruhige Aktion „Löschen“.
 struct DeleteConfirmSheet<Preview: View>: View {
     let title: String
     let message: String
@@ -247,29 +256,33 @@ struct DeleteConfirmSheet<Preview: View>: View {
     @ViewBuilder var preview: Preview
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: Stitch.Space.m) {
-                preview
-                VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                    Image(systemName: "trash").font(.title2).foregroundStyle(Stitch.action).accessibilityHidden(true)
-                    Text(title).schrift(.abschnitt).foregroundStyle(Stitch.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(message).schrift(.neben).foregroundStyle(Stitch.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Löschen", action: onDelete)
-                        .buttonStyle(StitchButton(primary: true))
-                        .accessibilityIdentifier("delete-confirm")
-                    Button("Behalten", action: onKeep)
-                        .buttonStyle(StitchButton())
-                        .accessibilityIdentifier("delete-keep")
+        VStack(spacing: 0) {
+            PlaceSheetHeader(title: "Löschen bestätigen", onClose: onKeep)
+            ScrollView {
+                VStack(spacing: Stitch.Space.m) {
+                    preview
+                    VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                        Image(systemName: "trash").font(.title2).foregroundStyle(deleteConfirmDestructiveTint).accessibilityHidden(true)
+                        Text(title).schrift(.abschnitt).foregroundStyle(Stitch.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(message).schrift(.neben).foregroundStyle(Stitch.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Behalten", action: onKeep)
+                            .buttonStyle(StitchButton(primary: true))
+                            .accessibilityIdentifier("delete-keep")
+                        Button("Löschen", role: .destructive, action: onDelete)
+                            .buttonStyle(TextActionButton(tint: deleteConfirmDestructiveTint))
+                            .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
+                            .accessibilityIdentifier("delete-confirm")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .stitchCard(.pinned, padding: Stitch.Space.m)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .stitchCard(.pinned, padding: Stitch.Space.m)
+                .padding(Stitch.Space.page)
             }
-            .padding(Stitch.Space.page)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollBounceBehavior(.basedOnSize)
         .background(PaperBackground())
         .presentationDetents([.large])
     }
@@ -474,8 +487,8 @@ extension View {
         return safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: Stitch.Space.s) { buttons }
                 .padding(.horizontal, Stitch.Space.page).padding(.top, Stitch.Space.xs)
-                // Auf jedem Blatt an derselben Stelle: 14 pt über dem unteren sicheren Rand.
-                .padding(.bottom, 14)
+                // Auf jedem Blatt an derselben Stelle: 12 pt über dem unteren sicheren Rand.
+                .padding(.bottom, Stitch.Space.s)
                 .frame(maxWidth: .infinity)
                 .background { PaperBackground() }
                 .overlay(alignment: .top) { WeicherRand().offset(y: -24) }
@@ -506,8 +519,12 @@ extension View {
             .toolbar {
                 if showsClose {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(closeLabel, systemImage: "xmark", action: onClose)
-                            .accessibilityIdentifier(closeIdentifier ?? "")
+                        if let closeIdentifier, !closeIdentifier.isEmpty {
+                            Button(closeLabel, systemImage: "xmark", action: onClose)
+                                .accessibilityIdentifier(closeIdentifier)
+                        } else {
+                            Button(closeLabel, systemImage: "xmark", action: onClose)
+                        }
                     }
                 }
             }
@@ -613,15 +630,131 @@ extension EnvironmentValues {
     }
 }
 
+@MainActor
+private enum FesteHoeheRegistry {
+    private final class FallbackScope {}
+    private static let fallbackKey = ObjectIdentifier(FallbackScope.self)
+    private static var active: [ObjectIdentifier: Set<UUID>] = [:]
+
+    private static func key(for scope: ObjectIdentifier?) -> ObjectIdentifier {
+        scope ?? fallbackKey
+    }
+
+    static func register(_ id: UUID, in scope: ObjectIdentifier?) {
+        active[key(for: scope), default: []].insert(id)
+    }
+
+    static func move(_ id: UUID, from oldScope: ObjectIdentifier?, to newScope: ObjectIdentifier) {
+        let oldKey = key(for: oldScope)
+        guard oldKey != newScope else { return }
+        unregister(id, in: oldScope)
+        register(id, in: newScope)
+    }
+
+    static func unregister(_ id: UUID, in scope: ObjectIdentifier?) {
+        let k = key(for: scope)
+        active[k]?.remove(id)
+        if active[k]?.isEmpty == true { active[k] = nil }
+    }
+
+    static func hasActive(in scope: ObjectIdentifier?) -> Bool {
+        !(active[key(for: scope)]?.isEmpty ?? true)
+    }
+}
+
+private struct FesteHoeheScopeProbe: UIViewControllerRepresentable {
+    let onScope: (ObjectIdentifier) -> Void
+
+    func makeUIViewController(context: Context) -> ProbeController {
+        let controller = ProbeController()
+        controller.onScope = onScope
+        return controller
+    }
+
+    func updateUIViewController(_ controller: ProbeController, context: Context) {
+        controller.onScope = onScope
+        controller.report()
+    }
+
+    final class ProbeController: UIViewController {
+        var onScope: ((ObjectIdentifier) -> Void)?
+        private var reportedScope: ObjectIdentifier?
+
+        override func loadView() {
+            let empty = UIView()
+            empty.isUserInteractionEnabled = false
+            empty.backgroundColor = .clear
+            view = empty
+        }
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            report()
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            report()
+        }
+
+        func report() {
+            var current: UIViewController? = self
+            var root: UIViewController? = self
+            var scope: UIViewController?
+            while let vc = current {
+                root = vc
+                if let parent = vc.parent, parent is UITabBarController || parent is UIPageViewController {
+                    scope = vc
+                    break
+                }
+                current = vc.parent
+            }
+            guard let resolved = (scope ?? root).map(ObjectIdentifier.init), resolved != reportedScope else { return }
+            reportedScope = resolved
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.onScope?(resolved)
+            }
+        }
+    }
+}
+
 private struct FesteHoehe: ViewModifier {
     @Environment(\.meldeFesteHoehe) private var melde
+    @State private var id = UUID()
+    @State private var scope: ObjectIdentifier?
     @State private var height: CGFloat = 0
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0; melde($0) }
-            .onAppear { melde(height) }
-            .onDisappear { melde(0) }
+            .background {
+                FesteHoeheScopeProbe { newScope in
+                    FesteHoeheRegistry.move(id, from: scope, to: newScope)
+                    scope = newScope
+                }
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                height = $0
+                FesteHoeheRegistry.register(id, in: scope)
+                melde($0)
+            }
+            .onAppear {
+                FesteHoeheRegistry.register(id, in: scope)
+                if height > 0 { melde(height) }
+            }
+            .onDisappear {
+                let capturedScope = scope
+                FesteHoeheRegistry.unregister(id, in: capturedScope)
+                guard !FesteHoeheRegistry.hasActive(in: capturedScope) else { return }
+                Task { @MainActor in
+                    guard !FesteHoeheRegistry.hasActive(in: capturedScope),
+                          !FesteHoeheRegistry.hasActive(in: nil) else { return }
+                    melde(0)
+                }
+            }
     }
 }
 

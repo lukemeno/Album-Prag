@@ -7,6 +7,7 @@ struct NativeIdeasView: View {
     let onHome: () -> Void
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var heightClass
+    @Environment(\.colorScheme) private var colorScheme
     @State private var canReadMore = false
     @Namespace private var readingArea
     @Environment(AlbumStore.self) private var store
@@ -119,7 +120,7 @@ struct NativeIdeasView: View {
                 ScrollView {
                     if mode == .stack {
                         let split = heightClass == .compact && bounds.size.width >= 580 && type < .xxLarge
-                        let reserved: CGFloat = split ? 68 : type.isAccessibilitySize ? 262 : type >= .xxLarge ? 196 : 136
+                        let reserved: CGFloat = split ? 68 : type.isAccessibilitySize ? 296 : type >= .xxLarge ? 196 : 136
                         studioStack(height: max(split ? 212 : 280, min(625, viewportHeight - reserved)), split: split)
                             .id(viewport)
                             .onGeometryChange(for: Bool.self) { proxy in
@@ -228,13 +229,7 @@ struct NativeIdeasView: View {
         mode = .list
     }
 
-    /// Worauf sich die Gruppe geeinigt hat; allein unterwegs die eigenen Favoriten.
-    private var agreedIdeas: [Place] {
-        store.places.filter {
-            $0.category != "Unterkunft" && !$0.deferred && $0.passedBy.isEmpty
-                && $0.approvals.contains(store.me) && (!store.isShared || store.isShared($0))
-        }
-    }
+    private var agreedIdeas: [Place] { DayPlanPreview.agreedIdeas(in: store) }
 
     /// Noch nicht geplant und noch nicht für alle entschieden.
     private var openIdeas: [Place] {
@@ -254,18 +249,20 @@ struct NativeIdeasView: View {
     private var completion: some View {
         ScrollView {
             VStack(spacing: Stitch.Space.m) {
-                tabHeader.padding(.horizontal, -Stitch.Space.page)
-                finishedPostcards
-                Text(completionTitle)
-                    .schrift(.titel)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: type.isAccessibilitySize ? .infinity : 260)
-                    .accessibilityAddTraits(.isHeader)
-                openRow
+                tabHeader
+                VStack(spacing: Stitch.Space.m) {
+                    finishedPostcards
+                    Text(completionTitle)
+                        .schrift(.titel)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: type.isAccessibilitySize ? .infinity : 260)
+                        .accessibilityAddTraits(.isHeader)
+                    openRow
+                }
+                .padding(.horizontal, Stitch.Space.page)
             }
             .foregroundStyle(ReiseStil.tinte)
-            .padding(.horizontal, Stitch.Space.page)
             .padding(.bottom, Stitch.Space.l)
         }
         .scrollIndicators(.hidden)
@@ -283,12 +280,18 @@ struct NativeIdeasView: View {
                     .buttonStyle(StitchButton(primary: true))
                     .accessibilityIdentifier("native-ideas-list")
             } else {
-                Button("Auf Tage verteilen") { distributing = true }
+                Button("Auf Tage verteilen") {
+                    if store.tripCalendar.days.isEmpty {
+                        sheet = .editTrip(focusDates: true)
+                    } else {
+                        distributing = true
+                    }
+                }
                     .buttonStyle(StitchButton(primary: true))
                     .accessibilityIdentifier("native-ideas-distribute")
             }
         }
-        .sheet(isPresented: $distributing) { DayPlanPreview(including: Set(agreedIdeas.map(\.id))) }
+        .sheet(isPresented: $distributing) { DayPlanPreview() }
     }
 
     @ViewBuilder private var openRow: some View {
@@ -328,27 +331,44 @@ struct NativeIdeasView: View {
         }
     }
 
-    /// Die ersten zwei gemeinsamen Ideen als Fächer; ohne gemeinsame Idee zwei Motive der Stadt.
+    /// Die ersten drei gemeinsamen Ideen als Fächer; ohne gemeinsame Idee zwei Motive der Stadt.
     private var finishedPostcards: some View {
-        let places = Array(agreedIdeas.prefix(2))
-        return ZStack {
-            if places.count == 1 {
-                postcard(places[0], variant: 0)
-            } else {
-                postcard(places.first, variant: 1)
-                    .rotationEffect(.degrees(-6)).offset(x: -76, y: -8)
-                postcard(places.dropFirst().first, variant: 0)
-                    .rotationEffect(.degrees(6)).offset(x: 76, y: 8)
+        let places = Array(agreedIdeas.prefix(3))
+        return GeometryReader { geo in
+            let available = max(geo.size.width, 240)
+            let cardWidth = min(168, available * (places.count >= 3 ? 0.42 : 0.48))
+            let cardHeight = cardWidth * (224.0 / 168.0)
+            let spread = min(76, available * (places.count >= 3 ? 0.25 : 0.22))
+            ZStack {
+                if places.count == 1 {
+                    postcard(places[0], variant: 0, width: cardWidth, height: cardHeight, leadingPadding: 0, trailingPadding: 0)
+                } else if places.count >= 3 {
+                    postcard(places[0], variant: 1, width: cardWidth, height: cardHeight, leadingPadding: 0, trailingPadding: Stitch.Space.l)
+                        .rotationEffect(.degrees(-10)).offset(x: -spread, y: 8)
+                    postcard(places[2], variant: 2, width: cardWidth, height: cardHeight, leadingPadding: Stitch.Space.l, trailingPadding: 0)
+                        .rotationEffect(.degrees(10)).offset(x: spread, y: 8)
+                    postcard(places[1], variant: 0, width: cardWidth, height: cardHeight, leadingPadding: 0, trailingPadding: 0)
+                        .rotationEffect(.degrees(-1)).offset(y: -8)
+                } else {
+                    postcard(places.first, variant: 1, width: cardWidth, height: cardHeight, leadingPadding: 0, trailingPadding: Stitch.Space.l)
+                        .rotationEffect(.degrees(-6)).offset(x: -spread, y: -8)
+                    postcard(places.dropFirst().first, variant: 0, width: cardWidth, height: cardHeight, leadingPadding: 0, trailingPadding: 0)
+                        .rotationEffect(.degrees(6)).offset(x: spread, y: 8)
+                }
             }
+            .frame(width: geo.size.width, height: cardHeight + 36)
         }
-        .frame(maxWidth: .infinity, minHeight: 272)
+        .frame(maxWidth: .infinity)
+        .frame(height: 272)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(agreedIdeas.map(\.title).joined(separator: ", "))
         .accessibilityHidden(places.isEmpty)
     }
 
-    private func postcard(_ place: Place?, variant: Int) -> some View {
+    private func postcard(_ place: Place?, variant: Int, width: CGFloat, height: CGFloat,
+                          leadingPadding: CGFloat, trailingPadding: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous)
+        let borderColor = colorScheme == .dark ? Color.white.opacity(0.28) : Stitch.card
         return ZStack(alignment: .bottomLeading) {
             if let place {
                 ReiseOrtsbild(place: place, root: store.root, width: 600)
@@ -357,15 +377,16 @@ struct NativeIdeasView: View {
                     .lineLimit(3).minimumScaleFactor(0.6)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .padding(Stitch.Space.m)
-                    // Die linke Karte liegt teils unter der rechten.
-                    .padding(.trailing, variant == 1 ? Stitch.Space.l : 0)
+                    // Äußere Karten liegen teils unter der vorderen Karte.
+                    .padding(.leading, leadingPadding)
+                    .padding(.trailing, trailingPadding)
             } else {
                 StudioArtwork(destination: destination, variant: variant)
             }
         }
-        .frame(width: 168, height: 224)
+        .frame(width: width, height: height)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Stitch.card, lineWidth: 4))
+        .overlay(shape.strokeBorder(borderColor, lineWidth: colorScheme == .dark ? 2 : 4))
         .stitchElevation(.object)
     }
 
@@ -419,7 +440,7 @@ struct NativeIdeasView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(ReiseStil.tinte)
-        .padding(.bottom, Stitch.Space.s)
+        .padding(.bottom, type.isAccessibilitySize ? Stitch.Space.l : Stitch.Space.s)
     }
 
     private func studioEmpty(height: CGFloat) -> some View {

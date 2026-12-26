@@ -86,7 +86,8 @@ extension AlbumUITests {
         }
         XCTAssertTrue(pin.waitForExistence(timeout: 5), "Ein Cluster-Mitglied muss als einzelner Pin erreichbar sein")
         pin.tap()
-        XCTAssertTrue(app.buttons["Liste schließen"].waitForExistence(timeout: 8))
+        let drawerHandle = app.buttons.matching(NSPredicate(format: "label IN %@", ["Liste ausklappen", "Liste einklappen"])).firstMatch
+        XCTAssertTrue(drawerHandle.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["place-row-\(expectedPlaceID)"].waitForExistence(timeout: 8), "Pin und Kartenzeile müssen dieselbe Place-ID verwenden")
         attachAccessibilityScreen(app, name: "Karte mit ausgewähltem Ort")
         try auditAccessibility(app, screen: "Karte mit ausgewähltem Ort")

@@ -13,12 +13,17 @@ struct FlightTicket: View {
     let leg: FlightLeg
     /// Alle Flüge, damit die Bordkarte den Rückweg nennen kann.
     var legs: [FlightLeg] = []
+    var calendar: TripCalendar? = nil
     var openDocuments: () -> Void
+    var onToggle: ((Bool) -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .footnote) private var stubWidth: CGFloat = 84
     @State private var open = false
     @State private var showsPass = false
     @State private var toggles = 0
+
+    private var activeCalendar: TripCalendar { calendar ?? TripCalendar(trip: TripInfo()) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -28,13 +33,12 @@ struct FlightTicket: View {
         .background(Stitch.card)
         .clipShape(TicketShape(stub: open ? 0 : stubWidth, notch: open ? 0 : 8, radius: open ? Stitch.Radius.card : Stitch.Radius.thumb))
         .stitchElevation(open ? .floating : .pinned)
-        .contentShape(Rectangle())
-        .onTapGesture { toggle() }
         .sensoryFeedback(.impact(weight: .light), trigger: toggles)
         .accessibilityElement(children: showsPass ? .contain : .ignore)
-        .accessibilityLabel(showsPass ? "Bordkarte \(leg.number)" : "\(direction), \(leg.number), \(leg.from) nach \(leg.to), \(leg.date), \(leg.departure)")
+        .accessibilityLabel(showsPass ? "Bordkarte \(leg.number)" : "\(direction), \(leg.number), \(leg.from) nach \(leg.to), \(shortDate), \(leg.departure)")
         .accessibilityHint(showsPass ? "" : "Öffnet die Bordkarte")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(showsPass ? [] : .isButton)
+        .accessibilityAction { if !showsPass { toggle() } }
         .accessibilityIdentifier("Flug-Ticket")
     }
 
@@ -58,32 +62,66 @@ struct FlightTicket: View {
                 .background(Stitch.paper)
         }
         .frame(minHeight: 68)
+        .contentShape(Rectangle())
+        .onTapGesture { toggle() }
     }
 
-    private var shortDate: String { leg.shortDate(in: TripCalendar(trip: TripInfo())) }
+    private var shortDate: String { leg.shortDate(in: activeCalendar) }
 
     private var pass: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.m) {
+        VStack(alignment: .leading, spacing: Stitch.Space.s) {
             HStack {
                 Text(direction).font(.footnote.weight(.semibold)).foregroundStyle(Stitch.action)
                 Spacer()
-                Text(leg.date).font(Stitch.Face.ticket).foregroundStyle(Stitch.inkSoft)
+                Text(shortDate).font(Stitch.Face.ticket).foregroundStyle(Stitch.inkSoft)
             }
-            HStack(alignment: .firstTextBaseline) {
-                time(leg.departure, leg.from, .leading)
-                Spacer()
-                Image(systemName: "airplane").font(.title3).foregroundStyle(Stitch.action)
-                Spacer()
-                time(leg.arrival, leg.to, .trailing)
+            Group {
+                if type.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                        time(leg.departure, leg.from, .leading)
+                        time(leg.arrival, leg.to, .leading)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.s) {
+                            time(leg.departure, leg.from, .leading)
+                            Spacer(minLength: Stitch.Space.xs)
+                            Image(systemName: "airplane").font(.title3).foregroundStyle(Stitch.action)
+                                .accessibilityHidden(true)
+                            Spacer(minLength: Stitch.Space.xs)
+                            time(leg.arrival, leg.to, .trailing)
+                        }
+                        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                            time(leg.departure, leg.from, .leading)
+                            time(leg.arrival, leg.to, .leading)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
             }
             PerforationLine()
-            HStack(alignment: .top, spacing: Stitch.Space.l) {
-                fact("Flug", [leg.airline, leg.number].compactMap { $0 }.joined(separator: " "))
-                if let arriveBy = leg.arriveBy { fact("Am Flughafen", "ab \(arriveBy)") }
-                if let code = leg.bookingCode { fact("Buchung", code) }
+            Group {
+                if type.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                        factItems
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .top, spacing: Stitch.Space.l) {
+                            factItems
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                            factItems
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
             }
             if let back = legs.first(where: { $0.direction != leg.direction }) {
-                Text("\(back.direction == .inbound ? "Rückflug" : "Hinflug") \(back.shortDate(in: TripCalendar(trip: TripInfo()))) · \(back.departure) \(back.from) → \(back.to)")
+                Text("\(back.direction == .inbound ? "Rückflug" : "Hinflug") \(back.shortDate(in: activeCalendar)) · \(back.departure) \(back.from) → \(back.to)")
                     .font(.footnote.monospacedDigit()).foregroundStyle(Stitch.inkSoft)
             }
             HStack {
@@ -93,12 +131,20 @@ struct FlightTicket: View {
                     .buttonStyle(HeaderIconButton()).accessibilityLabel("Bordkarte schließen")
             }
         }
-        .padding(Stitch.Space.m)
+        .padding(.horizontal, Stitch.Space.m)
+        .padding(.vertical, Stitch.Space.s)
+    }
+
+    @ViewBuilder private var factItems: some View {
+        fact("Flug", [leg.airline, leg.number].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " "))
+        if let arriveBy = leg.arriveBy { fact("Am Flughafen", "ab \(arriveBy)") }
+        if let code = leg.bookingCode, !code.isEmpty { fact("Buchung", code) }
     }
 
     private func toggle() {
         toggles += 1
         let opening = !open
+        onToggle?(opening)
         if reduceMotion {
             withAnimation(Stitch.Motion.reducedFade) { open = opening; showsPass = opening }
             return

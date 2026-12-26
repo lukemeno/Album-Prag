@@ -208,8 +208,7 @@ enum PlaceImageService {
     static func requestPayload(for place: Place, mode: RequestMode = .manual, tripID: String? = nil,
                                placeID: String? = nil, revision: String? = nil, region: String? = nil,
                                languageCode: String? = nil) throws -> Data {
-        guard place.coordinate != nil else { throw CocoaError(.validationMissingMandatoryProperty) }
-        let coordinate = place.coordinate!
+        guard let coordinate = place.coordinate else { throw CocoaError(.validationMissingMandatoryProperty) }
         return try JSONEncoder().encode(Request(mode: mode == .automatic ? mode.rawValue : nil, tripID: tripID, placeID: placeID ?? place.id,
                                                 revision: revision ?? requestRevision(for: place, region: region), manual: mode == .manual,
                                                 title: place.title, latitude: coordinate.latitude,
@@ -224,6 +223,7 @@ enum PlaceImageService {
     }
 
     static func testStoreResponse(environment: [String: String]) throws -> PlaceImageSearchResult? {
+        #if DEBUG
         guard let store = environment["ALBUM_TEST_STORE"] else { return nil }
         if let encoded = environment["ALBUM_IMAGE_RESPONSE_BASE64"] {
             guard let data = Data(base64Encoded: encoded) else { throw CocoaError(.fileReadCorruptFile) }
@@ -235,6 +235,9 @@ enum PlaceImageService {
         }
         if environment["ALBUM_LIVE_IMAGE_QA"] == "1" || environment["ALBUM_LIVE_SEARCH_QA"] == "1" { return nil }
         return .init(image: nil, candidates: [], selectionVersion: ranking)
+        #else
+        return nil
+        #endif
     }
 
     /// Weitere Fotos neben dem Hauptfoto: höchstens zwei, ohne Doppelte.

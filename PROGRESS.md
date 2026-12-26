@@ -826,3 +826,13 @@ Mac entsperrt. Root hat Stadtsuche Prag/Q1085, 13 reale Katalogorte, sichtbar ge
 **Offen:** 18 schon vor Paket B rote Tests (Accessibility-Audits, Foto-Picker, offene Ideen auf Karte, u. a.). Tests, die nur mit Extra-Umgebungsvariablen laufen, suchen noch entfernte Elemente. Nichts gepusht.
 
 **Nächster Schritt:** Lukes Rückmeldung zu den Screenshots, dann Push auf den Branch, wenn er es möchte.
+
+## 26.12.2026: Tagesleiste und Tagesplanung (Codex)
+
+Die neue Tagesleiste in `Album/Native/TodayHero.swift` markiert das Datum mit einem Kreis und rastet bei ganzen Tagen ein. Parser und Diff geprüft. Die bisherigen AX3-Aufnahmen zeigten links einen angeschnittenen Tag.
+
+In `Album/Native/StudioTag.swift` ist der Planvorschlag auch bei einem Ort erreichbar. `Album/AssistantView.swift` und `Album/Native/AlbumExperienceRoot.swift` öffnen die Planung per Taste oder Text auch in Beispielreisen. `Album/DayPlanPreview.swift` zeigt den lokalen Vorschlag sofort für alle Reisetage. Fehlende Öffnungszeiten werden im Hintergrund geprüft. Der kostenpflichtige Onlinechat bleibt deaktiviert.
+
+Sichtprüfung in `.qa-results/planung-26/` abgeschlossen. Reise und Tag zeigen bei Standardschrift und AX3 alle vier Prager Reisetage vollständig. Planvorschlag und Route bleiben über der Tabbar sichtbar. Bei AX3 ist für die Stoppliste Scrollen nötig. Lange Reisen waren in diesen Aufnahmen nicht enthalten.
+
+Abschlussprüfung mit 445 Unit-Tests, davon 8 übersprungen und 0 fehlgeschlagen. Alle 10 unterschiedlichen UI-Tests bestanden, darunter beide direkten Tipp-Tests. Die App wurde auf dem iPhone ohne Deinstallation aktualisiert. Der Start wurde bestätigt.

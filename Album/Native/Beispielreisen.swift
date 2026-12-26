@@ -54,6 +54,7 @@ import Foundation
                     return place
                 }
                 guard store.persist() else { throw CocoaError(.fileWriteUnknown) }
+                library.refreshActiveEntry()
             }
             guard let prague = library.entries.first, library.open(prague.id), library.showLibrary() else {
                 throw CocoaError(.fileWriteUnknown)

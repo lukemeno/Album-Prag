@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import OSLog
 
 enum PhotoAutomationIntent {
     case automatic
@@ -40,6 +41,7 @@ final class PhotoResolutionCoordinator {
         var jobs: [PhotoResolutionQueueJob] = []
     }
 
+    private static let logger = Logger(subsystem: "de.privatealbum.prague", category: "PhotoResolutionCoordinator")
     private weak var store: AlbumStore?
     private let fileURL: URL
     private let now: () -> Date
@@ -49,6 +51,8 @@ final class PhotoResolutionCoordinator {
     private var drainingForTesting = false
     private let leaseDuration: TimeInterval = 10 * 60
     private let retryDelays: [TimeInterval] = [60, 15 * 60, 6 * 60 * 60]
+    private let maxFinishedJobs = 200
+    private let finishedJobRetention: TimeInterval = 30 * 86400
 
     init(store: AlbumStore, root: URL, now: @escaping () -> Date = Date.init) {
         self.store = store
@@ -192,7 +196,7 @@ final class PhotoResolutionCoordinator {
         if afterFingerprint != job.fingerprint {
             job.state = .completed; job.lastErrorCode = "superseded"; job.updatedAt = now()
             jobs[index] = job; save()
-            enqueue(place: current, context: afterContext)
+            enqueue(place: current, context: afterContext, startWorker: !stopWhenWaiting)
             return
         }
         if PlaceImageService.isUserChosen(current.image) {
@@ -244,15 +248,44 @@ final class PhotoResolutionCoordinator {
         save()
     }
 
+    private func pruneFinishedJobs() {
+        let cutoff = now().addingTimeInterval(-finishedJobRetention)
+        var active: [PhotoResolutionQueueJob] = []
+        var finished: [PhotoResolutionQueueJob] = []
+        for job in jobs {
+            if job.state == .completed || job.state == .suppressed {
+                if job.updatedAt >= cutoff { finished.append(job) }
+            } else {
+                active.append(job)
+            }
+        }
+        if finished.count > maxFinishedJobs {
+            finished.sort { $0.updatedAt > $1.updatedAt }
+            finished = Array(finished.prefix(maxFinishedJobs))
+        }
+        jobs = active + finished
+    }
+
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL), let file = try? JSONDecoder().decode(File.self, from: data) else { return }
-        jobs = file.jobs
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        do {
+            let data = try Data(contentsOf: fileURL)
+            let file = try JSONDecoder().decode(File.self, from: data)
+            jobs = file.jobs
+        } catch {
+            Self.logger.error("Failed to load photo resolution queue: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     private func save() {
+        pruneFinishedJobs()
         let file = File(jobs: jobs)
-        guard let data = try? JSONEncoder().encode(file) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        do {
+            let data = try JSONEncoder().encode(file)
+            try data.write(to: fileURL, options: .atomic)
+        } catch {
+            Self.logger.error("Failed to save photo resolution queue: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     static func fingerprint(place: Place, context: TripRegionContext, albumID: String) -> String {

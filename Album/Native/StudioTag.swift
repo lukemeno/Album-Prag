@@ -98,17 +98,23 @@ struct StudioTag: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Unterwegs zählt der Weg zum nächsten Halt, an einem freien Tag ein Vorschlag.
+    private var planButton: some View {
+        Button("Tagesplan vorschlagen", systemImage: "wand.and.stars") { proposing = true }
+            .accessibilityHint("Zeigt einen Vorschlag für alle Reisetage. Erst Übernehmen speichert den Plan.")
+            .accessibilityIdentifier("native-dayplan-propose")
+    }
+
     @ViewBuilder private func mainAction(_ stops: [PlanStop]) -> some View {
         if stops.isEmpty || ordering {
-            Button("Tagesplan vorschlagen", systemImage: "wand.and.stars") { proposing = true }
-                .buttonStyle(StitchButton(primary: true))
-                .accessibilityIdentifier("native-dayplan-propose")
-        } else if let next = stops.first(where: { !$0.place.visited && $0.place.coordinate != nil }) {
-            RouteKnopf(place: next.place).accessibilityIdentifier("studio-day-route")
+            planButton.buttonStyle(StitchButton(primary: true))
         } else {
-            Button("Karte öffnen", systemImage: "map", action: openMap)
-                .buttonStyle(StitchButton(primary: true))
+            planButton.buttonStyle(TextActionButton(tint: ReiseStil.link))
+            if let next = stops.first(where: { !$0.place.visited && $0.place.coordinate != nil }) {
+                RouteKnopf(place: next.place).accessibilityIdentifier("studio-day-route")
+            } else {
+                Button("Karte öffnen", systemImage: "map", action: openMap)
+                    .buttonStyle(StitchButton(primary: true))
+            }
         }
     }
 
@@ -144,7 +150,9 @@ struct StudioTag: View {
                     StudioArtwork(destination: city, variant: 1)
                 }
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 15, weight: .semibold)).frame(width: 36, height: 36)
+                    .schrift(.neben.semibold)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(width: 36, height: 36)
                     .background(Stitch.card, in: Circle())
                     .padding(Stitch.Space.s)
                     .allowsHitTesting(false)

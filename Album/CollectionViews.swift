@@ -56,7 +56,7 @@ struct CollectionFeed: View {
                         .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small))
                     Text("Noch nichts gesammelt").schrift(.abschnitt)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Speichert Links und Nachrichten für eure Reise. Ihr könnt sie auch offline lesen.")
+                    Text("Speichere Links und Nachrichten für deine Reise. Du kannst sie auch offline lesen.")
                         .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                         .fixedSize(horizontal: false, vertical: true)
                     Button(action: compose) { Label("In Sammlung", systemImage: "plus") }
@@ -110,6 +110,12 @@ struct CollectionComposer: View {
     @State private var text = ""
     @State private var url = ""
     @State private var error: String?
+    @State private var showDiscard = false
+
+    private var hasChanges: Bool {
+        !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     var body: some View {
         NavigationStack {
@@ -118,19 +124,37 @@ struct CollectionComposer: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 Section("Link oder Nachricht") {
-                    TextField("https://…", text: $url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("Collection-URL")
-                    TextField("Nachricht", text: $text, axis: .vertical).lineLimit(3...8).accessibilityIdentifier("Collection-Message")
+                    VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                        Text("Link").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
+                        TextField("https://…", text: $url)
+                            .schrift(.text)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityLabel("Link")
+                            .accessibilityIdentifier("Collection-URL")
+                    }
+                    VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                        Text("Nachricht").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
+                        TextField("Eigene Notiz", text: $text, axis: .vertical)
+                            .schrift(.text)
+                            .lineLimit(3...8)
+                            .accessibilityLabel("Nachricht")
+                            .accessibilityIdentifier("Collection-Message")
+                    }
                 }
+                .listRowBackground(Stitch.card)
                 if let error { Text(error).foregroundStyle(Stitch.action).schrift(.klein) }
             }
             .scrollContentBackground(.hidden).background(PaperBackground())
             .scrollDismissesKeyboard(.interactively)
-            .blattKopf("Sammeln", closeLabel: "Abbrechen", onClose: { dismiss() })
+            .blattKopf("Sammeln", closeLabel: "Abbrechen", onClose: { if hasChanges { showDiscard = true } else { dismiss() } })
+            .discardGuard(hasChanges: hasChanges, isPresented: $showDiscard, onDiscard: { dismiss() })
             .festeAktion {
                 Button("Speichern") { save() }
                     .buttonStyle(StitchButton(primary: true))
                     .accessibilityIdentifier("Collection-Save")
-                    .disabled(url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(!hasChanges)
             }
         }
     }
@@ -159,6 +183,7 @@ struct CollectionDetailView: View {
     @State private var placeSearchTask: Task<Void, Never>?
     @State private var placesSearched = false
     @State private var refreshingPreview = false
+    @State private var previewError: String?
     @State private var captionExpanded = false
     private var livePost: CollectionEntry { store.data.collectionEntries.first(where: { $0.id == post.id }) ?? post
     }
@@ -178,32 +203,45 @@ struct CollectionDetailView: View {
                         Text(caption).schrift(.text).foregroundStyle(Stitch.ink).lineLimit(captionExpanded ? nil : 6)
                         if caption.count > 420 {
                             Button(captionExpanded ? "Weniger anzeigen" : "Mehr anzeigen") { captionExpanded.toggle() }
-                                .schrift(.klein).foregroundStyle(Stitch.action)
+                                .buttonStyle(TextActionButton())
                         }
                     }
                     if livePost.url != nil {
-                        Button(refreshingPreview ? "Vorschau wird geladen …" : "Vorschau aktualisieren") { refreshPreview() }
-                            .schrift(.klein).foregroundStyle(Stitch.action).disabled(refreshingPreview)
-                            .accessibilityIdentifier("Collection-Refresh-Preview")
-                    }
-                    if let text = livePost.text, !text.isEmpty { Text(text).schrift(.text).foregroundStyle(Stitch.inkSoft) }
-                    if let rawURL = livePost.url ?? livePost.canonicalURL, let url = LinkValidation.url(rawURL) { Link(destination: url) { Label("Quelle öffnen", systemImage: "arrow.up.right.square") }.schrift(.text) }
-                    if dynamicTypeSize.isAccessibilitySize {
-                        actionButtons(axis: .vertical)
-                    } else {
-                        ViewThatFits(in: .horizontal) {
-                            actionButtons(axis: .horizontal)
-                            actionButtons(axis: .vertical)
+                        VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                            Button(refreshingPreview ? "Vorschau wird geladen …" : "Vorschau aktualisieren") { refreshPreview() }
+                                .buttonStyle(TextActionButton())
+                                .disabled(refreshingPreview)
+                                .accessibilityIdentifier("Collection-Refresh-Preview")
+                            if let previewError {
+                                Label(previewError, systemImage: "exclamationmark.circle")
+                                    .schrift(.klein)
+                                    .foregroundStyle(Stitch.action)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                     }
+                    if let text = livePost.text, !text.isEmpty { Text(text).schrift(.text).foregroundStyle(Stitch.inkSoft) }
+                    if let rawURL = livePost.url ?? livePost.canonicalURL, let url = LinkValidation.url(rawURL) {
+                        Link(destination: url) { Label("Quelle öffnen", systemImage: "arrow.up.right.square") }
+                            .schrift(.text.semibold)
+                            .foregroundStyle(Stitch.action)
+                            .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    heartButton
                     if !store.collectionPlaces(for: livePost.id).isEmpty {
                         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                             Text("Orte").schrift(.abschnitt).foregroundStyle(Stitch.ink)
                             ForEach(store.collectionPlaces(for: livePost.id)) { place in
                                 HStack {
-                                    Button(place.title) { selectedPlace = place }.schrift(.text)
-                                    Spacer()
-                                    Button("Verknüpfung lösen") { unlink(place) }.schrift(.klein)
+                                    Button(place.title) { selectedPlace = place }
+                                        .schrift(.text)
+                                        .foregroundStyle(Stitch.ink)
+                                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
+                                        .contentShape(Rectangle())
+                                    Spacer(minLength: Stitch.Space.xs)
+                                    Button("Verknüpfung lösen") { unlink(place) }
+                                        .buttonStyle(TextActionButton())
                                 }
                             }
                         }
@@ -217,26 +255,36 @@ struct CollectionDetailView: View {
                                 Spacer()
                                 Menu {
                                     Button("Kommentar löschen", role: .destructive) { deleteComment(item) }
-                                } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("Kommentaroptionen") }
+                                } label: {
+                                    Image(systemName: "ellipsis.circle")
+                                        .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+                                        .contentShape(Rectangle())
+                                        .accessibilityLabel("Kommentaroptionen")
+                                }
                             }
                             .padding(.vertical, Stitch.Space.xxs)
                         }
-                        HStack(alignment: .bottom, spacing: Stitch.Space.xs) {
-                            TextField("Kommentar", text: $comment, axis: .vertical)
-                                .lineLimit(1...4)
-                                .submitLabel(.send)
-                                .onSubmit { if canSendComment { addComment() } }
-                                .accessibilityIdentifier("Collection-Comment")
-                            Button(action: addComment) {
-                                Image(systemName: "arrow.up.circle.fill")
-                                    .font(.title2)
-                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                    .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
-                                    .contentShape(Rectangle())
+                        VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                            Text("Kommentar").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
+                            HStack(alignment: .bottom, spacing: Stitch.Space.xs) {
+                                TextField("Schreibe einen Kommentar", text: $comment, axis: .vertical)
+                                    .schrift(.text)
+                                    .lineLimit(1...4)
+                                    .submitLabel(.send)
+                                    .onSubmit { if canSendComment { addComment() } }
+                                    .accessibilityLabel("Kommentar")
+                                    .accessibilityIdentifier("Collection-Comment")
+                                Button(action: addComment) {
+                                    Image(systemName: "arrow.up.circle.fill")
+                                        .font(.title2)
+                                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                        .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+                                        .contentShape(Rectangle())
+                                }
+                                .accessibilityLabel("Senden")
+                                .accessibilityIdentifier("Collection-Comment-Send")
+                                .disabled(!canSendComment)
                             }
-                            .accessibilityLabel("Senden")
-                            .accessibilityIdentifier("Collection-Comment-Send")
-                            .disabled(!canSendComment)
                         }
                     }
                     if let error { Text(error).foregroundStyle(Stitch.action).schrift(.klein) }
@@ -245,6 +293,7 @@ struct CollectionDetailView: View {
             }
             .background(PaperBackground())
             .blattKopf("Beitrag", closeLabel: "Fertig", onClose: { dismiss() })
+            .festeAktion { placeButton }
             .toolbar { ToolbarItem(placement: .primaryAction) { Button("Beitrag löschen", systemImage: "trash", role: .destructive) { confirmDelete = true } } }
             .confirmationDialog("Diesen Beitrag löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) { deletePost() }
@@ -290,30 +339,17 @@ struct CollectionDetailView: View {
                         if !suggestion.address.isEmpty { Text(suggestion.address).schrift(.klein).foregroundStyle(Stitch.inkSoft) }
                         Text("Als Ort speichern").schrift(.klein.semibold).foregroundStyle(Stitch.action)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
                     .padding(.vertical, Stitch.Space.xxs)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
     }
 
-    @ViewBuilder private func actionButtons(axis: Axis.Set) -> some View {
-        if axis == .horizontal {
-            HStack {
-                heartButton
-                placeButton
-            }
-        } else {
-            VStack(alignment: .leading) {
-                heartButton
-                placeButton
-            }
-        }
-    }
-
     private var heartButton: some View {
-        Button { toggleHeart() } label: { Label(store.collectionIsHearted(livePost.id) ? "Herz entfernen" : "Herz geben", systemImage: store.collectionIsHearted(livePost.id) ? "heart.fill" : "heart") }.buttonStyle(StitchButton())
+        Button { toggleHeart() } label: { Label(store.collectionIsHearted(livePost.id) ? "Herz entfernen" : "Herz geben", systemImage: store.collectionIsHearted(livePost.id) ? "heart.fill" : "heart") }.buttonStyle(StitchButton(primary: false))
             .accessibilityValue("\(store.collectionHeartCount(for: livePost.id)) Herzen")
             .accessibilityIdentifier("Collection-Heart")
     }
@@ -337,10 +373,12 @@ struct CollectionDetailView: View {
         let candidates = CollectionPlaceExtractor.candidates(title: livePost.displayTitle, caption: livePost.caption, comments: sharedText.compactMap { $0 })
         let context = store.tripRegionContext
         findingPlaces = true; placesSearched = true; placeCandidates = []
+        #if DEBUG
         guard ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] == nil else {
             findingPlaces = false
             return
         }
+        #endif
         placeSearchTask = Task { @MainActor in
             let resolved = await CollectionPlaceResolver.resolve(candidates, context: context, limit: 6)
             guard !Task.isCancelled, livePost.id == id, store.tripRegionContext == context else { return }
@@ -349,11 +387,15 @@ struct CollectionDetailView: View {
     }
 
     private func refreshPreview() {
+        previewError = nil
         refreshingPreview = true
         Task { @MainActor in
             await store.refreshCollectionMetadata(for: livePost.id, force: true)
             guard !Task.isCancelled else { return }
             refreshingPreview = false
+            if store.data.collectionEntries.first(where: { $0.id == livePost.id })?.metadataState == .unavailable {
+                previewError = "Die Vorschau konnte nicht aktualisiert werden."
+            }
         }
     }
 }
@@ -383,25 +425,44 @@ private struct CollectionPreviewImage: View {
 private struct FailedShareQueueView: View {
     @Environment(AlbumStore.self) private var store
     @State private var item: ShareQueueItem?
+    @State private var confirmDiscard = false
     var body: some View {
         Group {
             if let item {
                 VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                    Text("Der Beitrag konnte nicht importiert werden.").schrift(.neben)
-                    Button("Erneut versuchen") {
-                        var retry = item
-                        retry.state = .pending; retry.lastErrorCode = nil
-                        do { try store.shareInbox.update(retry); self.item = nil; store.drainShareQueue() }
-                        catch { store.shareQueueError = error.localizedDescription }
-                    }.buttonStyle(TextActionButton())
+                    Text("Der Beitrag konnte nicht importiert werden.").schrift(.neben).foregroundStyle(Stitch.ink)
+                    HStack(spacing: Stitch.Space.s) {
+                        Button("Erneut versuchen") {
+                            var retry = item
+                            retry.state = .pending; retry.lastErrorCode = nil
+                            do { try store.shareInbox.update(retry); self.item = nil; store.drainShareQueue() }
+                            catch { store.shareQueueError = error.localizedDescription }
+                        }.buttonStyle(TextActionButton())
+                        Button("Verwerfen", role: .destructive) { confirmDiscard = true }
+                            .buttonStyle(TextActionButton(tint: Stitch.action))
+                    }
+                }
+                .padding(Stitch.Space.s)
+                .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous).strokeBorder(Stitch.line, lineWidth: 1))
+                .stitchElevation(.pinned)
+                .padding(Stitch.Space.s)
+                .confirmationDialog("Fehlgeschlagenen Beitrag verwerfen?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                     Button("Verwerfen", role: .destructive) {
                         do { try store.shareInbox.remove(item); self.item = nil; store.shareQueueRevision += 1 }
                         catch { store.shareQueueError = error.localizedDescription }
-                    }.buttonStyle(TextActionButton(tint: .red))
+                    }
+                    Button("Behalten", role: .cancel) {}
                 }
-                .padding(Stitch.Space.s).background(.thinMaterial).clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small)).padding(Stitch.Space.s)
             } else if let error = store.shareQueueError {
-                Text(error).schrift(.klein).padding(Stitch.Space.s).background(.thinMaterial).clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small)).padding(Stitch.Space.s)
+                Text(error)
+                    .schrift(.klein)
+                    .foregroundStyle(Stitch.ink)
+                    .padding(Stitch.Space.s)
+                    .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous).strokeBorder(Stitch.line, lineWidth: 1))
+                    .stitchElevation(.pinned)
+                    .padding(Stitch.Space.s)
             }
         }
         .task { reload() }

@@ -3,6 +3,7 @@ import PDFKit
 import CoreLocation
 import MapKit
 import Observation
+import OSLog
 
 private struct OpeningHoursRequest: Sendable {
     let id: String
@@ -28,6 +29,7 @@ private struct PlaceResolutionSnapshot: Equatable {
 }
 
 @MainActor @Observable final class AlbumStore {
+    private static let logger = Logger(subsystem: "de.privatealbum.prague", category: "AlbumStore")
     var data: AlbumData
     var error: String?
     var syncStatus = "Auf diesem iPhone gespeichert"
@@ -116,9 +118,9 @@ private struct PlaceResolutionSnapshot: Equatable {
     }
 
     private static func region(covering coordinates: [CLLocationCoordinate2D]) -> MKCoordinateRegion? {
-        guard !coordinates.isEmpty else { return nil }
         let latitudes = coordinates.map(\.latitude)
-        let centerLatitude = (latitudes.min()! + latitudes.max()!) / 2
+        guard let minLatitude = latitudes.min(), let maxLatitude = latitudes.max() else { return nil }
+        let centerLatitude = (minLatitude + maxLatitude) / 2
         let radians = coordinates.map { $0.longitude * .pi / 180 }
         let x = radians.reduce(0) { $0 + cos($1) }
         let y = radians.reduce(0) { $0 + sin($1) }
@@ -284,6 +286,9 @@ private struct PlaceResolutionSnapshot: Equatable {
             ]
         }
         if ProcessInfo.processInfo.environment["ALBUM_DEMO_INBOX"] == "1" {
+            data.trip.startDate = data.trip.startDate ?? TripInfo.legacyPragueStart
+            data.trip.endDate = data.trip.endDate ?? TripInfo.legacyPragueEnd
+            data.trip.destination = data.trip.destination ?? "Prag"
             data.places = [
                 Place(id: "motion-inbox-bridge", title: "Karlsbrücke", category: "Sehenswert", author: "Mia",
                       image: .bundled(name: "imgPhotoCharlesBridge"), lat: 50.0865, lng: 14.4114),
@@ -427,6 +432,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         }
         for var item in queued where item.state != .cancelled {
             if item.lastErrorCode == "queue-decode-failed" {
+                Self.logger.error("Corrupted share queue item skipped: \(item.id, privacy: .public)")
                 shareQueueError = "Ein geteilter Beitrag ist beschädigt. Erneut versuchen oder verwerfen."
                 continue
             }
@@ -448,6 +454,26 @@ private struct PlaceResolutionSnapshot: Equatable {
             }
         }
         shareQueueRevision += 1
+    }
+
+    @discardableResult func discardCorruptedShareQueueItems() -> Int {
+        let corrupted = shareInbox.items().filter { $0.lastErrorCode == "queue-decode-failed" }
+        var removed = 0
+        for item in corrupted {
+            do {
+                try shareInbox.remove(item)
+                removed += 1
+            } catch {
+                Self.logger.error("Failed to remove corrupted share queue item \(item.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                shareQueueError = "Der beschädigte Beitrag konnte nicht entfernt werden."
+            }
+        }
+        if removed > 0 {
+            drainShareQueue()
+        } else {
+            shareQueueRevision += 1
+        }
+        return removed
     }
 
     var isShared: Bool { data.collaboration != nil }
@@ -500,7 +526,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         }
         place.visited = true
         guard upsert(place) else { return false }
-        VisitTimes.set(tripCalendar.currentDate, for: placeID)
+        VisitTimes.record(placeID, albumID: data.albumID, at: tripCalendar.currentDate)
         return true
     }
 
@@ -509,7 +535,7 @@ private struct PlaceResolutionSnapshot: Equatable {
               var place = data.places.first(where: { $0.id == placeID && !$0.deleted }), place.visited else { return false }
         place.visited = false
         guard upsert(place) else { return false }
-        VisitTimes.set(nil, for: placeID)
+        VisitTimes.clear(placeID, albumID: data.albumID)
         return true
     }
 
@@ -521,6 +547,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         let existingPlace = data.places.first(where: { $0.id == place.id })
         let previousContext = existingPlace.map { tripRegionContext(for: $0) }
         let identityChanged = existingPlace.map { Self.photoIdentityChanged($0, place) } ?? true
+        if place.deleted { VisitTimes.clear(place.id, albumID: data.albumID) }
         var oldImageToRemove: UploadedPlaceImage?
         if let index = data.places.firstIndex(where: { $0.id == place.id }) {
             let existing = data.places[index]
@@ -765,38 +792,88 @@ private struct PlaceResolutionSnapshot: Equatable {
 
     /// Setzt einen Ort ans Ende eines Reisetags (oder nimmt ihn aus der Tagesplanung).
     func assign(_ place: Place, toDate date: TripDay?) {
+        guard callbacksActive, !loadFailed else { return }
         if let date, !tripCalendar.contains(date) { return }
-        var p = place
+        var p: Place
+        if let existing = data.places.first(where: { $0.id == place.id }) {
+            guard !existing.deleted else { return }
+            p = existing
+        } else {
+            p = place
+        }
         p.plannedDate = date
         p.franked = true
         p.planningSchemaVersion = 2
         p.planningUpdatedAt = Date()
         p.day = nil
         p.dayOrder = date.map { day in
-            (franked.filter { $0.plannedDate == day && $0.id != place.id }.compactMap(\.dayOrder).max() ?? -1) + 1
+            (franked.filter { $0.plannedDate == day && $0.id != p.id }.compactMap(\.dayOrder).max() ?? -1) + 1
         }
         upsert(p)
     }
 
     /// Neue Reihenfolge eines Reisetags nach dem Verschieben in der Liste.
     func reorder(date: TripDay, ids: [String]) {
-        for (index, id) in ids.enumerated() {
-            guard var p = places.first(where: { $0.id == id }), p.plannedDate == date, p.dayOrder != index else { continue }
-            p.dayOrder = index; p.planningSchemaVersion = 2; upsert(p)
+        guard callbacksActive, !loadFailed, tripCalendar.contains(date) else { return }
+        let previous = data
+        let commitDate = Date()
+        var changed = false
+        var seen = Set<String>()
+        var order = 0
+        for id in ids {
+            guard seen.insert(id).inserted,
+                  let placeIndex = data.places.firstIndex(where: { $0.id == id && !$0.deleted }),
+                  data.places[placeIndex].franked,
+                  data.places[placeIndex].plannedDate == date else { continue }
+            let nextOrder = order
+            order += 1
+            guard data.places[placeIndex].dayOrder != nextOrder else { continue }
+            data.places[placeIndex].dayOrder = nextOrder
+            data.places[placeIndex].planningSchemaVersion = 2
+            data.places[placeIndex].planningUpdatedAt = commitDate
+            data.places[placeIndex].updatedAt = commitDate
+            data.dirty.insert(id)
+            changed = true
+        }
+        guard changed else { return }
+        if persist() {
+            scheduleSync()
+        } else {
+            data = previous
         }
     }
 
-    /// Optionale Startkoordinate aus dem tatsächlichen Reiseziel, ohne Prag-Fallback.
-    var hotelCoordinate: CLLocationCoordinate2D? { tripAnchorCoordinate }
+    /// Optionale Startkoordinate aus einer echten bestätigten Unterkunft, niemals als Schwerpunkt anderer Orte.
+    var hotelCoordinate: CLLocationCoordinate2D? { hotelCoordinate(for: nil) }
+
+    private var plannedAccommodations: [Place] {
+        places.filter {
+            $0.franked && $0.category.localizedCaseInsensitiveCompare("Unterkunft") == .orderedSame && $0.coordinate != nil
+        }
+    }
+
+    private func hotelCoordinate(for date: TripDay?) -> CLLocationCoordinate2D? {
+        let accommodations = plannedAccommodations
+        if let date, let sameDay = accommodations.first(where: { $0.plannedDate == date }) {
+            return sameDay.coordinate
+        }
+        return accommodations.first?.coordinate
+    }
 
     /// Beschlossene Orte und dazu die genannten Ideen.
     private func plannable(including ideas: Set<String>) -> [Place] {
-        franked + places.filter { !$0.franked && ideas.contains($0.id) }
+        franked + places.filter { !$0.franked && !$0.deferred && ideas.contains($0.id) }
     }
 
-    private func currentDayPlan(keepAssigned: Bool, including ideas: Set<String>) -> DayPlanProposal {
-        var proposal = DayPlanGenerator.plan(places: plannable(including: ideas), hotel: hotelCoordinate, flights: data.trip.flights ?? [],
-                                             calendar: tripCalendar, keepAssigned: keepAssigned)
+    func currentDayPlan(keepAssigned: Bool, including ideas: Set<String>) -> DayPlanProposal {
+        let accommodations = plannedAccommodations
+        var hotelsByDay: [TripDay: CLLocationCoordinate2D] = [:]
+        for hotel in accommodations {
+            if let day = hotel.plannedDate, hotelsByDay[day] == nil { hotelsByDay[day] = hotel.coordinate }
+        }
+        var proposal = DayPlanGenerator.plan(places: plannable(including: ideas), hotel: accommodations.first?.coordinate,
+                                             flights: data.trip.flights ?? [], calendar: tripCalendar,
+                                             keepAssigned: keepAssigned, hotelsByDay: hotelsByDay)
         proposal.sourceAlbumID = data.albumID
         proposal.included = ideas
         return proposal
@@ -804,33 +881,38 @@ private struct PlaceResolutionSnapshot: Equatable {
 
     /// Holt fehlende Öffnungszeiten (einmal pro Ort) und rechnet einen Tagesplan-Vorschlag.
     func proposeDayPlan(keepAssigned: Bool, including ideas: Set<String> = []) async -> DayPlanProposal {
+        let generation = lifecycleGeneration
         let candidates = plannable(including: ideas).filter { $0.openingHours == nil && $0.coordinate != nil && $0.category != "Unterkunft" }
         let resolver = openingHoursResolver
         var results: [OpeningHoursFetchResult] = []
 
         // Drei gleichzeitige Abfragen begrenzen die Netzlast; fehlende Ergebnisse bleiben offen.
         for batchStart in stride(from: 0, to: candidates.count, by: 3) {
-            guard !Task.isCancelled else {
+            guard isActive(generation), !Task.isCancelled else {
                 return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
             }
             let batch = Array(candidates[batchStart..<min(batchStart + 3, candidates.count)])
             let batchResults = await withTaskGroup(of: OpeningHoursFetchResult.self) { group in
                 for place in batch {
+                    guard let latitude = place.lat, let longitude = place.lng else { continue }
                     let request = OpeningHoursRequest(
                         id: place.id,
                         title: place.title,
                         address: place.address,
                         category: place.category,
-                        latitude: place.lat!,
-                        longitude: place.lng!
+                        latitude: latitude,
+                        longitude: longitude
                     )
+                    let automatedTestStore = isAutomatedTestStore
                     group.addTask { @MainActor in
                         guard !Task.isCancelled else { return OpeningHoursFetchResult(id: request.id, hours: nil) }
                         let requestPlace = Place(id: request.id, title: request.title, category: request.category,
                                                   address: request.address, lat: request.latitude, lng: request.longitude,
                                                   franked: true)
-                        let hours = if let resolver {
+                        let hours: String? = if let resolver {
                             await resolver(requestPlace)
+                        } else if automatedTestStore {
+                            nil
                         } else {
                             await OpeningHoursService.fetch(for: requestPlace)
                         }
@@ -839,7 +921,7 @@ private struct PlaceResolutionSnapshot: Equatable {
                 }
                 var collected: [OpeningHoursFetchResult] = []
                 while let result = await group.next() {
-                    if Task.isCancelled {
+                    if Task.isCancelled || !isActive(generation) {
                         group.cancelAll()
                     } else {
                         collected.append(result)
@@ -847,28 +929,43 @@ private struct PlaceResolutionSnapshot: Equatable {
                 }
                 return collected
             }
-            guard !Task.isCancelled else {
+            guard isActive(generation), !Task.isCancelled else {
                 return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
             }
             results.append(contentsOf: batchResults)
         }
 
-        guard !Task.isCancelled else {
+        guard isActive(generation), !loadFailed, !Task.isCancelled else {
             return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
         }
 
+        let previous = data
+        let commitDate = Date()
+        var hoursChanged = false
         for result in results {
             guard let hours = result.hours,
                   let place = candidates.first(where: { $0.id == result.id }),
-                  var current = data.places.first(where: { $0.id == place.id }),
+                  let index = data.places.firstIndex(where: { $0.id == place.id }) else { continue }
+            let current = data.places[index]
+            guard !current.deleted,
                   current.title == place.title,
                   current.address == place.address,
                   current.lat == place.lat,
                   current.lng == place.lng,
                   current.category == place.category,
-                  current.openingHours == place.openingHours else { continue }
-            current.openingHours = hours
-            _ = upsert(current)
+                  current.openingHours == place.openingHours,
+                  current.openingHours != hours else { continue }
+            data.places[index].openingHours = hours
+            data.places[index].updatedAt = commitDate
+            data.dirty.insert(place.id)
+            hoursChanged = true
+        }
+        if hoursChanged {
+            if persist() {
+                scheduleSync()
+            } else {
+                data = previous
+            }
         }
         return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
     }
@@ -876,9 +973,21 @@ private struct PlaceResolutionSnapshot: Equatable {
     /// Übernimmt den Vorschlag als einen atomaren Persistenzschritt.
     /// Ein Vorschlag gilt nur für das Album und den Reisezeitraum, aus dem er berechnet wurde.
     @discardableResult func apply(_ proposal: DayPlanProposal) -> Bool {
-        guard proposal.sourceAlbumID == nil || proposal.sourceAlbumID == data.albumID,
-              proposal.calendarSnapshot == tripCalendar.snapshot,
-              proposal.days.keys.allSatisfy({ tripCalendar.contains($0) }) else { return false }
+        guard callbacksActive, !loadFailed else { return false }
+        guard proposal.sourceAlbumID == nil || proposal.sourceAlbumID == data.albumID else {
+            error = "Der Vorschlag gehört zu einer anderen Reise."
+            return false
+        }
+        guard proposal.calendarSnapshot == tripCalendar.snapshot,
+              proposal.days.keys.allSatisfy({ tripCalendar.contains($0) }) else {
+            error = "Der Reisezeitraum hat sich geändert. Bitte prüfe den neuen Vorschlag."
+            return false
+        }
+        let stopIDs = proposal.days.values.flatMap { $0.map(\.id) }
+        guard Set(stopIDs).count == stopIDs.count else {
+            error = "Der Vorschlag enthält einen Ort mehrfach. Bitte neu berechnen."
+            return false
+        }
         let previous = data
         let commitDate = Date()
         var changed = false
@@ -886,7 +995,8 @@ private struct PlaceResolutionSnapshot: Equatable {
             for (index, stop) in stops.enumerated() {
                 // Vorschläge dürfen keine veralteten, gelöschten oder nicht mehr beschlossenen Orte schreiben.
                 guard var place = plannable(including: proposal.included).first(where: { $0.id == stop.id }) else { continue }
-                guard place.plannedDate != day || place.dayOrder != index else { continue }
+                guard place.plannedDate != day || place.dayOrder != index || !place.franked
+                        || place.day != nil || place.planningSchemaVersion != 2 else { continue }
                 place.plannedDate = day
                 place.franked = true
                 place.planningSchemaVersion = 2
@@ -964,7 +1074,10 @@ private struct PlaceResolutionSnapshot: Equatable {
         let calendar = suppliedCalendar ?? tripCalendar
         let window = DayPlanGenerator.windows(flights: data.trip.flights ?? [], calendar: calendar)[date]
             ?? DayPlanGenerator.Window(start: 10 * 60, end: 22 * 60)
-        return DayPlanGenerator.timeline(plan(for: date), day: date, window: window, start: hotelCoordinate, calendar: calendar)
+        let ordered = plan(for: date)
+        return DayPlanGenerator.timeline(ordered, day: date, window: window,
+                                       start: hotelCoordinate(for: date) ?? ordered.first?.coordinate,
+                                       calendar: calendar)
     }
 
     @discardableResult func saveExpense(_ expense: TravelExpense) -> Bool {
@@ -1022,7 +1135,6 @@ private struct PlaceResolutionSnapshot: Equatable {
 
     func discoveryAdoptionStatus(_ item: DiscoveryItem) -> DiscoveryAdoptionResult? {
         let placeID = "discovery-\(item.qid.lowercased())"
-        let canonical = "https://www.wikidata.org/wiki/\(item.qid)"
         let normalized = Self.normalizedDiscoveryTitle(item.name)
         guard let existing = data.places.first(where: { place in
             if place.id == placeID || Self.isDiscoverySource(place.sourceURL, qid: item.qid) { return true }
@@ -1264,6 +1376,7 @@ private struct PlaceResolutionSnapshot: Equatable {
                     resolvedImage = true
                 }
             }
+            var newlySavedImage: UploadedPlaceImage?
             if !resolvedImage, needsImage, result?.isCurrent == true, found.isEmpty,
                       Self.isStaleAutomaticWikimedia(updated.image) {
                 // A current ranking response supersedes old automatic Wikimedia assets; failures do not.
@@ -1291,6 +1404,7 @@ private struct PlaceResolutionSnapshot: Equatable {
                 if let local {
                     updated = latestAfterSnapshot
                     var uploaded = try PlaceImageStorage.save(local.data, root: root)
+                    newlySavedImage = uploaded
                     uploaded.resolvedFor = ResolvedPlaceIdentity(title: updated.title, latitude: coordinate.latitude,
                                                                   longitude: coordinate.longitude, category: updated.category,
                                                                   address: updated.address)
@@ -1300,7 +1414,11 @@ private struct PlaceResolutionSnapshot: Equatable {
                     resolvedImage = true
                 }
             }
-            if updated != latest, !upsert(updated, photoAutomation: .automaticResult) { placeImageStatuses[id] = .failed(retryable: true); return }
+            if updated != latest, !upsert(updated, photoAutomation: .automaticResult) {
+                if let newlySavedImage { PlaceImageStorage.remove(newlySavedImage, root: root) }
+                placeImageStatuses[id] = .failed(retryable: true)
+                return
+            }
             if searchFailed, updated == latest {
                 placeImageStatuses[id] = .failed(retryable: true)
             } else {
@@ -1389,28 +1507,33 @@ private struct PlaceResolutionSnapshot: Equatable {
     }
 
     /// Übernimmt Gelesenes in die Reisedaten und legt das Hotel als Unterkunft auf die Karte.
-    func applyExtraction(_ extracted: ExtractedTrip) async {
-        guard updateTrip(extracted.applied(to: data.trip)) else { return }
-        guard let name = extracted.hotel.name, let address = extracted.hotel.address else { return }
+    @discardableResult func applyExtraction(_ extracted: ExtractedTrip) async -> Bool {
+        guard updateTrip(extracted.applied(to: data.trip)) else { return false }
+        guard let name = extracted.hotel.name, let address = extracted.hotel.address else { return true }
         let id = "hotel-" + (extracted.bookingNumber ?? name).lowercased().filter { $0.isLetter || $0.isNumber }
         var place = places.first { $0.id == id } ?? Place(id: id, title: name, note: "", category: "Unterkunft", author: "Wir")
         place.title = name; place.address = address; place.franked = true; place.deferred = false
-        if extracted.hotel.checkIn != nil || extracted.hotel.checkOut != nil {
-            place.note = ["Check-in \(extracted.hotel.checkIn ?? "–")", "Check-out \(extracted.hotel.checkOut ?? "–")"].joined(separator: " · ")
+        let stayParts = [
+            extracted.hotel.checkIn.map { "Check-in \($0)" },
+            extracted.hotel.checkOut.map { "Check-out \($0)" }
+        ].compactMap { $0 }
+        if !stayParts.isEmpty {
+            place.note = stayParts.joined(separator: " · ")
         }
-        guard upsert(place) else { return }
+        guard upsert(place) else { return false }
         if place.coordinate == nil, let coordinate = await geocodeAddress(address) {
             guard var current = data.places.first(where: { $0.id == place.id }),
                   current.title == place.title,
                   current.address == place.address,
                   current.coordinate == nil else {
                 await refreshPlaceImages(automatic: true)
-                return
+                return true
             }
             current.lat = coordinate.latitude; current.lng = coordinate.longitude
             _ = upsert(current)
         }
         await refreshPlaceImages(automatic: true)
+        return true
     }
 
     private func geocodeAddress(_ address: String) async -> CLLocationCoordinate2D? {

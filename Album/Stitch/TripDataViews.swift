@@ -11,6 +11,7 @@ struct FlightCard: View {
                 Spacer()
                 Text(flight.date).schrift(.klein.semibold).monospacedDigit().foregroundStyle(Stitch.inkSoft)
             }
+            .accessibilityElement(children: .combine)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
                     airport(flight.departure, flight.from, alignment: .leading)
@@ -33,7 +34,6 @@ struct FlightCard: View {
             }
         }
         .stitchCard()
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var facts: some View {
@@ -49,13 +49,19 @@ struct FlightCard: View {
         }
     }
 
-    private func fact(_ label: String, _ value: String, copyable: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+    @ViewBuilder private func fact(_ label: String, _ value: String, copyable: Bool = false) -> some View {
+        let base = VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
             Text(label).schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
             Text(value).font(Stitch.Face.code(.subheadline)).foregroundStyle(Stitch.ink)
                 .textSelection(.enabled)
         }
         .contextMenu { if copyable { Button("Kopieren", systemImage: "doc.on.doc") { UIPasteboard.general.string = value } } }
+        .accessibilityElement(children: .combine)
+        if copyable {
+            base.accessibilityAction(named: "Kopieren") { UIPasteboard.general.string = value }
+        } else {
+            base
+        }
     }
 
 }
@@ -116,57 +122,81 @@ struct ExtractedTripSheet: View {
     let extracted: ExtractedTrip
     @State private var applying = false
     @State private var applied = 0
+    @State private var saveError: String?
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Stitch.Space.s) {
-                    Text("Das steht in deinen Unterlagen. Mit „Übernehmen“ kommt alles in die Reisedaten und das Hotel auf die Karte.")
-                        .schrift(.neben).foregroundStyle(Stitch.inkSoft)
-                    ForEach(extracted.flights) { FlightCard(flight: $0) }
-                    if let name = extracted.hotel.name {
-                        HotelCard(name: name, details: extracted.hotel)
-                    }
-                    if !extracted.travelers.isEmpty || extracted.bookingNumber != nil {
-                        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                            if !extracted.travelers.isEmpty {
-                                Label(extracted.travelers.joined(separator: " & "), systemImage: "person.2.fill")
+            Group {
+                if extracted.isEmpty {
+                    sheetContent
+                } else {
+                    sheetContent
+                        .festeAktion {
+                            if let saveError {
+                                Label(saveError, systemImage: "exclamationmark.circle")
+                                    .schrift(.klein)
+                                    .foregroundStyle(Stitch.action)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            if let number = extracted.bookingNumber {
-                                Label("Buchungsnummer \(number)", systemImage: "number").textSelection(.enabled)
+                            Button(applying ? "Wird übernommen …" : "Übernehmen") {
+                                apply()
                             }
+                            .buttonStyle(StitchButton(primary: true))
+                            .disabled(applying)
                         }
-                        .schrift(.neben.semibold).foregroundStyle(Stitch.ink)
-                    }
-                    ForEach(extracted.notes, id: \.self) { note in
-                        Label(note, systemImage: "info.circle").schrift(.klein).foregroundStyle(Stitch.inkSoft)
-                    }
-                    if extracted.isEmpty {
-                        Text("In diesem PDF haben wir keine Flüge oder Hoteldaten erkannt. Das Dokument bleibt trotzdem gespeichert.")
-                            .schrift(.text).foregroundStyle(Stitch.inkSoft)
-                    }
                 }
-                .padding(Stitch.Space.page)
             }
             .background(PaperBackground())
-            .safeAreaInset(edge: .bottom) {
-                if !extracted.isEmpty {
-                    Button(applying ? "Wird übernommen …" : "Übernehmen") {
-                        applying = true
-                        Task {
-                            await store.applyExtraction(extracted)
-                            applied += 1
-                            dismiss()
-                        }
-                    }
-                    .buttonStyle(StitchButton(primary: true))
-                    .disabled(applying)
-                    .padding(Stitch.Space.page)
-                    .background(.bar)
-                }
-            }
             .blattKopf("Aus dem PDF gelesen", closeLabel: "Nicht jetzt", onClose: { dismiss() })
             .sensoryFeedback(.success, trigger: applied)
+        }
+    }
+
+    private var sheetContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                Text("Das steht in deinen Unterlagen. Mit „Übernehmen“ kommt alles in die Reisedaten und das Hotel auf die Karte.")
+                    .schrift(.neben).foregroundStyle(Stitch.inkSoft)
+                ForEach(extracted.flights) { FlightCard(flight: $0) }
+                if let name = extracted.hotel.name {
+                    HotelCard(name: name, details: extracted.hotel)
+                }
+                if !extracted.travelers.isEmpty || extracted.bookingNumber != nil {
+                    VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                        if !extracted.travelers.isEmpty {
+                            Label(extracted.travelers.joined(separator: " & "), systemImage: "person.2.fill")
+                        }
+                        if let number = extracted.bookingNumber {
+                            Label("Buchungsnummer \(number)", systemImage: "number").textSelection(.enabled)
+                        }
+                    }
+                    .schrift(.neben.semibold).foregroundStyle(Stitch.ink)
+                }
+                ForEach(extracted.notes, id: \.self) { note in
+                    Label(note, systemImage: "info.circle").schrift(.klein).foregroundStyle(Stitch.inkSoft)
+                }
+                if extracted.isEmpty {
+                    Text("In diesem PDF wurden keine Flüge oder Hoteldaten erkannt. Das Dokument bleibt trotzdem gespeichert.")
+                        .schrift(.text).foregroundStyle(Stitch.inkSoft)
+                }
+            }
+            .padding(Stitch.Space.page)
+        }
+    }
+
+    private func apply() {
+        saveError = nil
+        applying = true
+        Task {
+            guard await store.applyExtraction(extracted) else {
+                applying = false
+                saveError = store.error ?? "Die Daten konnten nicht gespeichert werden."
+                return
+            }
+            applying = false
+            applied += 1
+            dismiss()
         }
     }
 }

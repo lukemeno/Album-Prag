@@ -355,9 +355,23 @@ final class ScreenKatalogUITests: XCTestCase {
             expect(app.buttons["besucht-rueckgaengig"], "Besucht")
             shot("29-ort-besucht")
         }
-        // Der Knopf liegt ganz unten; ohne Wischen läge er unter den festen Aktionen.
-        app.swipeUp(); app.swipeUp()
-        scrollTap(button("Bearbeiten"), "Ort bearbeiten")
+        let editQuery = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bearbeiten", "Ort bearbeiten"]))
+        if !editQuery.firstMatch.exists || hittable(editQuery, timeout: 1) == nil {
+            for _ in 0..<6 where hittable(editQuery, timeout: 1) == nil { app.swipeUp() }
+        }
+        guard let editButton = hittable(editQuery, timeout: 10) else {
+            shot("fehler-Ort bearbeiten")
+            return XCTFail("Fehlt: Ort bearbeiten\n\(app.debugDescription)")
+        }
+        // Nicht unter der festen unteren Aktionsleiste tippen.
+        let bottomObstruction = [app.buttons["Besucht-Spur"].firstMatch, app.buttons["besucht-rueckgaengig"].firstMatch]
+            .filter { $0.exists && $0.isHittable }
+            .map { $0.frame.minY }
+            .min()
+        if let limit = bottomObstruction, editButton.frame.maxY > limit - 8 {
+            app.swipeUp()
+        }
+        tap(editQuery, "Ort bearbeiten")
         expect(app.textFields["PlaceEditor-Title"], "Ort bearbeiten")
         shot("31-ort-bearbeiten")
     }
@@ -442,7 +456,10 @@ final class ScreenKatalogUITests: XCTestCase {
 
     private func waitUntil(_ what: String, _ condition: () -> Bool) {
         let end = Date().addingTimeInterval(15)
-        while Date() < end { if condition() { return } }
+        while Date() < end {
+            if condition() { return }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
         shot("fehler-" + what)
         XCTFail("Nicht erreicht: \(what)\n\(app.debugDescription)")
     }

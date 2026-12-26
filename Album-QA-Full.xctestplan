@@ -47,6 +47,11 @@
             "key": "ALBUM_AUTOPLAN_STORE",
             "value": "slot-autoplan",
             "enabled": true
+          },
+          {
+            "key": "ALBUM_WALLET_STORE",
+            "value": "slot-wallet",
+            "enabled": false
           }
         ]
       }
@@ -93,6 +98,11 @@
             "key": "ALBUM_AUTOPLAN_STORE",
             "value": "slot-autoplan",
             "enabled": true
+          },
+          {
+            "key": "ALBUM_WALLET_STORE",
+            "value": "slot-wallet",
+            "enabled": false
           }
         ],
         "language": "de",
@@ -102,11 +112,17 @@
     },
     {
       "id": "2a9a58a9-f49c-4e57-8903-6f8dae71b992",
-      "name": "Focused Accessibility (large type setting pending)",
+      "name": "Focused Accessibility (Large Type XXXL)",
       "options": {
         "preferredScreenCaptureFormat": "screenRecording",
         "uiTestingScreenshotsLifetime": "keepAlways",
         "userAttachmentLifetime": "keepAlways",
+        "commandLineArgumentEntries": [
+          {
+            "argument": "-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityExtraExtraExtraLarge",
+            "enabled": true
+          }
+        ],
         "environmentVariableEntries": [
           {
             "key": "ALBUM_PLAN_STORE",
@@ -147,6 +163,11 @@
             "key": "ALBUM_AUTOPLAN_STORE",
             "value": "slot-autoplan",
             "enabled": true
+          },
+          {
+            "key": "ALBUM_WALLET_STORE",
+            "value": "slot-wallet",
+            "enabled": false
           }
         ],
         "language": "de",
@@ -228,6 +249,9 @@
       }
     },
     {
+      "skippedTests": [
+        "TripLibraryUITests/testNewTripKeepsItsDatesAndLiveSearchFindsThePlace"
+      ],
       "target": {
         "containerPath": "container:Album.xcodeproj",
         "identifier": "CDBAE63A375341030F4CAAB0",

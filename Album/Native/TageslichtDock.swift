@@ -3,7 +3,6 @@ import SwiftUI
 struct TageslichtDock: View {
     @Binding var selection: NativeTripSection
     var ideasCount: Int
-    @Environment(\.tageslichtPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorSchemeContrast) private var contrast
@@ -70,8 +69,8 @@ struct TageslichtDock: View {
         .padding(Stitch.Space.xxs)
         .background {
             Capsule().fill(.regularMaterial)
-                .overlay(Capsule().fill(palette.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
-                .overlay(Capsule().strokeBorder(contrast == .increased ? palette.outline : palette.ink.opacity(0.09)))
+                .overlay(Capsule().fill(Stitch.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
+                .overlay(Capsule().strokeBorder(contrast == .increased ? ReiseStil.tinte : ReiseStil.tinte.opacity(0.09)))
                 .stitchElevation(.floating)
         }
         .sensoryFeedback(.selection, trigger: selection)
@@ -85,16 +84,19 @@ struct TageslichtDock: View {
                     .scaledToFit()
                     .frame(maxWidth: 22, maxHeight: 20)
                 Text(ideasCount > 99 ? "99+" : String(ideasCount))
-                    .font(.system(size: 10, weight: .bold).monospacedDigit())
+                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(ReiseStil.papier)
-                    .padding(.horizontal, 3)
-                    .frame(minWidth: 16, minHeight: 16)
+                    .padding(.horizontal, Stitch.Space.xxs)
+                    .frame(minWidth: 18, minHeight: 18)
                     .background(ReiseStil.tinte, in: Capsule())
                     .background(ReiseStil.papier, in: Capsule().inset(by: -1))
                     .fixedSize()
-                    .padding(.bottom, 4)
+                    .padding(.bottom, Stitch.Space.xxs)
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 2)
         } else {
             Image(systemName: tab.icon)
         }

@@ -204,6 +204,7 @@ struct TripRecapStory: View {
     /// Weg beim Herunterziehen; die Story folgt dem Finger.
     @State private var pull: CGFloat = 0
     @State private var shareImage: Image?
+    @State private var sharePreviewImage: Image?
 
     private var slides: [TripRecapSnapshot.Slide] { snapshot.slides }
     private var slide: TripRecapSnapshot.Slide { slides[index] }
@@ -240,7 +241,11 @@ struct TripRecapStory: View {
         .offset(y: reduceMotion ? 0 : pull)
         .simultaneousGesture(pullToClose)
         .statusBarHidden()
-        .task { shareImage = await TripRecapCard.image(of: snapshot, root: root) }
+        .task {
+            let rendered = await TripRecapCard.images(of: snapshot, root: root)
+            shareImage = rendered.card
+            sharePreviewImage = rendered.preview
+        }
         // Die Schließen-Geste gehört zur ganzen Story, nicht zu jedem einzelnen Text.
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { dismiss() }
@@ -337,13 +342,21 @@ struct TripRecapStory: View {
                 RecapPicture(photo: photo, root: root, zoom: manual ? 1 : 1.11 - motion * 0.1)
                     .id(index)
             } else {
-                ReiseMotiv(destination: snapshot.destination)
+                GeometryReader { proxy in
+                    ReiseMotiv(destination: snapshot.destination)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .scaleEffect(1.12, anchor: .bottom)
+                        .offset(y: slide == .title || slide == .numbers ? proxy.size.height * 0.16 : 0)
+                }
+                .background(StudioArtwork.night)
+                .clipped()
             }
             switch slide {
             case .title, .numbers, .highlight:
-                LinearGradient(stops: [.init(color: .black.opacity(0.56), location: 0),
-                                       .init(color: .clear, location: 0.24),
-                                       .init(color: StudioArtwork.night.opacity(type >= .xxLarge ? 0.8 : 0.32), location: 0.48),
+                LinearGradient(stops: [.init(color: .black.opacity(0.86), location: 0),
+                                       .init(color: .black.opacity(0.58), location: 0.22),
+                                       .init(color: .clear, location: 0.38),
+                                       .init(color: StudioArtwork.night.opacity(type >= .xxLarge ? 0.8 : 0.36), location: 0.52),
                                        .init(color: StudioArtwork.night.opacity(0.96), location: 0.72)],
                                startPoint: .top, endPoint: .bottom)
             case .connections, .card:
@@ -401,7 +414,7 @@ struct TripRecapStory: View {
     private var share: some View {
         Group {
             if let shareImage {
-                ShareLink(item: shareImage, preview: SharePreview(snapshot.title, image: shareImage)) { shareLabel }
+                ShareLink(item: shareImage, preview: SharePreview(snapshot.title, image: sharePreviewImage ?? shareImage)) { shareLabel }
             } else {
                 Button {} label: { shareLabel }.disabled(true)
             }
@@ -581,16 +594,64 @@ struct TripRecapCard: View {
         RecapPicture(photo: snapshot.photos[i], root: root, loaded: pictures.indices.contains(i) ? pictures[i] : nil)
     }
 
-    /// Die Karte als Bild zum Verschicken, immer in normaler Schriftgröße.
-    @MainActor static func image(of snapshot: TripRecapSnapshot, root: URL) async -> Image? {
+    /// Die Karte als Bild zum Verschicken sowie eine kompakte, quadratische Vorschau für das Teilen-Blatt.
+    @MainActor static func images(of snapshot: TripRecapSnapshot, root: URL) async -> (card: Image?, preview: Image?) {
         var pictures: [UIImage?] = []
         for photo in snapshot.photos { pictures.append(await photo.load(root: root)) }
-        guard !Task.isCancelled else { return nil }
+        guard !Task.isCancelled else { return (nil, nil) }
         let renderer = ImageRenderer(content: TripRecapCard(snapshot: snapshot, root: root, pictures: pictures)
             .frame(width: 402)
             .dynamicTypeSize(.large)
             .environment(\.colorScheme, .light))
         renderer.scale = 3
+        let card = renderer.uiImage.map { Image(uiImage: $0) }
+        let preview = previewImage(of: snapshot, pictures: pictures)
+        return (card, preview)
+    }
+
+    @MainActor static func image(of snapshot: TripRecapSnapshot, root: URL) async -> Image? {
+        await images(of: snapshot, root: root).card
+    }
+
+    @MainActor private static func previewImage(of snapshot: TripRecapSnapshot, pictures: [UIImage?]) -> Image? {
+        let metrics = [
+            snapshot.dayCount > 0 ? (snapshot.dayCount == 1 ? "1 Tag" : "\(snapshot.dayCount) Tage") : nil,
+            snapshot.placeCount == 1 ? "1 Ort" : "\(snapshot.placeCount) Orte",
+            snapshot.photoCount == 1 ? "1 Foto" : "\(snapshot.photoCount) Fotos"
+        ].compactMap { $0 }.joined(separator: ", ")
+
+        let preview = VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+            Group {
+                if let first = pictures.compactMap({ $0 }).first {
+                    Image(uiImage: first).resizable().scaledToFill()
+                } else {
+                    ReiseMotiv(destination: snapshot.destination, thumbnail: true)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 150)
+            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+
+            Text(snapshot.title)
+                .font(Font.custom("TimesNewRomanPSMT", size: 28))
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+            Text(metrics)
+                .schrift(.neben.semibold)
+                .foregroundStyle(Color(red: 0.25, green: 0.26, blue: 0.32))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(Color(red: 0.04, green: 0.06, blue: 0.13))
+        .padding(Stitch.Space.m)
+        .frame(width: 280, height: 280, alignment: .topLeading)
+        .background(.white)
+        .dynamicTypeSize(.large)
+        .environment(\.colorScheme, .light)
+
+        let renderer = ImageRenderer(content: preview)
+        renderer.scale = 2
         return renderer.uiImage.map { Image(uiImage: $0) }
     }
 

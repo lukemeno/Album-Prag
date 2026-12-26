@@ -50,6 +50,24 @@ begin
 end;
 $$;
 
+-- Acquire the auth.users lock before public.trips so concurrent join and
+-- account confirmation always lock rows in the same order (no AB-BA deadlock).
+create or replace function public.join_trip_for_user(target_user_id uuid, token_hash text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare found_trip_id uuid;
+begin
+  perform trip_cleanup_private.require_active_account(target_user_id);
+  select id into found_trip_id from public.trips
+    where invite_token_hash = token_hash and invite_expires_at > clock_timestamp()
+    for share;
+  if found_trip_id is null then return null; end if;
+  insert into public.trip_members (trip_id, user_id, role)
+    values (found_trip_id, target_user_id, 'member')
+    on conflict (trip_id, user_id) do nothing;
+  return found_trip_id;
+end;
+$$;
+
 create function trip_cleanup_private.check_trip_account()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin

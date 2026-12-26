@@ -132,14 +132,18 @@ struct AlbumExperienceRoot: View {
         .background(Stitch.paper.ignoresSafeArea())
         .environment(newIdeas)
         .id(library.activeID)
-        .sheet(item: $sheet) { route in
+        .sheet(item: $sheet, onDismiss: {
+            assistantSession?.cancel()
+            assistantSession = nil
+            assistantPrompt = nil
+        }) { route in
             if let store = library.activeStore {
                 Group {
                     switch route {
                     case .add(let place): PlaceEditor(place: place)
                     case .detail(let id): PlaceDetail(placeID: id)
                     case .documents: TripDocumentsView()
-                    case .sharing where isExampleTrip, .name where isExampleTrip, .assistant where isExampleTrip:
+                    case .sharing where isExampleTrip, .name where isExampleTrip, .assistant where isExampleTrip && !AssistantService.isLocal:
                         exampleNotice
                     case .sharing: AlbumSettings()
                     case .name: NamePrompt()
@@ -152,11 +156,6 @@ struct AlbumExperienceRoot: View {
                                     guard let prompt = assistantPrompt else { return }
                                     assistantPrompt = nil
                                     if prompt != NativeFABAction.rainPrompt { assistantSession.send(prompt) }
-                                }
-                                .onDisappear {
-                                    assistantSession.cancel()
-                                    self.assistantSession = nil
-                                    self.assistantPrompt = nil
                                 }
                         } else {
                             ProgressView().task { self.assistantSession = AssistantSession(store: store) }
@@ -246,28 +245,32 @@ struct AlbumExperienceRoot: View {
     }
 
     private var exampleNotice: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                Text("Das ist eine Beispielreise").schrift(.titel)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Hier kannst du alles ansehen und Ideen ausprobieren. Teilen und der Assistent stehen dir in deinen eigenen Reisen zur Verfügung.")
-                    .schrift(.text).foregroundStyle(ReiseStil.sekundaer)
-                VStack(spacing: Stitch.Space.xs) {
-                    Button("Eigene Reise erstellen", systemImage: "plus") { sheet = nil; createOwnTrip() }
-                        .buttonStyle(StitchButton(primary: true))
-                        .accessibilityIdentifier("example-create-trip")
-                    Button("Weiter umsehen") { sheet = nil }
-                        .buttonStyle(TextActionButton())
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("example-continue")
+        VStack(spacing: 0) {
+            PlaceSheetHeader(title: "Beispielreise") { sheet = nil }
+            ScrollView {
+                VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                    Text(AssistantService.isLocal
+                         ? "In der Beispielreise kannst du Ideen ausprobieren und mit der Reisehilfe planen. Zum Teilen brauchst du eine eigene Reise."
+                         : "In der Beispielreise kannst du Ideen ausprobieren. Teilen und die Reisehilfe stehen dir in deinen eigenen Reisen zur Verfügung.")
+                        .schrift(.text).foregroundStyle(ReiseStil.sekundaer)
+                    VStack(spacing: Stitch.Space.xs) {
+                        Button("Eigene Reise erstellen", systemImage: "plus") { sheet = nil; createOwnTrip() }
+                            .buttonStyle(StitchButton(primary: true))
+                            .accessibilityIdentifier("example-create-trip")
+                        Button("Weiter umsehen") { sheet = nil }
+                            .buttonStyle(TextActionButton())
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("example-continue")
+                    }
+                    .padding(.top, Stitch.Space.xs)
                 }
+                .padding(.horizontal, Stitch.Space.page)
                 .padding(.top, Stitch.Space.xs)
+                .padding(.bottom, Stitch.Space.page)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(Stitch.Space.page)
-            .padding(.top, Stitch.Space.xs)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollBounceBehavior(.basedOnSize)
         .background(ReiseStil.papier.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -289,7 +292,7 @@ struct AlbumExperienceRoot: View {
 
     private func openAssistant(_ prompt: String? = nil) {
         guard let store = library.activeStore else { return }
-        if isExampleTrip { sheet = .assistant; return }
+        if isExampleTrip && !AssistantService.isLocal { sheet = .assistant; return }
         if assistantSession == nil { assistantSession = AssistantSession(store: store) }
         assistantPrompt = prompt
         sheet = .assistant
