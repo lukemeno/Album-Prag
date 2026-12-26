@@ -1,6 +1,6 @@
 # Fünf Server-Änderungen einspielen
 
-Stand 26.12.2026. Vorbereitet und lokal getestet, **nicht eingespielt**. Es braucht eine ausdrückliche Freigabe.
+Stand 26.12.2026. Freigegeben am 26.12.2026, in einem getrennten Supabase geprüft, **noch nicht eingespielt**.
 
 ## Was fehlt live
 
@@ -24,13 +24,17 @@ Dazu gehören drei Edge Functions: `delete-trip`, `leave-trip` und `delete-accou
 2. Prüfen, dass keine der fünf Versionen in `supabase_migrations.schema_migrations` steht.
 3. Jede Datei einzeln als eine Transaktion ausführen und danach ihre Version eintragen. Beim ersten Fehler zurückrollen und anhalten.
 4. Direkt nach Migration 2 `delete-trip` und `leave-trip` veröffentlichen, nach Migration 4 `delete-account`. Die Einstellung `verify_jwt` der Live-Fassungen beibehalten.
-5. Mit einem frischen Testkonto prüfen: Reise anlegen, einladen, beitreten, Link erneuern, Person entfernen und wieder zulassen, verlassen, löschen, Konto löschen. Keine echten Reisen verwenden.
+5. Mit `tests/ablauf.py` prüfen: `vorher` vor Migration 1, `nachher` am Ende. Das Skript nutzt nur eigene Testkonten und löscht sie wieder. Keine echten Reisen verwenden.
 
 Migration 3 ändert, welche Spalten von `trips` die App direkt schreiben darf. Die aktuelle App schreibt nur erlaubte Spalten; ältere Fassungen wurden nicht geprüft.
 
-## Offen vor Migration 4
+## Geprüft im getrennten Supabase
 
-Supabase Auth kann ein Konto eventuell nicht löschen, solange ihm Dateien in fremden Reisen gehören. Das ist nur mit einem getrennten Supabase-Projekt zu klären (`supabase/tests/account_deletion/README.md`).
+Am 26.12.2026 mit einem vollständigen lokalen Supabase (CLI 3.8.0, PostgreSQL 17, echte Dienste für Auth, Storage, REST und Edge Functions): Stand vor den fünf Migrationen aufgebaut, Testreise angelegt, die fünf Dateien einzeln eingespielt, danach alle Abläufe ohne Fehler. Skript: `tests/ablauf.py`.
+
+* Ein Konto lässt sich löschen, auch wenn ihm Dateien in fremden Reisen gehören. Die Dateien bleiben dort.
+* `supabase-js` kam im Test aus npm statt von esm.sh, weil der Container esm.sh nicht erreichte. Der übrige Code der Funktionen war unverändert.
+* Der Ausgangsstand entstand aus den Migrationen im Repo. Vor Migration 1 bleibt der Vergleich mit dem Schema in Produktion nötig.
 
 ## Lokal nachstellen
 
