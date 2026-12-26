@@ -38,9 +38,7 @@ final class EinladenUITests: XCTestCase {
         let paste = app.buttons["library-paste-invitation"]
         XCTAssertTrue(paste.waitForExistence(timeout: 8), app.debugDescription)
         paste.tap()
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = springboard.buttons.matching(NSPredicate(format: "label IN {'Einfügen erlauben', 'Allow Paste'}")).firstMatch
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        app.allowPaste()
         let card = app.otherElements["Einladungs-Karte"]
         XCTAssertTrue(card.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertEqual(card.label, "Einladung nach Lissabon, von Luke")

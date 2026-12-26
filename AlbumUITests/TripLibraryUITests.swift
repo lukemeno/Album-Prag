@@ -53,7 +53,7 @@ final class TripLibraryUITests: XCTestCase {
         XCTAssertFalse(app.textFields["trip-create-title"].exists, "Beim Anlegen gibt es nur ein Feld")
         destinationField.tap()
         destinationField.typeText(destination)
-        tap(withDates ? "Zeitraum wählen" : "Weiß ich noch nicht", in: app)
+        app.chooseTripDates(withDates ? "Zeitraum wählen" : "Weiß ich noch nicht")
         tap("trip-create-save", in: app)
     }
 
@@ -152,9 +152,14 @@ final class TripLibraryUITests: XCTestCase {
             for _ in 0..<3 where card.frame.maxY > dock[1].frame.minY { app.swipeUp() }
             XCTAssertTrue(card.exists)
             capture("studio-large-text", from: app)
+            // Unter der Karte folgen noch die Richtungen. Erst wenn auch sie zu sehen sind, zählt der Wisch.
+            let undo = app.buttons["native-decide-undo"]
             let start = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.48))
-            start.press(forDuration: 0.08, thenDragTo: start.withOffset(.init(dx: 0, dy: -162)))
-            XCTAssertTrue(app.buttons["native-decide-undo"].waitForExistence(timeout: 4),
+            for _ in 0..<4 where !undo.exists {
+                start.press(forDuration: 0.08, thenDragTo: start.withOffset(.init(dx: 0, dy: -162)))
+                _ = undo.waitForExistence(timeout: 2)
+            }
+            XCTAssertTrue(undo.exists,
                           "Am Ende der Karte soll der nächste Wisch nach oben die Idee zurücklegen")
             XCTAssertFalse(card.exists)
         }
@@ -568,11 +573,9 @@ final class TripLibraryUITests: XCTestCase {
         let paste = app.buttons["library-paste-invitation"]
         XCTAssertTrue(paste.waitForExistence(timeout: 8), app.debugDescription)
         paste.tap()
-        // iOS fragt, bevor die App Fremdes aus der Zwischenablage liest.
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = springboard.buttons.matching(NSPredicate(format: "label IN {'Einfügen erlauben', 'Allow Paste'}")).firstMatch
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
-        XCTAssertTrue(app.staticTexts["library-invitation-error"].waitForExistence(timeout: 5))
+        app.allowPaste()
+        XCTAssertTrue(app.staticTexts["library-invitation-error"].waitForExistence(timeout: 5),
+                      XCUIApplication(bundleIdentifier: "com.apple.springboard").debugDescription)
         capture("paste-no-invitation", from: app)
     }
 
@@ -676,5 +679,30 @@ final class TripLibraryUITests: XCTestCase {
         field.typeText("Alex")
         tap("Los geht’s", in: app)
         XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 8), app.debugDescription)
+    }
+}
+
+extension XCUIApplication {
+    /// Schließt erst die Tastatur und holt die Auswahl über den festen Knopf.
+    /// Sonst liegt sie dahinter, und der Tipp trifft „Reise erstellen“.
+    func chooseTripDates(_ choice: String) {
+        if keyboards.firstMatch.exists {
+            typeText("\n")
+            XCTAssertTrue(keyboards.firstMatch.waitForNonExistence(timeout: 4))
+        }
+        let option = buttons[choice]
+        let save = buttons["trip-create-save"]
+        XCTAssertTrue(option.waitForExistence(timeout: 8) && save.exists, debugDescription)
+        for _ in 0..<4 where option.frame.maxY > save.frame.minY { swipeUp() }
+        XCTAssertLessThanOrEqual(option.frame.maxY, save.frame.minY)
+        option.tap()
+    }
+
+    /// iOS fragt, bevor die App Fremdes aus der Zwischenablage liest.
+    func allowPaste() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons.matching(NSPredicate(
+            format: "label IN {'Einsetzen erlauben', 'Einfügen erlauben', 'Allow Paste'}")).firstMatch
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
     }
 }
