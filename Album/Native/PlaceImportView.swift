@@ -27,14 +27,8 @@ struct PlaceImportView: View {
                 .padding(Stitch.Space.page)
             }
             .background(PaperBackground())
-            .navigationTitle("Orte prüfen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if saved == nil {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) { actions }
+            .blattKopf("Orte prüfen", closeLabel: "Abbrechen", showsClose: saved == nil, onClose: { dismiss() })
+            .festeAktion { actions }
             .alert("Speichern fehlgeschlagen", isPresented: $saveFailed) {
                 Button("OK") {}
             } message: { Text("Bitte versuche es noch einmal.") }
@@ -45,7 +39,7 @@ struct PlaceImportView: View {
     @ViewBuilder private var list: some View {
         if !rows.isEmpty {
             Text("Wähle aus, was in die Ideen soll.")
-                .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                 .fixedSize(horizontal: false, vertical: true)
         }
         ForEach(rows) { row in
@@ -60,13 +54,13 @@ struct PlaceImportView: View {
             Text(withoutDestination
                  ? "Lege zuerst das Reiseziel fest. Dann können wir die Orte suchen."
                  : "Hier haben wir keinen Ort erkannt. Du kannst ihn im Beitrag selbst hinzufügen.")
-                .font(Stitch.Face.body).foregroundStyle(Stitch.ink)
+                .schrift(.text).foregroundStyle(Stitch.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("place-import-empty")
         }
         if !missing.isEmpty {
             Text("Nicht gefunden: \(missing.joined(separator: ", "))")
-                .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -79,12 +73,12 @@ struct PlaceImportView: View {
         }
         return VStack(alignment: .leading, spacing: Stitch.Space.xs) {
             Text(title)
-                .font(Stitch.Face.section).foregroundStyle(Stitch.ink)
+                .schrift(.abschnitt).foregroundStyle(Stitch.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("place-import-summary")
             if count > 0 {
                 Text("Beim Wischen entscheidet sich, was mitkommt.")
-                    .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                    .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -92,27 +86,19 @@ struct PlaceImportView: View {
         .stitchCard()
     }
 
-    private var actions: some View {
-        VStack(spacing: Stitch.Space.xs) {
-            if saved != nil {
-                Button("Fertig") { dismiss() }
-                    .buttonStyle(StitchButton(primary: true))
-                    .accessibilityIdentifier("place-import-done")
-            } else {
-                Text("\(chosen.count) ausgewählt")
-                    .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
-                Button("Ausgewählte übernehmen") { save() }
-                    .buttonStyle(StitchButton(primary: true))
-                    .disabled(chosen.isEmpty)
-                    .accessibilityIdentifier("place-import-save")
-            }
+    @ViewBuilder private var actions: some View {
+        if saved != nil {
+            Button("Fertig") { dismiss() }
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("place-import-done")
+        } else {
+            Text("\(chosen.count) ausgewählt")
+                .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+            Button("Ausgewählte übernehmen") { save() }
+                .buttonStyle(StitchButton(primary: true))
+                .disabled(chosen.isEmpty)
+                .accessibilityIdentifier("place-import-save")
         }
-        .padding(.horizontal, Stitch.Space.page)
-        .padding(.top, Stitch.Space.s)
-        .padding(.bottom, Stitch.Space.xs)
-        .frame(maxWidth: .infinity)
-        .background(ReiseStil.papier.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(Stitch.line).frame(height: 1).accessibilityHidden(true) }
     }
 
     private func load() async {
@@ -164,15 +150,15 @@ private struct PlaceImportRowView: View {
                     .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                    Text(row.place.title).font(Stitch.Face.headline).foregroundStyle(Stitch.ink)
+                    Text(row.place.title).schrift(.text.semibold).foregroundStyle(Stitch.ink)
                     if !row.detail.isEmpty {
-                        Text(row.detail).font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                        Text(row.detail).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                     }
                     Text("Im Beitrag: \(row.evidence)")
-                        .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                        .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                         .lineLimit(2)
                     if let hint {
-                        Text(hint).font(Stitch.Face.footnote.weight(.semibold)).foregroundStyle(Stitch.action)
+                        Text(hint).schrift(.klein.semibold).foregroundStyle(Stitch.action)
                     }
                 }
                 .multilineTextAlignment(.leading)

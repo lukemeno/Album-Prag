@@ -84,6 +84,7 @@ struct TodayDayStrip: View {
     let selection: TodaySelection
     /// Reise und Tag sind gleichzeitig im TabView, deshalb je eigene Kennungen.
     var identifierPrefix = "today-day"
+    @Namespace private var auswahl
 
     // Bei langen Reisen bleibt neben dem gewählten Tag auf beiden Seiten
     // Platz für gleich viele vollständige Tage.
@@ -137,7 +138,9 @@ struct TodayDayStrip: View {
                 Text("\(day.dayOfMonth)").schrift(.abschnitt).monospacedDigit()
                     .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.tinte)
                     .frame(width: diameter, height: diameter)
-                    .background(selected ? ReiseStil.tinte : .clear, in: Circle())
+                    .background {
+                        if selected { Circle().fill(ReiseStil.tinte).matchedGeometryEffect(id: "tag", in: auswahl) }
+                    }
                 Circle()
                     .fill(ReiseStil.link)
                     .frame(width: 5, height: 5)

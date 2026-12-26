@@ -1077,15 +1077,11 @@ struct PlaceDetail: View {
                             Button { viewing = store.viewing(photo, in: own) } label: {
                                 Color.clear.frame(width: 116, height: 100)
                                     .background {
-                                        if let image = UIImage(contentsOfFile: store.tripMemoryURL(for: photo, thumbnail: true).path) {
-                                            Image(uiImage: image).resizable().scaledToFill()
-                                        } else {
-                                            Stitch.card
-                                        }
+                                        LokaleFotoflaeche(url: store.tripMemoryURL(for: photo, thumbnail: true)) { Stitch.card }
                                     }
                                     .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(KartenDruck())
                             .accessibilityLabel(photo.caption.isEmpty ? "Eigenes Foto von \(place.title)" : photo.caption)
                         }
                     }

@@ -361,7 +361,7 @@ private struct AlbumTile: View {
                 .clipShape(RoundedRectangle(cornerRadius: big ? Stitch.Radius.card : Stitch.Radius.small, style: .continuous))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
         .task(id: picture) {
             guard big, case .memory = picture else { return }
@@ -374,10 +374,12 @@ private struct AlbumTile: View {
         case .place(let asset):
             AlbumPhoto(asset: asset, root: root, thumbnailWidth: 960)
         case .memory(let photo):
-            if let image = sharp ?? UIImage(contentsOfFile: TripMemoryStorage.localURL(for: photo, thumbnail: true, root: root).path) {
-                Image(uiImage: image).resizable().scaledToFill()
+            if let sharp {
+                Image(uiImage: sharp).resizable().scaledToFill()
             } else {
-                ReiseMotiv(destination: destination, thumbnail: true)
+                LokaleFotoflaeche(url: TripMemoryStorage.localURL(for: photo, thumbnail: true, root: root)) {
+                    ReiseMotiv(destination: destination, thumbnail: true)
+                }
             }
         }
     }

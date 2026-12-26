@@ -623,52 +623,79 @@ struct IdeaMatchView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
     @State private var choosing = false
     @State private var appeared = false
 
     private var place: Place? { store.places.first { $0.id == result.id } }
 
+    private var canPlan: Bool { !store.tripCalendar.days.isEmpty && place?.plannedDate == nil && place != nil }
+
     var body: some View {
-        ZStack {
-            if let place {
-                AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 1000)
-                    .background(place.mat)
-                    .overlay(.black.opacity(0.7))
-                    .accessibilityHidden(true)
-                    .ignoresSafeArea()
-            } else { Color.black.ignoresSafeArea() }
-            GeometryReader { bounds in
-                ScrollView {
-                    VStack(spacing: 20) {
-                        if let place {
-                            Image(systemName: "heart.fill")
-                                .font(.system(size: 56))
-                                .scaleEffect(appeared || reduceMotion ? 1 : 0.6)
-                                .accessibilityHidden(true)
-                            Text(result.title).schrift(.text.semibold)
-                                .accessibilityIdentifier("native-idea-match-title")
-                            Text(place.title)
-                                .schrift(.ortGross)
-                                .lineLimit(3).minimumScaleFactor(0.6)
-                                .accessibilityAddTraits(.isHeader)
-                            if !store.tripCalendar.days.isEmpty && place.plannedDate == nil {
-                                Button("Tag auswählen") { choosing = true }
-                                    .buttonStyle(StitchButton(primary: true))
-                                    .accessibilityIdentifier("native-match-day")
-                            }
-                        } else { Text("Die Idee ist nicht mehr verfügbar.") }
-                        Button("Weiter") { dismiss() }
-                            .schrift(.text.semibold)
-                            .frame(minWidth: 100, minHeight: 48)
-                            .accessibilityIdentifier("native-match-close")
-                    }
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding(24)
-                    .frame(maxWidth: .infinity, minHeight: bounds.size.height)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                if let place {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 44))
+                        .foregroundStyle(Stitch.Stamp.rose)
+                        .scaleEffect(appeared || reduceMotion ? 1 : 0.4)
+                        .rotationEffect(.degrees(appeared || reduceMotion ? 0 : -18))
+                        .background { if appeared && !reduceMotion { VisitSparkles() } }
+                        .padding(.bottom, Stitch.Space.xs)
+                        .accessibilityHidden(true)
+                    Text(result.title).schrift(.text.semibold)
+                        .accessibilityIdentifier("native-idea-match-title")
+                    Text(place.title)
+                        .schrift(.ortGross)
+                        .ohneWortbruch(place.title)
+                        .accessibilityAddTraits(.isHeader)
+                } else { Text("Die Idee ist nicht mehr verfügbar.").schrift(.text) }
+            }
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Stitch.Space.page)
+            .padding(.top, Stitch.Space.xxl)
+            .padding(.bottom, Stitch.Space.m)
+        }
+        .defaultScrollAnchor(.bottom)
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: Stitch.Space.xs) {
+                if canPlan {
+                    Button("Weiter") { dismiss() }
+                        .buttonStyle(TextActionButton(tint: .white))
+                        .accessibilityIdentifier("native-match-close")
+                    Button("Tag auswählen") { choosing = true }
+                        .buttonStyle(StitchButton(primary: true))
+                        .accessibilityIdentifier("native-match-day")
+                } else {
+                    Button("Weiter") { dismiss() }
+                        .buttonStyle(StitchButton(primary: true))
+                        .accessibilityIdentifier("native-match-close")
                 }
             }
+            // Auf dem dunklen Foto ist die Hauptaktion in beiden Modi hell.
+            .environment(\.colorScheme, .dark)
+            .padding(.horizontal, Stitch.Space.page)
+            .padding(.bottom, Stitch.Space.s)
         }
+        .background {
+            ZStack {
+                StudioArtwork.night
+                if let place {
+                    ReiseOrtsbild(place: place, root: store.root, width: 1000)
+                    LinearGradient(stops: [
+                        .init(color: StudioArtwork.night.opacity(type.isAccessibilitySize ? 0.6 : 0.1), location: 0),
+                        .init(color: StudioArtwork.night.opacity(type.isAccessibilitySize ? 0.8 : 0.62), location: 0.55),
+                        .init(color: StudioArtwork.night.opacity(0.96), location: 0.85)
+                    ], startPoint: .top, endPoint: .bottom)
+                }
+            }
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+        }
+        .sensoryFeedback(.success, trigger: appeared) { _, new in new }
         .onAppear { withAnimation(reduceMotion ? nil : .spring(duration: 0.48)) { appeared = true } }
         .sheet(isPresented: $choosing, onDismiss: { dismiss() }) {
             if let place {

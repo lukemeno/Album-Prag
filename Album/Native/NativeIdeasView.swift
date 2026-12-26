@@ -94,6 +94,8 @@ struct NativeIdeasView: View {
                 emptyState
             } else if showsCompletion {
                 completion
+            } else if mode == .stack && stack.isEmpty {
+                forLater
             } else {
                 ideaBrowser
             }
@@ -336,7 +338,7 @@ struct NativeIdeasView: View {
                 .padding(.vertical, Stitch.Space.s)
                 .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(KartenDruck())
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("native-ideas-open")
         }
@@ -442,8 +444,6 @@ struct NativeIdeasView: View {
                         Text("Letzte Entscheidung: \(last.choice.rawValue)")
                             .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                     }
-                } else {
-                    studioEmpty(height: height)
                 }
             }
             .padding(.top, split ? Stitch.Space.xs : 0)
@@ -454,39 +454,22 @@ struct NativeIdeasView: View {
         .padding(.bottom, type.isAccessibilitySize ? Stitch.Space.l : Stitch.Space.s)
     }
 
-    private func studioEmpty(height: CGFloat) -> some View {
-        VStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                StudioArtwork(destination: destination, variant: 1)
-                    .frame(height: min(height * 0.53, 270))
-                    .clipped()
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("Für später")
-                        .schrift(.titel)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Die übrigen Ideen warten hier auf deine Stimme.")
-                        .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Ideen noch einmal ansehen") {
-                        withAnimation(reduceMotion ? nil : Stitch.Motion.panel) {
-                            skipped.removeAll()
-                            reviewed.removeAll()
-                            lastDecision = nil
-                        }
-                    }
-                    .buttonStyle(StitchButton(primary: true)).padding(.top, 10)
+    /// Alle offenen Ideen liegen auf „später“.
+    private var forLater: some View {
+        TripIntro(title: "Für später", message: "Die übrigen Ideen warten hier auf deine Stimme.", variant: 1,
+                  link: TripIntroLink(title: "Orte vorschlagen", symbol: "sparkles", identifier: "native-discover") { discoveryPresented = true }) {
+            tabHeader
+        } details: {
+            EmptyView()
+        } actions: {
+            Button(type.isAccessibilitySize ? "Noch einmal ansehen" : "Ideen noch einmal ansehen") {
+                withAnimation(reduceMotion ? nil : Stitch.Motion.panel) {
+                    skipped.removeAll()
+                    reviewed.removeAll()
+                    lastDecision = nil
                 }
-                .padding(20)
             }
-            .background(Stitch.card, in: RoundedRectangle(cornerRadius: 28))
-            .clipShape(RoundedRectangle(cornerRadius: 28))
-            Button { discoveryPresented = true } label: {
-                Text("Orte vorschlagen").frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .schrift(.neben.semibold).foregroundStyle(ReiseStil.link)
-            .accessibilityIdentifier("native-discover")
-            .padding(.horizontal, 8)
+            .buttonStyle(StitchButton(primary: true))
         }
     }
 

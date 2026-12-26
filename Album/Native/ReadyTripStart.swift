@@ -17,19 +17,50 @@ struct ReadyCityChips: View {
         if !cities.isEmpty {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 Text("Hier gibt es schon fertige Reisen")
-                    .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                    .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                     .fixedSize(horizontal: false, vertical: true)
+                // Die Karten laufen bis an den Bildschirmrand, damit man sieht, dass es weitergeht.
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Stitch.Space.xs) {
+                    HStack(spacing: Stitch.Space.s) {
                         ForEach(cities) { city in
-                            FilterChip(title: city.name, selected: selected == city.id) { pick(city) }
+                            card(city, selected: selected == city.id)
                                 .accessibilityHint("Trägt die Stadt als Reiseziel ein")
                                 .accessibilityIdentifier("trip-create-city-\(city.id)")
                         }
                     }
                 }
+                .scrollClipDisabled()
             }
         }
+    }
+
+    private func card(_ city: TrendCity, selected: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous)
+        return Button { pick(city) } label: {
+            Text(city.name).schrift(.neben.semibold)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(Stitch.Space.s)
+                .frame(width: 140, height: 100, alignment: .bottomLeading)
+                .background { ReiseMotiv(destination: city.name) }
+                .clipShape(shape)
+                .overlay { if selected { shape.strokeBorder(ReiseStil.tinte, lineWidth: 3) } }
+                .overlay(alignment: .topTrailing) {
+                    if selected {
+                        Image(systemName: "checkmark").font(.footnote.weight(.bold))
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .foregroundStyle(ReiseStil.papier)
+                            .frame(width: 26, height: 26)
+                            .background(ReiseStil.tinte, in: Circle())
+                            .padding(Stitch.Space.xs)
+                    }
+                }
+                .contentShape(shape)
+        }
+        .buttonStyle(KartenDruck())
+        .accessibilityLabel(city.name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

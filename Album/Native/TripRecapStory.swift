@@ -535,7 +535,7 @@ private struct RecapPicture: View {
 private struct RecapConnections: View {
     let snapshot: TripRecapSnapshot
     let progress: Double
-    private let colors: [Color] = [.orange, .yellow, .mint, .cyan, .purple, .pink]
+    private let colors: [Color] = [Stitch.Stamp.butter, Stitch.Stamp.rose, Stitch.Stamp.mint, Stitch.Stamp.sky, Stitch.Stamp.lilac]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.m) {
@@ -554,7 +554,7 @@ private struct RecapConnections: View {
                     }
                     let trace = line.trimmedPath(from: 0, to: fraction)
                     context.drawLayer { layer in
-                        layer.addFilter(.shadow(color: color.opacity(0.9), radius: 6))
+                        layer.addFilter(.shadow(color: color.opacity(0.45), radius: 6))
                         layer.stroke(trace, with: .color(color), style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     }
                     for segment in route.segments {
@@ -572,7 +572,7 @@ private struct RecapConnections: View {
             .accessibilityHidden(true)
             if let meters = snapshot.estimatedMeters {
                 RecapHeading(text: snapshot.distance(meters), size: 56)
-                Text("Geschätzte Strecke zwischen besuchten Orten").font(.subheadline)
+                Text("Geschätzte Strecke zwischen besuchten Orten").schrift(.neben)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)]) {
                 ForEach(Array(snapshot.routes.enumerated()), id: \.element.id) { index, route in
@@ -580,11 +580,11 @@ private struct RecapConnections: View {
                         Circle().fill(colors[index % colors.count]).frame(width: 10, height: 10)
                         Text(route.label)
                     }
-                    .font(.subheadline.weight(.semibold))
+                    .schrift(.neben.semibold)
                 }
             }
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, Stitch.Space.s)
     }
 }
 

@@ -32,15 +32,20 @@ private struct RecapVideoSheet: View {
     @State private var sharing = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                content
+        VStack(spacing: 0) {
+            PlaceSheetHeader(title: tooFew ? "Noch zu wenig Fotos" : "Rückblick als Video") { dismiss() }
+                .padding(.top, Stitch.Space.xs)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                    content
+                }
+                .frame(maxWidth: 680, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(Stitch.Space.page)
             }
-            .frame(maxWidth: 680, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(Stitch.Space.page)
+            .scrollBounceBehavior(.basedOnSize)
+            .festeAktion { actions }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         .foregroundStyle(Stitch.ink)
         .background(PaperBackground())
         .presentationDragIndicator(.visible)
@@ -57,9 +62,6 @@ private struct RecapVideoSheet: View {
     private var tooFew: Bool { photoCount != nil && plan == nil }
 
     @ViewBuilder private var content: some View {
-        Text(tooFew ? "Noch zu wenig Fotos" : "Rückblick als Video")
-            .font(Stitch.Face.title())
-            .accessibilityAddTraits(.isHeader)
         if tooFew, let photoCount {
             note("Für das Video braucht ihr mindestens \(RecapVideoPlan.minimumPhotos) eigene Fotos. Zurzeit \(photoCount == 1 ? "ist es 1 Foto" : "sind es \(photoCount) Fotos"). Füge im Album unter „Kamera und Fotos“ weitere hinzu.")
         } else {
@@ -92,44 +94,36 @@ private struct RecapVideoSheet: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(Stitch.Face.body)
+            .schrift(.text)
             .foregroundStyle(Stitch.inkSoft)
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var actions: some View {
-        VStack(spacing: Stitch.Space.xs) {
-            if !tooFew {
-                switch phase {
-                case .ready, .failed:
-                    Button(phase == .failed ? "Noch einmal versuchen" : "Video erstellen", systemImage: "film", action: start)
-                        .buttonStyle(StitchButton(primary: true))
-                        .disabled(plan == nil)
-                        .accessibilityIdentifier("recap-video-create")
-                case .rendering:
-                    Button("Abbrechen", action: cancel)
-                        .buttonStyle(StitchButton())
-                        .accessibilityIdentifier("recap-video-cancel")
-                case .done:
-                    Button("Video teilen", systemImage: "square.and.arrow.up") {
-                        player?.pause()
-                        sharing = true
-                    }
+    @ViewBuilder private var actions: some View {
+        if tooFew {
+            Button("Verstanden") { dismiss() }
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("recap-video-close")
+        } else {
+            switch phase {
+            case .ready, .failed:
+                Button(phase == .failed ? "Noch einmal versuchen" : "Video erstellen", systemImage: "film", action: start)
                     .buttonStyle(StitchButton(primary: true))
-                    .accessibilityIdentifier("recap-video-share")
+                    .disabled(plan == nil)
+                    .accessibilityIdentifier("recap-video-create")
+            case .rendering:
+                Button("Abbrechen", action: cancel)
+                    .buttonStyle(StitchButton())
+                    .accessibilityIdentifier("recap-video-cancel")
+            case .done:
+                Button("Video teilen", systemImage: "square.and.arrow.up") {
+                    player?.pause()
+                    sharing = true
                 }
-            }
-            if phase != .rendering {
-                Button("Schließen") { dismiss() }
-                    .buttonStyle(TextActionButton())
-                    .accessibilityIdentifier("recap-video-close")
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("recap-video-share")
             }
         }
-        .padding(.horizontal, Stitch.Space.page)
-        .padding(.vertical, Stitch.Space.xs)
-        .frame(maxWidth: 680)
-        .frame(maxWidth: .infinity)
-        .background(Stitch.paper)
     }
 
     private func prepare() {

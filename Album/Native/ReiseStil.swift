@@ -25,9 +25,7 @@ struct ReiseMotiv: View {
         switch StudioCity(destination) {
         case .prag: return thumbnail ? "ReisePragMini" : "ReisePrag"
         case .paris: return thumbnail ? "StudioParis" : "ReiseParis"
-        case .porto: return "ReisePorto"
-        case .luzern: return "ReiseLuzern"
-        case .other: return "ReiseSee"
+        case .landscape(let name): return name
         }
     }
 
@@ -89,16 +87,37 @@ struct ReiseKontext: View {
     }
 }
 
-private enum StudioCity {
-    case prag, paris, porto, luzern, other
+/// Städte mit eigenem Bild. Neue Motive entstehen in `Design/Stadtmotive`; alle anderen Ziele zeigen den See.
+private enum StudioCity: Equatable {
+    case prag, paris
+    case landscape(String)
+
+    private static let motifs: [String: String] = [
+        "porto": "ReisePorto", "oporto": "ReisePorto",
+        "luzern": "ReiseLuzern", "lucerne": "ReiseLuzern",
+        "rom": "ReiseRom", "rome": "ReiseRom", "roma": "ReiseRom",
+        "barcelona": "ReiseBarcelona",
+        "lissabon": "ReiseLissabon", "lisbon": "ReiseLissabon", "lisboa": "ReiseLissabon",
+        "london": "ReiseLondon",
+        "amsterdam": "ReiseAmsterdam",
+        "kopenhagen": "ReiseKopenhagen", "copenhagen": "ReiseKopenhagen", "københavn": "ReiseKopenhagen", "kobenhavn": "ReiseKopenhagen",
+        "budapest": "ReiseBudapest",
+        "tokio": "ReiseTokio", "tokyo": "ReiseTokio",
+        "berlin": "ReiseBerlin",
+        "wien": "ReiseWien", "vienna": "ReiseWien",
+        "istanbul": "ReiseIstanbul", "istambul": "ReiseIstanbul",
+        "madrid": "ReiseMadrid",
+        "dubrovnik": "ReiseDubrovnik",
+        "mexiko-stadt": "ReiseMexiko", "mexiko stadt": "ReiseMexiko", "mexico city": "ReiseMexiko",
+        "ciudad de méxico": "ReiseMexiko", "ciudad de mexico": "ReiseMexiko", "cdmx": "ReiseMexiko"
+    ]
 
     init(_ destination: String) {
-        switch destination.split(separator: ",").first?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        let name = destination.split(separator: ",").first?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        switch name {
         case "prag", "praha", "prague": self = .prag
         case "paris": self = .paris
-        case "porto", "oporto": self = .porto
-        case "luzern", "lucerne": self = .luzern
-        default: self = .other
+        default: self = .landscape(Self.motifs[name] ?? "ReiseSee")
         }
     }
 }
@@ -114,16 +133,14 @@ struct StudioArtwork: View {
         switch StudioCity(destination) {
         case .prag: return "StudioPrag" + light
         case .paris: return "StudioParis" + light
-        case .porto: return "ReisePorto"
-        case .luzern: return "ReiseLuzern"
-        case .other: return "ReiseSee"
+        case .landscape(let name): return name
         }
     }
 
     var body: some View {
         GeometryReader { geo in
             let city = StudioCity(destination)
-            let landscape = city == .other || city == .porto || city == .luzern
+            let landscape = city != .prag && city != .paris
             let height = portrait && landscape ? min(geo.size.height, geo.size.width * 1.08) : geo.size.height
             let offset = portrait && landscape ? max(0, 2 * height - geo.size.width) * 0.30 : 0
             Image(asset).resizable().scaledToFill()
@@ -247,7 +264,7 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
                 let compact = heightClass == .compact && !type.isAccessibilitySize
                 let split = compact && Header.self != EmptyView.self && geo.size.width >= 560
                 ScrollView {
-                    let layout = split ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 12))
+                    let layout = split ? AnyLayout(HStackLayout(spacing: Stitch.Space.m)) : AnyLayout(VStackLayout(spacing: Stitch.Space.s))
                     layout {
                         if split {
                             VStack(spacing: 8) { header; details }
@@ -281,7 +298,7 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
         let ink = StudioArtwork.night
         return VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: compact ? 10 : type.isAccessibilitySize ? 54 : 84)
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 Text(title)
                     .schrift(compact ? .ort : .ortGross)
                     .accessibilityAddTraits(.isHeader)
@@ -290,16 +307,16 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
                     .lineSpacing(compact ? 1 : 3)
                     .foregroundStyle(.white.opacity(0.94))
                 if let link {
-                    Rectangle().fill(.white.opacity(0.32)).frame(height: 1).padding(.top, 5)
+                    Rectangle().fill(.white.opacity(0.32)).frame(height: 1).padding(.top, Stitch.Space.xs)
                     Button(action: link.action) {
-                        HStack(spacing: 10) {
+                        HStack(spacing: Stitch.Space.xs) {
                             Image(systemName: link.symbol)
                             Text(link.title).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
                         }
                         .schrift(.text.semibold)
-                        .frame(minHeight: 44)
+                        .frame(minHeight: Stitch.Size.touch)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -308,8 +325,8 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.bottom, link == nil ? 22 : 12)
+            .padding(.horizontal, Stitch.Space.page)
+            .padding(.bottom, link == nil ? Stitch.Space.l : Stitch.Space.s)
             .foregroundStyle(.white)
             .background {
                 LinearGradient(colors: [ink.opacity(0), ink.opacity(0.73), ink],

@@ -7,6 +7,7 @@ public struct NativeExpensesView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editorRoute: ExpenseEditorRoute?
     @State private var showingSettlement = false
     @State private var feedbackTick = 0
@@ -113,6 +114,8 @@ public struct NativeExpensesView: View {
                     Text(euro(abs(mine)))
                         .font(saldoSchrift).tracking(-0.9).monospacedDigit().foregroundStyle(Stitch.ink)
                         .lineLimit(1).minimumScaleFactor(0.5)
+                        .contentTransition(.numericText())
+                        .animation(reduceMotion ? nil : Stitch.Motion.panel, value: mine)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
@@ -584,9 +587,9 @@ public struct NativeMemoriesView: View {
                     photoToDelete = nil
                 },
                 preview: {
-                    if let photo = photoToDelete, let image = UIImage(contentsOfFile: store.tripMemoryURL(for: photo, thumbnail: true).path) {
-                        Image(uiImage: image).resizable().scaledToFill()
-                            .frame(height: 220).frame(maxWidth: .infinity).clipped()
+                    if let photo = photoToDelete {
+                        LokaleFotoflaeche(url: store.tripMemoryURL(for: photo, thumbnail: true)) { Stitch.card }
+                            .frame(height: 220).frame(maxWidth: .infinity)
                             .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                     }
                 })
@@ -691,14 +694,10 @@ public struct NativeMemoriesView: View {
         let imageURL = store.tripMemoryURL(for: photo, thumbnail: true)
         return Button { viewing = store.viewing(photo, in: tripPhotos) } label: {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Group {
-                    if let image = UIImage(contentsOfFile: imageURL.path) {
-                        Image(uiImage: image).resizable().scaledToFill()
-                    } else {
-                        ZStack { Stitch.paper; Image(systemName: "photo").foregroundStyle(Stitch.inkSoft) }
-                    }
+                LokaleFotoflaeche(url: imageURL) {
+                    ZStack { Stitch.paper; Image(systemName: "photo").foregroundStyle(Stitch.inkSoft) }
                 }
-                .frame(height: 150).frame(maxWidth: .infinity).clipped()
+                .frame(height: 150).frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                 Text(photo.placeID.flatMap { id in store.places.first(where: { $0.id == id })?.title } ?? "Ohne Ortszuordnung")
                     .schrift(.ort).foregroundStyle(Stitch.ink).lineLimit(2)
@@ -707,7 +706,7 @@ public struct NativeMemoriesView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading).stitchCard(padding: Stitch.Space.s)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .contextMenu {
             if canManage(photo) {
                 Button("Mit einem Ort verknüpfen", systemImage: "mappin.and.ellipse") { linkingPhoto = photo }
@@ -732,7 +731,7 @@ public struct NativeMemoriesView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading).stitchCard(padding: Stitch.Space.s)
         }
-        .buttonStyle(.plain).accessibilityLabel("Foto von \(place.title), vergrößern")
+        .buttonStyle(KartenDruck()).accessibilityLabel("Foto von \(place.title), vergrößern")
     }
 
     private func openCamera() {

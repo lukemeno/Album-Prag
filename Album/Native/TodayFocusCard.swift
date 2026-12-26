@@ -53,7 +53,7 @@ struct TodayFocusCard: View {
             .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Öffnet den Ort")
@@ -169,7 +169,7 @@ struct VisitSparkles: View {
     var body: some View {
         ZStack {
             ForEach(0..<9) { index in
-                Capsule().fill(index.isMultiple(of: 2) ? Color.yellow : Color.white)
+                Capsule().fill([Stitch.Stamp.butter, Stitch.Stamp.rose, Stitch.Stamp.mint][index % 3])
                     .frame(width: 3, height: 8)
                     .offset(y: expanded ? -60 : -24)
                     .rotationEffect(.degrees(Double(index) * 40))

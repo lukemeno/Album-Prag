@@ -411,6 +411,62 @@ final class ScreenKatalogUITests: XCTestCase {
         shot("42-gruppe")
     }
 
+    // MARK: Entdecken, Überraschung, fertige Reisen
+
+    private func entdecken(_ variant: Variant) {
+        launch(.eingang, variant)
+        expect(app.buttons["native-tab-ideas"], "Dock")
+        openTab("ideas")
+        tap("native-ideas-list")
+        scrollTap(button("native-discover"), "Orte vorschlagen")
+        expect(app.buttons["trend-theme-all"], "Angesagte Orte")
+        shot("60-entdecken")
+        tap("discovery-mode-trips")
+        let trip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'trend-trip-'"))
+        expect(trip.firstMatch, "Fertige Reisen")
+        shot("61-fertige-reisen")
+        scrollTap(trip, "Fertige Reise")
+        expect(app.buttons["trend-adopt-plan"], "Fertige Reise im Detail")
+        shot("62-fertige-reise")
+    }
+
+    func test60_Entdecken() { entdecken(.normal) }
+    func test60_EntdeckenDunkel() { entdecken(.dunkel) }
+    func test60_EntdeckenAX3() { entdecken(.ax3) }
+
+    private func ueberraschung(_ variant: Variant) {
+        launch(.leereUebersicht, variant)
+        scrollTap(button("library-surprise"), "Überraschung")
+        let mood = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'surprise-mood-'"))
+        tap(mood, "Stimmung")
+        shot("63-ueberraschung-stimmung")
+        tap("surprise-show")
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'surprise-card-'")).firstMatch
+        expect(card, "Stadtkarte")
+        shot("64-ueberraschung-karte")
+        card.swipeRight()
+        expect(app.buttons["surprise-go"], "Los nach")
+        shot("65-ueberraschung-ja")
+    }
+
+    func test63_Ueberraschung() { ueberraschung(.normal) }
+    func test63_UeberraschungAX3() { ueberraschung(.ax3) }
+
+    func test66_IdeenFuerSpaeter() {
+        launch(.eingang)
+        expect(app.buttons["native-tab-ideas"], "Dock")
+        openTab("ideas")
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'native-idea-'"))
+        for _ in 0..<3 {
+            guard let front = hittable(card) else { return XCTFail("Ideenkarte fehlt") }
+            let id = front.identifier
+            front.swipeUp()
+            _ = app.buttons[id].waitForNonExistence(timeout: 5)
+        }
+        expect(app.staticTexts["Für später"], "Für später")
+        shot("66-ideen-fuer-spaeter")
+    }
+
     // MARK: Neu, leer, unterwegs
 
     func test45_NeueReise() {

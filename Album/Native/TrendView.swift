@@ -11,19 +11,17 @@ struct TrendPlacesView: View {
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: Stitch.Space.m) {
-            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text(city.name)
-                    .font(Stitch.Face.place(34, relativeTo: .largeTitle))
-                    .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                CityCover(city: city.name, title: city.name)
                 Text(introduction)
-                    .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                    .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                     .fixedSize(horizontal: false, vertical: true)
             }
             filters
             if theme == nil { TonightSection(city: city) }
             let day = BestMoment.referenceDay(today: city.localClock.today, tripStart: store.data.trip.startDate)
             Text("Sonnenzeiten für den \(TrendSources.germanDate(day)), Ortszeit. Ob ein Ort dann offen ist, bitte vorher prüfen.")
-                .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(city.ranked(theme)) { place in
                 TrendPlaceRow(city: city, place: place, moment: city.bestMoment(for: place, on: day),
@@ -61,6 +59,24 @@ struct TrendPlacesView: View {
     }
 }
 
+/// Das Bild der Stadt mit dem Titel der Seite.
+private struct CityCover: View {
+    @Environment(\.dynamicTypeSize) private var type
+    let city: String
+    let title: String
+
+    var body: some View {
+        Text(title).schrift(.ortGross)
+            .ohneWortbruch(title)
+            .foregroundStyle(.white)
+            .accessibilityAddTraits(.isHeader)
+            .padding(Stitch.Space.m)
+            .frame(maxWidth: .infinity, minHeight: type.isAccessibilitySize ? 220 : 180, alignment: .bottomLeading)
+            .background { ReiseMotiv(destination: city) }
+            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
+    }
+}
+
 private struct TrendPlaceRow: View {
     @Environment(\.dynamicTypeSize) private var type
     let city: TrendCity
@@ -77,13 +93,13 @@ private struct TrendPlaceRow: View {
             TrendSymbol(theme: place.theme)
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                 Text(place.name)
-                    .font(Stitch.Face.place(22))
+                    .schrift(.ort)
                     .foregroundStyle(ReiseStil.tinte)
                     .accessibilityAddTraits(.isHeader)
                 Text(city.reason(for: place) ?? "Klassiker")
-                    .font(Stitch.Face.footnote.weight(.semibold)).foregroundStyle(Stitch.action)
+                    .schrift(.klein.semibold).foregroundStyle(Stitch.action)
                 Text(place.note)
-                    .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                    .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                 if let moment { BestMomentLine(moment: moment) }
                 TourSearchLink(city: city, place: place)
             }
@@ -141,12 +157,12 @@ private struct TrendSources: View {
         DisclosureGroup("Quellen und Stand") {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 Text("Stand \(date). Öffnungszeiten und Eintritt bitte vor dem Besuch prüfen.")
-                    .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                    .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(city.sources) { source in
                     Link(destination: source.url) {
                         Text(source.title)
-                            .font(Stitch.Face.footnote.weight(.semibold))
+                            .schrift(.klein.semibold)
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
                     }
@@ -155,7 +171,7 @@ private struct TrendSources: View {
             }
             .padding(.top, Stitch.Space.xs)
         }
-        .font(Stitch.Face.subheadline.weight(.semibold))
+        .schrift(.neben.semibold)
         .tint(Stitch.ink)
         .stitchCard()
         .accessibilityIdentifier("trend-sources")
@@ -177,13 +193,13 @@ struct TrendTripsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.m) {
             Text("Wähle eine Reise. Danach kannst du jeden Ort verschieben oder streichen.")
-                .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(city.trips) { trip in
                 NavigationLink {
                     TrendTripDetailView(city: city, trip: trip, onClose: onClose)
                 } label: { card(trip) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(KartenDruck())
                     .accessibilityIdentifier("trend-trip-\(trip.id)")
             }
         }
@@ -199,17 +215,17 @@ struct TrendTripsView: View {
             }
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                 Text(trip.title)
-                    .font(Stitch.Face.place(28, relativeTo: .title))
+                    .schrift(.ort)
                     .foregroundStyle(ReiseStil.tinte)
                 Text(trip.subtitle)
-                    .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                    .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
             }
             ForEach(Array(trip.days.enumerated()), id: \.offset) { index, day in
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Tag \(index + 1): \(day.title)")
-                        .font(Stitch.Face.footnote.weight(.semibold)).foregroundStyle(ReiseStil.tinte)
+                        .schrift(.klein.semibold).foregroundStyle(ReiseStil.tinte)
                     Text(city.stops(on: day).map(\.name).joined(separator: ", "))
-                        .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                        .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                 }
             }
             HStack {
@@ -217,7 +233,7 @@ struct TrendTripsView: View {
                 Spacer()
                 Image(systemName: "chevron.right").accessibilityHidden(true)
             }
-            .font(Stitch.Face.footnote.weight(.semibold)).foregroundStyle(Stitch.action)
+            .schrift(.klein.semibold).foregroundStyle(Stitch.action)
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -249,12 +265,10 @@ struct TrendTripDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                    Text(trip.title)
-                        .font(Stitch.Face.place(34, relativeTo: .largeTitle))
-                        .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: Stitch.Space.s) {
+                    CityCover(city: city.name, title: trip.title)
                     Text(trip.subtitle)
-                        .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                        .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 if needsDates && adoption == nil { startPicker }
@@ -280,7 +294,7 @@ struct TrendTripDetailView: View {
                 ToolbarItem(placement: .topBarTrailing) { TripShareButton(share: share) }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { actions }
+        .festeAktion { actions }
         .alert("Das hat nicht geklappt", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") { failure = nil }
         } message: { Text(failure ?? "") }
@@ -294,10 +308,10 @@ struct TrendTripDetailView: View {
     private var startPicker: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
             DatePicker("Erster Reisetag", selection: $start, displayedComponents: .date)
-                .font(Stitch.Face.headline)
+                .schrift(.text.semibold)
                 .accessibilityIdentifier("trend-start-date")
             Text("Deine Reise hat noch kein Datum. Mit dem ersten Tag legen wir die \(trip.days.count) Tage für dich an.")
-                .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .stitchCard()
@@ -307,22 +321,22 @@ struct TrendTripDetailView: View {
         let stops = city.stops(on: day)
         return VStack(alignment: .leading, spacing: Stitch.Space.s) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Tag \(number)").font(Stitch.Face.footnote.weight(.semibold)).foregroundStyle(Stitch.action)
-                Text(day.title).font(Stitch.Face.section)
+                Text("Tag \(number)").schrift(.klein.semibold).foregroundStyle(Stitch.action)
+                Text(day.title).schrift(.abschnitt)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
                 if index > 0 {
                     Text(Self.way(from: stops[index - 1], to: stop))
-                        .font(Stitch.Face.caption).foregroundStyle(ReiseStil.sekundaer)
+                        .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                         .padding(.leading, Stitch.Size.touch + Stitch.Space.s)
                 }
                 HStack(alignment: .top, spacing: Stitch.Space.s) {
                     TrendSymbol(theme: stop.theme)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(stop.name).font(Stitch.Face.place(20, relativeTo: .title3))
-                        Text(stop.note).font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                        Text(stop.name).schrift(.ort)
+                        Text(stop.note).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -347,35 +361,27 @@ struct TrendTripDetailView: View {
 
     // MARK: Übernehmen
 
-    private var actions: some View {
-        VStack(spacing: Stitch.Space.xs) {
-            if let adoption {
-                Text(summary(adoption))
-                    .font(Stitch.Face.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("trend-adopted")
-                Button("Fertig", action: onClose)
-                    .buttonStyle(StitchButton(primary: true))
-                    .accessibilityIdentifier("trend-done")
-                Button("Rückgängig") { undo(adoption) }
-                    .buttonStyle(TextActionButton())
-                    .accessibilityIdentifier("trend-undo")
-            } else {
-                Button("In den Reiseplan übernehmen") { adopt(withPlan: true) }
-                    .buttonStyle(StitchButton(primary: true))
-                    .accessibilityIdentifier("trend-adopt-plan")
-                Button(store.isShared ? "Erst gemeinsam abstimmen" : "Nur als Ideen merken") { adopt(withPlan: false) }
-                    .buttonStyle(TextActionButton())
-                    .accessibilityIdentifier("trend-adopt-ideas")
-            }
+    @ViewBuilder private var actions: some View {
+        if let adoption {
+            Text(summary(adoption))
+                .schrift(.neben.semibold)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("trend-adopted")
+            Button("Rückgängig") { undo(adoption) }
+                .buttonStyle(TextActionButton())
+                .accessibilityIdentifier("trend-undo")
+            Button("Fertig", action: onClose)
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("trend-done")
+        } else {
+            Button(store.isShared ? "Erst gemeinsam abstimmen" : "Nur als Ideen merken") { adopt(withPlan: false) }
+                .buttonStyle(TextActionButton())
+                .accessibilityIdentifier("trend-adopt-ideas")
+            Button("In den Reiseplan übernehmen") { adopt(withPlan: true) }
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("trend-adopt-plan")
         }
-        .padding(.horizontal, Stitch.Space.page)
-        .padding(.top, Stitch.Space.s)
-        .padding(.bottom, Stitch.Space.xs)
-        .frame(maxWidth: .infinity)
-        .background(ReiseStil.papier.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(Stitch.line).frame(height: 1).accessibilityHidden(true) }
     }
 
     private func adopt(withPlan: Bool) {
