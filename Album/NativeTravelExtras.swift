@@ -281,7 +281,7 @@ public struct NativeExpensesView: View {
             .frame(minHeight: Stitch.Size.touch)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ZeilenDruck())
         .accessibilityLabel("\(expense.title), \(payer == "Du" ? "du hast" : "\(payer) hat") bezahlt, für \(expense.participants.count), \(amount)")
         .accessibilityHint("Bearbeiten oder löschen")
         .accessibilityElement(children: .contain)
@@ -555,7 +555,7 @@ private struct NativeSettlementView: View {
                             .frame(minHeight: Stitch.Size.touch)
                             .stitchCard(padding: Stitch.Space.s)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(KartenDruck())
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(isChosen ? .isSelected : [])
                     }
@@ -840,6 +840,26 @@ public struct NativeMemoriesView: View {
 }
 
 extension AlbumStore {
+    /// Der eigene Stand der gemeinsamen Kasse in einem Satz.
+    var expenseSummary: String {
+        let expenses = TravelLedger.visibleExpenses(data.trip.expenses ?? [])
+        guard !expenses.isEmpty else { return "Kosten aufteilen" }
+        let own = TravelLedger.balances(expenses: expenses, settlements: data.trip.settlements ?? [])[me] ?? 0
+        if own > 0 { return "Du bekommst \(euro(own))" }
+        if own < 0 { return "Du schuldest \(euro(-own))" }
+        return "Alles ausgeglichen"
+    }
+
+    /// Was an Unterlagen schon da ist, sonst was hier hineingehört.
+    var documentSummary: String {
+        let flights = data.trip.flights?.count ?? 0, files = data.documents.count
+        var parts: [String] = []
+        if flights > 0 { parts.append(flights == 1 ? "1 Flug" : "\(flights) Flüge") }
+        if data.trip.hotelDetails != nil || !data.trip.hotel.isEmpty { parts.append("Hotel") }
+        if files > 0 { parts.append(files == 1 ? "1 PDF" : "\(files) PDFs") }
+        return parts.isEmpty ? "Flüge, Hotel und PDFs" : parts.formatted(.list(type: .and).locale(Locale(identifier: "de_DE")))
+    }
+
     /// Eigene Reisefotos im Betrachter, geöffnet bei `photo`.
     func viewing(_ photo: TripMemoryPhoto, in photos: [TripMemoryPhoto]) -> PhotoViewing {
         PhotoViewing(photos: photos.map { ViewerPhoto(file: tripMemoryURL(for: $0), title: $0.caption.isEmpty ? "Eigenes Foto" : $0.caption) },

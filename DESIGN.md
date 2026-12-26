@@ -155,7 +155,10 @@ Stand 25.12.2026. Alexander hat die 13 überarbeiteten Screens freigegeben. Sie 
 | Entscheidung | Regel |
 | --- | --- |
 | Kopf | Reise, Ideen, Tag und Album teilen `TabHeader`: Zurück, Titel mit Unterzeile, rechts die Gruppe oder eine Textaktion. |
-| Hauptaktion | Genau eine je Screen, fest unten. Auf der Reise: vorher „Idee hinzufügen“, unterwegs „Route“, danach Fotos oder Rückblick. |
+| Hauptaktion | Genau eine je Screen, fest unten. Sie ist immer der nächste sinnvolle Schritt. Auf der Reise: Zeitraum festlegen, offene Ideen abstimmen, auf Tage verteilen, unterwegs „Route“, nach dem letzten Halt Fotos, nach der Reise Rückblick. |
+| Platz | Jede Aktion steht je Screen nur einmal. Zeilen zeigen den echten Stand, zum Beispiel „Du bekommst 12,50 €“, statt nur zu erklären, was dahinter liegt. |
+| Bewegung | Zeigt, woher etwas kommt und wohin es geht: Der neue Tag kommt aus seiner Kalenderrichtung, die Reise wächst aus ihrer Karte. Mit „Bewegung reduzieren“ nur Überblenden. |
+| Haptik | Immer über `Haptik`: Auswahl leise, Ablegen deutlich, Stempel schwer, Gespeichertes als Erfolg. Direkt am Auslöser, nie beim Laden. |
 | Plus | Auf allen vier Tabs. Auf der Reise öffnet es eine Spalte über dem Knopf statt eines Fächers, die häufigste Aktion am nächsten zum Daumen. Die Karte hat kein Plus und keine Leiste. |
 | Tag | Tagesleiste über der Karte, darunter der Zeitstrang. „Ordnen“ macht aus demselben Screen die Liste mit Ziehgriffen. Einen eigenen Screen „Tag bearbeiten“ gibt es nicht. |
 | Besucht | Ein Tippen auf „Besucht“ im Ort, statt Schieben. Rückgängig und die Uhrzeit stehen darunter, die Uhrzeit bleibt auf dem iPhone. |

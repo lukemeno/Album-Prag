@@ -52,6 +52,36 @@ final class TageslichtUITests: XCTestCase {
         }
     }
 
+    /// Solange Ideen offen sind, führt die Hauptaktion der Reise direkt zum Abstimmen.
+    func testOpenIdeasAreTheNextStepOnTheTrip() {
+        app.launchEnvironment.removeValue(forKey: "ALBUM_TAGESLICHT_QA")
+        app.launchEnvironment["ALBUM_DEMO_INBOX"] = "1"
+        app.launchEnvironment["ALBUM_TODAY"] = "2026-09-20"
+        app.launch()
+        let vote = app.buttons["trip-vote-ideas"]
+        XCTAssertTrue(vote.waitForExistence(timeout: 20))
+        XCTAssertTrue(vote.label.contains("3 Ideen"))
+        XCTAssertFalse(app.buttons["trip-add-idea"].exists)
+        capture("Reise mit offenen Ideen")
+        vote.tap()
+        XCTAssertTrue(app.buttons["native-tab-ideas"].isSelected)
+        XCTAssertTrue(app.buttons["native-ideas-list"].waitForExistence(timeout: 8))
+    }
+
+    /// Seitlich wischen blättert durch die Tage, die Leiste oben geht mit.
+    func testSwipingTheTimelineChangesTheDay() {
+        app.launch()
+        XCTAssertTrue(app.buttons["native-tab-day"].waitForExistence(timeout: 20))
+        tap("native-tab-day")
+        let stop = app.buttons["studio-stop-sun-1"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 8))
+        stop.swipeLeft()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 5), "Der nächste Tag ist noch leer")
+        capture("Nächster Tag nach dem Wischen")
+        app.buttons["native-tab-plan"].tap()
+        XCTAssertTrue(app.buttons["native-next-stop"].waitForExistence(timeout: 5), "Der Reise-Tab zeigt wieder heute")
+    }
+
     func testStoredWalletPDFOpensOriginalAndText() throws {
         guard let store = ProcessInfo.processInfo.environment["ALBUM_WALLET_STORE"], store.hasPrefix("slot-") else {
             throw XCTSkip("Eine isolierte Reise mit lokalem PDF ist erforderlich")
@@ -80,7 +110,7 @@ final class TageslichtUITests: XCTestCase {
 
     func testInvitationExplainsSharedDataBeforeUpload() {
         start()
-        app.openTripRow("native-group-sharing")
+        tap("trip-people")
         tap("sharing-more")
         XCTAssertTrue(app.staticTexts["sharing-access-info"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["sharing-access-info"].label.contains("Supabase"))

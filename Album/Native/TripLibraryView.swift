@@ -32,6 +32,9 @@ struct TripLibraryView: View {
     @State private var showingCreate = false
     @State private var showingProfile = false
     @State private var removalRequest: TripLibraryEntry?
+    @State private var rahmen = KartenRahmen()
+    @Environment(\.reiseOeffnetVon) private var oeffnetVon
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -175,7 +178,7 @@ struct TripLibraryView: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RundDruck())
         .accessibilityLabel("Profil")
         .accessibilityHint("Darstellung, Papierkorb und Konto")
         .accessibilityIdentifier("library-profile")
@@ -322,7 +325,9 @@ struct TripLibraryView: View {
         let people = companions.isEmpty ? nil : "mit " + companions.joined(separator: ", ")
         let inset = big ? Stitch.Space.page : Stitch.Space.m
         return Button {
-            _ = library.open(entry.id)
+            oeffnetVon(rahmen.anker(entry.id))
+            Haptik.auswahl()
+            withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.9)) { _ = library.open(entry.id) }
         } label: {
             ZStack(alignment: .bottomLeading) {
                 Color.clear.frame(height: big ? 216 : 158)
@@ -349,6 +354,7 @@ struct TripLibraryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(KartenDruck())
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rahmen.frames[entry.id] = $0 }
         .accessibilityValue(current ? "Zuletzt geöffnet" : "")
         .contextMenu {
             if !isExampleTrip {
@@ -437,7 +443,7 @@ private struct ProfilSheet: View {
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ZeilenDruck())
                         .accessibilityHint("Zeigt zuerst, welche Gruppenreisen betroffen sind.")
                         .accessibilityIdentifier("library-delete-account")
                     }
@@ -497,7 +503,7 @@ private struct ProfilSheet: View {
                 Text("Zurückholen").schrift(.neben.semibold).foregroundStyle(ReiseStil.tinte)
                     .frame(minHeight: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ZeilenDruck())
             .accessibilityLabel("\(trip.title) zurückholen")
             .accessibilityIdentifier("library-restore-trip")
         }
@@ -691,7 +697,7 @@ struct TripCreateView: View {
                                 .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(KartenDruck())
                         .accessibilityIdentifier("trip-create-suggestion")
                     }
                 }
@@ -760,7 +766,7 @@ struct TripCreateView: View {
             .padding(.vertical, Stitch.Space.s)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .accessibilityLabel(title)
         .accessibilityHint(hint)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -849,6 +855,9 @@ private struct TripRemovalFlow: ViewModifier {
     @Environment(TripLibrary.self) private var library
     @Binding var request: TripLibraryEntry?
     @State private var pendingRemoval: PendingRemoval?
+    /// Was gerade beim Server läuft. Ohne diese Zeile wirkt der Tipp bei schlechtem Netz tot.
+    @State private var working: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct PendingRemoval { let entry: TripLibraryEntry; let kind: TripLibrary.Removal }
 
@@ -867,20 +876,51 @@ private struct TripRemovalFlow: ViewModifier {
             } message: { pending in
                 Text(message(pending.kind))
             }
+            .overlay {
+                if let working {
+                    HStack(spacing: Stitch.Space.s) {
+                        ProgressView().tint(ReiseStil.tinte)
+                        Text(working).schrift(.text.semibold).foregroundStyle(ReiseStil.tinte)
+                    }
+                    .padding(Stitch.Space.m)
+                    .background(Stitch.card, in: Capsule())
+                    .shadow(color: .black.opacity(0.14), radius: 18, y: 6)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("trip-removal-working")
+                    .transition(.opacity)
+                }
+            }
+            .disabled(working != nil)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: working)
+    }
+
+    /// Erst nach einem kurzen Moment, damit bei gutem Netz nichts aufblitzt.
+    private func showing<T>(_ text: String, _ work: () async throws -> T) async rethrows -> T {
+        let hint = Task { @MainActor in
+            try await Task.sleep(for: .milliseconds(350))
+            working = text
+        }
+        defer { hint.cancel(); working = nil }
+        return try await work()
     }
 
     private func name(of entry: TripLibraryEntry) -> String { entry.destination?.nilIfEmpty ?? entry.title }
 
     private func prepareRemoval(_ entry: TripLibraryEntry) {
         Task {
-            do { pendingRemoval = PendingRemoval(entry: entry, kind: try await library.removal(for: entry.id)) }
+            do { pendingRemoval = PendingRemoval(entry: entry, kind: try await showing("Einen Moment …") { try await library.removal(for: entry.id) }) }
             catch { library.error = "Für eine geteilte Reise braucht das Löschen eine Internetverbindung. Bitte versuch es gleich noch einmal." }
         }
     }
 
     private func remove(_ pending: PendingRemoval) {
         Task {
-            do { try await library.remove(pending.entry.id, as: pending.kind) }
+            do {
+                try await showing(pending.kind == .leave ? "Reise wird verlassen" : "Reise wird gelöscht") {
+                    try await library.remove(pending.entry.id, as: pending.kind)
+                }
+                Haptik.erfolg()
+            }
             catch let failure as TripLibrary.RemovalFailure { library.error = failure.localizedDescription }
             catch let local as CocoaError { library.error = "Die lokale Kopie konnte nicht entfernt werden. " + local.localizedDescription }
             catch { library.error = "„\(name(of: pending.entry))“ wurde nicht gelöscht. Prüfe deine Internetverbindung und versuch es noch einmal." }

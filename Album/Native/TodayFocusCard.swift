@@ -79,17 +79,25 @@ struct HaltKreis: View {
     var next = false
     var size: CGFloat = 30
     @ScaledMetric(relativeTo: .footnote) private var scaledDiameter: CGFloat = 30
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let factor = min(1.35, max(1, scaledDiameter / 30))
         let diameter = size * factor
-        Group {
-            if visited { Image(systemName: "checkmark") } else { Text("\(number)") }
+        ZStack {
+            if visited {
+                Image(systemName: "checkmark").transition(.scale(scale: 0.2).combined(with: .opacity))
+            } else {
+                Text("\(number)").contentTransition(.numericText()).transition(.opacity)
+            }
         }
         .font(.system(size: size * 0.46 * factor, weight: .bold))
         .foregroundStyle(visited ? Stitch.Stamp.ink : next ? ReiseStil.papier : ReiseStil.tinte)
         .frame(width: diameter, height: diameter)
         .background(visited ? Stitch.Stamp.mint : next ? ReiseStil.link : ReiseStil.auswahl, in: Circle())
+        // Ein abgehakter Halt springt kurz auf, die Markierung wandert zum nächsten.
+        .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.6), value: visited)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: next)
         .accessibilityLabel(visited ? "Besucht" : "Halt \(number)")
     }
 }

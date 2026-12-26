@@ -226,7 +226,10 @@ struct TripMapView: View {
 
     private func dayPill(_ title: String, spoken: String, day: TripDay?) -> some View {
         let selected = selectedDay == day
-        return Button { pickDay(day) } label: {
+        return Button {
+            if !selected { Haptik.auswahl() }
+            pickDay(day)
+        } label: {
             Text(title).schrift(.neben.semibold).monospacedDigit()
                 .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.tinte)
                 .padding(.horizontal, Stitch.Space.m)
@@ -235,7 +238,7 @@ struct TripMapView: View {
                 .stitchElevation(.pinned)
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("map-day-\(day?.rawValue ?? "all")")
@@ -276,7 +279,7 @@ struct TripMapView: View {
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: Stitch.Size.touch, height: Stitch.Size.touch).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RundDruck())
             .accessibilityLabel("Suche beenden")
             .accessibilityIdentifier("map-search-close")
         }
@@ -318,7 +321,7 @@ struct TripMapView: View {
                                              number: nil, pending: pendingPins.contains(place.id))
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(RundDruck())
                             .accessibilityElement(children: .combine)
                             .accessibilityLabel(place.title)
                             .accessibilityValue(number.map { "Stopp \($0)" } ?? "")
@@ -330,7 +333,7 @@ struct TripMapView: View {
                                 StampClusterPin(places: group.places, root: store.root)
                                     .environment(store)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(RundDruck())
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("map-cluster-\(group.id)")
                             .accessibilityLabel("\(group.places.count) Orte")
@@ -349,7 +352,7 @@ struct TripMapView: View {
                                     detail = idea
                                 }
                             } label: { IdeaDot(place: idea, approved: idea.approvals.contains(store.me)) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(RundDruck())
                                 .accessibilityLabel(idea.approvals.contains(store.me) ? "Zugestimmt: \(idea.title)" : "Offene Idee: \(idea.title)")
                                 .accessibilityHint(openIdea != nil && store.isOpenForMe(idea) ? "Öffnet die Wischkarte zum Abstimmen" : "Zeigt den Ort")
                                 .accessibilityIdentifier("map-idea-\(idea.id)")
@@ -593,6 +596,7 @@ struct TripMapView: View {
 
     /// Die Auswahl eines sichtbaren Pins löst keine zweite Kamerabewegung aus.
     private func select(_ place: Place) {
+        Haptik.auswahl()
         withAnimation(reduceMotion ? nil : .snappy) {
             focus(place)
             if detent == .collapsed { detent = .half }
@@ -699,6 +703,9 @@ private struct HaltPin: View {
             .offset(y: pending ? -36 : 0)
             .opacity(pending ? 0 : 1)
             .animation(reduceMotion || pending ? nil : .spring(response: 0.32, dampingFraction: 0.74), value: pending)
+            // Der gewählte Halt hebt sich, so findet ihn das Auge sofort wieder.
+            .scaleEffect(selected ? 1.12 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6), value: selected)
     }
 }
 
@@ -803,7 +810,7 @@ private struct ClusterMemberPicker: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ZeilenDruck())
                 .accessibilityIdentifier("map-cluster-choice-\(place.id)")
             }
             .blattKopf("Orte auswählen", closeLabel: "Abbrechen", onClose: { dismiss() })
@@ -896,9 +903,6 @@ struct PlaceDetail: View {
                                     }
                                     .buttonStyle(StitchButton())
                                 }
-                                Button("Ort bearbeiten") { editing = true }
-                                    .buttonStyle(StitchButton())
-                                    .accessibilityLabel("Bearbeiten")
                                 // Wikimedia verlangt die Nennung jeder Urheberin; leise ganz unten.
                                 if hasCredits(place) { credits(place) }
                             }
@@ -913,7 +917,7 @@ struct PlaceDetail: View {
                     HStack(spacing: Stitch.Space.xs) {
                         Button { editing = true } label: { Image(systemName: "pencil") }
                             .buttonStyle(HeaderIconButton())
-                            .accessibilityLabel("Ort bearbeiten")
+                            .accessibilityLabel("Bearbeiten")
                             .accessibilityIdentifier("place-detail-edit")
                         Button { dismiss() } label: { Image(systemName: "xmark") }
                             .buttonStyle(HeaderIconButton())
@@ -935,7 +939,6 @@ struct PlaceDetail: View {
                 .alert("Das Foto konnte nicht gespeichert werden", isPresented: $photoFailed) {
                     Button("Schließen", role: .cancel) {}
                 }
-                .sensoryFeedback(.success, trigger: celebrates) { _, now in now }
             }
         }
         // Gelöscht (im Editor): Das Detail hat nichts mehr zu zeigen.
@@ -1024,9 +1027,10 @@ struct PlaceDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if place.coordinate != nil {
-                    Button("Karte öffnen") { openInMaps(place) }
+                    // „Karte öffnen“ heißt überall sonst die Karte in Album.
+                    Button("Apple Karten") { openInMaps(place) }
                         .buttonStyle(LeiserKnopf())
-                        .accessibilityHint("Öffnet Apple Karten")
+                        .accessibilityLabel("In Apple Karten öffnen")
                 }
             }
             .padding(.horizontal, Stitch.Space.m)
@@ -1046,9 +1050,12 @@ struct PlaceDetail: View {
     private func tiles(_ place: Place) -> some View {
         let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
         return layout {
-            Button { pickingPhoto = true } label: { Kachel(title: "Foto", symbol: "camera") }
-                .accessibilityLabel("Foto hinzufügen")
-                .accessibilityIdentifier("place-detail-photo")
+            // Nach dem letzten Halt ist das Foto die Hauptaktion unten und steht nicht noch einmal hier.
+            if !photoIsNext(place) {
+                Button { pickingPhoto = true } label: { Kachel(title: "Foto", symbol: "photo.badge.plus") }
+                    .accessibilityLabel("Foto hinzufügen")
+                    .accessibilityIdentifier("place-detail-photo")
+            }
             Button { choosingDay = true } label: { Kachel(title: "Tag", symbol: "calendar") }
                 .accessibilityLabel("Tag")
                 .accessibilityValue(place.plannedDate.map { calendar.dayTitle($0) } ?? "Noch offen")
@@ -1063,7 +1070,7 @@ struct PlaceDetail: View {
                 .accessibilityLabel("Teilen")
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
     }
 
     // MARK: Fotos
@@ -1085,6 +1092,7 @@ struct PlaceDetail: View {
                             }
                             .buttonStyle(KartenDruck())
                             .accessibilityLabel(photo.caption.isEmpty ? "Eigenes Foto von \(place.title)" : photo.caption)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
                         }
                     }
                 }
@@ -1113,7 +1121,10 @@ struct PlaceDetail: View {
         guard let photoItem else { return }
         let data = try? await photoItem.loadTransferable(type: Data.self)
         guard !Task.isCancelled else { return }
-        if let data, store.addTripMemory(data: data, placeID: place.id) != nil {} else { photoFailed = true }
+        let saved = withAnimation(reduceMotion ? nil : Stitch.Motion.decisionReturn) {
+            data.flatMap { store.addTripMemory(data: $0, placeID: place.id) }
+        }
+        if saved != nil { Haptik.erfolg() } else { photoFailed = true }
         self.photoItem = nil
     }
 
@@ -1130,7 +1141,8 @@ struct PlaceDetail: View {
                 Text(visitedLine(place)).schrift(.neben).foregroundStyle(Stitch.inkSoft).monospacedDigit()
                 Button("Rückgängig") {
                     celebrates = false
-                    store.unmarkVisited(placeID: place.id)
+                    Haptik.auswahl()
+                    withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { _ = store.unmarkVisited(placeID: place.id) }
                 }
                 .buttonStyle(TextActionButton())
                 .accessibilityHint("Nimmt den Besuch zurück")
@@ -1138,11 +1150,15 @@ struct PlaceDetail: View {
             }
             if let next = following(place) {
                 RouteKnopf(place: next, title: "Weiter zu \(next.title)")
+            } else if photoIsNext(place) {
+                Button("Foto von hier hinzufügen", systemImage: "photo.badge.plus") { pickingPhoto = true }
+                    .buttonStyle(StitchButton(primary: true))
+                    .accessibilityIdentifier("place-detail-photo")
             }
         } else {
             let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
             pair {
-                BesuchtKnopf { if store.markVisited(placeID: place.id) { celebrates = true } }
+                BesuchtKnopf { visit(place) }
                 if place.coordinate != nil { RouteKnopf(place: place, title: "Route") }
             }
         }
@@ -1155,6 +1171,18 @@ struct PlaceDetail: View {
         let day = calendar.day(from: date)
         return day == calendar.today ? "Um \(time) besucht" : "\(calendar.weekday(day, style: .wide)) um \(time) besucht"
     }
+
+    /// Der Stempel fällt aufs Bild, darunter tritt der nächste Schritt an die Stelle von „Besucht“.
+    private func visit(_ place: Place) {
+        withAnimation(reduceMotion ? nil : Stitch.Motion.panel) {
+            guard store.markVisited(placeID: place.id) else { return }
+            celebrates = true
+            Haptik.stempel(reduceMotion: reduceMotion)
+        }
+    }
+
+    /// Besucht und kein weiterer Halt an diesem Tag: Jetzt ist das Foto dran.
+    private func photoIsNext(_ place: Place) -> Bool { place.franked && place.visited && following(place) == nil }
 
     /// Der nächste offene Halt am selben Tag.
     private func following(_ place: Place) -> Place? {

@@ -312,6 +312,8 @@ import UIKit
                 if !FileManager.default.fileExists(atPath: fixtureURL.path), let bytes = UIImage(systemName: "photo")?.pngData() { try bytes.write(to: fixtureURL, options: .atomic) }
                 return PlaceImageSearchResult(image: PlaceImage(imageURL: fixtureURL, sourceURL: URL(string: "https://commons.wikimedia.org/")!, credit: "Lokale Testaufnahme", provider: .wikimedia, licenseName: "CC0", licenseURL: nil, providerPlaceID: "qa-local", confidence: .verified, caption: place.title), candidates: [], selectionVersion: PlaceImageService.ranking)
             }
+            // Im echten Betrieb startet das nach dem Abgleich, den es im Testspeicher nicht gibt.
+            Task { await store.refreshPlaceImages(automatic: true) }
         }
         if environment["ALBUM_AUTO_PHOTO_QA"] == "1" {
             store.placeResolutionResolver = { place, _ in

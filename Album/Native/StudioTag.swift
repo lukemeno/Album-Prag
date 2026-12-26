@@ -68,7 +68,11 @@ struct StudioTag: View {
                     let route = split ? AnyLayout(HStackLayout(alignment: .top, spacing: Stitch.Space.m)) : AnyLayout(VStackLayout(spacing: Stitch.Space.m))
                     route {
                         routePreview(day: day, stops: stops)
-                        timeline(stops, day: day)
+                        TagesInhalt(day: day, forward: selection.forward) { timeline(stops, day: day) }
+                    }
+                    .wischtTage(calendar.days, selected: day) { day in
+                        Haptik.auswahl()
+                        selection.go(to: day, in: calendar)
                     }
                     if let share, !stops.isEmpty {
                         TripShareButton(share: share)
@@ -91,6 +95,7 @@ struct StudioTag: View {
                          subtitle: "\(calendar.dayMonth(day)), \(stops.isEmpty ? "noch frei" : count)", onBack: onHome) {
             if stops.count > 1 {
                 Button(ordering ? "Fertig" : "Ordnen") {
+                    Haptik.auswahl()
                     withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { ordering.toggle() }
                 }
                 .buttonStyle(KopfTextButton())
@@ -120,6 +125,11 @@ struct StudioTag: View {
     @ViewBuilder private func mainAction(_ stops: [PlanStop], day: TripDay) -> some View {
         if stops.isEmpty || ordering {
             planButton.buttonStyle(StitchButton(primary: true))
+        } else if stops.allSatisfy(\.place.visited) {
+            // Der Tag ist geschafft. Zu planen gibt es nichts mehr, jetzt zählen die Bilder.
+            Button("Fotos vom Tag hinzufügen", systemImage: "camera") { sheet = .memories }
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("studio-day-photos")
         } else {
             planButton.buttonStyle(TextActionButton(tint: ReiseStil.link))
             if let next = nextStop(stops.filter { $0.place.coordinate != nil }, day: day) {
@@ -175,6 +185,7 @@ struct StudioTag: View {
             .clipShape(shape)
             .foregroundStyle(ReiseStil.tinte)
         }
+        .buttonStyle(KartenDruck())
         .accessibilityLabel("Karte öffnen")
         .accessibilityValue(coordinates.count == 1 ? "1 Stopp" : "\(coordinates.count) Stopps")
         .accessibilityHint(coordinates.count > 1 ? "Die gepunktete Linie zeigt die Reihenfolge der Stopps." : "Zeigt die Orte der Reise.")
@@ -196,6 +207,7 @@ struct StudioTag: View {
                     row(stop, number: index + 1, isNext: next == stop.id,
                         walk: index + 1 < stops.count ? stops[index + 1].fussweg : nil, isLast: index + 1 == stops.count)
                 }
+                .buttonStyle(ZeilenDruck())
                 .accessibilityIdentifier("studio-stop-\(stop.id)")
             }
         }
@@ -294,7 +306,8 @@ struct StudioTag: View {
             Button {
                 var ids = stops.map(\.id)
                 ids.swapAt(index, target)
-                store.reorder(date: day, ids: ids)
+                Haptik.auswahl()
+                withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { store.reorder(date: day, ids: ids) }
             } label: {
                 Image(systemName: up ? "arrow.up" : "arrow.down").font(.subheadline.weight(.semibold))
                     .frame(width: Stitch.Size.touch, height: Stitch.Size.touch).contentShape(Rectangle())
