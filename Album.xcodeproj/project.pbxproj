@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		2379D27CCCB9105D421A135D /* ReadyTripStartUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA96AB819F1317F4AD3010 /* ReadyTripStartUITests.swift */; };
+		6F4C8D2AAC98FF420ED7613F /* SurpriseImportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5871127BB8CC541456CEA031 /* SurpriseImportUITests.swift */; };
+		6E680780B6B80E2F3A50EF9C /* ShareRecapTonightUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65C822809F0FF761BF2CD85B /* ShareRecapTonightUITests.swift */; };
 		74ED828DEFA0F48C6976D0C8 /* EinladenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3203D7C34E8F450E11698E5B /* EinladenUITests.swift */; };
 		20F1705C7573B7BB070953B7 /* TripSharingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 839CD48C3082514AB129E280 /* TripSharingTests.swift */; };
 		183622A8119AA15BDF132D5C /* InvitationMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32D541E7DA116EFCA81681DB /* InvitationMessageTests.swift */; };
@@ -212,6 +214,8 @@
 
 /* Begin PBXFileReference section */
 		7EFA96AB819F1317F4AD3010 /* ReadyTripStartUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadyTripStartUITests.swift; sourceTree = "<group>"; };
+		5871127BB8CC541456CEA031 /* SurpriseImportUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurpriseImportUITests.swift; sourceTree = "<group>"; };
+		65C822809F0FF761BF2CD85B /* ShareRecapTonightUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareRecapTonightUITests.swift; sourceTree = "<group>"; };
 		3203D7C34E8F450E11698E5B /* EinladenUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EinladenUITests.swift; sourceTree = "<group>"; };
 		839CD48C3082514AB129E280 /* TripSharingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripSharingTests.swift; sourceTree = "<group>"; };
 		32D541E7DA116EFCA81681DB /* InvitationMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvitationMessageTests.swift; sourceTree = "<group>"; };
@@ -459,6 +463,8 @@
 				1355021F6D96FFFE9ABFCEF0 /* TageslichtUITests.swift */,
 				948033DBBE20EE96166F2AEB /* TripLibraryUITests.swift */,
 				7EFA96AB819F1317F4AD3010 /* ReadyTripStartUITests.swift */,
+				5871127BB8CC541456CEA031 /* SurpriseImportUITests.swift */,
+				65C822809F0FF761BF2CD85B /* ShareRecapTonightUITests.swift */,
 				3203D7C34E8F450E11698E5B /* EinladenUITests.swift */,
 				5D9DB15C3CAF856B6902C604 /* TripRecapStoryUITests.swift */,
 			);
@@ -825,6 +831,8 @@
 				CFB7B317334B7CE738819639 /* TageslichtUITests.swift in Sources */,
 				B0281D3F25839045BB3361DF /* TripLibraryUITests.swift in Sources */,
 				2379D27CCCB9105D421A135D /* ReadyTripStartUITests.swift in Sources */,
+				6F4C8D2AAC98FF420ED7613F /* SurpriseImportUITests.swift in Sources */,
+				6E680780B6B80E2F3A50EF9C /* ShareRecapTonightUITests.swift in Sources */,
 				74ED828DEFA0F48C6976D0C8 /* EinladenUITests.swift in Sources */,
 				7DD4354CEFFA22B8A6A16E7F /* TripRecapStoryUITests.swift in Sources */,
 			);

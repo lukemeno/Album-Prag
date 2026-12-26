@@ -65,19 +65,6 @@ final class EinladenUITests: XCTestCase {
         }
     }
 
-    /// Der ganze Plan lässt sich vom Tag aus verschicken.
-    func testDayOffersPlanToShare() {
-        let app = launch(["ALBUM_TAGESLICHT_QA": "1", "ALBUM_TODAY": "2026-10-05"])
-        let day = app.buttons["native-tab-day"]
-        XCTAssertTrue(day.waitForExistence(timeout: 20), app.debugDescription)
-        day.tap()
-        let share = app.buttons["trip-share"]
-        XCTAssertTrue(share.waitForExistence(timeout: 8), app.debugDescription)
-        for _ in 0..<4 where !share.isHittable { app.swipeUp() }
-        XCTAssertTrue(share.isHittable)
-        capture("plan-teilen", from: app)
-    }
-
     /// Nach dem Abstimmen allein bietet der Abschluss an, die anderen einzuladen.
     func testFinishedVotingOffersInvitation() {
         let app = launch(["ALBUM_DEMO_INBOX": "1", "ALBUM_START_TAB": "Ideen"])
