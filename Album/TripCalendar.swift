@@ -53,6 +53,30 @@ struct TripDay: RawRepresentable, Hashable, Comparable, Codable, Identifiable, S
         try container.encode(rawValue)
     }
 
+    private static let utc: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return calendar
+    }()
+
+    private var utcDate: Date? {
+        let parts = rawValue.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Self.utc.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+
+    /// Kalendertage bis `other`, unabhängig von Zeitzone und Zeitumstellung.
+    func days(until other: TripDay) -> Int? {
+        guard let start = utcDate, let end = other.utcDate else { return nil }
+        return Self.utc.dateComponents([.day], from: start, to: end).day
+    }
+
+    func adding(days: Int) -> TripDay? {
+        guard let date = utcDate, let moved = Self.utc.date(byAdding: .day, value: days, to: date) else { return nil }
+        let parts = Self.utc.dateComponents([.year, .month, .day], from: moved)
+        return TripDay(year: parts.year ?? 0, month: parts.month ?? 0, day: parts.day ?? 0)
+    }
+
     var dayOfMonth: Int { Int(rawValue.suffix(2)) ?? 0 }
 
     static func < (lhs: TripDay, rhs: TripDay) -> Bool { lhs.rawValue < rhs.rawValue }

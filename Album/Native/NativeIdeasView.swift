@@ -43,7 +43,9 @@ struct NativeIdeasView: View {
             $0.plannedDate == nil && $0.approvals.contains(store.me)
                 && !$0.deferred && !$0.passedBy.contains(store.me)
         }
-        let visibleIDs = Set((store.inbox + store.franked.filter { $0.plannedDate == nil } + approvedButUnplanned).map(\.id))
+        // Liegt ein geplanter Tag nach einer Kürzung außerhalb der Reise, stünde der Ort sonst nirgends mehr.
+        let visibleIDs = Set((store.inbox + store.franked.filter { $0.plannedDate == nil } + approvedButUnplanned
+                              + store.outOfRangePlannedPlaces.filter { !$0.deferred && !$0.passedBy.contains(store.me) }).map(\.id))
         return store.places
             .filter { visibleIDs.contains($0.id) }
     }
@@ -806,7 +808,9 @@ private struct NativeIdeaRow: View {
 
     /// Zeigt den Abstimmungsstand dieser Person. „Beschlossen“ entfällt, weil die Gruppenregel offen ist.
     private var status: String {
-        let planned = place.plannedDate.map { store.tripCalendar.shortDate($0) }
+        let planned = place.plannedDate.map {
+            store.tripCalendar.shortDate($0) + (store.tripCalendar.contains($0) ? "" : ", außerhalb der Reise")
+        }
         if place.passedBy.contains(store.me) { return "Du bist dagegen" }
         var parts = [planned].compactMap { $0 }
         let others = place.approvals.filter { $0 != store.me }

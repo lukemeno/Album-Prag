@@ -384,6 +384,122 @@ final class StoreRegressionTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(service.syncCount, 2)
     }
 
+    func testDeletedDocumentIsGoneLocallyAndMarkedForTheGroup() throws {
+        let root = makeRoot()
+        let store = makeStore(at: root)
+        let source = root.appendingPathComponent("quelle.pdf")
+        try UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 100, height: 100)).pdfData { $0.beginPage() }.write(to: source)
+        try store.importPDF(source, id: "allein")
+        XCTAssertTrue(store.deleteDocument(id: "allein"))
+        XCTAssertTrue(store.data.documents.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("allein.pdf").path))
+        XCTAssertFalse(store.data.dirty.contains { $0.hasPrefix("doc") })
+
+        store.syncService = StoreSyncProbe()
+        store.data.collaboration = CollaborationState(tripID: UUID(), inviteToken: nil)
+        try store.importPDF(source, id: "geteilt")
+        XCTAssertTrue(store.deleteDocument(id: "geteilt"))
+        XCTAssertTrue(store.data.dirty.contains("doc-delete:geteilt"))
+        XCTAssertFalse(store.data.dirty.contains("doc-geteilt"))
+    }
+
+    func testUnreadablePDFExplainsWhatToDo() throws {
+        let root = makeRoot()
+        let store = makeStore(at: root)
+        let file = root.appendingPathComponent("kaputt.pdf")
+        try Data("kein pdf".utf8).write(to: file)
+        XCTAssertThrowsError(try store.importPDF(file)) {
+            XCTAssertTrue($0.localizedDescription.contains("nicht als PDF öffnen"), $0.localizedDescription)
+        }
+        let locked = root.appendingPathComponent("gesperrt.pdf")
+        let page = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 100, height: 100)).pdfData { $0.beginPage() }
+        XCTAssertTrue(try XCTUnwrap(PDFDocument(data: page)).write(to: locked, withOptions: [.userPasswordOption: "geheim", .ownerPasswordOption: "geheim"]))
+        XCTAssertThrowsError(try store.importPDF(locked)) {
+            XCTAssertTrue($0.localizedDescription.contains("Passwort"), $0.localizedDescription)
+        }
+    }
+
+    func testMovingTheWholeTripMovesThePlanAlong() throws {
+        let store = makeStore(at: makeRoot())
+        var trip = TripInfo()
+        trip.startDate = TripDay(rawValue: "2027-02-26"); trip.endDate = TripDay(rawValue: "2027-03-01")
+        XCTAssertTrue(store.updateTrip(trip))
+        store.data.places = [
+            Place(id: "plan", title: "Museum", franked: true, plannedDate: TripDay(rawValue: "2027-02-28")),
+            Place(id: "erledigt", title: "Café", franked: true, visited: true, plannedDate: TripDay(rawValue: "2027-02-27")),
+            Place(id: "offen", title: "Idee")
+        ]
+        store.data.dirty = []
+        var moved = store.data.trip
+        moved.startDate = TripDay(rawValue: "2027-03-26"); moved.endDate = TripDay(rawValue: "2027-03-29")
+        XCTAssertTrue(store.updateTrip(moved))
+        func day(_ id: String) -> String? { store.places.first { $0.id == id }?.plannedDate?.rawValue }
+        XCTAssertEqual(day("plan"), "2027-03-28")
+        XCTAssertEqual(day("erledigt"), "2027-02-27")
+        XCTAssertNil(day("offen"))
+        XCTAssertEqual(store.data.dirty, ["trip", "plan"])
+
+        moved = store.data.trip
+        moved.endDate = TripDay(rawValue: "2027-03-27")
+        XCTAssertTrue(store.updateTrip(moved))
+        XCTAssertEqual(day("plan"), "2027-03-28", "Beim Kürzen bleibt der Tag stehen und der Ort als außerhalb sichtbar")
+        XCTAssertEqual(store.outOfRangePlannedPlaces.map(\.id).sorted(), ["erledigt", "plan"])
+    }
+
+    func testSavingTripDetailsKeepsWhatOthersChangedMeanwhile() throws {
+        let store = makeStore(at: makeRoot())
+        var trip = TripInfo()
+        trip.hotel = "Altes Hotel"
+        trip.hotelDetails = HotelDetails(name: "Altes Hotel", address: "Alte Straße 1")
+        XCTAssertTrue(store.updateTrip(trip))
+        let opened = store.data.trip
+        XCTAssertTrue(store.saveExpense(TravelExpense(id: "taxi", title: "Taxi", amountCents: 900, payer: "A", participants: ["A", "B"])))
+        var other = store.data.trip
+        other.notes = "Von Mia"
+        XCTAssertTrue(store.updateTrip(other))
+
+        var edited = opened
+        edited.setHotel(name: "Neues Hotel", address: "Neue Straße 2")
+        XCTAssertTrue(store.saveTripEdits(edited, since: opened))
+        XCTAssertEqual(store.data.trip.hotel, "Neues Hotel")
+        XCTAssertEqual(store.data.trip.hotelDetails?.name, "Neues Hotel")
+        XCTAssertEqual(store.data.trip.notes, "Von Mia")
+        XCTAssertEqual(store.data.trip.expenses?.map(\.id), ["taxi"])
+        XCTAssertEqual(store.places.filter { $0.category == "Unterkunft" }.map(\.address), ["Neue Straße 2"])
+    }
+
+    func testRevokedSettlementRestoresTheDebtOnEveryPhone() throws {
+        let store = makeStore(at: makeRoot())
+        XCTAssertTrue(store.saveExpense(TravelExpense(id: "essen", title: "Essen", amountCents: 2_000, payer: "A", participants: ["A", "B"])))
+        var trip = store.data.trip
+        trip.settlements = [TravelSettlement(id: "s", from: "B", to: "A", amountCents: 1_000, updatedAt: Date(timeIntervalSince1970: 1))]
+        XCTAssertTrue(store.updateTrip(trip))
+        let elsewhere = store.data.trip
+        func open(_ trip: TripInfo) -> [TravelTransfer] {
+            TravelLedger.transfers(expenses: trip.expenses ?? [], settlements: trip.settlements ?? [])
+        }
+        XCTAssertTrue(open(store.data.trip).isEmpty)
+        XCTAssertTrue(store.revokeSettlement(id: "s"))
+        XCTAssertEqual(open(store.data.trip).map(\.amountCents), [1_000])
+        XCTAssertEqual(open(AlbumMerge.trip(local: elsewhere, remote: store.data.trip)).map(\.amountCents), [1_000])
+        XCTAssertFalse(store.revokeSettlement(id: "s"))
+    }
+
+    func testExportedTripDataCannotBeUsedToJoin() throws {
+        let root = makeRoot()
+        let store = makeStore(at: root)
+        let token = String(repeating: "g", count: 43)
+        store.data.places = [Place(id: "ort", title: "Rathaus")]
+        store.data.collaboration = CollaborationState(tripID: UUID(), inviteToken: token)
+        XCTAssertTrue(store.persist())
+        let file = try TripDataFile(source: root.appendingPathComponent("album.json"), name: "Köln/Bonn").write()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let text = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertTrue(text.contains("Rathaus"))
+        XCTAssertFalse(text.contains(token))
+        XCTAssertEqual(file.lastPathComponent, "Reise Köln Bonn.json")
+    }
+
     func testDeferringKeepsChangesTheViewHasNotSeen() {
         let store = makeStore(at: makeRoot())
         let seen = Place(id: "idea", title: "Idee")

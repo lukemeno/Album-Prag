@@ -452,6 +452,45 @@ final class TripLibraryUITests: XCTestCase {
         XCTAssertFalse(again.label.contains("Zeitraum offen"))
     }
 
+    /// Ein angetippter Link und jede Fehlermeldung müssen auch dann erscheinen, wenn gerade ein Blatt offen ist.
+    func testLinksAndErrorsAppearOverAnOpenSheet() throws {
+        let app = launch()
+        create("Lissabon", destination: "Lissabon", in: app)
+        tap("trip-back-library", in: app)
+        tap("library-profile", in: app)
+        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5), app.debugDescription)
+        app.open(try XCTUnwrap(URL(string: "album://orte/kaputt")))
+        let alert = app.alerts["Album"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), app.debugDescription)
+        capture("error-over-sheet", from: app)
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5))
+        app.open(try XCTUnwrap(URL(string: "album://orte/q1YqULKKjlYKyS8qSlVISVVwSs1JzVXSMbbQM7M0NDPQ0bXUMwLSBjpKwakZqXnF5alFJUqxsTpKZUpWhrUA")))
+        XCTAssertTrue(app.staticTexts["Torre de Belem"].waitForExistence(timeout: 10), app.debugDescription)
+        capture("link-over-sheet", from: app)
+    }
+
+    /// Entfernt, im Profil zurückgeholt, wieder da.
+    func testRemovedTripReturnsFromTrash() {
+        let app = launch()
+        create("Berlin", destination: "Berlin", in: app)
+        tap("trip-more-menu", in: app)
+        tap("trip-delete", in: app)
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Löschen"].tap()
+        tap("library-profile", in: app)
+        XCTAssertTrue(app.buttons["library-restore-trip"].waitForExistence(timeout: 5), app.debugDescription)
+        capture("trash-with-trip", from: app)
+        tap("library-restore-trip", in: app)
+        XCTAssertFalse(app.buttons["library-restore-trip"].waitForExistence(timeout: 2))
+        app.buttons["Fertig"].firstMatch.tap()
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "library-trip-", "Berlin")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), app.debugDescription)
+        card.tap()
+        XCTAssertTrue(app.buttons["trip-more-menu"].waitForExistence(timeout: 8))
+    }
+
     /// Paket 3: Aus der geöffneten Reise heraus löschen – derselbe Ablauf wie in der Übersicht, danach „Deine Reisen“.
     func testDeleteTripFromInsideTheTrip() {
         let app = launch()

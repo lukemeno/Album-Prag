@@ -22,6 +22,9 @@ public struct NativeExpensesView: View {
 
     private var expenses: [TravelExpense] { TravelLedger.visibleExpenses(store.data.trip.expenses ?? []) }
     private var settlements: [TravelSettlement] { store.data.trip.settlements ?? [] }
+    private var confirmedSettlements: [TravelSettlement] {
+        settlements.filter { $0.amountCents != 0 }.sorted { $0.createdAt > $1.createdAt }
+    }
     private var balances: [String: Int] { TravelLedger.balances(expenses: expenses, settlements: settlements) }
     private var transfers: [TravelTransfer] { TravelLedger.transfers(expenses: expenses, settlements: settlements) }
     private var participants: [String] {
@@ -41,6 +44,7 @@ public struct NativeExpensesView: View {
                     }
                     balanceCard
                     if !expenses.isEmpty { expenseList }
+                    if !confirmedSettlements.isEmpty { settlementList }
                 }
                 .padding(.horizontal, Stitch.Space.page)
                 .padding(.top, Stitch.Space.s)
@@ -183,6 +187,51 @@ public struct NativeExpensesView: View {
             .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
             .stitchElevation(.pinned)
         }
+    }
+
+    /// Was schon bezahlt ist. Ein Irrtum lässt sich hier zurücknehmen.
+    private var settlementList: some View {
+        VStack(alignment: .leading, spacing: Stitch.Space.s) {
+            SectionTitle("Ausgeglichen")
+            VStack(spacing: 0) {
+                ForEach(confirmedSettlements) { settlement in
+                    if settlement.id != confirmedSettlements.first?.id {
+                        Rectangle().fill(Stitch.line).frame(height: 1).accessibilityHidden(true)
+                    }
+                    settlementRow(settlement)
+                }
+            }
+            .padding(.horizontal, Stitch.Space.m)
+            .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+            .stitchElevation(.pinned)
+        }
+    }
+
+    private func settlementRow(_ settlement: TravelSettlement) -> some View {
+        let who = "\(settlement.from == store.me ? "Du" : settlement.from) an \(settlement.to == store.me ? "dich" : settlement.to)"
+        let layout = type >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
+            : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+        return layout {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(who).schrift(.text.semibold).foregroundStyle(Stitch.ink)
+                Text("\(euro(settlement.amountCents)), \(settlement.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                    .schrift(.klein).monospacedDigit().foregroundStyle(Stitch.inkSoft)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            Button {
+                if store.revokeSettlement(id: settlement.id) { feedbackTick += 1; deleteError = nil }
+                else { deleteError = "Der Ausgleich konnte nicht zurückgenommen werden." }
+            } label: {
+                Text("Zurücknehmen").schrift(.neben.semibold).foregroundStyle(Stitch.ink)
+                    .frame(minHeight: Stitch.Size.touch).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ausgleich \(who) zurücknehmen")
+            .accessibilityIdentifier("settlement-revoke")
+        }
+        .padding(.vertical, Stitch.Space.xs)
     }
 
     /// Die ganze Zeile öffnet Bearbeiten und Löschen.
@@ -537,8 +586,9 @@ public struct NativeMemoriesView: View {
     @State private var cameraPresented = false
     @State private var cameraUnavailable = false
     @State private var photoPickerPresented = false
-    @State private var photoItem: PhotosPickerItem?
+    @State private var photoItems: [PhotosPickerItem] = []
     @State private var photoLoadTask: Task<Void, Never>?
+    @State private var remainingPhotos = 0
     @State private var viewing: PhotoViewing?
     @State private var linkingPhoto: TripMemoryPhoto?
     @State private var error: String?
@@ -558,6 +608,16 @@ public struct NativeMemoriesView: View {
                 if photoPlaces.isEmpty && tripPhotos.isEmpty { emptyState } else { photoGrid }
             }
             .background(PaperBackground())
+            .safeAreaInset(edge: .top) {
+                if remainingPhotos > 0 {
+                    ProgressView(remainingPhotos == 1 ? "Noch 1 Foto" : "Noch \(remainingPhotos) Fotos")
+                        .progressViewStyle(.automatic)
+                        .schrift(.klein).foregroundStyle(Stitch.inkSoft)
+                        .padding(.vertical, Stitch.Space.xs)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("memories-importing")
+                }
+            }
             .blattKopf("Fotos", closeLabel: "Fotos schließen", onClose: { dismiss() })
             .toolbar {
                 if !photoPlaces.isEmpty || !tripPhotos.isEmpty {
@@ -593,21 +653,12 @@ public struct NativeMemoriesView: View {
                             .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                     }
                 })
-            .photosPicker(isPresented: $photoPickerPresented, selection: $photoItem, matching: .images)
-            .onChange(of: photoItem) { _, item in
-                guard let item else { return }
-                photoLoadTask?.cancel()
-                photoLoadTask = Task {
-                    do {
-                        let data = try await item.loadTransferable(type: Data.self)
-                        guard !Task.isCancelled else { return }
-                        await MainActor.run { if photoItem != nil { save(data: data) } }
-                    } catch {
-                        guard !Task.isCancelled else { return }
-                        await MainActor.run { self.error = "Das Foto konnte nicht geladen werden." }
-                    }
-                    await MainActor.run { photoItem = nil; photoLoadTask = nil }
-                }
+            .photosPicker(isPresented: $photoPickerPresented, selection: $photoItems,
+                          maxSelectionCount: 50, selectionBehavior: .ordered, matching: .images)
+            .onChange(of: photoItems) { _, items in
+                guard !items.isEmpty else { return }
+                photoItems = []
+                importPhotos(items)
             }
             .alert("Kamera nicht verfügbar", isPresented: $cameraUnavailable) {
                 Button("Schließen", role: .cancel) {}
@@ -639,7 +690,6 @@ public struct NativeMemoriesView: View {
                 openCamera()
             }
             .task { await store.refreshAuthenticatedUserID() }
-            .onDisappear { photoLoadTask?.cancel(); photoLoadTask = nil }
         }
     }
 
@@ -747,9 +797,31 @@ public struct NativeMemoriesView: View {
         }
     }
 
+    /// Eins nach dem anderen, damit große Bilder den Speicher nicht füllen. Ein kaputtes Bild hält die übrigen nicht auf.
+    private func importPhotos(_ items: [PhotosPickerItem]) {
+        // Läuft weiter, auch wenn das Blatt schon zu ist. Sonst fehlten Fotos, ohne dass es jemand merkt.
+        let earlier = photoLoadTask
+        remainingPhotos += items.count
+        photoLoadTask = Task { @MainActor in
+            await earlier?.value
+            var failed = 0
+            for item in items {
+                defer { remainingPhotos -= 1 }
+                guard let data = try? await item.loadTransferable(type: Data.self), store.addTripMemory(data: data) != nil else {
+                    failed += 1
+                    continue
+                }
+            }
+            guard failed > 0 else { return }
+            _ = store.takeError()
+            error = items.count == 1 ? "Das Foto konnte nicht geladen werden."
+                : "\(failed) von \(items.count) Fotos konnten nicht geladen werden. Die übrigen sind gespeichert."
+        }
+    }
+
     private func save(data: Data?) {
         guard let data, store.addTripMemory(data: data) != nil else {
-            error = "Das Foto konnte nicht gespeichert werden."
+            error = store.takeError() ?? "Das Foto konnte nicht gespeichert werden."
             return
         }
     }

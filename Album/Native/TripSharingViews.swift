@@ -25,7 +25,7 @@ struct SharedPlacesImportView: View {
     let library: TripLibrary
     let onClose: () -> Void
     @State private var result: SharedImportResult?
-    @State private var failed = false
+    @State private var failure: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -45,9 +45,9 @@ struct SharedPlacesImportView: View {
         }
         .background(PaperBackground())
         .safeAreaInset(edge: .bottom, spacing: 0) { actions }
-        .alert("Das hat nicht geklappt", isPresented: $failed) {
-            Button("OK") { library.error = nil }
-        } message: { Text(library.error ?? "Die Orte konnten nicht gespeichert werden. Bitte versuche es noch einmal.") }
+        .alert("Das hat nicht geklappt", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK") { failure = nil }
+        } message: { Text(failure ?? "") }
     }
 
     private var introduction: String {
@@ -122,7 +122,7 @@ struct SharedPlacesImportView: View {
 
     private func adopt() {
         guard let adopted = library.adoptSharedPlaces(request.places) else {
-            failed = true
+            failure = library.takeError() ?? "Die Orte konnten nicht gespeichert werden. Bitte versuche es noch einmal."
             return
         }
         result = adopted

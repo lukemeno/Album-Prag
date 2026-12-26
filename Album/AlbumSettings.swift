@@ -338,7 +338,7 @@ struct AlbumSettings: View {
 
     private func continueAsOwnTrip() async {
         guard await store.continueAsOwnTrip() else {
-            localError = store.error ?? "Die Reise wird gerade abgeglichen. Bitte versuche es gleich noch einmal."
+            localError = store.takeError() ?? "Die Reise wird gerade abgeglichen. Bitte versuche es gleich noch einmal."
             return
         }
         accessLost = false

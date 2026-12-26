@@ -704,6 +704,26 @@ extension TripInfo {
         .init(\.bookingNumber), .init(\.notes)
     ]
 
+    /// Trägt die Unterkunft so ein, dass Karte, Übersicht und Unterlagen dasselbe zeigen.
+    mutating func setHotel(name: String, address: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        hotel = name
+        guard !name.isEmpty || !address.isEmpty else { hotelDetails = nil; return }
+        guard hotelDetails != nil || !address.isEmpty else { return }
+        var details = hotelDetails ?? HotelDetails()
+        details.name = name.isEmpty ? nil : name
+        details.address = address.isEmpty ? nil : address
+        hotelDetails = details
+    }
+
+    /// Tage, um die sich eine gleich lange Reise verschoben hat. Nil, wenn sich mehr als der Beginn geändert hat.
+    func shift(from previous: TripInfo) -> Int? {
+        guard let oldStart = previous.startDate, let oldEnd = previous.endDate, let start = startDate, let end = endDate,
+              start != oldStart, let days = oldStart.days(until: start), oldEnd.days(until: end) == days else { return nil }
+        return days
+    }
+
     /// Stand eines Formulars, übertragen auf die inzwischen gespeicherte Reise. Nur im Formular geänderte Felder gewinnen.
     func applyingChanges(since baseline: TripInfo, to current: TripInfo) -> TripInfo {
         var result = current

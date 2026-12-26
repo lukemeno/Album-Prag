@@ -168,6 +168,12 @@ struct DiscardedTrip: Identifiable, Equatable {
         }
     }
 
+    /// Holt die Meldung ab. Wer sie selbst zeigt, verhindert damit ein zweites Fenster.
+    func takeError() -> String? {
+        defer { error = nil }
+        return error
+    }
+
     private var resumeID: UUID? {
         indexLastOpenedID.flatMap { candidate in
             entries.contains(where: { $0.id == candidate && $0.unavailableReason == nil }) ? candidate : nil

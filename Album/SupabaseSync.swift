@@ -1192,6 +1192,9 @@ private struct V2RevisionCache: Codable {
         for documentID in documentIDs where files.reachable {
             try await files.attempt { try await pushDocument(documentID, store: store, tripID: tripID) }
         }
+        for marker in store.data.dirty.filter({ $0.hasPrefix("doc-delete:") }) where files.reachable {
+            try await files.attempt { try await pushDocumentDeletion(marker, store: store, tripID: tripID) }
+        }
         try await pushCollectionEntries(store: store, tripID: tripID)
         try await pushTripPhotos(store: store, tripID: tripID, files: files)
         let imageDeletes = store.data.dirty.filter { $0.hasPrefix("image-delete:") }
@@ -1203,6 +1206,18 @@ private struct V2RevisionCache: Codable {
             }
         }
         if let error = files.firstError { throw error }
+    }
+
+    /// Mitglieder dürfen auf dem Server keine Unterlagen löschen, nur ersetzen. Deshalb tritt ein leeres PDF an die
+    /// Stelle des Originals, und eine Zeile ohne Namen und Text sagt den anderen iPhones, dass es weg ist.
+    private func pushDocumentDeletion(_ marker: String, store: AlbumStore, tripID: UUID) async throws {
+        let id = String(marker.dropFirst("doc-delete:".count))
+        let path = "\(tripID.uuidString)/\(id).pdf"
+        let blank = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 200)).pdfData { $0.beginPage() }
+        try await writeTransport.uploadDocument(path: path, data: blank)
+        try await writeTransport.upsertDocument(id: id, tripID: tripID, name: "", filename: id + ".pdf", extractedText: "",
+                                                storagePath: path, updatedAt: Date())
+        store.data.dirty.remove(marker)
     }
 
     private func pushDocument(_ documentID: String, store: AlbumStore, tripID: UUID) async throws {
@@ -1611,7 +1626,13 @@ private struct V2RevisionCache: Codable {
     }
 
     private func applyDocumentRow(_ row: DocumentRow, store: AlbumStore) async throws {
-        guard TravelDocument.isSafeFilename(row.filename) else { return }
+        guard TravelDocument.isSafeFilename(row.filename), !store.data.dirty.contains("doc-delete:" + row.id) else { return }
+        if row.name.isEmpty, row.extractedText.isEmpty {
+            store.data.documents.removeAll { $0.id == row.id }
+            store.data.dirty.remove("doc-" + row.id)
+            try? FileManager.default.removeItem(at: store.root.appendingPathComponent(row.filename))
+            return
+        }
         let index = store.data.documents.firstIndex { $0.id == row.id }
         let local = index.map { store.data.documents[$0] }
         let dirty = store.data.dirty.contains("doc-" + row.id)
@@ -1623,6 +1644,7 @@ private struct V2RevisionCache: Codable {
         guard store.callbacksActive else { throw CancellationError() }
         guard encodedEqual(store.data.documents.first(where: { $0.id == row.id }), local),
               store.data.dirty.contains("doc-" + row.id) == dirty,
+              !store.data.dirty.contains("doc-delete:" + row.id),
               localFileState(at: destination) == fileState else { return }
         if let downloaded { try commit(downloaded) }
         guard mayAdoptRemote else { return }

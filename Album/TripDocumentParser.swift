@@ -17,8 +17,8 @@ struct ExtractedTrip: Equatable, Identifiable {
     /// Überträgt das Gelesene in die Reisedaten. Frei eingetragene Notizen bleiben erhalten.
     func applied(to trip: TripInfo) -> TripInfo {
         var trip = trip
-        if !flights.isEmpty { trip.flights = flights }
-        if let outbound = flights.first(where: { $0.direction == .outbound }) ?? flights.first {
+        if !flights.isEmpty { trip.flights = Self.combined(flights, with: trip.flights ?? []) }
+        if let outbound = trip.flights?.first(where: { $0.direction == .outbound }) ?? trip.flights?.first, !flights.isEmpty {
             trip.flightNumber = outbound.number
             trip.outbound = outbound.departure
             trip.arrival = outbound.arrival
@@ -29,11 +29,34 @@ struct ExtractedTrip: Equatable, Identifiable {
             if let name = hotel.name { trip.hotel = name }
         }
         if let bookingNumber { trip.bookingNumber = bookingNumber }
-        if !travelers.isEmpty { trip.travelers = travelers }
+        if !travelers.isEmpty {
+            // Wer der Reise beigetreten ist, muss nicht in der Buchung stehen.
+            trip.travelers = travelers + (trip.travelers ?? []).filter { known in
+                !travelers.contains { TravelLedger.isSamePerson($0, known) }
+            }
+        }
         for note in notes where !trip.notes.contains(note) {
             trip.notes = trip.notes.isEmpty ? note : trip.notes + "\n" + note
         }
         return trip
+    }
+}
+
+extension ExtractedTrip {
+    /// Hin- und Rückflug kommen oft als zwei PDFs. Eine neue Buchung ersetzt nur ihre eigene Richtung.
+    static func combined(_ found: [FlightLeg], with known: [FlightLeg]) -> [FlightLeg] {
+        guard !known.isEmpty, Set(found.map(\.direction)).count == 1 else { return found }
+        var found = found
+        // Ein einzeln gebuchter Rückflug sieht im PDF wie ein Hinflug aus. Die umgekehrte Strecke verrät ihn.
+        if let first = found.first, let last = found.last,
+           known.contains(where: { $0.direction == .outbound }),
+           known.first(where: { $0.direction == .outbound })?.from == last.to,
+           known.last(where: { $0.direction == .outbound })?.to == first.from {
+            for index in found.indices { found[index].direction = .inbound }
+        }
+        guard let direction = found.first?.direction else { return known }
+        let others = known.filter { $0.direction != direction }
+        return direction == .outbound ? found + others : others + found
     }
 }
 

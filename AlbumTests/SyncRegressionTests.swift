@@ -398,6 +398,33 @@ final class SyncRegressionTests: XCTestCase {
         XCTAssertTrue(store.data.dirty.contains(original.id))
     }
 
+    /// Der Server lässt Mitglieder Unterlagen nur ersetzen. Das Original muss trotzdem überall verschwinden.
+    func testDeletedDocumentIsReplacedOnServerAndRemovedElsewhere() async throws {
+        let store = AlbumStore(root: root)
+        store.data.dirty = ["doc-delete:buchung"]
+        let transport = PausingSyncWriteTransport()
+        let sync = SupabaseSync(writeTransport: transport)
+        try await sync.pushDirtyForTesting(store: store, tripID: UUID())
+        XCTAssertEqual(transport.documentWriteCount, 1)
+        XCTAssertEqual(transport.documentUploadPath?.hasSuffix("/buchung.pdf"), true)
+        XCTAssertEqual(transport.documentPayload, "")
+        XCTAssertTrue(store.data.dirty.isEmpty)
+
+        let tombstone = TravelDocument(id: "buchung", name: "", filename: "buchung.pdf", extractedText: "", updatedAt: Date())
+        store.data.documents = [TravelDocument(id: "buchung", name: "Buchung", filename: "buchung.pdf", extractedText: "ABC123")]
+        let file = root.appendingPathComponent("buchung.pdf")
+        try Data("pdf".utf8).write(to: file)
+        try await sync.reconcileDocumentForTesting(store: store, remote: tombstone, storagePath: "x/buchung.pdf")
+        XCTAssertTrue(store.data.documents.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+
+        // Solange die eigene Löschung aussteht, holt der Abgleich das Original nicht zurück.
+        store.data.dirty = ["doc-delete:buchung"]
+        let original = TravelDocument(id: "buchung", name: "Buchung", filename: "buchung.pdf", extractedText: "ABC123", updatedAt: Date())
+        try await sync.reconcileDocumentForTesting(store: store, remote: original, storagePath: "x/buchung.pdf")
+        XCTAssertTrue(store.data.documents.isEmpty)
+    }
+
     func testDocumentMutationDuringUploadDoesNotUpsertOldMetadata() async throws {
         let store = AlbumStore(root: root)
         let document = TravelDocument(id: "doc-1", name: "Vorher", filename: "doc-1.pdf", extractedText: "alt")
