@@ -2,7 +2,7 @@
 """Liest aus der Commit-Nachricht, welche Oberflächentests laufen, und verteilt sie auf Jobs.
 
 Zeilen in der Commit-Nachricht (beide optional):
-  Pruefen: bauen | schnell | alles | <Klasse> <Klasse/test> ...
+  Pruefen: bauen | schnell | alles | <Gruppe> ... | <Klasse> <Klasse/test> ...
   Geraet: SE
 Ohne Angabe gilt "schnell": Unit-Tests und Screenshot-Katalog.
 """
@@ -28,11 +28,12 @@ def verteilen(wahl, vorhanden):
         return []
     if wahl == ["schnell"]:
         return [("katalog", ["ScreenKatalogUITests"])]
-    if wahl == ["alles"]:
+    if wahl == ["alles"] or set(wahl) <= {*GRUPPEN, "rest"}:
         gruppen = [(name, [k for k in inhalt if k in vorhanden]) for name, inhalt in GRUPPEN.items()]
         # Neue Klassen landen automatisch im Rest, damit keine vergessen wird.
         rest = sorted(vorhanden - {k for inhalt in GRUPPEN.values() for k in inhalt})
-        return [(name, inhalt) for name, inhalt in gruppen + [("rest", rest)] if inhalt]
+        return [(name, inhalt) for name, inhalt in gruppen + [("rest", rest)]
+                if inhalt and (wahl == ["alles"] or name in wahl)]
     for test in wahl:
         if not NAME.fullmatch(test) or test.split("/")[0] not in vorhanden:
             sys.exit(f"Unbekannte Auswahl in der Commit-Nachricht: {test!r}")
