@@ -371,7 +371,7 @@ struct AssistantView: View {
                     .accessibilityIdentifier("assistant-plan-day")
             }
             HStack(spacing: Stitch.Space.s) {
-                TextField("Nachricht …", text: $draft, axis: .vertical)
+                TextField("Nachricht …", text: $draft, prompt: .platzhalter("Nachricht …"), axis: .vertical)
                     .schrift(.text)
                     .foregroundStyle(Stitch.ink)
                     .lineLimit(1...5)

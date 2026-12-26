@@ -123,21 +123,25 @@ struct TripMemoriesView: View {
 
     private func album(_ recap: AlbumRecap) -> some View {
         ScrollView {
-            VStack(spacing: 0) {
+            // Der Kopf gehört in denselben Stapel: Ein LazyVStack in einem VStack misst sich beim Scrollen immer neu.
+            LazyVStack(alignment: .leading, spacing: 0) {
                 header
-                LazyVStack(alignment: .leading, spacing: Stitch.Space.l) {
-                    ForEach(recap.days) { daySection($0) }
-                    if !recap.otherPhotos.isEmpty {
-                        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                            SectionTitle(title: "Weitere Fotos") { count(photoCount(recap.otherPhotos.count)) }
-                            photos(recap.otherPhotos.map { .memory($0) })
-                        }
-                    }
+                ForEach(recap.days) { entry in
+                    daySection(entry)
+                        .padding(.horizontal, Stitch.Space.page)
+                        .padding(.bottom, Stitch.Space.l)
                 }
-                .padding(.horizontal, Stitch.Space.page)
-                .padding(.top, onBack == nil ? Stitch.Space.s : 0)
-                .padding(.bottom, Stitch.Space.xl)
+                if !recap.otherPhotos.isEmpty {
+                    VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                        SectionTitle(title: "Weitere Fotos") { count(photoCount(recap.otherPhotos.count)) }
+                        photos(recap.otherPhotos.map { .memory($0) })
+                    }
+                    .padding(.horizontal, Stitch.Space.page)
+                    .padding(.bottom, Stitch.Space.l)
+                }
             }
+            .padding(.top, onBack == nil ? Stitch.Space.s : 0)
+            .padding(.bottom, Stitch.Space.xs)
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
             .id(NachOben.anfang)
@@ -348,12 +352,12 @@ private struct AlbumTile: View {
     let destination: String
     let big: Bool
     let onOpen: (CGRect) -> Void
-    @State private var frame: CGRect = .zero
+    @State private var place = Rahmen()
     /// Das Original für die große Fläche; bis dahin steht das Vorschaubild.
     @State private var sharp: UIImage?
 
     var body: some View {
-        Button { onOpen(frame) } label: {
+        Button { onOpen(place.frame) } label: {
             Color.clear
                 .frame(maxWidth: .infinity)
                 .frame(height: big ? 250 : 128)
@@ -362,12 +366,16 @@ private struct AlbumTile: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(KartenDruck())
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { place.frame = $0 }
         .task(id: picture) {
             guard big, case .memory = picture else { return }
             sharp = await picture.load(root: root)?.byPreparingForDisplay()
         }
     }
+
+    /// Der Rahmen ändert sich bei jedem Scrollschritt. Als Zustand würde er die Kachel jedes Mal neu zeichnen
+    /// und den Stapel neu messen lassen, bis die App hängt. Gebraucht wird er erst beim Tippen.
+    private final class Rahmen { var frame: CGRect = .zero }
 
     @ViewBuilder private var image: some View {
         switch picture {
