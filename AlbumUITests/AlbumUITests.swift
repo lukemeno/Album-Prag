@@ -778,9 +778,12 @@ final class AlbumUITests: XCTestCase {
         let unassignedControls = app.buttons.matching(NSPredicate(format: "label == 'Tag festlegen'"))
         XCTAssertTrue(unassignedControls.firstMatch.waitForExistence(timeout: 5), "Die isolierte Autoplan-Fixture muss vor der Vorschau ungeplante Orte ausweisen")
         let auto = app.buttons["Tage planen"]
-        for _ in 0..<8 where !(auto.exists && auto.isHittable) { mapPlaces.swipeUp() }
+        app.revealInMapList(auto)
         XCTAssertTrue(auto.waitForExistence(timeout: 10), "„Tage planen“ muss nach dem Scrollen in der Ortsliste erscheinen")
         XCTAssertTrue(auto.isHittable)
+        let showMap = app.buttons["map-show-map"]
+        XCTAssertTrue(showMap.exists, "Die ausgeklappte Liste hat unten den festen Kartenknopf")
+        XCTAssertLessThanOrEqual(auto.frame.maxY, showMap.frame.minY, "„Tage planen“ muss sich ganz über den festen Kartenknopf scrollen lassen")
         auto.tap()
         XCTAssertTrue(app.navigationBars["Vorschlag"].waitForExistence(timeout: 5))
         let apply = app.buttons["Übernehmen"]
@@ -1074,6 +1077,7 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Schließen"].waitForExistence(timeout: 5))
         app.buttons["Schließen"].tap()
         XCTAssertTrue(app.buttons["Tage planen"].waitForExistence(timeout: 5))
+        app.revealInMapList(app.buttons["Tage planen"])
         app.buttons["Tage planen"].tap()
         XCTAssertTrue(app.navigationBars["Vorschlag"].waitForExistence(timeout: 5))
         // Heißt „Fertig“, wenn der Vorschlag den Plan nicht ändert.
@@ -1591,6 +1595,24 @@ extension XCUIApplication {
         let help = buttons["native-fan-ai"]
         XCTAssertTrue(help.waitForExistence(timeout: 5), "Fehlt: Reisehilfe im Plus-Menü", file: file, line: line)
         help.tap()
+    }
+
+    /// Zieht die Ortsliste hoch, bis das Ziel ganz über „Karte wieder anzeigen“ liegt.
+    /// `isHittable` genügt nicht: Es meldet auch Ziele als tippbar, die unter dem festen Knopf liegen.
+    func revealInMapList(_ target: XCUIElement) {
+        let list = scrollViews["map-places-list"]
+        let showMap = buttons["map-show-map"]
+        guard list.waitForExistence(timeout: 5) else { return }
+        for _ in 0..<12 {
+            let bottom = showMap.exists ? showMap.frame.minY : list.frame.maxY
+            if target.exists && target.frame.maxY <= bottom { return }
+            let top = list.frame.minY
+            let origin = coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: list.frame.midX, dy: top + (bottom - top) * 0.85))
+                .press(forDuration: 0.05,
+                       thenDragTo: origin.withOffset(CGVector(dx: list.frame.midX, dy: top + (bottom - top) * 0.2)),
+                       withVelocity: .fast, thenHoldForDuration: 0)
+        }
     }
 
     /// Zeile im Reise-Tab (Unterlagen, Fotos, Assistent …): Tab wählen, hinscrollen, tippen.
