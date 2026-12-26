@@ -755,6 +755,7 @@ private struct MapNumberBadge: View {
             .fixedSize()
             .background(ReiseStil.link, in: Capsule())
             .overlay(Capsule().strokeBorder(Stitch.card, lineWidth: 1.5))
+            .accessibilityHidden(true)
     }
 }
 
@@ -840,6 +841,7 @@ struct StampClusterPin: View {
             MapNumberBadge(text: "\(places.count) Orte")
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
+        .accessibilityHidden(true)
     }
 
     private func stamp(_ place: Place, size: CGFloat) -> some View {
