@@ -123,7 +123,7 @@ jobs:
   # GitHub verwirft Jobs, für die etwa 15 Minuten lang kein Mac frei ist. Sie bekommen hier einen zweiten Versuch.
   verworfen:
     needs: [auswahl, oberflaeche]
-    if: ${{ !cancelled() && needs.oberflaeche.result == 'cancelled' }}
+    if: ${{ !cancelled() && (needs.oberflaeche.result == 'cancelled' || needs.oberflaeche.result == 'failure') }}
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.fehlend.outputs.matrix }}
