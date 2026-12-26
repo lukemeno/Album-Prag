@@ -14,7 +14,7 @@ Jeder Push auf einen Branch `claude/…` baut die App auf einem macOS-Rechner vo
    | `Pruefen: alles` | alles, auf vier Rechner verteilt. Vor dem Zusammenführen und nach großen Umbauten |
    | `Geraet: SE` | zusätzlich zu einer der Zeilen oben: iPhone SE statt iPhone Pro |
 
-2. Ergebnis ansehen: `python3 QA/pruefen.py`. Das zeigt Baufehler, neue rote Tests mit Meldung und legt Kontaktbögen mit allen Screenshots unter `.qa-results/cloud/` ab. Mit `--gegen <Commit>` kommen Vorher-Nachher-Bögen aller geänderten Screens dazu.
+2. Ergebnis ansehen: `python3 QA/pruefen.py`. Das zeigt Baufehler, neue rote Tests mit Meldung und legt Kontaktbögen mit allen Screenshots unter `.qa-results/cloud/` ab. Mit `--gegen <Commit>` kommen Vorher-Nachher-Bögen aller geänderten Screens dazu. Zu roten Tests liegen Elementbaum und Video als `rot-…` im Ordner `bilder`.
 3. Bilder wirklich ansehen, Fehler beheben, erneut pushen. Fertig ist eine Änderung, wenn der Lauf grün ist und die Bilder stimmen.
 
 ## Regeln

@@ -73,8 +73,8 @@ def main():
                 ziel = paket / "bilder" / f"rot-{kurz}-{nummer}"
                 if quelle.suffix.lower() in (".png", ".heic", ".jpg", ".jpeg"):
                     verkleinern(quelle, ziel.with_suffix(".jpg"))
-                elif quelle.suffix == ".txt":
-                    ziel.with_suffix(".txt").write_bytes(quelle.read_bytes())
+                elif quelle.suffix.lower() in (".txt", ".mp4", ".mov"):
+                    ziel.with_suffix(quelle.suffix.lower()).write_bytes(quelle.read_bytes())
 
     zeilen = [f"### {name}: {bericht['gruen']} grün, {len(rot)} rot, {len(bericht['uebersprungen'])} übersprungen"]
     for titel, schluessel in [("Neu rot", "neu_rot"), ("Bekannt rot", "bekannt_rot"), ("Wieder grün", "wieder_gruen"), ("Erst im zweiten Anlauf grün", "wacklig")]:
