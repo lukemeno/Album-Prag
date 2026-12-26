@@ -1621,7 +1621,8 @@ private struct PlaceResolutionSnapshot: Equatable {
                 data.collaboration?.requiresInvitation = nil
                 guard persist() else { throw CocoaError(.fileWriteUnknown) }
             }
-            syncStatus = "Synchronisiert"
+            syncStatus = service.hasMissingFiles ? "Synchronisiert · Einzelne Dateien fehlen noch" : "Synchronisiert"
+            lastSyncAlert = nil
             succeeded = true
         } catch {
             guard isActive(generation), revision == invitationRevision else { return false }
@@ -1638,9 +1639,42 @@ private struct PlaceResolutionSnapshot: Equatable {
                 if var metadata = data.collectionSync[id] { metadata.lastErrorCode = String(describing: error); data.collectionSync[id] = metadata }
             }
             _ = persist()
-            self.error = error.localizedDescription
+            presentSyncError(error)
         }
         return succeeded
+    }
+
+    @ObservationIgnored private var lastSyncAlert: String?
+
+    /// Kein Netz und kurze Serverfehler gehören unterwegs zum Alltag. Sie stehen im Abgleichstatus und lösen sich
+    /// beim nächsten Durchlauf; ein Hinweisfenster gibt es nur, wenn jemand etwas tun muss, und nur einmal je Anlass.
+    private func presentSyncError(_ failure: Error) {
+        Self.logger.error("Sync failed: \(failure.localizedDescription, privacy: .public)")
+        let message: String?
+        switch failure {
+        case AlbumSyncError.syncConflict: message = nil
+        case is AlbumSyncError, is CocoaError: message = failure.localizedDescription
+        default: message = (failure as NSError).domain == "Album" ? failure.localizedDescription : nil
+        }
+        guard let message, message != lastSyncAlert else { return }
+        lastSyncAlert = message
+        error = message
+    }
+
+    /// Nach einem Funkloch: abgleichen, sobald wieder Netz da ist, ohne dass jemand die App neu öffnet.
+    func connectionRestored() {
+        guard isShared, data.collaboration?.requiresInvitation != true else { return }
+        scheduleSync()
+    }
+
+    /// Ändert den eigenen Namen in dieser Reise mit; andere Reisen übernimmt `TripLibrary.renameMe`.
+    @discardableResult func renameMe(from old: String, to new: String) -> Bool {
+        guard callbacksActive, !loadFailed else { return false }
+        let previous = data
+        guard data.renameParticipant(from: old, to: new) else { return false }
+        guard persist() else { data = previous; return false }
+        scheduleSync()
+        return true
     }
 
     /// SupabaseSync merges remote rows directly so that its conflict resolver
@@ -1710,6 +1744,10 @@ private struct PlaceResolutionSnapshot: Equatable {
         if shareContextActive { service.startRealtime { [weak self] in await self?.sync() } }
         guard let url = inviteURL else { throw AlbumSyncError.invalidInvitation }
         syncStatus = "Album kann geteilt werden"
+        // Was beim Erstellen nicht mehr hochgeladen werden konnte, geht gleich hinterher.
+        if data.places.contains(where: { data.dirty.contains($0.id) }) || data.documents.contains(where: { data.dirty.contains("doc-" + $0.id) }) || data.dirty.contains("trip") {
+            scheduleSync()
+        }
         return url
     }
 

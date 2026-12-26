@@ -1,9 +1,10 @@
 import CryptoKit
 import Foundation
 import OSLog
+import Network
 import PDFKit
 import Supabase
-import UIKit
+import SwiftUI
 
 enum AlbumSyncError: LocalizedError {
     case missingConfiguration
@@ -138,6 +139,8 @@ enum SupabaseConfiguration {
     func createTrip(store: AlbumStore) async throws -> CollaborationState
     func joinTrip(token: String) async throws -> CollaborationState
     func sync(store: AlbumStore) async throws
+    /// Der letzte Abgleich hat Texte und Stimmen übertragen, aber nicht alle Dateien laden können.
+    var hasMissingFiles: Bool { get }
     func startRealtime(onChange: @escaping @MainActor @Sendable () async -> Void)
     func stopRealtime() async
     func authenticatedUserID() async throws -> String
@@ -148,6 +151,8 @@ enum SupabaseConfiguration {
 }
 
 @MainActor extension AlbumSyncService {
+    var hasMissingFiles: Bool { false }
+
     /// Test and alternate sync services may not expose an authenticated server identity.
     func authenticatedUserID() async throws -> String { throw AlbumSyncError.missingConfiguration }
 
@@ -682,6 +687,7 @@ private struct V2RevisionCache: Codable {
     private var activeTripID: UUID?
     private var revisionCaches: [UUID: V2RevisionCache] = [:]
     private var validatedPhotoCache: [URL: CachedPhotoFingerprint] = [:]
+    private(set) var hasMissingFiles = false
 
     static func configured(bundle: Bundle = .main) throws -> SupabaseSync {
         SupabaseSync(client: try SupabaseConfiguration.client(bundle: bundle))
@@ -731,7 +737,14 @@ private struct V2RevisionCache: Codable {
             cache.tripUpdatedAt = tripRow.revision
             saveRevisionCache(cache, tripID: response.tripID, store: store)
         }
-        try await pushDirty(store: store, tripID: response.tripID)
+        do {
+            try await pushDirty(store: store, tripID: response.tripID)
+        } catch {
+            if Self.isCancellation(error) { throw error }
+            // Die Reise gibt es auf dem Server schon. Ohne ihre Kennung würde jeder neue Versuch eine weitere anlegen;
+            // was fehlt, bleibt vorgemerkt und geht mit dem nächsten Abgleich hinaus.
+            Self.logger.error("Initial upload incomplete: \(error.localizedDescription, privacy: .public)")
+        }
         return CollaborationState(tripID: response.tripID, inviteToken: response.inviteToken)
     }
 
@@ -789,6 +802,7 @@ private struct V2RevisionCache: Codable {
             .eq("trip_id", value: collaboration.tripID).eq("kind", value: "photo").execute().value
 
         guard store.callbacksActive else { throw CancellationError() }
+        let files = FileTransfers()
         recordRevisions(trip: tripRows.first, places: remotePlaces, tripID: collaboration.tripID, store: store)
 
         if let remoteTrip = tripRows.first {
@@ -796,7 +810,7 @@ private struct V2RevisionCache: Codable {
         }
 
         for row in remotePlaces {
-            try await applyPlaceRow(row, store: store, tripID: collaboration.tripID)
+            try await files.attempt { try await applyPlaceRow(row, store: store, tripID: collaboration.tripID, download: files.reachable) }
         }
 
         if let remoteTrip = tripRows.first {
@@ -804,8 +818,8 @@ private struct V2RevisionCache: Codable {
                               remotePlaceIDs: Set(remotePlaces.map(\.id)))
         }
 
-        for row in remoteDocuments {
-            try await applyDocumentRow(row, store: store)
+        for row in remoteDocuments where files.reachable {
+            try await files.attempt { try await applyDocumentRow(row, store: store) }
         }
 
         for row in remoteCollections {
@@ -821,11 +835,42 @@ private struct V2RevisionCache: Codable {
             }
         }
 
-        for row in remotePhotos { try await applyTripPhotoRow(row, store: store, tripID: collaboration.tripID) }
+        for row in remotePhotos where files.reachable {
+            try await files.attempt { try await applyTripPhotoRow(row, store: store, tripID: collaboration.tripID) }
+        }
+        if let error = files.firstError {
+            Self.logger.error("Some trip files could not be loaded: \(error.localizedDescription, privacy: .public)")
+        }
+        hasMissingFiles = files.firstError != nil
 
         guard store.persist() else { throw CocoaError(.fileWriteUnknown) }
         try await pushDirty(store: store, tripID: collaboration.tripID)
         guard store.persist() else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    private static func isCancellation(_ error: Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled
+    }
+
+    /// Eine einzelne kaputte oder fehlende Datei darf den Abgleich von Texten, Stimmen und Plänen nicht aufhalten.
+    /// Ist das Netz weg, folgen keine weiteren Übertragungen, sonst wartet jede Datei auf ihre eigene Zeitüberschreitung.
+    @MainActor private final class FileTransfers {
+        private(set) var firstError: Error?
+        private(set) var reachable = true
+
+        func attempt(_ operation: () async throws -> Void) async throws {
+            do {
+                try await operation()
+            } catch {
+                if SupabaseSync.isCancellation(error) { throw error }
+                note(error)
+            }
+        }
+
+        func note(_ error: Error) {
+            if firstError == nil { firstError = error }
+            if error is URLError { reachable = false }
+        }
     }
 
     private func applyTripRow(_ row: TripRow, store: AlbumStore) {
@@ -1008,6 +1053,7 @@ private struct V2RevisionCache: Codable {
             try await performSyncWrite { try await writeTransport.updateTrip(tripID: tripID, payload: snapshot) }
             if encodedEqual(store.data.trip, snapshot) { store.data.dirty.remove("trip") }
         }
+        let files = FileTransfers()
         var v2PlaceWrites: [Place] = []
         let placeIDs = store.data.places.filter { store.data.dirty.contains($0.id) }.map(\.id)
         for placeID in placeIDs {
@@ -1016,13 +1062,23 @@ private struct V2RevisionCache: Codable {
             var place = snapshot
             if case .uploaded(let image) = snapshot.image, image.storagePath == nil, image.hasSafeID {
                 let path = "\(tripID.uuidString)/\(snapshot.id)/\(image.id).jpg"
-                let bytes = try Data(contentsOf: PlaceImageStorage.localURL(for: image, root: store.root))
-                guard bytes.count <= 5_000_000 else { throw NSError(domain: "Album", code: 5, userInfo: [NSLocalizedDescriptionKey: "Bitte ein Foto unter 5 MB verwenden."]) }
-                try await writeTransport.uploadImage(path: path, data: bytes)
+                // Fehlt die Bilddatei auf diesem iPhone, geht der Ort trotzdem hinaus, nur ohne Bildpfad.
+                let bytes = try? Data(contentsOf: PlaceImageStorage.localURL(for: image, root: store.root))
+                if let bytes {
+                    guard files.reachable else { continue }
+                    do {
+                        guard bytes.count <= 5_000_000 else { throw NSError(domain: "Album", code: 5, userInfo: [NSLocalizedDescriptionKey: "Bitte ein Foto unter 5 MB verwenden."]) }
+                        try await writeTransport.uploadImage(path: path, data: bytes)
+                    } catch {
+                        if Self.isCancellation(error) { throw error }
+                        files.note(error)
+                        continue
+                    }
+                }
                 guard let currentIndex = store.data.places.firstIndex(where: { $0.id == placeID }) else { continue }
                 place = store.data.places[currentIndex]
                 switch place.image {
-                case .uploaded(var currentImage) where currentImage.id == image.id && currentImage.storagePath == nil:
+                case .uploaded(var currentImage) where bytes != nil && currentImage.id == image.id && currentImage.storagePath == nil:
                     currentImage.storagePath = path
                     place.image = .uploaded(currentImage)
                     store.data.places[currentIndex] = place
@@ -1048,27 +1104,33 @@ private struct V2RevisionCache: Codable {
             try await pushV2(store: store, tripID: tripID, tripSnapshot: tripSnapshot, places: v2PlaceWrites)
         }
         let documentIDs = store.data.documents.filter { store.data.dirty.contains("doc-" + $0.id) }.map(\.id)
-        for documentID in documentIDs {
-            guard let index = store.data.documents.firstIndex(where: { $0.id == documentID }) else { continue }
-            let snapshot = store.data.documents[index]
-            let path = "\(tripID.uuidString)/\(snapshot.id).pdf"
-            let file = store.root.appendingPathComponent(snapshot.filename)
-            let bytes = try Data(contentsOf: file)
-            guard bytes.count <= 25_000_000 else { throw NSError(domain: "Album", code: 1, userInfo: [NSLocalizedDescriptionKey: "Bitte ein PDF unter 25 MB verwenden."]) }
-            try await writeTransport.uploadDocument(path: path, data: bytes)
-            guard let currentIndex = store.data.documents.firstIndex(where: { $0.id == documentID }), encodedEqual(store.data.documents[currentIndex], snapshot) else { continue }
-            try await writeTransport.upsertDocument(id: snapshot.id, tripID: tripID, name: snapshot.name, filename: snapshot.filename, extractedText: snapshot.extractedText, storagePath: path, updatedAt: snapshot.updatedAt)
-            if let currentIndex = store.data.documents.firstIndex(where: { $0.id == documentID }), encodedEqual(store.data.documents[currentIndex], snapshot) {
-                store.data.dirty.remove("doc-" + documentID)
-            }
+        for documentID in documentIDs where files.reachable {
+            try await files.attempt { try await pushDocument(documentID, store: store, tripID: tripID) }
         }
         try await pushCollectionEntries(store: store, tripID: tripID)
-        try await pushTripPhotos(store: store, tripID: tripID)
+        try await pushTripPhotos(store: store, tripID: tripID, files: files)
         let imageDeletes = store.data.dirty.filter { $0.hasPrefix("image-delete:") }
-        for marker in imageDeletes {
+        for marker in imageDeletes where files.reachable {
             let path = String(marker.dropFirst("image-delete:".count))
-            try await writeTransport.removeImage(path: path)
-            store.data.dirty.remove(marker)
+            try await files.attempt {
+                try await writeTransport.removeImage(path: path)
+                store.data.dirty.remove(marker)
+            }
+        }
+        if let error = files.firstError { throw error }
+    }
+
+    private func pushDocument(_ documentID: String, store: AlbumStore, tripID: UUID) async throws {
+        guard let index = store.data.documents.firstIndex(where: { $0.id == documentID }) else { return }
+        let snapshot = store.data.documents[index]
+        let path = "\(tripID.uuidString)/\(snapshot.id).pdf"
+        let bytes = try Data(contentsOf: store.root.appendingPathComponent(snapshot.filename))
+        guard bytes.count <= 25_000_000 else { throw NSError(domain: "Album", code: 1, userInfo: [NSLocalizedDescriptionKey: "Bitte ein PDF unter 25 MB verwenden."]) }
+        try await writeTransport.uploadDocument(path: path, data: bytes)
+        guard let currentIndex = store.data.documents.firstIndex(where: { $0.id == documentID }), encodedEqual(store.data.documents[currentIndex], snapshot) else { return }
+        try await writeTransport.upsertDocument(id: snapshot.id, tripID: tripID, name: snapshot.name, filename: snapshot.filename, extractedText: snapshot.extractedText, storagePath: path, updatedAt: snapshot.updatedAt)
+        if let currentIndex = store.data.documents.firstIndex(where: { $0.id == documentID }), encodedEqual(store.data.documents[currentIndex], snapshot) {
+            store.data.dirty.remove("doc-" + documentID)
         }
     }
 
@@ -1210,71 +1272,75 @@ private struct V2RevisionCache: Codable {
         }
     }
 
-    private func pushTripPhotos(store: AlbumStore, tripID: UUID) async throws {
+    private func pushTripPhotos(store: AlbumStore, tripID: UUID, files: FileTransfers) async throws {
         let dirtyIDs = store.data.tripMemories.filter { store.data.dirty.contains("photo-" + $0.id) }.map(\.id)
-        guard !dirtyIDs.isEmpty else { return }
+        guard !dirtyIDs.isEmpty, files.reachable else { return }
         let actorID = try await client.auth.session.user.id
-        for id in dirtyIDs {
-            guard let index = store.data.tripMemories.firstIndex(where: { $0.id == id }) else { continue }
-            var snapshot = store.data.tripMemories[index]
-            let token = store.data.tripMemorySync[id]?.mutationToken ?? UUID().uuidString
-            if snapshot.authorID.isEmpty {
-                snapshot.authorID = actorID.uuidString.lowercased()
-                if snapshot.authorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { snapshot.authorName = store.me }
-            }
-            guard UUID(uuidString: snapshot.authorID) == actorID else {
-                throw NSError(domain: "Album", code: 403, userInfo: [NSLocalizedDescriptionKey: "Nur die Person, die dieses Foto hinzugefügt hat, kann es ändern."])
-            }
-            let expectedPath = "\(tripID.uuidString.lowercased())/\(actorID.uuidString.lowercased())/\(id).jpg"
-            if !snapshot.deleted {
-                snapshot.storagePath = expectedPath
-                if store.data.tripMemorySync[id]?.serverVersion == nil {
-                    let originalURL = TripMemoryStorage.localURL(for: snapshot, thumbnail: false, root: store.root)
-                    let thumbnailURL = TripMemoryStorage.localURL(for: snapshot, thumbnail: true, root: store.root)
-                    let original = try Data(contentsOf: originalURL), thumbnail = try Data(contentsOf: thumbnailURL)
-                    guard original.count <= 5_000_000, thumbnail.count <= 300_000,
-                          isJPEG(original), isJPEG(thumbnail),
-                          TripMemoryStorage.digest(original).caseInsensitiveCompare(snapshot.sha256) == .orderedSame,
-                          TripMemoryStorage.digest(thumbnail).caseInsensitiveCompare(snapshot.thumbnailSHA256) == .orderedSame else {
-                        throw RemoteFileValidationError.invalidImage
-                    }
-                    let thumbPath = "\(tripID.uuidString.lowercased())/\(actorID.uuidString.lowercased())/\(snapshot.thumbnailFilename)"
-                    try await uploadTripPhoto(original, path: expectedPath, digest: snapshot.sha256)
-                    try await uploadTripPhoto(thumbnail, path: thumbPath, digest: snapshot.thumbnailSHA256)
-                }
-            } else if store.data.tripMemorySync[id]?.serverVersion != nil || snapshot.storagePath != nil {
-                snapshot.storagePath = snapshot.storagePath ?? expectedPath
-            } else {
-                // A photo created and deleted offline is represented by a metadata-only tombstone.
-                snapshot.storagePath = nil
-            }
-            guard let currentIndex = store.data.tripMemories.firstIndex(where: { $0.id == id }),
-                  store.data.tripMemorySync[id]?.mutationToken == token else { continue }
-            store.data.tripMemories[currentIndex].authorID = snapshot.authorID
-            store.data.tripMemories[currentIndex].authorName = snapshot.authorName
-            store.data.tripMemories[currentIndex].storagePath = snapshot.storagePath
-            guard store.persist() else { throw CocoaError(.fileWriteUnknown) }
-            let encoder = JSONEncoder()
-            let payload = String(decoding: try encoder.encode(snapshot), as: UTF8.self)
-            let currentVersion = store.data.tripMemorySync[id]?.serverVersion
-            guard let photoUUID = UUID(uuidString: id), let mutationUUID = UUID(uuidString: token) else {
-                throw NSError(domain: "Album", code: 400, userInfo: [NSLocalizedDescriptionKey: "Ungültige Foto-ID beim Abgleich."])
-            }
-            let params = CommitTripFeatureParameters(tripID: tripID, id: photoUUID, payload: payload,
-                ownerID: actorID, deleted: snapshot.deleted, mutationToken: mutationUUID,
-                expectedVersion: currentVersion, storagePath: snapshot.storagePath)
-            let row: TripFeatureRow = try await client.rpc("commit_trip_feature", params: params).execute().value
-            if snapshot.deleted, let path = snapshot.storagePath {
-                let thumbPath = path.replacingOccurrences(of: ".jpg", with: "-thumb.jpg")
-                try await client.storage.from("trip-album").remove(paths: [path, thumbPath])
-            }
-            guard store.callbacksActive else { throw CancellationError() }
-            guard store.data.tripMemories.contains(where: { $0.id == id }) else { continue }
-            let currentToken = store.data.tripMemorySync[id]?.mutationToken
-            store.data.tripMemorySync[id] = TripMemorySyncMetadata(serverVersion: row.version, mutationToken: currentToken ?? token)
-            if currentToken == token { store.data.dirty.remove("photo-" + id) }
-            if snapshot.deleted { TripMemoryStorage.remove(snapshot, root: store.root) }
+        for id in dirtyIDs where files.reachable {
+            try await files.attempt { try await pushTripPhoto(id, actorID: actorID, store: store, tripID: tripID) }
         }
+    }
+
+    private func pushTripPhoto(_ id: String, actorID: UUID, store: AlbumStore, tripID: UUID) async throws {
+        guard let index = store.data.tripMemories.firstIndex(where: { $0.id == id }) else { return }
+        var snapshot = store.data.tripMemories[index]
+        let token = store.data.tripMemorySync[id]?.mutationToken ?? UUID().uuidString
+        if snapshot.authorID.isEmpty {
+            snapshot.authorID = actorID.uuidString.lowercased()
+            if snapshot.authorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { snapshot.authorName = store.me }
+        }
+        guard UUID(uuidString: snapshot.authorID) == actorID else {
+            throw NSError(domain: "Album", code: 403, userInfo: [NSLocalizedDescriptionKey: "Nur die Person, die dieses Foto hinzugefügt hat, kann es ändern."])
+        }
+        let expectedPath = "\(tripID.uuidString.lowercased())/\(actorID.uuidString.lowercased())/\(id).jpg"
+        if !snapshot.deleted {
+            snapshot.storagePath = expectedPath
+            if store.data.tripMemorySync[id]?.serverVersion == nil {
+                let originalURL = TripMemoryStorage.localURL(for: snapshot, thumbnail: false, root: store.root)
+                let thumbnailURL = TripMemoryStorage.localURL(for: snapshot, thumbnail: true, root: store.root)
+                let original = try Data(contentsOf: originalURL), thumbnail = try Data(contentsOf: thumbnailURL)
+                guard original.count <= 5_000_000, thumbnail.count <= 300_000,
+                      isJPEG(original), isJPEG(thumbnail),
+                      TripMemoryStorage.digest(original).caseInsensitiveCompare(snapshot.sha256) == .orderedSame,
+                      TripMemoryStorage.digest(thumbnail).caseInsensitiveCompare(snapshot.thumbnailSHA256) == .orderedSame else {
+                    throw RemoteFileValidationError.invalidImage
+                }
+                let thumbPath = "\(tripID.uuidString.lowercased())/\(actorID.uuidString.lowercased())/\(snapshot.thumbnailFilename)"
+                try await uploadTripPhoto(original, path: expectedPath, digest: snapshot.sha256)
+                try await uploadTripPhoto(thumbnail, path: thumbPath, digest: snapshot.thumbnailSHA256)
+            }
+        } else if store.data.tripMemorySync[id]?.serverVersion != nil || snapshot.storagePath != nil {
+            snapshot.storagePath = snapshot.storagePath ?? expectedPath
+        } else {
+            // A photo created and deleted offline is represented by a metadata-only tombstone.
+            snapshot.storagePath = nil
+        }
+        guard let currentIndex = store.data.tripMemories.firstIndex(where: { $0.id == id }),
+              store.data.tripMemorySync[id]?.mutationToken == token else { return }
+        store.data.tripMemories[currentIndex].authorID = snapshot.authorID
+        store.data.tripMemories[currentIndex].authorName = snapshot.authorName
+        store.data.tripMemories[currentIndex].storagePath = snapshot.storagePath
+        guard store.persist() else { throw CocoaError(.fileWriteUnknown) }
+        let encoder = JSONEncoder()
+        let payload = String(decoding: try encoder.encode(snapshot), as: UTF8.self)
+        let currentVersion = store.data.tripMemorySync[id]?.serverVersion
+        guard let photoUUID = UUID(uuidString: id), let mutationUUID = UUID(uuidString: token) else {
+            throw NSError(domain: "Album", code: 400, userInfo: [NSLocalizedDescriptionKey: "Ungültige Foto-ID beim Abgleich."])
+        }
+        let params = CommitTripFeatureParameters(tripID: tripID, id: photoUUID, payload: payload,
+            ownerID: actorID, deleted: snapshot.deleted, mutationToken: mutationUUID,
+            expectedVersion: currentVersion, storagePath: snapshot.storagePath)
+        let row: TripFeatureRow = try await client.rpc("commit_trip_feature", params: params).execute().value
+        if snapshot.deleted, let path = snapshot.storagePath {
+            let thumbPath = path.replacingOccurrences(of: ".jpg", with: "-thumb.jpg")
+            try await client.storage.from("trip-album").remove(paths: [path, thumbPath])
+        }
+        guard store.callbacksActive else { throw CancellationError() }
+        guard store.data.tripMemories.contains(where: { $0.id == id }) else { return }
+        let currentToken = store.data.tripMemorySync[id]?.mutationToken
+        store.data.tripMemorySync[id] = TripMemorySyncMetadata(serverVersion: row.version, mutationToken: currentToken ?? token)
+        if currentToken == token { store.data.dirty.remove("photo-" + id) }
+        if snapshot.deleted { TripMemoryStorage.remove(snapshot, root: store.root) }
     }
 
     private func uploadTripPhoto(_ data: Data, path: String, digest: String) async throws {
@@ -1396,7 +1462,8 @@ private struct V2RevisionCache: Codable {
         return merged
     }
 
-    private func applyPlaceRow(_ row: PlaceRow, store: AlbumStore, tripID: UUID) async throws {
+    /// Fehlt nur das Bild, werden die übrigen Angaben trotzdem übernommen und der Fehler danach gemeldet.
+    private func applyPlaceRow(_ row: PlaceRow, store: AlbumStore, tripID: UUID, download: Bool = true) async throws {
         let index = store.data.places.firstIndex { $0.id == row.id }
         let local = index.map { store.data.places[$0] }
         let dirty = store.data.dirty.contains(row.id)
@@ -1407,22 +1474,45 @@ private struct V2RevisionCache: Codable {
             remote.deleted = true
             if row.updatedAt > remote.updatedAt { remote.updatedAt = row.updatedAt }
         }
-        let merged = shouldApplyRemote ? AlbumMerge.place(local: local, remote: remote) : (local ?? remote)
+        let votes: AlbumMerge.VoteRule = dirty ? .mine(Set(store.data.formerNames + [store.me])) : .remote
+        let merged = shouldApplyRemote ? AlbumMerge.place(local: local, remote: remote, votes: votes) : (local ?? remote)
         let destination = downloadDestination(for: merged, root: store.root)
         let fileState = localFileState(at: destination)
-        let downloaded = try await downloadImageIfNeeded(merged, tripID: tripID, into: store.root, allowRemoteOverwrite: mayRepairCache)
+        var downloaded: DownloadedFile?
+        var downloadError: Error?
+        do {
+            downloaded = try await downloadImageIfNeeded(merged, tripID: tripID, into: store.root, allowRemoteOverwrite: download && mayRepairCache)
+        } catch {
+            if Self.isCancellation(error) { throw error }
+            downloadError = error
+        }
         guard store.callbacksActive else { throw CancellationError() }
         guard store.data.places.first(where: { $0.id == row.id }) == local,
               store.data.dirty.contains(row.id) == dirty,
-              localFileState(at: destination) == fileState else { return }
+              localFileState(at: destination) == fileState else {
+            // Während des Ladens hier geändert: Der Serverstand ist noch nicht eingerechnet und darf deshalb
+            // nicht als Grundlage zum Überschreiben gelten. Der nächste Durchlauf liest ihn neu.
+            forgetPlaceRevision(row.id, tripID: tripID, store: store)
+            return
+        }
         if let downloaded { try commit(downloaded) }
-        guard shouldApplyRemote else { return }
+        guard shouldApplyRemote else {
+            if let downloadError { throw downloadError }
+            return
+        }
         if let currentIndex = store.data.places.firstIndex(where: { $0.id == row.id }) {
             store.data.places[currentIndex] = merged
         } else {
             store.data.places.append(merged)
         }
         if !dirty { store.data.dirty.remove(row.id) }
+        if let downloadError { throw downloadError }
+    }
+
+    private func forgetPlaceRevision(_ id: String, tripID: UUID, store: AlbumStore) {
+        var revisions = revisionCache(tripID: tripID, store: store)
+        guard revisions.placeUpdatedAt.removeValue(forKey: id) != nil else { return }
+        saveRevisionCache(revisions, tripID: tripID, store: store)
     }
 
     private func applyDocumentRow(_ row: DocumentRow, store: AlbumStore) async throws {
@@ -1561,4 +1651,28 @@ private struct V2RevisionCache: Codable {
         try await applyPlaceRow(row, store: store, tripID: tripID)
     }
     #endif
+}
+
+/// Meldet, wenn nach einem Funkloch wieder Netz da ist. Der erste Zustand beim Start zählt nicht, dann gleicht die App ohnehin ab.
+struct ConnectionWatcher: ViewModifier {
+    let onRestored: @MainActor () -> Void
+
+    func body(content: Content) -> some View {
+        content.task {
+            var wasOffline = false
+            for await online in Self.updates() {
+                if online, wasOffline { onRestored() }
+                wasOffline = !online
+            }
+        }
+    }
+
+    private static func updates() -> AsyncStream<Bool> {
+        AsyncStream { continuation in
+            let monitor = NWPathMonitor()
+            monitor.pathUpdateHandler = { continuation.yield($0.status == .satisfied) }
+            continuation.onTermination = { _ in monitor.cancel() }
+            monitor.start(queue: DispatchQueue(label: "de.privatealbum.prague.connection"))
+        }
+    }
 }

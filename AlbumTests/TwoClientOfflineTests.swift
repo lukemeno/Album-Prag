@@ -31,6 +31,7 @@ final class TwoClientOfflineTests: XCTestCase {
                                                           payer: name, participants: ["A", "B"])))
             let synced = await store.sync()
             XCTAssertFalse(synced)
+            XCTAssertNil(store.error, "Kein Netz ist unterwegs normal und öffnet kein Hinweisfenster")
             await store.shutdown()
         }
         XCTAssertEqual(server.writes, 0)

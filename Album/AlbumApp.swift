@@ -70,6 +70,9 @@ import UIKit
                     }
                 }
                 #endif
+                .modifier(ConnectionWatcher {
+                    if !isUnitTestHost && !isIsolatedStoreTest { library.activeStore?.connectionRestored() }
+                })
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         ensureActiveTrip()
