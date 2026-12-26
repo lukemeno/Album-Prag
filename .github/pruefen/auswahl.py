@@ -9,9 +9,9 @@ Ohne Angabe gilt "schnell": Unit-Tests und Screenshot-Katalog.
 import json, os, pathlib, re, subprocess, sys
 
 GRUPPEN = {
-    "katalog": ["ScreenKatalogUITests", "TripRecapStoryUITests"],
     "album": ["AlbumUITests", "AlbumMotionUITests"],
     "reisen": ["TripLibraryUITests", "TageslichtUITests", "MapDayCarouselUITests"],
+    "katalog": ["ScreenKatalogUITests", "TripRecapStoryUITests"],
 }
 NAME = re.compile(r"[A-Za-z0-9_]+(/[A-Za-z0-9_]+)?")
 
@@ -48,10 +48,13 @@ def main():
         sys.exit(f"Unbekanntes Gerät: {geraet!r}, möglich sind Pro und SE")
     jobs = verteilen(wahl[1].split() if wahl else ["schnell"], klassen())
     matrix = [{"name": name, "tests": " ".join(tests)} for name, tests in jobs]
+    # Eine einzelne Gruppe läuft gleich nach dem Build auf demselben Mac. Das spart einmal Warten und Hochfahren.
+    direkt = matrix.pop() if len(matrix) == 1 else {"name": "", "tests": ""}
     with open(os.environ["GITHUB_OUTPUT"], "a") as ausgabe:
         print(f"matrix={json.dumps(matrix)}", file=ausgabe)
+        print(f"direkt_name={direkt['name']}\ndirekt_tests={direkt['tests']}", file=ausgabe)
         print(f"geraet={geraet}", file=ausgabe)
-    print(geraet, json.dumps(matrix, indent=2))
+    print(geraet, direkt, json.dumps(matrix, indent=2))
 
 
 if __name__ == "__main__":

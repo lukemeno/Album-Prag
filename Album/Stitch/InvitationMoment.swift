@@ -30,7 +30,7 @@ struct InvitationMoment: View {
     var summaryProvider: () -> String = { "Reise bereit" }
     @State private var busy = false
     @State private var showingDetails = false
-    private let sharingSummary = "Du teilst Reisedaten über Supabase."
+    private let sharingSummary = "Du teilst Reisedaten mit der Gruppe."
 
     var body: some View {
         SlotScene(labels: SlotLabels(flap: "Album", cardLabel: ticketLabel, cardHint: "Nach oben ziehen zum Einlösen",
@@ -110,59 +110,32 @@ struct InvitationMoment: View {
     }
 }
 
-/// Die Einladung als ruhige Reisekarte mit Poststempel und Perforation.
+/// Die Einladung als Postkarte: das Stadtmotiv, wer einlädt und wohin. Ohne bekanntes Ziel mit neutralem Motiv.
 struct InvitationTicket: View {
     var sender: String?
     var destination: String?
-    var body: some View {
-        if let destination {
-            postcard(destination)
-        } else {
-            plain
-        }
-    }
 
-    /// Mit bekanntem Ziel: das Stadtmotiv, wer einlädt und wohin.
-    private func postcard(_ destination: String) -> some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ReiseMotiv(destination: destination)
-                .frame(height: 132)
+            ReiseMotiv(destination: destination ?? "")
+                .frame(height: 200)
                 .clipped()
                 .overlay(alignment: .topTrailing) {
-                    Postmark(bottom: "Reise", color: .white, size: 48).padding(Stitch.Space.s)
+                    Postmark(bottom: "Reise", color: .white, size: 56).padding(Stitch.Space.s)
                 }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                 Text(sender.map { "\($0) lädt dich ein" } ?? "Du bist eingeladen")
                     .schrift(.neben.semibold).foregroundStyle(ReiseStil.sekundaer)
-                Text(destination).schrift(.ortGross).foregroundStyle(ReiseStil.tinte)
+                Text(destination ?? "Eure nächste Reise").schrift(.ortGross).foregroundStyle(ReiseStil.tinte)
                     .lineLimit(2).minimumScaleFactor(0.6)
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(Stitch.Space.m)
         }
-        .frame(minWidth: 200, maxWidth: 280, alignment: .leading)
+        .frame(minWidth: 200, maxWidth: 320, alignment: .leading)
         .background(Stitch.card)
         .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
         .stitchElevation(.object)
-    }
-
-    private var plain: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            HStack {
-                Image(systemName: "airplane").font(.body.weight(.semibold)).foregroundStyle(ReiseStil.tinte)
-                Spacer()
-                Postmark(bottom: "Reise", size: 48)
-            }
-            .accessibilityHidden(true)
-            Text("Deine Reise").schrift(.seitentitel).foregroundStyle(ReiseStil.tinte)
-            PerforationLine()
-            VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                Text(sender.map { "\($0) lädt dich ein" } ?? "Einladung").schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
-            }
-        }
-        .padding(Stitch.Space.m)
-        .frame(minWidth: 200, maxWidth: 280, alignment: .leading)
-        .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
     }
 }

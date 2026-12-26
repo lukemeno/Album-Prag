@@ -126,7 +126,7 @@ struct CollectionComposer: View {
                 Section("Link oder Nachricht") {
                     VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                         Text("Link").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
-                        TextField("https://…", text: $url)
+                        TextField("https://…", text: $url, prompt: .platzhalter("https://…"))
                             .schrift(.text)
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
@@ -136,7 +136,7 @@ struct CollectionComposer: View {
                     }
                     VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                         Text("Nachricht").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
-                        TextField("Eigene Notiz", text: $text, axis: .vertical)
+                        TextField("Eigene Notiz", text: $text, prompt: .platzhalter("Eigene Notiz"), axis: .vertical)
                             .schrift(.text)
                             .lineLimit(3...8)
                             .accessibilityLabel("Nachricht")
@@ -264,7 +264,7 @@ struct CollectionDetailView: View {
                         VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                             Text("Kommentar").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
                             HStack(alignment: .bottom, spacing: Stitch.Space.xs) {
-                                TextField("Schreibe einen Kommentar", text: $comment, axis: .vertical)
+                                TextField("Schreibe einen Kommentar", text: $comment, prompt: .platzhalter("Schreibe einen Kommentar"), axis: .vertical)
                                     .schrift(.text)
                                     .lineLimit(1...4)
                                     .submitLabel(.send)

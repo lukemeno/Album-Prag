@@ -123,7 +123,7 @@ struct NativeIdeasView: View {
                 ScrollView {
                     if mode == .stack {
                         let split = heightClass == .compact && bounds.size.width >= 580 && type < .xxLarge
-                        let reserved: CGFloat = split ? 68 : type.isAccessibilitySize ? 296 : type >= .xxLarge ? 196 : 136
+                        let reserved: CGFloat = split ? 68 : type.isAccessibilitySize ? 336 : type >= .xxLarge ? 196 : 136
                         studioStack(height: max(split ? 212 : 280, min(625, viewportHeight - reserved)), split: split)
                             .id(viewport)
                             .onGeometryChange(for: Bool.self) { proxy in
@@ -354,18 +354,18 @@ struct NativeIdeasView: View {
             let spread = min(76, available * (places.count >= 3 ? 0.25 : 0.22))
             ZStack {
                 if places.count == 1 {
-                    postcard(places[0], variant: 0, width: cardWidth, height: cardHeight, leadingPadding: 0, trailingPadding: 0)
+                    postcard(places[0], variant: 0, width: cardWidth, height: cardHeight)
                 } else if places.count >= 3 {
-                    postcard(places[0], variant: 1, width: cardWidth, height: cardHeight, leadingPadding: 0, trailingPadding: Stitch.Space.l)
+                    postcard(places[0], variant: 1, width: cardWidth, height: cardHeight, showsTitle: false)
                         .rotationEffect(.degrees(-10)).offset(x: -spread, y: 8)
-                    postcard(places[2], variant: 2, width: cardWidth, height: cardHeight, leadingPadding: Stitch.Space.l, trailingPadding: 0)
+                    postcard(places[2], variant: 2, width: cardWidth, height: cardHeight, showsTitle: false)
                         .rotationEffect(.degrees(10)).offset(x: spread, y: 8)
-                    postcard(places[1], variant: 0, width: cardWidth, height: cardHeight, leadingPadding: 0, trailingPadding: 0)
+                    postcard(places[1], variant: 0, width: cardWidth, height: cardHeight)
                         .rotationEffect(.degrees(-1)).offset(y: -8)
                 } else {
-                    postcard(places.first, variant: 1, width: cardWidth, height: cardHeight, leadingPadding: 0, trailingPadding: Stitch.Space.l)
+                    postcard(places.first, variant: 1, width: cardWidth, height: cardHeight, trailingPadding: Stitch.Space.l)
                         .rotationEffect(.degrees(-6)).offset(x: -spread, y: -8)
-                    postcard(places.dropFirst().first, variant: 0, width: cardWidth, height: cardHeight, leadingPadding: 0, trailingPadding: 0)
+                    postcard(places.dropFirst().first, variant: 0, width: cardWidth, height: cardHeight)
                         .rotationEffect(.degrees(6)).offset(x: spread, y: 8)
                 }
             }
@@ -379,20 +379,21 @@ struct NativeIdeasView: View {
     }
 
     private func postcard(_ place: Place?, variant: Int, width: CGFloat, height: CGFloat,
-                          leadingPadding: CGFloat, trailingPadding: CGFloat) -> some View {
+                          trailingPadding: CGFloat = 0, showsTitle: Bool = true) -> some View {
         let shape = RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous)
         let borderColor = colorScheme == .dark ? Color.white.opacity(0.28) : Stitch.card
         return ZStack(alignment: .bottomLeading) {
             if let place {
                 ReiseOrtsbild(place: place, root: store.root, width: 600)
-                PhotoTextScrim()
-                Text(place.title).schrift(.ort).foregroundStyle(.white)
-                    .lineLimit(3).minimumScaleFactor(0.6)
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .padding(Stitch.Space.m)
-                    // Äußere Karten liegen teils unter der vorderen Karte.
-                    .padding(.leading, leadingPadding)
-                    .padding(.trailing, trailingPadding)
+                // Im Fächer verdeckt die vordere Karte die Namen der äußeren, deshalb trägt nur sie einen.
+                if showsTitle {
+                    PhotoTextScrim()
+                    Text(place.title).schrift(.ort).foregroundStyle(.white)
+                        .lineLimit(3).minimumScaleFactor(0.6)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .padding(Stitch.Space.m)
+                        .padding(.trailing, trailingPadding)
+                }
             } else {
                 StudioArtwork(destination: destination, variant: variant)
             }
@@ -551,7 +552,10 @@ struct NativeIdeasView: View {
                         FilterChip(title: item, selected: category == item) { category = item }
                     }
                 }
+                .padding(.horizontal, Stitch.Space.page)
             }
+            // Läuft bis zum Bildschirmrand aus, statt am Seitenrand abzubrechen.
+            .padding(.horizontal, -Stitch.Space.page)
         }
         if category == sortedOut {
             sortedOutContent

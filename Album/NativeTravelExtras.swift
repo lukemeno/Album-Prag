@@ -369,7 +369,7 @@ private struct NativeExpenseEditor: View {
                 Section("Betrag") {
                     let fields = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.s)) : AnyLayout(HStackLayout(spacing: Stitch.Space.m))
                     fields {
-                        TextField("0,00", text: $amount)
+                        TextField("0,00", text: $amount, prompt: .platzhalter("0,00"))
                             .font(saldoSchrift).tracking(-0.9).monospacedDigit()
                             .keyboardType(.decimalPad)
                             .focused($amountFocused)
@@ -383,14 +383,14 @@ private struct NativeExpenseEditor: View {
                         .accessibilityLabel("Währung")
                     }
                     if currency == .czk {
-                        TextField("Manueller Kurs (CZK für 1 EUR)", text: $rate)
+                        TextField("Manueller Kurs (CZK für 1 EUR)", text: $rate, prompt: .platzhalter("Manueller Kurs (CZK für 1 EUR)"))
                             .keyboardType(.decimalPad)
                         Text("Manueller Kurs · \(rate.isEmpty ? "25" : rate) CZK = 1,00 EUR (Näherung)")
                             .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     }
                 }
                 Section("Wofür") {
-                    TextField("Titel", text: $title)
+                    TextField("Titel", text: $title, prompt: .platzhalter("Titel"))
                         .focused($titleFocused)
                         .accessibilityIdentifier("expense-title")
                 }
@@ -406,7 +406,7 @@ private struct NativeExpenseEditor: View {
                         }))
                     }
                     HStack(spacing: Stitch.Space.xs) {
-                        TextField("Name", text: $newParticipant)
+                        TextField("Name", text: $newParticipant, prompt: .platzhalter("Name"))
                             .accessibilityIdentifier("expense-person-name")
                         Button("Person hinzufügen", systemImage: "plus.circle.fill") {
                             let name = newParticipant.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -695,7 +695,7 @@ public struct NativeMemoriesView: View {
         return Button { viewing = store.viewing(photo, in: tripPhotos) } label: {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 LokaleFotoflaeche(url: imageURL) {
-                    ZStack { Stitch.paper; Image(systemName: "photo").foregroundStyle(Stitch.inkSoft) }
+                    ZStack { ReiseStil.auswahl; Image(systemName: "photo").foregroundStyle(Stitch.inkSoft) }
                 }
                 .frame(height: 150).frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))

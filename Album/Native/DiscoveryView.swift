@@ -136,7 +136,7 @@ struct NativeDiscoveryView: View {
                         .schrift(.klein.semibold)
                         .foregroundStyle(ReiseStil.sekundaer)
                     searchRow {
-                        TextField("z. B. Prag", text: $cityQuery)
+                        TextField("z. B. Prag", text: $cityQuery, prompt: .platzhalter("z. B. Prag"))
                             .schrift(.text)
                             .textInputAutocapitalization(.words)
                             .submitLabel(.search)
