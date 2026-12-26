@@ -224,7 +224,8 @@ struct PlacesDrawer: View {
     /// Griff, Tag und „Ordnen“, mehr steht nicht im Kopf.
     private var header: some View {
         VStack(spacing: 0) {
-            grabber
+            // 44 pt zum Greifen; die unteren 12 pt liegen hinter dem Titel, damit der Kopf nicht höher wird.
+            grabber.padding(.bottom, -12)
             let stacked = dynamicTypeSize.isAccessibilitySize
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
             layout {
@@ -288,7 +289,7 @@ struct PlacesDrawer: View {
     private var grabber: some View {
         Capsule().fill(Stitch.inkSoft.opacity(0.4)).frame(width: 40, height: 5)
             .padding(.top, Stitch.Space.xs)
-            .frame(maxWidth: .infinity, minHeight: 32, alignment: .top)
+            .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .top)
             .contentShape(Rectangle())
             .gesture(grabberGesture)
             .accessibilityElement()
