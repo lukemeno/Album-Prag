@@ -5,33 +5,46 @@ struct NativeDiscoveryView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.dismiss) private var dismiss
+    var startsWithTrips = false
     @State private var session: DiscoverySession?
     @State private var cityQuery = ""
     @State private var task: Task<Void, Never>?
     @State private var message: String?
+    @State private var mode = Mode.search
     private var discovery: DiscoverySession? { session }
+    private var trendCity: TrendCity? { TrendCatalog.current?.city(for: destination) }
+    private var destination: String { store.data.trip.destination ?? store.tripName }
+
+    private enum Mode: Int { case trends, trips, search }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                    Text("Wähle ein oder mehrere Themen für deine Reise. Die Orte stammen aus Wikidata und Wikipedia.")
-                        .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
-                    if let discovery {
-                        interests(discovery)
-                        if !discovery.interests.isEmpty {
-                            cityPicker(discovery)
-                            phaseContent(discovery)
-                        }
-                    } else { ProgressView("Vorschläge werden vorbereitet …").schrift(.neben) }
+                    SegmentPair(titles: ["Angesagt", "Fertige Reisen", "Suchen"],
+                                identifiers: ["discovery-mode-trends", "discovery-mode-trips", "discovery-mode-search"],
+                                selection: Binding(get: { mode.rawValue }, set: { mode = Mode(rawValue: $0) ?? .search }))
+                    switch mode {
+                    case .trends:
+                        if let trendCity, let catalog = TrendCatalog.current {
+                            TrendPlacesView(city: trendCity, asOf: catalog.asOf)
+                        } else { noTrends }
+                    case .trips:
+                        if let trendCity {
+                            TrendTripsView(city: trendCity) { dismiss() }
+                        } else { noTrends }
+                    case .search:
+                        search
+                    }
                 }.padding(Stitch.Space.page)
             }
             .background(ReiseStil.papier.ignoresSafeArea())
-            .blattKopf("Orte vorschlagen", closeLabel: "Fertig", closeIdentifier: "discovery-close", onClose: { dismiss() })
+            .blattKopf("Entdecken", closeLabel: "Fertig", closeIdentifier: "discovery-close", onClose: { dismiss() })
             .onAppear {
                 if session == nil {
                     session = store.discoverySession
-                    cityQuery = store.data.trip.destination ?? store.tripName
+                    cityQuery = destination
+                    if trendCity != nil { mode = startsWithTrips ? .trips : .trends }
                 }
                 if let session, session.selectedCity != nil, task == nil {
                     task = Task {
@@ -45,6 +58,32 @@ struct NativeDiscoveryView: View {
                 Button("OK") { message = nil }
             } message: { Text(message ?? "") }
         }
+    }
+
+    @ViewBuilder private var search: some View {
+        Text("Wähle ein oder mehrere Themen für deine Reise. Die Orte stammen aus Wikidata und Wikipedia.")
+            .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
+        if let discovery {
+            interests(discovery)
+            if !discovery.interests.isEmpty {
+                cityPicker(discovery)
+                phaseContent(discovery)
+            }
+        } else { ProgressView("Vorschläge werden vorbereitet …").schrift(.neben) }
+    }
+
+    private var noTrends: some View {
+        VStack(alignment: .leading, spacing: Stitch.Space.m) {
+            EmptyStateCard(symbol: "sparkles", title: "Noch keine Liste für \(destination)",
+                           message: "Diese Städte gibt es schon: \(availableCities). Sehenswürdigkeiten findest du für jede Stadt über „Suchen“.")
+            Button("Orte suchen") { mode = .search }
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("discovery-open-search")
+        }
+    }
+
+    private var availableCities: String {
+        (TrendCatalog.current?.cities.map(\.name) ?? []).formatted(.list(type: .and).locale(Locale(identifier: "de_DE")))
     }
 
     private func interests(_ session: DiscoverySession) -> some View {

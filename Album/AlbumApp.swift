@@ -27,6 +27,7 @@ import UIKit
     }
     #endif
     @State private var invitation: InvitationRequest?
+    @State private var sharedPlaces: SharedPlacesRequest?
     @Environment(\.scenePhase) private var scenePhase
     /// Automatisierte und isolierte UI-Tests dürfen weder echte Daten synchronisieren noch Bilder nachladen.
     #if DEBUG
@@ -110,6 +111,8 @@ import UIKit
                         } catch { library.error = error.localizedDescription }
                     } else if InvitationLink.token(from: url) != nil {
                         startInvitation(url)
+                    } else if TripShareLink.isShareLink(url) {
+                        openSharedPlaces(url)
                     }
                 }
                 // „Einladung öffnen“ in der Übersicht nimmt denselben Weg wie ein angetippter Link.
@@ -123,7 +126,12 @@ import UIKit
                                      onDone: { invitation = nil },
                                      summaryProvider: invitationSummary)
                 }
+                .sheet(item: $sharedPlaces) { request in
+                    SharedPlacesImportView(request: request, library: library) { sharedPlaces = nil }
+                }
                 .task {
+                    // Neuere Liste angesagter Orte, höchstens einmal pro Woche. In Tests liefert live() nichts.
+                    Task { await TrendCatalogUpdater.live()?.refreshIfDue() }
                     ensureActiveTrip()
                     guard let store = library.activeStore else { return }
                     configureQA(store)
@@ -155,6 +163,16 @@ import UIKit
                 return "Das hat nicht geklappt. \(error.localizedDescription)"
             }
         }
+    }
+
+    /// Ein Orte-Link übernimmt nie von selbst, er öffnet nur die Liste zum Bestätigen.
+    private func openSharedPlaces(_ url: URL) {
+        guard !library.isManagingAccount, invitation == nil else { return }
+        guard let places = TripShareLink.places(from: url) else {
+            library.error = "Dieser Link mit Orten ist unvollständig oder ungültig."
+            return
+        }
+        sharedPlaces = SharedPlacesRequest(places: places)
     }
 
     private func ensureActiveTrip() {

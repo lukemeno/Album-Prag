@@ -58,6 +58,10 @@
 	<string>Dein Standort zeigt auf der Karte, wo du gerade bist und wie weit die nächsten Orte entfernt sind.</string>
 	<key>SupabaseAnonKey</key>
 	<string>$(SUPABASE_ANON_KEY)</string>
+	<key>AlbumStoreURL</key>
+	<string>$(ALBUM_STORE_URL)</string>
+	<key>AlbumWebURL</key>
+	<string>$(ALBUM_WEB_URL)</string>
 	<key>SupabaseURL</key>
 	<string>$(SUPABASE_URL)</string>
 	<key>UIAppFonts</key>

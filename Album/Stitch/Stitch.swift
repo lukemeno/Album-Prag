@@ -26,6 +26,8 @@ enum Stitch {
         static let mint = rgb(205, 235, 217)
         /// Unterkunft
         static let lilac = rgb(227, 213, 242)
+        /// Nachtleben
+        static let apricot = rgb(250, 215, 190)
         /// Zettel
         static let note = rgb(251, 231, 161)
         /// Schrift und Symbole auf Markenfarben: feste Tinte, in beiden Modi dunkel.
@@ -334,6 +336,7 @@ extension Place {
         case "Aussicht": Stitch.Stamp.butter
         case "Unterkunft": Stitch.Stamp.lilac
         case "Shopping": Stitch.Stamp.mint
+        case DayPlanGenerator.nightlife: Stitch.Stamp.apricot
         default: Stitch.paper
         }
     }
@@ -345,6 +348,7 @@ extension Place {
         case "Aussicht": "binoculars"
         case "Unterkunft": "bed.double"
         case "Shopping": "bag"
+        case DayPlanGenerator.nightlife: "moon.stars"
         default: "sparkle"
         }
     }

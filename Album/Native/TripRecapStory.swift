@@ -403,7 +403,6 @@ struct TripRecapStory: View {
                         .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
                         .contentShape(Rectangle())
                 }
-                .accessibilityIdentifier("recap-map")
             }
             .schrift(.text.semibold)
             .buttonStyle(.plain)

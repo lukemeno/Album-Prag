@@ -21,6 +21,7 @@ struct TripLibraryView: View {
     @Environment(\.dynamicTypeSize) private var type
     @Environment(TripLibrary.self) private var library
     @Environment(\.openInvitation) private var openInvitation
+    @Environment(\.showReadyTrips) private var showReadyTrips
     @Environment(\.isExampleTrip) private var isExampleTrip
     @Environment(\.createRequest) private var createRequest
     #if DEBUG
@@ -49,6 +50,7 @@ struct TripLibraryView: View {
                                                        startDate: startDate, endDate: endDate) else { return false }
                 return library.open(id)
             }
+            .onReadyCity { if let id = library.activeID { showReadyTrips(id) } }
             .environment(library)
         }
         .tripRemoval(request: $removalRequest)
@@ -137,6 +139,7 @@ struct TripLibraryView: View {
                     }
                     if !isExampleTrip {
                         Spacer(minLength: 0)
+                        SurpriseLink()
                         #if DEBUG
                         if !library.entries.isEmpty {
                             Button("Beispielreisen ansehen", systemImage: "book.pages", action: openExamples)
@@ -482,6 +485,15 @@ struct TripCreateView: View {
     private let tripTimeZone: TimeZone
     /// Beim Anlegen reicht das Ziel; ein eigener Name ist erst beim Bearbeiten nötig.
     private let editing: Bool
+    /// Angetippte Stadt mit fertigen Reisen. Nur dann gehen diese nach dem Anlegen von selbst auf.
+    @State private var pickedCity: String?
+    private var readyCityAction: () -> Void = {}
+
+    func onReadyCity(_ action: @escaping () -> Void) -> TripCreateView {
+        var copy = self
+        copy.readyCityAction = action
+        return copy
+    }
 
     init(heading: String = "Neue Reise", initial: TripInfo? = nil, focusDates: Bool = false,
          onSave: @escaping (String, String?, TripDay?, TripDay?) -> Bool) {
@@ -564,6 +576,7 @@ struct TripCreateView: View {
                         }
                     }
                     destinationSection
+                    readyCities
                     dateSection
                     if let saveError { Text(saveError).schrift(.neben).foregroundStyle(Stitch.action) }
                 }
@@ -597,6 +610,7 @@ struct TripCreateView: View {
                         saveError = "Die Reise konnte nicht gespeichert werden."
                         return
                     }
+                    if let pickedCity, TrendCatalog.current?.city(for: cleanDestination)?.id == pickedCity { readyCityAction() }
                     dismiss()
                 }
                 .buttonStyle(StitchButton(primary: true))
@@ -642,6 +656,17 @@ struct TripCreateView: View {
                 }
                 .padding(.horizontal, Stitch.Space.m)
                 .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+            }
+        }
+    }
+
+    /// Beim Tippen machen die Städte den Ortsvorschlägen Platz.
+    @ViewBuilder private var readyCities: some View {
+        if !editing && (destination.isEmpty || !destinationFocused) {
+            ReadyCityChips(selected: TrendCatalog.current?.city(for: destination)?.id) { city in
+                destination = city.name
+                pickedCity = city.id
+                destinationFocused = false
             }
         }
     }
