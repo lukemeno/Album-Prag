@@ -18,7 +18,11 @@ final class EinladenUITests: XCTestCase {
     }
 
     private func capture(_ name: String, from app: XCUIApplication) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let screenshot = app.screenshot()
+        if let directory = ProcessInfo.processInfo.environment["ALBUM_SHOT_DIR"] {
+            try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: directory).appendingPathComponent("einladen-\(name).png"))
+        }
+        let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = "einladen-\(name)"
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -43,6 +47,22 @@ final class EinladenUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertEqual(card.label, "Einladung nach Lissabon, von Luke")
         capture("karte", from: app)
+    }
+
+    /// Die Einladungskarte zeigt Stadt und Absender, ohne Angaben im Link ein neutrales Motiv.
+    func testInvitationCardShowsCityAndSender() {
+        for (name, label, extra) in [
+            ("karte-stadt", "Einladung nach Lissabon, von Mia", ["ALBUM_DEMO_SENDER": "Mia", "ALBUM_DEMO_DESTINATION": "Lissabon"]),
+            ("karte-ohne-angaben", "Einladung für deine Reise", [:]),
+        ] as [(String, String, [String: String])] {
+            let app = launch(["ALBUM_DEMO_INVITE": "ok", "ALBUM_EMPTY_TEST_STORE": "1"].merging(extra) { $1 })
+            let card = app.otherElements["Einladungs-Karte"]
+            XCTAssertTrue(card.waitForExistence(timeout: 15), app.debugDescription)
+            XCTAssertEqual(card.label, label)
+            XCTAssertLessThan(card.frame.maxY, app.buttons["Einladung einlösen"].frame.minY)
+            capture(name, from: app)
+            app.terminate()
+        }
     }
 
     /// Der ganze Plan lässt sich vom Tag aus verschicken.
