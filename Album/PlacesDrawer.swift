@@ -420,10 +420,16 @@ struct PlacesDrawer: View {
                 updateListPosition(using: proxy)
             }
             // Die Karte öffnet erst ohne, dann mit Tag. Der Sprung zu heute zählt erst, wenn „Alle“ zu sehen ist.
-            .onChange(of: day) { _, day in
+            .onChange(of: day) { _, _ in
                 pendingInitialScrollTarget = nil
                 initialScrollApplied = false
-                if day == nil { updateListPosition(using: proxy) }
+            }
+            // Während die Tageskarte zur ganzen Liste wechselt, geht der Sprung ins Leere. Darum erst danach.
+            .task(id: day) {
+                guard day == nil else { return }
+                try? await Task.sleep(for: .milliseconds(reduceMotion ? 50 : 450))
+                guard !Task.isCancelled else { return }
+                updateListPosition(using: proxy)
             }
             .onAppear {
                 updateListPosition(using: proxy)
