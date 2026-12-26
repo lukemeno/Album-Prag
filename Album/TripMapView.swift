@@ -306,7 +306,7 @@ struct TripMapView: View {
                 // Der gewählte Ort kommt zuletzt und liegt damit über einer Gruppe an derselben Stelle.
                 // Gruppen haben keinen Ort und bleiben auch ohne Auswahl dabei.
                 ForEach(mapPinGroups.filter { $0.place == nil || $0.place?.id != selectedID } + mapPinGroups.filter { $0.place != nil && $0.place?.id == selectedID }) { group in
-                    Annotation(group.title, coordinate: group.coordinate, anchor: group.place == nil || route == nil ? group.anchor : .center) {
+                    Annotation(group.title, coordinate: group.markerCoordinate, anchor: group.place == nil || route == nil ? .bottom : .center) {
                         if let place = group.place {
                             let number = route?.places.firstIndex(where: { $0.id == place.id }).map { $0 + 1 }
                             Button { select(place) } label: {
@@ -444,12 +444,10 @@ struct TripMapView: View {
             let places = cluster.memberIDs.compactMap { placesByID[$0] }
             guard !places.isEmpty else { return nil }
             var group = MapPinGroup(places: places)
-            // Bei fast identischen Koordinaten bleibt die gewählte Marke über dem Punkt erreichbar.
-            if places.count > 1, let selected,
-               abs(cluster.center.x - selected.point.x) < 58,
-               (-8...58).contains(cluster.center.y - selected.point.y),
-               cluster.center.y + 64 <= mapSize.height - coveredHeight {
-                group.anchor = .top
+            // Liegt eine Gruppe hinter der gewählten Marke, steht sie daneben. Sonst schaut nur ein Rest ihres Schilds hervor.
+            if places.count > 1, let selected, let span = visibleRegion?.span, mapSize.width > 0 {
+                let shift = MapPinClustering.sideShift(of: cluster.center, besides: selected.point, width: mapSize.width)
+                group.longitudeShift = Double(shift / mapSize.width) * span.longitudeDelta
             }
             return group
         }
@@ -763,7 +761,11 @@ private struct MapNumberBadge: View {
 
 private struct MapPinGroup: Identifiable {
     let places: [Place]
-    var anchor: UnitPoint = .bottom
+    /// Versatz der Marke neben den gewählten Ort. Gezoomt wird weiter auf die echte Mitte.
+    var longitudeShift: CLLocationDegrees = 0
+    var markerCoordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude + longitudeShift)
+    }
 
     var id: String { places.map(\.id).sorted().joined(separator: "|") }
     var title: String { places.count == 1 ? places[0].title : "\(places.count) Orte" }

@@ -26,6 +26,18 @@ final class MapPinClusteringTests: XCTestCase {
         XCTAssertEqual(groups[0].center, CGPoint(x: 55, y: 0))
     }
 
+    func testClusterBehindTheSelectedPinMovesBesideIt() {
+        let selected = CGPoint(x: 200, y: 300)
+        func shift(_ x: CGFloat, _ y: CGFloat, pin: CGPoint = selected) -> CGFloat {
+            MapPinClustering.sideShift(of: CGPoint(x: x, y: y), besides: pin, width: 402)
+        }
+        XCTAssertEqual(shift(200, 300), 62)
+        XCTAssertEqual(shift(210, 290), 52, "Auch leicht versetzte Gruppen landen im selben Abstand")
+        XCTAssertEqual(shift(200, 380), 0, "Mit Abstand bleibt die Gruppe an ihrem Ort")
+        XCTAssertEqual(shift(270, 300), 0)
+        XCTAssertEqual(shift(380, 300, pin: CGPoint(x: 380, y: 300)), -62, "Am rechten Rand steht sie links")
+    }
+
     func testClusterIdentityDoesNotDependOnInputOrder() {
         let first = [
             MapPinProjection(id: "b", point: CGPoint(x: 1, y: 1)),

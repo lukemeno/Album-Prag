@@ -47,6 +47,15 @@ enum MapPinClustering {
         return result.sorted { $0.id < $1.id }
     }
 
+    /// Waagerechter Versatz in Punkten, damit eine Gruppe die gewählte Marke nicht überlappt. Beide Marken sind 58 pt breit.
+    /// Die Gruppe steht rechts, am rechten Bildrand links.
+    static func sideShift(of cluster: CGPoint, besides selected: CGPoint, width: CGFloat) -> CGFloat {
+        let gap: CGFloat = 62
+        guard abs(cluster.x - selected.x) < gap, abs(cluster.y - selected.y) < gap else { return 0 }
+        let side = selected.x + gap + 29 <= width ? gap : -gap
+        return selected.x + side - cluster.x
+    }
+
     private static func distance(_ lhs: CGPoint, _ rhs: CGPoint) -> CGFloat {
         hypot(lhs.x - rhs.x, lhs.y - rhs.y)
     }
