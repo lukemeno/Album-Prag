@@ -1,8 +1,6 @@
 # Tests, die schon vorher rot waren. Sie laufen weiter mit, färben den Lauf aber nicht rot.
 # Hier nichts eintragen, um einen neuen Fehler zu verstecken. Reparierte Tests bitte austragen.
 
-# Ausgangsstand 5e46272, 26.12.2026
-AlbumUITests/AlbumUITests/testAccessibilityAuditSelectedMapScreen
 
 # Schwankend, 26.12.2026: mal ein Kontrastfund ohne Element, mal grün, ohne Änderung am Screen. Sichtbare Texte haben mindestens 6,4:1.
 AlbumUITests/AlbumUITests/testAccessibilityAuditIdeasScreen
