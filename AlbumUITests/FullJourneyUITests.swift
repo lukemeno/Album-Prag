@@ -513,10 +513,13 @@ final class FullJourneyUITests: XCTestCase {
                            thenDragTo: origin.withOffset(CGVector(dx: free.midX, dy: free.minY + free.height * 0.1)),
                            withVelocity: .fast, thenHoldForDuration: 0)
             }
-            let planBefore = planDays.frame
+            // Die erste Zeile ist geladen. Nach dem Ziehen liegt sie höher oder ist schon entladen.
+            XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 5), "Nach dem Ordnen beginnt die Liste wieder oben")
+            let before = qaPlaceDetails.frame
             dragUp()
-            XCTAssertLessThan(planDays.frame.minY, planBefore.minY - 20,
-                              "Die Liste muss nach dem Ordnen scrollen: vorher \(planBefore), nachher \(planDays.frame), frei \(freeList()), Liste \(placesList.frame)")
+            let after = qaPlaceDetails.exists ? qaPlaceDetails.frame : .null
+            XCTAssertTrue(after.isNull || after.minY < before.minY - 20,
+                          "Die Liste muss nach dem Ordnen scrollen: vorher \(before), nachher \(after), frei \(freeList()), Liste \(placesList.frame)")
             for _ in 0..<20 where !(planDays.exists && planDays.isHittable) { dragUp() }
             XCTAssertTrue(planDays.waitForExistence(timeout: 5), "Tage planen muss in \(name) erreichbar sein")
             XCTAssertTrue(planDays.isHittable, "Tage planen muss in \(name) hittable sein: \(planDays.frame), frei \(freeList())")
