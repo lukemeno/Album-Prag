@@ -463,7 +463,7 @@ struct NativeTripView: View {
                 .accessibilityIdentifier("trip-day-photos")
         } else if !store.inbox.isEmpty {
             let count = store.inbox.count == 1 ? "1 Idee" : "\(store.inbox.count) Ideen"
-            Button(store.isShared ? "Über \(count) abstimmen" : "\(count) entscheiden", systemImage: "rectangle.stack", action: openIdeas)
+            Button(companions.isEmpty ? "\(count) entscheiden" : "Über \(count) abstimmen", systemImage: "rectangle.stack", action: openIdeas)
                 .buttonStyle(StitchButton(primary: true))
                 .accessibilityIdentifier("trip-vote-ideas")
         } else if DayPlanPreview.agreedIdeas(in: store).contains(where: { $0.plannedDate == nil }) {
@@ -732,7 +732,7 @@ struct NativeTripView: View {
                 // Offene Ideen stehen schon in der Hauptaktion unten.
                 Text("Noch nichts geplant").schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
             } else if later.isEmpty {
-                Text("Danach habt ihr frei.").schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
+                Text("Der Rest des Tages ist frei.").schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
             } else {
                 VStack(spacing: 0) {
                     ForEach(later, id: \.element.id) { index, stop in
