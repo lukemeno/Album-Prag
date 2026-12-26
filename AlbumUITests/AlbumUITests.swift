@@ -1563,7 +1563,11 @@ extension XCUIApplication {
     /// Die Karte zeigt zuerst einen Tag; „Alle“ bringt die ganze Liste mit ihren Zeilenaktionen.
     func showAllMapDays() {
         let all = buttons["map-day-all"]
-        if all.waitForExistence(timeout: 8), !all.isSelected { all.tap() }
+        guard all.waitForExistence(timeout: 8), !all.isSelected else { return }
+        // Die Leiste steht beim gewählten Tag. „Alle“ liegt ganz links und kann aus dem Bild gescrollt sein.
+        let days = scrollViews["Reisetage"].firstMatch
+        for _ in 0..<5 where all.frame.minX < 0 { days.swipeRight() }
+        all.tap()
     }
 
     func openTripRow(_ id: String, file: StaticString = #filePath, line: UInt = #line) {

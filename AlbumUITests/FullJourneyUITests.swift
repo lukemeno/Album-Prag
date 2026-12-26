@@ -242,6 +242,7 @@ final class FullJourneyUITests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 8))
+        app.showAllMapDays()
         let relaunchedQAPlaceRow = app.buttons["place-row-qa-oldtown"]
         let relaunchedPlacesList = app.descendants(matching: .any).matching(identifier: "map-places-list").firstMatch
         XCTAssertTrue(relaunchedPlacesList.waitForExistence(timeout: 5), "Die benannte Ortsliste muss nach Relaunch erreichbar sein")
