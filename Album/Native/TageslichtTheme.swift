@@ -203,7 +203,7 @@ private struct TageslichtTheme: ViewModifier {
         content
             .environment(\.tageslichtPalette, palette)
             .preferredColorScheme(scheme)
-            .tint(palette.link)
+            .tint(ReiseStil.link)
             .animation(reduceMotion ? nil : TageslichtMetrics.change, value: appearance)
             .onChange(of: automatic?.darkness, initial: true) {
                 lastScheme = automatic?.scheme(previous: lastScheme)

@@ -8,7 +8,6 @@ struct TripMapView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.tripClock) private var clock
-    @Environment(\.tageslichtPalette) private var palette
     var onBack: () -> Void = {}
     var backLabel = "Zurück"
     var requestedDay: TripDay? = nil
@@ -246,8 +245,8 @@ struct TripMapView: View {
     private var searchBar: some View {
         HStack(spacing: 0) {
             TextField("Orte durchsuchen", text: $query,
-                      prompt: Text(dynamicTypeSize.isAccessibilitySize ? "Suche" : "Orte durchsuchen").foregroundColor(palette.secondaryInk))
-                .schrift(.text).foregroundStyle(palette.ink)
+                      prompt: Text(dynamicTypeSize.isAccessibilitySize ? "Suche" : "Orte durchsuchen").foregroundColor(Stitch.inkSoft))
+                .schrift(.text).foregroundStyle(Stitch.ink)
                 .frame(minHeight: Stitch.Size.touch)
                 .focused($searchFocused)
                 .submitLabel(.search)
@@ -261,7 +260,7 @@ struct TripMapView: View {
                 }
             } label: {
                 Image(systemName: filter == .all ? "slider.horizontal.3" : "line.3.horizontal.decrease.circle.fill")
-                    .font(.body.weight(.semibold)).foregroundStyle(palette.ink)
+                    .font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
             }
@@ -273,7 +272,7 @@ struct TripMapView: View {
                 searchFocused = false
                 withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { searching = false }
             } label: {
-                Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundStyle(palette.ink)
+                Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: Stitch.Size.touch, height: Stitch.Size.touch).contentShape(Rectangle())
             }
@@ -282,7 +281,7 @@ struct TripMapView: View {
             .accessibilityIdentifier("map-search-close")
         }
         .padding(.leading, Stitch.Space.m)
-        .background(palette.card, in: Capsule())
+        .background(Stitch.card, in: Capsule())
         .stitchElevation(.pinned)
     }
 
@@ -707,7 +706,6 @@ private struct HaltPin: View {
 
 struct StampPin: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.tageslichtPalette) private var palette
     let place: Place
     let root: URL
     let selected: Bool
@@ -723,13 +721,13 @@ struct StampPin: View {
             .clipShape(Circle())
             .overlay {
                 if place.displayImage == nil {
-                    Circle().fill(palette.card)
-                        .overlay(Image(systemName: place.symbol).foregroundStyle(palette.ink))
+                    Circle().fill(Stitch.card)
+                        .overlay(Image(systemName: place.symbol).foregroundStyle(Stitch.ink))
                 }
             }
             .padding(3)
             .background {
-                outline.fill(selected ? ReiseStil.link : palette.card)
+                outline.fill(selected ? ReiseStil.link : Stitch.card)
                     .rotationEffect(.degrees(-45))
                     .stitchElevation(.object)
             }
@@ -747,7 +745,6 @@ struct StampPin: View {
 }
 
 private struct MapNumberBadge: View {
-    @Environment(\.tageslichtPalette) private var palette
     @ScaledMetric(relativeTo: .caption) private var minimum: CGFloat = 22
     let text: String
 
@@ -759,7 +756,7 @@ private struct MapNumberBadge: View {
             .frame(minWidth: minimum, minHeight: minimum)
             .fixedSize()
             .background(ReiseStil.link, in: Capsule())
-            .overlay(Capsule().strokeBorder(palette.card, lineWidth: 1.5))
+            .overlay(Capsule().strokeBorder(Stitch.card, lineWidth: 1.5))
             .accessibilityHidden(true)
     }
 }

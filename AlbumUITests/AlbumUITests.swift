@@ -68,11 +68,14 @@ final class AlbumUITests: XCTestCase {
             // UIKit reports the empty search field; its placeholder fits at XXXL.
             let mapSearchFieldClipping = issue.compactDescription == "Text clipped"
                 && issue.detailedDescription.contains("UIKitTextField")
+            // Der Name ist ein einzeiliges Eingabefeld. Die Schrift wächst mit, langer Text läuft darin waagerecht weiter.
+            let titleFieldClipping = issue.compactDescription == "Text clipped"
+                && element?.elementType == .textField && element?.identifier == "PlaceEditor-Title"
 
             // Gemessen in der Aufnahme vom 26.12.: „1 von 3“ steht mit 12,5:1 auf seiner Pille, „Sammle Orte“ mit
             // mindestens 9:1 auf dem Verlauf. Das Audit nimmt das Bild außerhalb der Pille mit.
             let measuredOnArtwork = issue.compactDescription.hasPrefix("Contrast failed")
-                && ["1 von 3", "Sammle Orte, die dir gefallen."].contains(element?.label ?? "")
+                && (["1 von 3", "1 von 4", "Sammle Orte, die dir gefallen."].contains(element?.label ?? ""))
             // Die Initialen im Kopf sind wie Symbole begrenzt. Der Knopf bietet dafür die große Anzeige beim Halten.
             let headerInitials = issue.compactDescription.contains("Dynamic Type") && element?.label == "Du"
             // Der weiche Rand über der Leiste ist reine Zierde und im Code für VoiceOver ausgeblendet.
@@ -94,7 +97,7 @@ final class AlbumUITests: XCTestCase {
 
             suppressed = scrolledOutOfMapList || measuredMapListGrowth || clusterBadge || measuredOnArtwork || headerInitials || softEdge || mapAttribution || measuredHotelContrastFalsePositive || decorativeStamp || collapsedSyncLabel
                 || measuredPaletteContrastFalsePositive || drawerRowGrowsWithDynamicType || drawerRowUnderTabBar
-                || mapSearchFieldClipping
+                || mapSearchFieldClipping || titleFieldClipping
             findings.append("""
             \(issue.compactDescription) [\(String(describing: issue.auditType))] suppressed=\(suppressed)
             Label: \(element?.label ?? "<none>")

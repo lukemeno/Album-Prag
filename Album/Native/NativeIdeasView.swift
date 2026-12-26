@@ -29,7 +29,6 @@ struct NativeIdeasView: View {
     @State private var decisionError: String?
     @State private var match: IdeaMatch?
     @State private var shownMatches = Set<String>()
-    @Environment(\.tageslichtPalette) private var palette
     @State private var discoveryPresented = false
     @Environment(\.isExampleTrip) private var isExampleTrip
     @State private var distributing = false
@@ -177,7 +176,7 @@ struct NativeIdeasView: View {
                 .padding(.bottom, Stitch.Space.l)
             } header: {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                    Text(subtitle).schrift(.neben).foregroundStyle(palette.secondaryInk).monospacedDigit()
+                    Text(subtitle).schrift(.neben).foregroundStyle(Stitch.inkSoft).monospacedDigit()
                     modeSwitch
                 }
                 .padding(.horizontal, Stitch.Space.page)
@@ -530,14 +529,14 @@ struct NativeIdeasView: View {
         if let last = lastDecision {
             Button { undo(last) } label: {
                 Label("Rückgängig", systemImage: "arrow.uturn.backward")
-                    .schrift(.neben.semibold).foregroundStyle(palette.link)
+                    .schrift(.neben.semibold).foregroundStyle(Stitch.action)
                     .frame(minHeight: 44)
             }
             .accessibilityLabel("Letzte Entscheidung rückgängig")
             .accessibilityIdentifier("native-decide-undo")
             if reduceMotion {
                 Text("Letzte Entscheidung: \(last.choice.rawValue)")
-                    .schrift(.klein).foregroundStyle(palette.secondaryInk)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
         }
     }

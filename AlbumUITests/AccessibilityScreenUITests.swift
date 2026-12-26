@@ -55,6 +55,21 @@ extension AlbumUITests {
         try auditAccessibility(app, screen: "Karte")
     }
 
+    /// In der Dämmerung wechselt der Himmel stufenlos, Flächen und Schrift aber nur zwischen Hell und Dunkel.
+    /// Beides gemischt machte das Kartenblatt morgens und abends grau und unlesbar.
+    func testMapStaysReadableAtDawnAndDusk() throws {
+        for time in ["07:05", "18:40"] {
+            let app = launchAccessibilityStore(startTab: "Karte", extra: [
+                "ALBUM_DEMO_MOTION": "1", "ALBUM_TODAY": "2026-10-05", "ALBUM_TAGESLICHT_TIME": time
+            ])
+            XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["Liste ausklappen"].waitForExistence(timeout: 5))
+            attachAccessibilityScreen(app, name: "Karte um \(time)")
+            try auditAccessibility(app, screen: "Karte um \(time)")
+            app.terminate()
+        }
+    }
+
     func testAccessibilityAuditSelectedMapScreen() throws {
         let environment = ProcessInfo.processInfo.environment
         guard let store = environment["ALBUM_PLAN_STORE"], store.hasPrefix("slot-") else {

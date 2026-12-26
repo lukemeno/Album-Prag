@@ -5,7 +5,6 @@ import UIKit
 /// predictable router so only one sheet can be active at a time.
 struct AlbumExperienceRoot: View {
     @Environment(TripLibrary.self) private var library
-    @Environment(\.tageslichtPalette) private var palette
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var tripCardNamespace
@@ -68,13 +67,6 @@ struct AlbumExperienceRoot: View {
         return sheet != nil || fanOpen || island.storyPresented
     }
 
-    private var pageColor: Color {
-        switch section {
-        case .plan, .ideas, .day: ReiseStil.papier
-        default: palette.page
-        }
-    }
-
     var body: some View {
         ZStack(alignment: .bottom) {
             if let store = library.activeStore {
@@ -101,7 +93,7 @@ struct AlbumExperienceRoot: View {
                                              onFanOpenChanged: { fanOpen = $0 },
                                              noticesSuppressed: overlayBlocked || clipboardOffer)
                     }
-                    .background(pageColor.ignoresSafeArea(edges: .top))
+                    .background(ReiseStil.papier.ignoresSafeArea(edges: .top))
                     .environment(island)
                     .environment(store)
                     .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
