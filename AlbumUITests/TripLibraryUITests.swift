@@ -452,6 +452,14 @@ final class TripLibraryUITests: XCTestCase {
         XCTAssertFalse(again.label.contains("Zeitraum offen"))
     }
 
+    /// Wie ein Tipp in einer anderen App. `XCUIApplication.open` startet die App neu und schließt damit jedes offene Blatt.
+    private func openLink(_ url: URL) {
+        XCUIDevice.shared.system.open(url)
+        let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons
+            .matching(NSPredicate(format: "label IN %@", ["Öffnen", "Open"])).firstMatch
+        if confirm.waitForExistence(timeout: 2) { confirm.tap() }
+    }
+
     /// Ein angetippter Link und jede Fehlermeldung müssen auch dann erscheinen, wenn gerade ein Blatt offen ist.
     func testLinksAndErrorsAppearOverAnOpenSheet() throws {
         let app = launch()
@@ -459,13 +467,13 @@ final class TripLibraryUITests: XCTestCase {
         tap("trip-back-library", in: app)
         tap("library-profile", in: app)
         XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5), app.debugDescription)
-        app.open(try XCTUnwrap(URL(string: "album://orte/kaputt")))
+        openLink(try XCTUnwrap(URL(string: "album://orte/kaputt")))
         let alert = app.alerts["Album"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10), app.debugDescription)
         capture("error-over-sheet", from: app)
         alert.buttons["OK"].tap()
-        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5))
-        app.open(try XCTUnwrap(URL(string: "album://orte/q1YqULKKjlYKyS8qSlVISVVwSs1JzVXSMbbQM7M0NDPQ0bXUMwLSBjpKwakZqXnF5alFJUqxsTpKZUpWhrUA")))
+        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5), app.debugDescription)
+        openLink(try XCTUnwrap(URL(string: "album://orte/q1YqULKKjlYKyS8qSlVISVVwSs1JzVXSMbbQM7M0NDPQ0bXUMwLSBjpKwakZqXnF5alFJUqxsTpKZUpWhrUA")))
         XCTAssertTrue(app.staticTexts["Torre de Belem"].waitForExistence(timeout: 10), app.debugDescription)
         capture("link-over-sheet", from: app)
     }

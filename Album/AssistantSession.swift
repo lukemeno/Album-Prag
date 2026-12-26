@@ -105,7 +105,8 @@ import CoreLocation
     func useLocation() async -> CLLocationCoordinate2D? { await locationProvider.request() }
 
     func applyPlan(_ plan: [AssistantDay], messageID: String) async throws {
-        guard let action = actions[messageID] else { throw AssistantActions.ActionError.noUndo }
+        // Nach einem Neustart fehlt der Stand der Reise, zu dem der Vorschlag gehört.
+        guard let action = actions[messageID] else { throw AssistantActions.ActionError.expiredAnswer }
         try await action.refreshBeforeApply(to: store)
         let protocolVersion = messages.first { $0.id == messageID }?.reply?.protocolVersion ?? AssistantProtocol.version
         try action.apply(plan, protocolVersion: protocolVersion, to: store)

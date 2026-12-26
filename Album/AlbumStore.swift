@@ -1080,9 +1080,9 @@ private struct PlaceResolutionSnapshot: Equatable {
     /// a server-side CAS for place rows yet.
     @discardableResult func applyAssistantDayAssignments(_ assignments: [AssistantActions.DayAssignment]) -> Bool {
         let ids = assignments.map(\.placeID)
-        guard Set(ids).count == ids.count,
+        guard callbacksActive, !loadFailed, Set(ids).count == ids.count,
               assignments.allSatisfy({ assignment in
-                  data.places.contains(where: { $0.id == assignment.placeID })
+                  data.places.contains(where: { $0.id == assignment.placeID && !$0.deleted })
                       && (assignment.date.map { tripCalendar.contains($0) } ?? true)
               }) else {
             return false
