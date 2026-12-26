@@ -279,7 +279,7 @@ struct TripMapView: View {
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: Stitch.Size.touch, height: Stitch.Size.touch).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RundDruck())
             .accessibilityLabel("Suche beenden")
             .accessibilityIdentifier("map-search-close")
         }
@@ -321,7 +321,7 @@ struct TripMapView: View {
                                              number: nil, pending: pendingPins.contains(place.id))
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(RundDruck())
                             .accessibilityElement(children: .combine)
                             .accessibilityLabel(place.title)
                             .accessibilityValue(number.map { "Stopp \($0)" } ?? "")
@@ -333,7 +333,7 @@ struct TripMapView: View {
                                 StampClusterPin(places: group.places, root: store.root)
                                     .environment(store)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(RundDruck())
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("map-cluster-\(group.id)")
                             .accessibilityLabel("\(group.places.count) Orte")
@@ -352,7 +352,7 @@ struct TripMapView: View {
                                     detail = idea
                                 }
                             } label: { IdeaDot(place: idea, approved: idea.approvals.contains(store.me)) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(RundDruck())
                                 .accessibilityLabel(idea.approvals.contains(store.me) ? "Zugestimmt: \(idea.title)" : "Offene Idee: \(idea.title)")
                                 .accessibilityHint(openIdea != nil && store.isOpenForMe(idea) ? "Öffnet die Wischkarte zum Abstimmen" : "Zeigt den Ort")
                                 .accessibilityIdentifier("map-idea-\(idea.id)")
@@ -810,7 +810,7 @@ private struct ClusterMemberPicker: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ZeilenDruck())
                 .accessibilityIdentifier("map-cluster-choice-\(place.id)")
             }
             .blattKopf("Orte auswählen", closeLabel: "Abbrechen", onClose: { dismiss() })

@@ -178,7 +178,7 @@ struct TripLibraryView: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RundDruck())
         .accessibilityLabel("Profil")
         .accessibilityHint("Darstellung, Papierkorb und Konto")
         .accessibilityIdentifier("library-profile")
@@ -443,7 +443,7 @@ private struct ProfilSheet: View {
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ZeilenDruck())
                         .accessibilityHint("Zeigt zuerst, welche Gruppenreisen betroffen sind.")
                         .accessibilityIdentifier("library-delete-account")
                     }
@@ -503,7 +503,7 @@ private struct ProfilSheet: View {
                 Text("Zurückholen").schrift(.neben.semibold).foregroundStyle(ReiseStil.tinte)
                     .frame(minHeight: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ZeilenDruck())
             .accessibilityLabel("\(trip.title) zurückholen")
             .accessibilityIdentifier("library-restore-trip")
         }
@@ -697,7 +697,7 @@ struct TripCreateView: View {
                                 .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(KartenDruck())
                         .accessibilityIdentifier("trip-create-suggestion")
                     }
                 }
@@ -766,7 +766,7 @@ struct TripCreateView: View {
             .padding(.vertical, Stitch.Space.s)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .accessibilityLabel(title)
         .accessibilityHint(hint)
         .accessibilityAddTraits(selected ? .isSelected : [])

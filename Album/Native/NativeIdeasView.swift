@@ -742,7 +742,7 @@ private struct NativeIdeaRow: View {
         Button { sheet = .detail(place.id) } label: {
             OrtInhalt(place: place, root: root, subtitle: rowSubtitle)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ZeilenDruck())
         .accessibilityLabel("\(place.title), \(place.category)")
         .accessibilityValue(status)
         .accessibilityIdentifier("native-idea-\(place.id)")

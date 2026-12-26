@@ -681,7 +681,7 @@ private struct PlaceRow: View {
                               subtitleColor: stop.note == nil ? DrawerAccessibilityColors.secondary : DrawerAccessibilityColors.accent,
                               visited: place.visited)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ZeilenDruck())
                 .accessibilityHint("Öffnet die Ortsdetails")
                 .accessibilityIdentifier("place-row-\(place.id)")
                 Button(action: onDetails) {
@@ -689,7 +689,7 @@ private struct PlaceRow: View {
                         .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(RundDruck())
                 .accessibilityLabel("Details zu \(place.title)")
                 .accessibilityIdentifier("place-details-\(place.id)")
             }

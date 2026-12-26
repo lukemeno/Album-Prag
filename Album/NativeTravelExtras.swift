@@ -232,7 +232,7 @@ public struct NativeExpensesView: View {
             .frame(minHeight: Stitch.Size.touch)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ZeilenDruck())
         .accessibilityLabel("\(expense.title), \(payer == "Du" ? "du hast" : "\(payer) hat") bezahlt, für \(expense.participants.count), \(amount)")
         .accessibilityHint("Bearbeiten oder löschen")
         .accessibilityElement(children: .contain)
@@ -506,7 +506,7 @@ private struct NativeSettlementView: View {
                             .frame(minHeight: Stitch.Size.touch)
                             .stitchCard(padding: Stitch.Space.s)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(KartenDruck())
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(isChosen ? .isSelected : [])
                     }
