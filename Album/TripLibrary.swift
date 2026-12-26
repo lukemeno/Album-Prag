@@ -67,6 +67,16 @@ struct LegacyMigrationReceipt: Codable, Equatable {
     let committedAt: Date?
 }
 
+/// Eine entfernte Reise, deren Dateien noch im Papierkorb liegen.
+struct DiscardedTrip: Identifiable, Equatable {
+    /// Name des Ordners im Papierkorb. Dieselbe Reise kann dort mehrfach liegen.
+    let id: String
+    let title: String
+    let startDate: TripDay?
+    let endDate: TripDay?
+    let wasShared: Bool
+}
+
 /// Owns the index and lifecycle of one or more AlbumStore folders. The index
 /// is only a cache; each trip folder remains the source of truth.
 @MainActor @Observable final class TripLibrary {
@@ -75,6 +85,7 @@ struct LegacyMigrationReceipt: Codable, Equatable {
     let shareInbox: ShareInbox
     private(set) var entries: [TripLibraryEntry] = []
     private(set) var hasDiscardedTrips = false
+    private(set) var discardedTrips: [DiscardedTrip] = []
     private(set) var activeID: UUID?
     private(set) var activeStore: AlbumStore?
     var lastOpenedID: UUID? { indexLastOpenedID }
@@ -95,6 +106,8 @@ struct LegacyMigrationReceipt: Codable, Equatable {
     @ObservationIgnored private let fileManager: FileManager
     @ObservationIgnored private var removalsInProgress = Set<UUID>()
     @ObservationIgnored private var readOnlyIndex = false
+    /// So lange wartet das Entfernen auf einen laufenden Abgleich. Tests setzen es kürzer.
+    @ObservationIgnored var removalPatience: Duration = .seconds(10)
     @ObservationIgnored private var indexLastOpenedID: UUID?
 
     private var indexURL: URL { root.appendingPathComponent("library.json") }
@@ -197,20 +210,30 @@ struct LegacyMigrationReceipt: Codable, Equatable {
             error = "Die Entfernung dieser Reise ist noch offen. Bitte wähle erneut „Reise löschen“."
             return false
         }
-        guard let entry = entries.first(where: { $0.id == id }), entry.unavailableReason == nil else { return false }
+        guard let entry = entries.first(where: { $0.id == id }) else { return false }
+        if let reason = entry.unavailableReason {
+            // Vielleicht fehlte die Datei nur kurz, etwa bei gesperrtem Gerät. Jeder Tipp versucht es neu.
+            guard loadAlbum(at: tripURL(id))?.albumID == entry.albumID else {
+                error = reason + " Du kannst sie über „Reise löschen“ aus der Übersicht nehmen."
+                return false
+            }
+        }
         if activeID == id, activeStore != nil {
             refreshActiveEntry()
             return true
         }
         guard folderExists(id) else {
             markUnavailable(id, reason: "Der Reiseordner fehlt.")
+            error = "Die Dateien dieser Reise fehlen auf diesem iPhone."
             return false
         }
         // Build and validate the candidate first. A corrupt target must not
         // deactivate the currently usable trip.
         let store = storeFactory(tripURL(id), shareInbox, false)
         guard !store.loadFailed else {
-            markUnavailable(id, reason: store.error ?? "Die Reise konnte nicht geladen werden.")
+            let reason = store.error ?? "Die Reise konnte nicht geladen werden."
+            markUnavailable(id, reason: reason)
+            error = reason
             return false
         }
         if let current = activeStore {
@@ -292,7 +315,8 @@ struct LegacyMigrationReceipt: Codable, Equatable {
         if removal != .deviceOnly, let remote {
             let service = try syncServiceFactory()
             let wasActive = activeID == id
-            guard !wasActive || activeStore?.syncing != true else { throw RemovalFailure.busy }
+            // Ein laufender Abgleich ist gleich fertig. Erst wenn er hängt, soll die Person es noch einmal versuchen.
+            if wasActive, let store = activeStore, !(await store.waitForSync(upTo: removalPatience)) { throw RemovalFailure.busy }
             // Persist the guard before the request. A crash or failed local rollback must
             // never reopen the old invitation and silently rejoin a departed member.
             let pending = fileManager.fileExists(atPath: marker.path)
@@ -329,7 +353,7 @@ struct LegacyMigrationReceipt: Codable, Equatable {
             if folderExists(id) {
                 try ensureTrashDirectory()
                 try fileManager.moveItem(at: source, to: staged)
-                hasDiscardedTrips = true
+                refreshTrashStatus()
             }
         } catch {
             self.error = "Die Reise konnte nicht entfernt werden. \(error.localizedDescription)"
@@ -398,10 +422,18 @@ struct LegacyMigrationReceipt: Codable, Equatable {
     }
 
     private func refreshTrashStatus() {
+        discardedTrips = []
         guard fileManager.fileExists(atPath: trashURL.path) else { hasDiscardedTrips = false; return }
         do {
             try requireDirectory(trashURL)
-            hasDiscardedTrips = !(try fileManager.contentsOfDirectory(atPath: trashURL.path)).isEmpty
+            let folders = try fileManager.contentsOfDirectory(at: trashURL, includingPropertiesForKeys: nil)
+            hasDiscardedTrips = !folders.isEmpty
+            discardedTrips = folders.compactMap { url in
+                guard let id = discardedID(url), let data = loadAlbum(at: url) else { return nil }
+                let entry = makeEntry(id: id, origin: .blank, data: data)
+                return DiscardedTrip(id: url.lastPathComponent, title: entry.title, startDate: entry.startDate,
+                                     endDate: entry.endDate, wasShared: data.collaboration != nil)
+            }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         } catch {
             hasDiscardedTrips = false
             self.error = "Der Papierkorb ist nicht verfügbar."
@@ -433,6 +465,50 @@ struct LegacyMigrationReceipt: Codable, Equatable {
         }
     }
 
+    /// Holt eine entfernte Reise mit Fotos und PDFs zurück. Eine Gruppenreise kommt als eigene zurück,
+    /// denn mit dem Entfernen endete auch der Zugang zur Gruppe.
+    @discardableResult
+    func restoreDiscardedTrip(_ trip: DiscardedTrip) -> UUID? {
+        let folder = trashURL.appendingPathComponent(trip.id, isDirectory: true)
+        guard !readOnlyIndex, (try? requireDirectory(trashURL)) != nil, let old = discardedID(folder),
+              var data = loadAlbum(at: folder) else {
+            error = "Diese Reise lässt sich nicht mehr wiederherstellen."
+            return nil
+        }
+        // Liegt dieselbe Reise schon wieder in der Übersicht, bekommt die alte Kopie eine eigene Kennung.
+        let inUse = folderExists(old) || entries.contains { $0.id == old && $0.unavailableReason == nil }
+        let id = inUse ? UUID() : old
+        let target = tripURL(id)
+        let previous = entries
+        do {
+            let file = folder.appendingPathComponent("album.json")
+            let original = try Data(contentsOf: file)
+            if data.collaboration != nil || inUse {
+                if inUse { data.albumID = UUID().uuidString }
+                data.continueAsOwnTrip { self.fileManager.fileExists(atPath: folder.appendingPathComponent($0).path) }
+                try JSONEncoder().encode(data).write(to: file, options: .atomic)
+            }
+            do {
+                try fileManager.moveItem(at: folder, to: target)
+                entries.removeAll { $0.id == id }
+                entries.append(makeEntry(id: id, origin: .blank, data: data))
+                guard persistIndex() else { throw CocoaError(.fileWriteUnknown) }
+            } catch {
+                entries = previous
+                if folderExists(id) { try? fileManager.moveItem(at: target, to: folder) }
+                try? original.write(to: file, options: .atomic)
+                throw error
+            }
+        } catch {
+            refreshTrashStatus()
+            self.error = "Die Reise konnte nicht wiederhergestellt werden. \(error.localizedDescription)"
+            return nil
+        }
+        try? fileManager.removeItem(at: removalMarker(id))
+        refreshTrashStatus()
+        return id
+    }
+
     /// Only purge explicitly discarded copies. Never follow links or remove a failed rollback.
     func emptyTrash() throws {
         if !fileManager.fileExists(atPath: trashURL.path) { hasDiscardedTrips = false; return }
@@ -444,7 +520,7 @@ struct LegacyMigrationReceipt: Codable, Equatable {
                   !entries.contains(where: { $0.id == id }) else { continue }
             try fileManager.removeItem(at: url)
         }
-        hasDiscardedTrips = !(try fileManager.contentsOfDirectory(atPath: trashURL.path)).isEmpty
+        refreshTrashStatus()
         if hasDiscardedTrips { throw CocoaError(.fileWriteNoPermission) }
         try fileManager.removeItem(at: trashURL)
     }

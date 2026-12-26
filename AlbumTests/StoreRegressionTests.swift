@@ -351,6 +351,51 @@ final class StoreRegressionTests: XCTestCase {
         XCTAssertEqual(service.syncCount, 2)
     }
 
+    func testFailedSyncRetriesPendingChangesOnItsOwn() async throws {
+        let store = makeStore(at: makeRoot())
+        let service = StoreSyncProbe()
+        service.failNextSync = true
+        store.syncService = service
+        store.firstRetryDelay = .milliseconds(100)
+        store.data.collaboration = CollaborationState(tripID: UUID(), inviteToken: nil)
+        store.data.dirty = ["trip"]
+        XCTAssertTrue(store.persist())
+        let first = await store.sync()
+        XCTAssertFalse(first)
+        for _ in 0..<40 where service.syncCount < 2 { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertGreaterThanOrEqual(service.syncCount, 2)
+    }
+
+    func testRequestedSyncWaitsForTheRunningOneInsteadOfReportingFailure() async throws {
+        let store = makeStore(at: makeRoot())
+        let service = StoreSyncProbe()
+        service.pauseFirstSync = true
+        store.syncService = service
+        store.data.collaboration = CollaborationState(tripID: UUID(), inviteToken: nil)
+        XCTAssertTrue(store.persist())
+        let running = Task { await store.sync() }
+        while !service.firstSyncEntered { await Task.yield() }
+        let requested = Task { await store.syncNow() }
+        await Task.yield()
+        service.resumeFirstSync()
+        _ = await running.value
+        let result = await requested.value
+        XCTAssertTrue(result)
+        XCTAssertGreaterThanOrEqual(service.syncCount, 2)
+    }
+
+    func testDeferringKeepsChangesTheViewHasNotSeen() {
+        let store = makeStore(at: makeRoot())
+        let seen = Place(id: "idea", title: "Idee")
+        XCTAssertTrue(store.upsert(seen))
+        var newer = seen
+        newer.note = "Reserviert"
+        XCTAssertTrue(store.upsert(newer))
+        store.deferPlace(seen)
+        XCTAssertEqual(store.places.first?.note, "Reserviert")
+        XCTAssertEqual(store.places.first?.deferred, true)
+    }
+
     func testFailedSyncDoesNotCreateAutomaticRetryLoop() async throws {
         let store = makeStore(at: makeRoot())
         let service = StoreSyncProbe()

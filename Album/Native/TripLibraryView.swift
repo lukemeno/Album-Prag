@@ -381,6 +381,7 @@ struct TripLibraryView: View {
 private struct ProfilSheet: View {
     @Environment(TripLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
+    @State private var restored = 0
     @State private var confirmingPurge = false
     @AppStorage("album.myName") private var myName = ""
     @AppStorage(TageslichtAppearance.key) private var appearance: TageslichtAppearance = .automatic
@@ -421,6 +422,7 @@ private struct ProfilSheet: View {
                                 .accessibilityAddTraits(.isHeader)
                             Text("Entfernte Reisekopien bleiben hier, bis du den Papierkorb leerst.")
                                 .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+                            ForEach(library.discardedTrips) { trip in discardedRow(trip) }
                             Button("Papierkorb leeren", systemImage: "trash", role: .destructive) {
                                 confirmingPurge = true
                             }
@@ -477,6 +479,33 @@ private struct ProfilSheet: View {
             set: { library.isManagingAccount = $0 }
         )) {
             AccountDeletionView().environment(library)
+        }
+        .sensoryFeedback(.success, trigger: restored)
+    }
+
+    private func discardedRow(_ trip: DiscardedTrip) -> some View {
+        var info = TripInfo()
+        info.startDate = trip.startDate
+        info.endDate = trip.endDate
+        let details = [ReiseStil.zeitraum(info), trip.wasShared ? "kommt als eigene Reise zurück" : nil].compactMap { $0 }
+        return HStack(spacing: Stitch.Space.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(trip.title).schrift(.neben.semibold).foregroundStyle(ReiseStil.tinte).lineLimit(2)
+                if !details.isEmpty {
+                    Text(details.joined(separator: " · ")).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            Button {
+                withAnimation(.snappy) { if library.restoreDiscardedTrip(trip) != nil { restored += 1 } }
+            } label: {
+                Text("Zurückholen").schrift(.neben.semibold).foregroundStyle(ReiseStil.tinte)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(trip.title) zurückholen")
+            .accessibilityIdentifier("library-restore-trip")
         }
     }
 }

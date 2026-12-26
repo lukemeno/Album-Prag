@@ -54,6 +54,10 @@ private struct PlaceResolutionSnapshot: Equatable {
     private var shareContextActive: Bool
     private var pendingSync: Task<Void, Never>?
     private var syncRequestedWhileRunning = false
+    @ObservationIgnored private var pendingRetry: Task<Void, Never>?
+    @ObservationIgnored private var retryDelay: Duration?
+    /// Wartezeit nach dem ersten Fehlschlag; sie verdoppelt sich bis fünf Minuten. Tests setzen sie kürzer.
+    @ObservationIgnored var firstRetryDelay: Duration = .seconds(30)
     /// Test hooks keep the production services as the default while allowing paused, deterministic regressions.
     var openingHoursResolver: (@MainActor (Place) async -> String?)?
     var geocodeAddressResolver: (@MainActor (String) async -> CLLocationCoordinate2D?)?
@@ -505,6 +509,8 @@ private struct PlaceResolutionSnapshot: Equatable {
         lifecycleGeneration &+= 1
         pendingSync?.cancel()
         pendingSync = nil
+        pendingRetry?.cancel()
+        pendingRetry = nil
         photoResolutionCoordinator?.cancel()
     }
 
@@ -798,6 +804,8 @@ private struct PlaceResolutionSnapshot: Equatable {
         lifecycleGeneration &+= 1
         pendingSync?.cancel()
         pendingSync = nil
+        pendingRetry?.cancel()
+        pendingRetry = nil
         photoResolutionCoordinator?.cancel()
         await syncService?.stopRealtime()
         syncService = nil
@@ -813,7 +821,12 @@ private struct PlaceResolutionSnapshot: Equatable {
         }
     }
 
-    func deferPlace(_ place: Place) { var p = place; p.deferred = true; upsert(p) }
+    func deferPlace(_ place: Place) {
+        // Die Ansicht kann eine ältere Kopie halten; Notizen und Stimmen von inzwischen bleiben.
+        guard var current = places.first(where: { $0.id == place.id }) else { return }
+        current.deferred = true
+        upsert(current)
+    }
     func restoreDeferred(_ place: Place) {
         guard deferred.contains(where: { $0.id == place.id }),
               var current = places.first(where: { $0.id == place.id }) else { return }
@@ -1612,6 +1625,24 @@ private struct PlaceResolutionSnapshot: Equatable {
     @discardableResult func refreshForAssistantApply() async -> Bool {
         guard !loadFailed else { return false }
         guard isShared else { return true }
+        return await syncNow()
+    }
+
+    /// Wahr, sobald kein Abgleich mehr läuft; falsch, wenn er nach der Frist noch läuft.
+    func waitForSync(upTo limit: Duration) async -> Bool {
+        let deadline = ContinuousClock.now + limit
+        while syncing {
+            guard ContinuousClock.now < deadline, (try? await Task.sleep(for: .milliseconds(50))) != nil else { return false }
+        }
+        return true
+    }
+
+    /// Für Knöpfe, die ein Ergebnis versprechen: Läuft schon ein Abgleich, wartet dieser hier und holt danach den
+    /// neuesten Stand, statt den laufenden als Fehlschlag zu melden.
+    @discardableResult func syncNow() async -> Bool {
+        while syncing {
+            guard await waitForSync(upTo: .seconds(30)) else { return false }
+        }
         return await sync()
     }
 
@@ -1627,9 +1658,12 @@ private struct PlaceResolutionSnapshot: Equatable {
             syncRequestedWhileRunning = true
             return false
         }
+        pendingRetry?.cancel()
+        pendingRetry = nil
         syncing = true; syncStatus = "Album wird abgeglichen …"
         let revision = invitationRevision
         var succeeded = false
+        var accessAlreadyLost = false
         defer {
             syncing = false
             if (succeeded || revision != invitationRevision) && syncRequestedWhileRunning {
@@ -1662,6 +1696,7 @@ private struct PlaceResolutionSnapshot: Equatable {
             }
             syncStatus = service.hasMissingFiles ? "Synchronisiert · Einzelne Dateien fehlen noch" : "Synchronisiert"
             lastSyncAlert = nil
+            retryDelay = nil
             succeeded = true
             registerMe()
             await publishName(with: service)
@@ -1669,6 +1704,7 @@ private struct PlaceResolutionSnapshot: Equatable {
             guard isActive(generation), revision == invitationRevision else { return false }
             switch error {
             case AlbumSyncError.membershipLost:
+                accessAlreadyLost = data.collaboration?.requiresInvitation == true
                 data.collaboration?.requiresInvitation = true
                 syncStatus = "Lokal gespeichert · Gültige Einladung erneut öffnen"
             case AlbumSyncError.syncConflict:
@@ -1680,9 +1716,28 @@ private struct PlaceResolutionSnapshot: Equatable {
                 if var metadata = data.collectionSync[id] { metadata.lastErrorCode = String(describing: error); data.collectionSync[id] = metadata }
             }
             _ = persist()
-            presentSyncError(error)
+            // Dass der Zugang fehlt, steht ab dann in den Einstellungen und nicht bei jedem Start im Weg.
+            if !accessAlreadyLost { presentSyncError(error) }
+            scheduleRetry(after: error)
         }
         return succeeded
+    }
+
+    /// Vorgemerkte Änderungen sollen auch ohne neuen Anlass ankommen, aber einen gestörten Server nicht bedrängen.
+    private func scheduleRetry(after failure: Error) {
+        guard callbacksActive, !data.dirty.isEmpty, data.collaboration?.requiresInvitation != true else { return }
+        switch failure {
+        case AlbumSyncError.membershipLost, AlbumSyncError.protocolUpgradeRequired, AlbumSyncError.missingConfiguration: return
+        default: break
+        }
+        let delay = retryDelay ?? firstRetryDelay
+        retryDelay = min(delay * 2, .seconds(300))
+        pendingRetry = Task { [weak self] in
+            do { try await Task.sleep(for: delay) } catch { return }
+            // Ab hier gehört der Durchgang sich selbst und bricht sich beim Aufräumen nicht ab.
+            self?.pendingRetry = nil
+            await self?.sync()
+        }
     }
 
     @ObservationIgnored private var lastSyncAlert: String?
