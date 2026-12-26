@@ -277,9 +277,9 @@ struct TripMemoriesView: View {
             : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
         return layout {
             Button { selectedPlace = place } label: {
-                HStack(spacing: Stitch.Space.s) {
-                    ReiseOrtsbild(place: place, root: store.root, width: 160)
-                        .frame(width: 64, height: 64)
+                layout {
+                    ReiseOrtsbild(place: place, root: store.root, width: stacked ? 640 : 160)
+                        .frame(width: stacked ? nil : 64, height: stacked ? 160 : 64)
                         .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
