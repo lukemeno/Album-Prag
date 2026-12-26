@@ -27,6 +27,14 @@ struct AlbumExperienceRoot: View {
     @Environment(\.createOwnTrip) private var createOwnTrip
     @AppStorage("album.myName") private var myName = ""
     @State private var openIdeas = 0
+    /// Mitte der Reisekarte, aus der die offene Reise gewachsen ist.
+    @State private var cardAnchor = UnitPoint.center
+
+    /// Eine Reise wächst aus ihrer Karte und schrumpft beim Schließen dorthin zurück. Die Übersicht bleibt dahinter stehen.
+    private var tripTransition: AnyTransition {
+        guard !reduceMotion, library.activeStore != nil else { return .opacity }
+        return .scale(scale: 0.55, anchor: cardAnchor).combined(with: .opacity)
+    }
 
     /// Die alte Einzelkarte wird nur in expliziten Tests verwendet.
     private var legacyHomeFixture: Bool {
@@ -68,64 +76,14 @@ struct AlbumExperienceRoot: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            if let store = library.activeStore {
-                if showingTrip {
-                    VStack(spacing: 0) {
-                        // Auf der Reise zeigt die Fokuskarte denselben Halt, dort keine Pille.
-                        // Auf Reise und Tag steht der Halt schon auf der Seite. Meldungen erscheinen unten über dem Dock.
-                        TageslichtIsland(state: island, suppressed: overlayBlocked || clipboardOffer,
-                                         showPreview: false, showStop: section != .plan && section != .day,
-                                         showNotices: false)
-                        if clipboardOffer && !overlayBlocked {
-                            NativeClipboardNote(onPaste: pasteClipboard, onDismiss: { clipboardOffer = false })
-                                .padding(.top, Stitch.Space.s)
-                        }
-                        NativeTripExperience(section: $section, sheet: $sheet,
-                                             namespace: tripCardNamespace,
-                                             onHome: { closeTrip() },
-                                             onAssistant: { prompt in openAssistant(prompt) },
-                                             onNativeShare: {
-#if DEBUG && targetEnvironment(simulator)
-                                                 nativeShareSheet = true
-#endif
-                                             },
-                                             onFanOpenChanged: { fanOpen = $0 },
-                                             noticesSuppressed: overlayBlocked || clipboardOffer)
-                    }
-                    .background(ReiseStil.papier.ignoresSafeArea(edges: .top))
-                    .environment(island)
-                    .environment(store)
-                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
-                } else {
-                    NativeHomeView(namespace: tripCardNamespace,
-                                   openTrip: { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.32)) { showingTrip = true } },
-                                   openLibrary: { _ = library.showLibrary() })
-                        .environment(store)
-                        .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
-                }
-            } else {
-                VStack(spacing: 0) {
-                    TripLibraryView()
-                        .environment(\.showReadyTrips, { readyTripsFor = $0 })
-                    if !library.entries.isEmpty {
-                        TageslichtDock(selection: Binding(get: { .plan }, set: { target in
-                            guard target != .plan, library.restoreLastOpenedTrip() else { return }
-                            section = target
-                        }), ideasCount: openIdeas)
-                        .padding(.horizontal, Stitch.Space.page)
-                        .padding(.vertical, TageslichtMetrics.dockAbstand)
-                        .task(id: library.lastOpenedID) {
-                            openIdeas = library.openIdeaCount(for: isExampleTrip ? "Du" : myName)
-                        }
-                    }
-                }
-                .background(ReiseStil.papier.ignoresSafeArea())
-            }
+        ZStack {
+            stage
+                .environment(newIdeas)
+                .id(library.activeID)
+                .transition(tripTransition)
+                .zIndex(library.activeStore == nil ? 0 : 1)
         }
         .background(Stitch.paper.ignoresSafeArea())
-        .environment(newIdeas)
-        .id(library.activeID)
         .sheet(item: $sheet, onDismiss: {
             assistantSession?.cancel()
             assistantSession = nil
@@ -252,6 +210,66 @@ struct AlbumExperienceRoot: View {
         }
     }
 
+    private var stage: some View {
+        ZStack(alignment: .bottom) {
+            if let store = library.activeStore {
+                if showingTrip || !legacyHomeFixture {
+                    VStack(spacing: 0) {
+                        // Auf der Reise zeigt die Fokuskarte denselben Halt, dort keine Pille.
+                        // Auf Reise und Tag steht der Halt schon auf der Seite. Meldungen erscheinen unten über dem Dock.
+                        TageslichtIsland(state: island, suppressed: overlayBlocked || clipboardOffer,
+                                         showPreview: false, showStop: section != .plan && section != .day,
+                                         showNotices: false)
+                        if clipboardOffer && !overlayBlocked {
+                            NativeClipboardNote(onPaste: pasteClipboard, onDismiss: { clipboardOffer = false })
+                                .padding(.top, Stitch.Space.s)
+                        }
+                        NativeTripExperience(section: $section, sheet: $sheet,
+                                             namespace: tripCardNamespace,
+                                             onHome: { closeTrip() },
+                                             onAssistant: { prompt in openAssistant(prompt) },
+                                             onNativeShare: {
+#if DEBUG && targetEnvironment(simulator)
+                                                 nativeShareSheet = true
+#endif
+                                             },
+                                             onFanOpenChanged: { fanOpen = $0 },
+                                             noticesSuppressed: overlayBlocked || clipboardOffer)
+                    }
+                    .background(ReiseStil.papier.ignoresSafeArea(edges: .top))
+                    .environment(island)
+                    .environment(store)
+                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+                } else {
+                    NativeHomeView(namespace: tripCardNamespace,
+                                   openTrip: { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.32)) { showingTrip = true } },
+                                   openLibrary: { _ = library.showLibrary() })
+                        .environment(store)
+                        .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
+                }
+            } else {
+                VStack(spacing: 0) {
+                    TripLibraryView()
+                        .environment(\.reiseOeffnetVon, { cardAnchor = $0 })
+                        .environment(\.showReadyTrips, { readyTripsFor = $0 })
+                    if !library.entries.isEmpty {
+                        TageslichtDock(selection: Binding(get: { .plan }, set: { target in
+                            guard target != .plan, library.restoreLastOpenedTrip() else { return }
+                            section = target
+                        }), ideasCount: openIdeas)
+                        .padding(.horizontal, Stitch.Space.page)
+                        .padding(.vertical, TageslichtMetrics.dockAbstand)
+                        .task(id: library.lastOpenedID) {
+                            openIdeas = library.openIdeaCount(for: isExampleTrip ? "Du" : myName)
+                        }
+                    }
+                }
+                .background(ReiseStil.papier.ignoresSafeArea())
+            }
+        }
+        .background(Stitch.paper.ignoresSafeArea())
+    }
+
     /// Eingeladene landen direkt bei den Ideen, über die sie abstimmen können. Vorher fragt die App nach dem Namen.
     private func arriveFromInvitation() {
         guard let id = library.joinedInvitationID else { return }
@@ -317,8 +335,10 @@ struct AlbumExperienceRoot: View {
     }
 
     private func closeTrip() {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) { showingTrip = false }
-        _ = library.showLibrary()
+        withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.92)) {
+            showingTrip = false
+            _ = library.showLibrary()
+        }
     }
 
     private var explicitQAName: Bool {

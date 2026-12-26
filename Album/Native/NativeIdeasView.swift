@@ -207,9 +207,9 @@ struct NativeIdeasView: View {
             } else {
                 KopfPersonen { sheet = .sharing }
             }
-            if mode != .stack || showsCompletion {
-                if mode != .collection { moreMenu }
-            } else if hasNoIdeas && lastDecision == nil {
+            if mode != .stack { EmptyView() }
+            else if showsCompletion { moreMenu }
+            else if hasNoIdeas && lastDecision == nil {
                 Button { mode = .collection } label: { Image(systemName: "tray") }
                     .buttonStyle(HeaderIconButton())
                     .accessibilityLabel("Sammlung")
@@ -225,14 +225,8 @@ struct NativeIdeasView: View {
 
     private var moreMenu: some View {
         Menu {
-            if showsCompletion {
-                Button("Alle Ideen", systemImage: "list.bullet") { openList() }
-                Button("Sammlung", systemImage: "tray") { mode = .collection }
-            }
-            Button("Bilder ergänzen", systemImage: "arrow.clockwise") {
-                Task { await store.refreshPlaceImages(force: false) }
-            }
-            .accessibilityIdentifier("native-refresh-images")
+            Button("Alle Ideen", systemImage: "list.bullet") { openList() }
+            Button("Sammlung", systemImage: "tray") { mode = .collection }
         } label: { HeaderIconLabel(symbol: "ellipsis") }
             .accessibilityLabel("Ideenbereiche")
     }
@@ -559,7 +553,9 @@ struct NativeIdeasView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Stitch.Space.xs) {
                     ForEach(categories + [sortedOut], id: \.self) { item in
-                        FilterChip(title: item, selected: category == item) { category = item }
+                        FilterChip(title: item, selected: category == item) {
+                            withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { category = item }
+                        }
                     }
                 }
                 .padding(.horizontal, Stitch.Space.page)
@@ -580,7 +576,10 @@ struct NativeIdeasView: View {
                                       skipped.remove(place.id)
                                       priorityID = place.id
                                       mode = .stack
-                                  }, vote: { decide(place, $0) })
+                                  }, vote: { choice in
+                                      withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { _ = decide(place, choice) }
+                                      Haptik.ablegen()
+                                  })
                 }
             }
         }
@@ -605,7 +604,7 @@ struct NativeIdeasView: View {
                             Text(place.category).schrift(.klein).foregroundStyle(Stitch.inkSoft)
                         }
                         if type < .xxLarge { Spacer(minLength: 0) }
-                        Button("Zurückholen") { withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { store.restoreDeferred(place) } }
+                        Button("Zurückholen") { Haptik.ablegen(); withAnimation(reduceMotion ? nil : Stitch.Motion.panel) { store.restoreDeferred(place) } }
                             .buttonStyle(TextActionButton())
                             .accessibilityLabel("\(place.title) zurückholen")
                             .accessibilityIdentifier("restore-dismissed-\(place.id)")
@@ -686,7 +685,6 @@ struct NativeIdeaStackCard: View {
         }
         Button("Auf Tag legen", systemImage: "calendar") { addingDay = true }
         Button("Bearbeiten", systemImage: "pencil") { sheet = .add(place) }
-        Button("Ausblenden", systemImage: "eye.slash") { store.deferPlace(place) }
         Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
     }
 
@@ -746,7 +744,7 @@ private struct NativeIdeaRow: View {
         Button { sheet = .detail(place.id) } label: {
             OrtInhalt(place: place, root: root, subtitle: rowSubtitle)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ZeilenDruck())
         .accessibilityLabel("\(place.title), \(place.category)")
         .accessibilityValue(status)
         .accessibilityIdentifier("native-idea-\(place.id)")
@@ -773,7 +771,6 @@ private struct NativeIdeaRow: View {
         }
         Button("Auf Tag legen", systemImage: "calendar") { addingDay = true }
         Button("Bearbeiten", systemImage: "pencil") { sheet = .add(place) }
-        Button("Ausblenden", systemImage: "eye.slash") { store.deferPlace(place) }
         Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
     }
 

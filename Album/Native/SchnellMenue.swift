@@ -112,7 +112,7 @@ struct SchnellMenue: View {
         } label: {
             PlusKreis().rotationEffect(.degrees(isOpen ? 45 : 0))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RundDruck())
         .accessibilityLabel(isOpen ? "Aktionen schließen" : "Aktionen öffnen")
         .accessibilityIdentifier("native-fab")
         .accessibilityFocused($focus, equals: "native-fab")

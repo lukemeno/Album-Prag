@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreLocation
+import PhotosUI
 
 /// Ordnet besuchte Orte und eigene Fotos den Reisetagen zu. „Besucht“ wird hier abgeleitet, nicht
 /// gespeichert: abgehakt, ein Foto direkt am Ort oder ein Foto am geplanten Tag in dessen Nähe.
@@ -43,7 +44,14 @@ struct AlbumRecap {
         var placesByDay = Dictionary(grouping: visited, by: \.plannedDate)
         var photosByDay: [TripDay: [TripMemoryPhoto]] = [:]
         var other: [TripMemoryPhoto] = []
+        // Ein Foto, das jemand einem Ort zugeordnet hat, steht bei diesem Ort, egal wann es entstanden ist.
+        let visitedDay = Dictionary(visited.map { ($0.id, $0.plannedDate) }, uniquingKeysWith: { first, _ in first })
+        var undatedPhotos: [TripMemoryPhoto] = []
         for photo in photos {
+            if let placeID = photo.placeID, let placeDay = visitedDay[placeID] {
+                if let placeDay { photosByDay[placeDay, default: []].append(photo) } else { undatedPhotos.append(photo) }
+                continue
+            }
             guard let day = photoDay[photo.id] else { continue }
             if !tripHasDates || calendar.contains(day) { photosByDay[day, default: []].append(photo) } else { other.append(photo) }
         }
@@ -53,7 +61,7 @@ struct AlbumRecap {
             Day(day: day, places: (placesByDay[day] ?? []).sorted { ($0.dayOrder ?? .max, $0.title, $0.id) < ($1.dayOrder ?? .max, $1.title, $1.id) },
                 photos: photosByDay[day] ?? [])
         }
-        if !undated.isEmpty { days.append(Day(day: nil, places: undated.sorted { ($0.title, $0.id) < ($1.title, $1.id) }, photos: [])) }
+        if !undated.isEmpty { days.append(Day(day: nil, places: undated.sorted { ($0.title, $0.id) < ($1.title, $1.id) }, photos: undatedPhotos)) }
         self.days = days
         otherPhotos = other
     }
@@ -71,6 +79,11 @@ struct TripMemoriesView: View {
     @State private var returnToMap = false
     @State private var selectedPlace: Place?
     @State private var viewing: PhotoViewing?
+    @State private var photoPlace: Place?
+    @State private var pickingPhoto = false
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var photoFailed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var embedded = false
     /// Im Tab: Der Kopf scrollt mit und führt hierüber zu „Deine Reisen“.
@@ -102,6 +115,13 @@ struct TripMemoriesView: View {
             .toolbar(embedded ? .hidden : .visible, for: .navigationBar)
             .sheet(item: $selectedPlace) { PlaceDetail(placeID: $0.id) }
             .photoViewer($viewing, root: store.root)
+            .photosPicker(isPresented: $pickingPhoto, selection: $pickedPhoto, matching: .images)
+            .task(id: pickedPhoto) { await addPickedPhoto() }
+            .alert("Foto konnte nicht gespeichert werden", isPresented: $photoFailed) {
+                Button("Schließen", role: .cancel) {}
+            } message: {
+                Text("Wähle das Foto bitte noch einmal aus.")
+            }
             .fullScreenCover(item: $story, onDismiss: {
                 island?.storyPresented = false
                 if returnToMap { returnToMap = false; openMap() }
@@ -274,6 +294,19 @@ struct TripMemoriesView: View {
         .accessibilityIdentifier(identifier)
     }
 
+    /// Das gewählte Foto landet direkt bei seinem Ort; die Karte wird dort zum Bild.
+    private func addPickedPhoto() async {
+        guard let item = pickedPhoto, let place = photoPlace else { return }
+        let data = try? await item.loadTransferable(type: Data.self)
+        guard !Task.isCancelled else { return }
+        let saved = withAnimation(reduceMotion ? nil : Stitch.Motion.panel) {
+            data.flatMap { store.addTripMemory(data: $0, placeID: place.id) }
+        }
+        if saved != nil { Haptik.erfolg() } else { photoFailed = true }
+        pickedPhoto = nil
+        photoPlace = nil
+    }
+
     private func emptyPlaceCard(_ place: Place) -> some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
         let layout = stacked
@@ -302,10 +335,13 @@ struct TripMemoriesView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ZeilenDruck())
             .accessibilityLabel("Ort ansehen: \(place.title)")
-            if let onPhotos {
-                Button(action: onPhotos) {
+            if onPhotos != nil {
+                Button {
+                    photoPlace = place
+                    pickingPhoto = true
+                } label: {
                     Label("Foto", systemImage: "photo.badge.plus")
                         .schrift(.klein.semibold)
                         .foregroundStyle(ReiseStil.link)
@@ -313,7 +349,7 @@ struct TripMemoriesView: View {
                         .frame(minHeight: Stitch.Size.touch)
                         .background(ReiseStil.auswahl, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(KartenDruck())
                 .accessibilityLabel("Foto für \(place.title) hinzufügen")
             }
         }

@@ -8,6 +8,8 @@ struct TageslichtDock: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .caption2) private var tabWidth: CGFloat = 56
+    /// Zählt hoch, wenn eine Idee dazukommt: Das Symbol hüpft und zeigt, wo sie gelandet ist.
+    @State private var arrivals = 0
 
     var body: some View {
         Group {
@@ -21,6 +23,7 @@ struct TageslichtDock: View {
             }
         }
         .frame(maxWidth: 288)
+        .onChange(of: ideasCount) { old, new in if new > old { arrivals += 1 } }
     }
 
     private var compactTabs: some View {
@@ -82,11 +85,15 @@ struct TageslichtDock: View {
                 Image(systemName: tab.icon)
                     .resizable()
                     .scaledToFit()
+                    .symbolEffect(.bounce, options: .speed(1.2), value: arrivals)
+                    .symbolEffectsRemoved(reduceMotion)
                     .frame(maxWidth: 22, maxHeight: 20)
                 Text(ideasCount > 99 ? "99+" : String(ideasCount))
                     .font(.caption2.weight(.bold).monospacedDigit())
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .lineLimit(1)
+                    .contentTransition(reduceMotion ? .identity : .numericText(value: Double(ideasCount)))
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: ideasCount)
                     .minimumScaleFactor(0.8)
                     .foregroundStyle(ReiseStil.papier)
                     .padding(.horizontal, Stitch.Space.xxs)

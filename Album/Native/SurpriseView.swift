@@ -101,7 +101,8 @@ struct SurpriseView: View {
     private func moodRow(_ mood: SurpriseMood) -> some View {
         let selected = moods.contains(mood)
         return Button {
-            moods.formSymmetricDifference([mood])
+            Haptik.auswahl()
+            withAnimation(reduceMotion ? nil : Stitch.Motion.press) { moods.formSymmetricDifference([mood]) }
         } label: {
             HStack(spacing: Stitch.Space.s) {
                 // Bei großer Schrift braucht der Text die ganze Zeile, sonst bricht er mitten im Wort.
@@ -119,6 +120,7 @@ struct SurpriseView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .accessibilityHidden(true)
             }
             .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.tinte)
@@ -128,7 +130,7 @@ struct SurpriseView: View {
                         in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("surprise-mood-\(mood.rawValue)")
     }

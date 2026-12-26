@@ -156,14 +156,14 @@ struct NativeTripExperience: View {
         case .ideas:
             let collecting = ideasMode == .collection
             Button { sheet = collecting ? .collectionComposer : .add(Place(title: "", author: store.me)) } label: { PlusKreis() }
-                .buttonStyle(.plain)
+                .buttonStyle(RundDruck())
                 .accessibilityLabel(collecting ? "Sammeln" : "Neue Idee")
                 .accessibilityIdentifier("native-new-place")
         case .day:
             addToDay
         case .album:
             Button { sheet = .memories } label: { PlusKreis() }
-                .buttonStyle(.plain)
+                .buttonStyle(RundDruck())
                 .accessibilityLabel("Fotos hinzufügen")
                 .accessibilityIdentifier("album-add-photos")
         case .map:
@@ -188,7 +188,11 @@ struct NativeTripExperience: View {
                     Button("Neuer Ort", systemImage: "plus", action: newPlace)
                     Section("Offene Ideen") {
                         ForEach(store.inbox) { idea in
-                            Button(idea.title) { store.assign(idea, toDate: day) }
+                            Button(idea.title) {
+                                store.assign(idea, toDate: day)
+                                Haptik.ablegen()
+                                island.confirm("\(idea.title) liegt auf \(store.tripCalendar.dayTitle(day))")
+                            }
                         }
                     }
                 } label: { PlusKreis() }
@@ -196,7 +200,7 @@ struct NativeTripExperience: View {
                 Button(action: newPlace) { PlusKreis() }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RundDruck())
         .accessibilityLabel("Ort ergänzen")
         .accessibilityIdentifier("studio-day-add")
     }
@@ -319,6 +323,7 @@ struct NativeTripView: View {
     @Environment(\.dynamicTypeSize) private var type
     @State private var removalRequest: TripLibraryEntry?
     @State private var story: TripRecapSnapshot?
+    @State private var distributing = false
     @Binding var sheet: NativeSheet?
     let onAssistant: (String?) -> Void
     let onNativeShare: () -> Void
@@ -350,6 +355,7 @@ struct NativeTripView: View {
             }
         }
         .tripRemoval(request: $removalRequest)
+        .sheet(isPresented: $distributing) { DayPlanPreview() }
         .fullScreenCover(item: $story) { snapshot in
             TripRecapStory(snapshot: snapshot, root: store.root, openMap: openMap)
         }
@@ -441,7 +447,8 @@ struct NativeTripView: View {
         }
     }
 
-    /// Die eine Hauptaktion je Reisephase: vorher sammeln, unterwegs loslaufen.
+    /// Die eine Hauptaktion ist immer der nächste sinnvolle Schritt:
+    /// Zeitraum, dann abstimmen, dann verteilen, unterwegs loslaufen, am Ende des Tages Fotos.
     @ViewBuilder private func tripAction(_ focus: PlanStop?, dated: Bool) -> some View {
         if !dated {
             Button("Zeitraum festlegen", systemImage: "calendar") { sheet = .editTrip(focusDates: true) }
@@ -450,6 +457,19 @@ struct NativeTripView: View {
             addIdea
         } else if calendar.phase == .during, let place = focus?.place, place.coordinate != nil {
             RouteKnopf(place: place).accessibilityIdentifier("native-next-route")
+        } else if calendar.phase == .during, let stops = presentation?.stops, !stops.isEmpty, stops.allSatisfy(\.visited) {
+            Button("Fotos vom Tag hinzufügen", systemImage: "photo.badge.plus") { sheet = .memories }
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("trip-day-photos")
+        } else if !store.inbox.isEmpty {
+            let count = store.inbox.count == 1 ? "1 Idee" : "\(store.inbox.count) Ideen"
+            Button(store.isShared ? "Über \(count) abstimmen" : "\(count) entscheiden", systemImage: "rectangle.stack", action: openIdeas)
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("trip-vote-ideas")
+        } else if DayPlanPreview.agreedIdeas(in: store).contains(where: { $0.plannedDate == nil }) {
+            Button("Auf Tage verteilen", systemImage: "calendar.badge.plus") { distributing = true }
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("trip-distribute")
         } else {
             addIdea
         }
@@ -480,9 +500,9 @@ struct NativeTripView: View {
                         }
                         quietRow("Tage ansehen", days == 1 ? "1 Tag" : "\(days) Tage", "list.bullet", "native-open-dayplan", action: openDay)
                         rule
-                        quietRow("Ausgaben", "Kosten aufteilen", "eurosign", "native-group-expenses") { sheet = .expenses }
+                        quietRow("Ausgaben", store.expenseSummary, "eurosign", "native-group-expenses") { sheet = .expenses }
                         rule
-                        quietRow("Unterlagen", "Flüge, Hotel und PDFs", "doc.text", "native-group-documents") { sheet = .documents }
+                        quietRow("Unterlagen", store.documentSummary, "doc.text", "native-group-documents") { sheet = .documents }
                     }
                     .padding(.horizontal, Stitch.Space.m)
                     .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
@@ -574,7 +594,7 @@ struct NativeTripView: View {
             .padding(.vertical, Stitch.Space.s)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ZeilenDruck())
         .accessibilityIdentifier(identifier)
     }
 
@@ -709,8 +729,8 @@ struct NativeTripView: View {
                 .accessibilityIdentifier("native-open-dayplan")
             }
             if stops.isEmpty {
+                // Offene Ideen stehen schon in der Hauptaktion unten.
                 Text("Noch nichts geplant").schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
-                nextIdea
             } else if later.isEmpty {
                 Text("Danach habt ihr frei.").schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
             } else {
@@ -720,7 +740,7 @@ struct NativeTripView: View {
                             HaltZeile(number: index + 1, stop: stop, next: stop.id == next?.id,
                                       detail: stop.fussweg ?? stop.place.category, connected: stop.id != later.last?.element.id)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ZeilenDruck())
                         .accessibilityIdentifier("trip-stop-\(stop.id)")
                     }
                 }
@@ -733,24 +753,21 @@ struct NativeTripView: View {
 
     // MARK: Weitere Bereiche (früher „Gruppe“)
 
+    /// Nur, was sonst keinen Platz hat, mit dem echten Stand darunter. Fotos gehören ins Album,
+    /// die Reisehilfe ins Plus und die Gruppe in den Kopf. Wer allein plant, bekommt hier die Einladung.
     private var moreCard: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ActionRow(title: "Mitreisende", subtitle: companions.isEmpty ? "Gemeinsam planen" : (companions + ["Du"]).joined(separator: ", "),
-                      symbol: "person.2", mat: Stitch.Stamp.mint) { sheet = .sharing }
-                .accessibilityIdentifier("native-group-sharing")
-            rule
-            ActionRow(title: "Unterlagen", subtitle: "Flüge, Hotel und PDFs", symbol: "doc.text", mat: Stitch.Stamp.sky) { sheet = .documents }
+            if companions.isEmpty {
+                ActionRow(title: "Mitreisende einladen", subtitle: "Zusammen Ideen sammeln und abstimmen",
+                          symbol: "person.badge.plus", mat: Stitch.Stamp.mint) { sheet = .sharing }
+                    .accessibilityIdentifier("native-group-sharing")
+                rule
+            }
+            ActionRow(title: "Unterlagen", subtitle: store.documentSummary, symbol: "doc.text", mat: Stitch.Stamp.sky) { sheet = .documents }
                 .accessibilityIdentifier("native-group-documents")
             rule
-            ActionRow(title: "Ausgaben", subtitle: "Kosten aufteilen", symbol: "eurosign.circle", mat: Stitch.Stamp.butter) { sheet = .expenses }
+            ActionRow(title: "Ausgaben", subtitle: store.expenseSummary, symbol: "eurosign.circle", mat: Stitch.Stamp.butter) { sheet = .expenses }
                 .accessibilityIdentifier("native-group-expenses")
-            rule
-            ActionRow(title: "Fotos", subtitle: "Kamera und Mediathek", symbol: "photo.stack", mat: Stitch.Stamp.rose) { sheet = .memories }
-                .accessibilityIdentifier("native-group-memories")
-            rule
-            ActionRow(title: "Reisehilfe",
-                      subtitle: AssistantService.isLocal ? "Deine Pläne und Orte" : "Fragen zur Reise", symbol: "sparkles", mat: Stitch.Stamp.lilac) { onAssistant(nil) }
-                .accessibilityIdentifier("assistant-launch")
         }
         .stitchCard()
     }
@@ -786,6 +803,7 @@ struct DayChoiceSheet: View {
                             let stops = count == 0 ? "Noch frei" : count == 1 ? "1 Halt" : "\(count) Halte"
                             Button {
                                 store.assign(place, toDate: day)
+                                Haptik.ablegen()
                                 close()
                             } label: {
                                 HStack(spacing: Stitch.Space.s) {
@@ -800,7 +818,7 @@ struct DayChoiceSheet: View {
                                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(ZeilenDruck())
                             .accessibilityLabel(store.tripCalendar.dayTitle(day))
                             .accessibilityValue(stops)
                             .accessibilityAddTraits(place.plannedDate == day ? .isSelected : [])
@@ -814,7 +832,7 @@ struct DayChoiceSheet: View {
             .scrollIndicators(.hidden)
             .festeAktion {
                 Button("Noch offen lassen") {
-                    if place.franked { store.assign(place, toDate: nil) }
+                    if place.franked { store.assign(place, toDate: nil); Haptik.auswahl() }
                     close()
                 }
                 .buttonStyle(StitchButton())

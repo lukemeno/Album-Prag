@@ -108,6 +108,7 @@
 		758EF5A135BFE61254A29749 /* AssistantService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 063EBAEF481875CED99A6755 /* AssistantService.swift */; };
 		7DD4354CEFFA22B8A6A16E7F /* TripRecapStoryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D9DB15C3CAF856B6902C604 /* TripRecapStoryUITests.swift */; };
 		7EF4983F949B9AC2490908B7 /* TodayHero.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAC8F3CDE85842705507343B /* TodayHero.swift */; };
+		3794CB2C79BE1BDA425562E4 /* Bewegung.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F7F1860F6C0596ECD42FF1 /* Bewegung.swift */; };
 		806D12E85D8E1078D510ED7B /* IdeaDecisionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E6FE119AA2FE02DA7DBFFB0 /* IdeaDecisionTests.swift */; };
 		82B985A9E054F2306C718B8C /* AlbumMotionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF18804D14A00730CE4A1FE6 /* AlbumMotionUITests.swift */; };
 		8375B132B105C15393ABA325 /* TripDestinationLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4C1382C17D0185428832565 /* TripDestinationLookup.swift */; };
@@ -381,6 +382,7 @@
 		F881ED1D64D15727DAC45FBC /* ScreenKatalogUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenKatalogUITests.swift; sourceTree = "<group>"; };
 		F8C49AF297EF78BFCEE76339 /* NativeTravelExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTravelExtras.swift; sourceTree = "<group>"; };
 		FAC8F3CDE85842705507343B /* TodayHero.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayHero.swift; sourceTree = "<group>"; };
+		D3F7F1860F6C0596ECD42FF1 /* Bewegung.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bewegung.swift; sourceTree = "<group>"; };
 		FFA906E0D1A4DDEF633C78B4 /* InvitationAccessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvitationAccessTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -435,6 +437,7 @@
 				318C8C634E1B23604A8F82A3 /* TageslichtTheme.swift */,
 				F3E3AF3A74AF099ABE7577AC /* TodayFocusCard.swift */,
 				FAC8F3CDE85842705507343B /* TodayHero.swift */,
+				D3F7F1860F6C0596ECD42FF1 /* Bewegung.swift */,
 				95B4AA49B4FBBAA0AD5CE0E1 /* TodayPresentation.swift */,
 				EB703653B47E59108E40CF5E /* TodaySunArc.swift */,
 				37FA8DC254124DDCE36D7B6C /* TodayWalletView.swift */,
@@ -926,6 +929,7 @@
 				3AAC95BF9B2098BBB7BD6E3D /* TageslichtTheme.swift in Sources */,
 				3060A068E1F20E547338D176 /* TodayFocusCard.swift in Sources */,
 				7EF4983F949B9AC2490908B7 /* TodayHero.swift in Sources */,
+				3794CB2C79BE1BDA425562E4 /* Bewegung.swift in Sources */,
 				CB3471E3AC56D821B68B66FE /* TodayPresentation.swift in Sources */,
 				912B2B4FC5774A231CE5E6AF /* TodaySunArc.swift in Sources */,
 				7326AA0C6C228F47D72DB0E6 /* TodayWalletView.swift in Sources */,
