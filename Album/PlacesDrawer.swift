@@ -403,8 +403,12 @@ struct PlacesDrawer: View {
             .overlay(alignment: .bottom) { WeicherRand(color: Stitch.paper, height: 32).ignoresSafeArea(edges: .bottom) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if detent == .full && !isLandscape {
-                    Button { move(to: .half) } label: { Label("Karte wieder anzeigen", systemImage: "map") }
+                    Button { move(to: .half) } label: {
+                        // In sehr großer Schrift reicht ein Wort, sonst nimmt der Knopf der Liste den Platz.
+                        Label(dynamicTypeSize.isAccessibilitySize ? "Karte" : "Karte wieder anzeigen", systemImage: "map")
+                    }
                         .buttonStyle(StitchButton())
+                        .accessibilityLabel("Karte wieder anzeigen")
                         .padding(.horizontal, Stitch.Space.page)
                         .padding(.top, Stitch.Space.xs)
                         .padding(.bottom, Stitch.Space.s)

@@ -177,8 +177,8 @@ final class ScreenKatalogUITests: XCTestCase {
         openTab(tab)
     }
 
-    private func openMap() {
-        openPragueTab("day")
+    private func openMap(_ variant: Variant = .normal) {
+        openPragueTab("day", variant)
         tap("studio-day-map")
         expect(app.descendants(matching: .any)["map-search"].firstMatch, "Karte")
     }
@@ -349,6 +349,17 @@ final class ScreenKatalogUITests: XCTestCase {
         tap("Liste ausklappen")
         expect(app.buttons["Liste einklappen"], "Volle Ortsliste")
         shot("28-karte-liste")
+    }
+
+    /// In sehr großer Schrift darf der feste Knopf unten der Liste nicht den Platz nehmen.
+    func test28_KartenlisteAX3() {
+        openMap(.ax3)
+        shot("27-karte", .ax3)
+        tap("Liste ausklappen")
+        let button = app.buttons["map-show-map"]
+        expect(button, "Karte wieder anzeigen")
+        shot("28-karte-liste", .ax3)
+        XCTAssertLessThan(button.frame.height, 110)
     }
 
     func test29_Ort() {
