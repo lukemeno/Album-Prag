@@ -12,7 +12,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: pruefen-${{ github.ref }}
+  group: pruefung-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 120
     env:
       GERAET: ${{ needs.auswahl.outputs.geraet }}
-    steps:
+    steps: &bauschritte
       - uses: actions/checkout@v4
       - name: Bauen
         id: bauen
@@ -82,10 +82,20 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  oberflaeche:
+  # Ein verworfener Job meldet weder success noch failure noch skipped. Nur dann gibt es einen zweiten Versuch.
+  bauen_nachholen:
     needs: [auswahl, bauen]
+    if: ${{ !cancelled() && needs.auswahl.result == 'success' && !contains(fromJSON('["success", "failure", "skipped"]'), needs.bauen.result) }}
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      GERAET: ${{ needs.auswahl.outputs.geraet }}
+    steps: *bauschritte
+
+  oberflaeche:
+    needs: [auswahl, bauen, bauen_nachholen]
     # Auch bei roten Unit-Tests weiterprüfen. Ohne fertigen Build bricht der Download ab.
-    if: ${{ !cancelled() && needs.auswahl.outputs.matrix != '[]' && needs.auswahl.result == 'success' && needs.bauen.result != 'skipped' && needs.bauen.result != 'cancelled' }}
+    if: ${{ !cancelled() && needs.auswahl.outputs.matrix != '[]' && needs.auswahl.result == 'success' && (contains(fromJSON('["success", "failure"]'), needs.bauen.result) || contains(fromJSON('["success", "failure"]'), needs.bauen_nachholen.result)) }}
     runs-on: macos-26
     timeout-minutes: 150
     name: oberflaeche (${{ matrix.name }})
@@ -123,8 +133,7 @@ jobs:
   # GitHub verwirft Jobs, für die etwa 15 Minuten lang kein Mac frei ist. Sie bekommen hier einen zweiten Versuch.
   verworfen:
     needs: [auswahl, oberflaeche]
-    # always(), weil cancelled() auch nach einem verworfenen Job wahr ist. Einen neueren Push erkennt der Schritt selbst.
-    if: ${{ always() && (needs.oberflaeche.result == 'cancelled' || needs.oberflaeche.result == 'failure') }}
+    if: ${{ !cancelled() && needs.oberflaeche.result != 'success' && needs.oberflaeche.result != 'skipped' }}
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.fehlend.outputs.matrix }}
@@ -134,8 +143,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MATRIX: ${{ needs.auswahl.outputs.matrix }}
         run: |
-          neuester=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pruefen.yml/runs?branch=$GITHUB_REF_NAME&per_page=1" --jq '.workflow_runs[0].id')
-          if [ "$neuester" != "$GITHUB_RUN_ID" ]; then echo "matrix=[]" >> "$GITHUB_OUTPUT"; exit 0; fi
           fertig=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq '[.artifacts[].name]')
           matrix=$(jq -cn --argjson matrix "$MATRIX" --argjson fertig "$fertig" \
             '[$matrix[] | select(("ergebnis-" + .name) as $n | $fertig | index($n) | not)]')
@@ -143,7 +150,7 @@ jobs:
 
   nachholen:
     needs: [auswahl, verworfen]
-    if: ${{ always() && needs.verworfen.result == 'success' && needs.verworfen.outputs.matrix != '[]' }}
+    if: ${{ !cancelled() && needs.verworfen.result == 'success' && needs.verworfen.outputs.matrix != '[]' }}
     runs-on: macos-26
     timeout-minutes: 150
     name: nachholen (${{ matrix.name }})
