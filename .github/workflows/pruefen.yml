@@ -90,8 +90,8 @@ jobs:
     name: oberflaeche (${{ matrix.name }})
     strategy:
       fail-fast: false
-      # Bei Engpässen bricht GitHub lange wartende Jobs ab. Zwei gleichzeitig lassen Platz für andere Branches.
-      max-parallel: 2
+      # Bei Engpässen bricht GitHub lange wartende Jobs ab. Ein Platz bleibt für andere Branches frei.
+      max-parallel: 4
       matrix:
         include: ${{ fromJSON(needs.auswahl.outputs.matrix) }}
     env:
