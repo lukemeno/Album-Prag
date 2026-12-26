@@ -304,7 +304,8 @@ struct TripMapView: View {
                     RouteDots(lines: selectedDay == nil ? entry.lines : partialLines ?? entry.lines,
                               region: visibleRegion, width: mapSize.width, opacity: selectedDay == nil ? 0.5 : 1)
                 }
-                ForEach(mapPinGroups) { group in
+                // Der gewählte Ort kommt zuletzt und liegt damit über einer Gruppe an derselben Stelle.
+                ForEach(mapPinGroups.filter { $0.place?.id != selectedID } + mapPinGroups.filter { $0.place != nil && $0.place?.id == selectedID }) { group in
                     Annotation(group.title, coordinate: group.coordinate, anchor: group.place == nil || route == nil ? group.anchor : .center) {
                         if let place = group.place {
                             let number = route?.places.firstIndex(where: { $0.id == place.id }).map { $0 + 1 }
