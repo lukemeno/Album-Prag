@@ -74,13 +74,9 @@ final class FullJourneyUITests: XCTestCase {
     }
 
     private func openPlaceEditor(_ app: XCUIApplication) {
-        let edit = app.buttons["Bearbeiten"]
+        // Der Stift oben ist immer frei. Der Knopf im Text kann unter der festen Leiste mit „Besucht“ liegen.
+        let edit = app.buttons["place-detail-edit"]
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
-        let detail = app.scrollViews["place-detail-scroll"]
-        XCTAssertTrue(detail.waitForExistence(timeout: 5))
-        for _ in 0..<8 where !edit.isHittable {
-            detail.swipeUp()
-        }
         XCTAssertTrue(edit.isHittable, "Die Bearbeiten-Aktion muss im Ortsblatt erreichbar sein")
         edit.tap()
     }
@@ -442,7 +438,7 @@ final class FullJourneyUITests: XCTestCase {
                 add(screenshot)
             }
             addScreenshot("start")
-            for attempt in 0..<8 {
+            for attempt in 0..<14 {
                 // Noch nicht geladene Lazy-Zeilen haben weder Rahmen noch Tippfläche.
                 let exists = qaPlaceDetails.exists
                 let hittable = exists && qaPlaceDetails.isHittable
@@ -462,16 +458,8 @@ final class FullJourneyUITests: XCTestCase {
                         continue
                     }
                 }
-                // Ist die heutige Sektion sichtbar, liegt Altstädter Ring davor;
-                // andernfalls bringt ein begrenztes Hochscrollen die Lazy-Zeile hervor.
-                let todayHeader = app.staticTexts.matching(
-                    NSPredicate(format: "label BEGINSWITH 'Dienstag, 6. Oktober'")
-                ).firstMatch
-                if todayHeader.exists && todayHeader.isHittable {
-                    dragPlaces(by: viewport.height * 0.5, viewport: viewport)
-                } else {
-                    dragPlaces(by: -(viewport.height * 0.5), viewport: viewport)
-                }
+                // Altstädter Ring steht am ersten Tag. Fehlt die Lazy-Zeile, liegt sie weiter oben.
+                placesList.swipeDown()
             }
             let finalViewport = placesList.frame
             let finalTarget = qaPlaceDetails.exists ? qaPlaceDetails.frame : .null
