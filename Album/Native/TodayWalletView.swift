@@ -38,7 +38,6 @@ struct TodayWalletView: View {
     let calendar: TripCalendar
     let onDocuments: () -> Void
     @Environment(AlbumStore.self) private var store
-    @Environment(\.tageslichtPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.todayScrollTo) private var scrollTo
@@ -56,7 +55,7 @@ struct TodayWalletView: View {
                         Label(expanded ? "Zusammenlegen" : "Auffächern",
                               systemImage: expanded ? "chevron.up" : "rectangle.stack")
                             .schrift(.neben.semibold)
-                            .foregroundStyle(palette.link)
+                            .foregroundStyle(Stitch.action)
                     }
                     .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit, alignment: .leading)
                     .contentShape(Rectangle())
@@ -105,7 +104,7 @@ struct TodayWalletView: View {
                     .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit, alignment: .leading)
                     .padding(.horizontal, TageslichtMetrics.inset)
                     .padding(.vertical, Stitch.Space.s)
-                    .background(palette.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+                    .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                     .contentShape(Rectangle())
                 } else {
                     Label("Alle Unterlagen", systemImage: "folder")
@@ -115,7 +114,7 @@ struct TodayWalletView: View {
                         .contentShape(Rectangle())
                 }
             }
-            .foregroundStyle(palette.ink)
+            .foregroundStyle(Stitch.ink)
             .buttonStyle(.plain)
             .accessibilityIdentifier("today.wallet.documents")
         }
@@ -127,7 +126,7 @@ struct TodayWalletView: View {
 
     private var heading: some View {
         Text(expanded ? "Unterlagen" : title).schrift(.abschnitt)
-            .foregroundStyle(palette.ink).accessibilityAddTraits(.isHeader)
+            .foregroundStyle(Stitch.ink).accessibilityAddTraits(.isHeader)
     }
 
     private var adaptive: AnyLayout {

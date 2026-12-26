@@ -48,7 +48,6 @@ struct PlacesDrawer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.tripClock) private var clock
-    @Environment(\.tageslichtPalette) private var palette
     @Binding var detent: DrawerDetent
     @Binding var filter: MapFilter
     /// Suchtext aus der Kartenleiste; leer zeigt alles.
@@ -93,7 +92,7 @@ struct PlacesDrawer: View {
                alignment: .topLeading)
         .clipped()
         .background(alignment: .topLeading) {
-            Rectangle().fill(palette.page)
+            Rectangle().fill(Stitch.paper)
                 .clipShape(surfaceShape)
                 .stitchElevation(detent == .full && !isLandscape ? .flat : .floating)
                 .ignoresSafeArea(edges: isLandscape ? [.leading, .bottom] : .bottom)
@@ -401,7 +400,7 @@ struct PlacesDrawer: View {
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("map-places-list")
             // Das Blatt schneidet die Liste unten ab, deshalb läuft sie dort aus.
-            .overlay(alignment: .bottom) { WeicherRand(color: palette.page, height: 32).ignoresSafeArea(edges: .bottom) }
+            .overlay(alignment: .bottom) { WeicherRand(color: Stitch.paper, height: 32).ignoresSafeArea(edges: .bottom) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if detent == .full && !isLandscape {
                     Button { move(to: .half) } label: { Label("Karte wieder anzeigen", systemImage: "map") }
@@ -409,7 +408,7 @@ struct PlacesDrawer: View {
                         .padding(.horizontal, Stitch.Space.page)
                         .padding(.top, Stitch.Space.xs)
                         .padding(.bottom, Stitch.Space.s)
-                        .background(palette.page)
+                        .background(Stitch.paper)
                         .accessibilityIdentifier("map-show-map")
                 }
             }
@@ -561,11 +560,11 @@ struct PlacesDrawer: View {
     @ViewBuilder private func sectionHeader(_ section: Section) -> some View {
         if section.stops.isEmpty {
             let date = Text(section.title)
-            let title = section.isToday ? Text("\(Text("Heute").foregroundStyle(palette.link)) \(date)") : date
+            let title = section.isToday ? Text("\(Text("Heute").foregroundStyle(Stitch.action)) \(date)") : date
             let status = Text("Noch frei").font(AlbumSchrift.neben.font)  // bleibt Text für die Einbettung
             Text("\(title)\n\(status)")
                 .schrift(.abschnitt)
-                .foregroundStyle(palette.ink)
+                .foregroundStyle(Stitch.ink)
                 .lineSpacing(Stitch.Space.xxs)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -586,14 +585,14 @@ struct PlacesDrawer: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Stitch.Space.xs))
         return layout {
             HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.xs) {
-                if section.isToday { Text("Heute").foregroundStyle(palette.link) }
-                Text(section.title).foregroundStyle(palette.ink)
+                if section.isToday { Text("Heute").foregroundStyle(Stitch.action) }
+                Text(section.title).foregroundStyle(Stitch.ink)
             }
             .schrift(.abschnitt)
             if !stacked { Spacer(minLength: 0) }
             Text(status)
                 .schrift(.klein)
-                .foregroundStyle(palette.ink)
+                .foregroundStyle(Stitch.ink)
                 .fixedSize(horizontal: !stacked, vertical: true)
         }
         .fixedSize(horizontal: false, vertical: true)
