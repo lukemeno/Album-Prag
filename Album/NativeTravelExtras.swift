@@ -695,7 +695,7 @@ public struct NativeMemoriesView: View {
         return Button { viewing = store.viewing(photo, in: tripPhotos) } label: {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 LokaleFotoflaeche(url: imageURL) {
-                    ZStack { Stitch.paper; Image(systemName: "photo").foregroundStyle(Stitch.inkSoft) }
+                    ZStack { ReiseStil.auswahl; Image(systemName: "photo").foregroundStyle(Stitch.inkSoft) }
                 }
                 .frame(height: 150).frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))

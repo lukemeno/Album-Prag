@@ -190,7 +190,7 @@ struct TripLibraryView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("library-invitation-error")
         }
-        Button("Einladungslink einsetzen", action: pasteInvitation)
+        Button("Einladungslink einsetzen") { Task { await pasteInvitation() } }
             .buttonStyle(TextActionButton(tint: ReiseStil.link))
             .accessibilityIdentifier("library-paste-invitation")
         Button(empty ? "Reise erstellen" : "Neue Reise", systemImage: "plus") { showingCreate = true }
@@ -200,8 +200,10 @@ struct TripLibraryView: View {
     }
 
     /// iOS fragt beim ersten Lesen der Zwischenablage selbst nach.
-    private func pasteInvitation() {
-        let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    /// Das Lesen wartet auf die Antwort und darf die Oberfläche so lange nicht anhalten.
+    private func pasteInvitation() async {
+        let text = await Task.detached { UIPasteboard.general.string ?? "" }.value
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         if let url = InvitationLink.find(in: text) ?? TripShareLink.find(in: text), openInvitation(url) { invitationError = nil }
         else { invitationError = "Das ist kein Einladungslink. Kopiere die ganze Einladung und versuch es noch einmal." }
     }

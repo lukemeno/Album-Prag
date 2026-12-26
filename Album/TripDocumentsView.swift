@@ -106,9 +106,6 @@ struct TripDocumentsView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("documents-import-error")
                         }
-                        Button("Buchung als PDF hinzufügen", systemImage: "doc.badge.plus") { importing = true }
-                            .buttonStyle(StitchButton(primary: true))
-                            .accessibilityIdentifier("documents-add-pdf")
                         Text("Das PDF bleibt erhalten. Du prüfst die erkannten Daten, bevor du sie übernimmst.")
                             .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     }
@@ -125,6 +122,11 @@ struct TripDocumentsView: View {
                 .padding(Stitch.Space.page)
             }
             .background(PaperBackground())
+            .festeAktion {
+                Button("Buchung als PDF hinzufügen", systemImage: "doc.badge.plus") { importing = true }
+                    .buttonStyle(StitchButton(primary: true))
+                    .accessibilityIdentifier("documents-add-pdf")
+            }
             .blattKopf("Unterlagen", onClose: { dismiss() })
             .toolbar { ToolbarItem(placement: .primaryAction) { Button("Bearbeiten") { editing = true } } }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in

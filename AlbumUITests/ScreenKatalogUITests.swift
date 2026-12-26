@@ -32,6 +32,7 @@ final class ScreenKatalogUITests: XCTestCase {
 
     override func tearDown() {
         XCUIDevice.shared.appearance = .light
+        XCUIDevice.shared.orientation = .portrait
         app.terminate()
     }
 
@@ -62,8 +63,11 @@ final class ScreenKatalogUITests: XCTestCase {
             env["ALBUM_DEMO_INBOX"] = "1"
         case .leereReise:
             env["ALBUM_EMPTY_TEST_STORE"] = "1"
+            env["ALBUM_LINK_PREVIEW_TITLE"] = "Café Savoy"
+            env["ALBUM_LINK_PREVIEW_DESCRIPTION"] = "Frühstück im Café Savoy in Prag"
         case .leereUebersicht:
             env["ALBUM_LIBRARY_QA"] = "1"
+            env["ALBUM_DELETION_PREVIEW"] = "1"
             env["ALBUM_EMPTY_TEST_STORE"] = "1"
         }
         if variant == .dunkel { args += ["-tageslicht.appearance", "dark"] }
@@ -465,6 +469,100 @@ final class ScreenKatalogUITests: XCTestCase {
         }
         expect(app.staticTexts["Für später"], "Für später")
         shot("66-ideen-fuer-spaeter")
+    }
+
+    // MARK: Seltenere Seiten
+
+    func test17_IdeenEinig() {
+        openPragueTab("ideas")
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'native-idea-'"))
+        let match = app.buttons["native-match-close"].firstMatch
+        for _ in 0..<3 where !match.exists {
+            guard let front = hittable(card) else { break }
+            front.swipeRight()
+            _ = match.waitForExistence(timeout: 3)
+        }
+        expect(match, "Ihr seid euch einig")
+        shot("17-ideen-einig")
+    }
+
+    func test18_IdeeLoeschen() {
+        openPragueTab("ideas")
+        tap("native-ideas-list")
+        tap(buttonStarting("Mehr für"), "Kartenmenü")
+        tap("Löschen")
+        expect(app.buttons["Behalten"].firstMatch, "Löschen bestätigen")
+        shot("18-idee-loeschen")
+    }
+
+    func test41_RueckblickVerbindungenUndVideo() {
+        launch(.erinnerungen)
+        openTab("album")
+        tap("recap-open")
+        expect(app.buttons["recap-close"], "Rückblick")
+        tap("recap-pause")
+        shot("41-rueckblick-titel")
+        let right = app.coordinate(withNormalizedOffset: .init(dx: 0.85, dy: 0.4))
+        for _ in 0..<3 { right.tap() }
+        shot("41-rueckblick-verbindungen")
+        right.tap()
+        tap("recap-video")
+        shot("41-rueckblick-video")
+    }
+
+    func test56_UnterlagenUndReisehilfe() {
+        launch(.unterwegs)
+        tap("native-fab")
+        tap("native-fan-doc")
+        expect(app.buttons["documents-add-pdf"].firstMatch, "Unterlagen")
+        shot("56-unterlagen")
+        tap("Schließen")
+        tap("native-fab")
+        tap("native-fan-ai")
+        expect(app.descendants(matching: .any)["assistant-input"].firstMatch, "Reisehilfe")
+        shot("57-reisehilfe")
+    }
+
+    func test58_Sammlung() {
+        launch(.leereReise)
+        expect(app.buttons["native-tab-ideas"], "Dock")
+        openTab("ideas")
+        tap("native-ideas-collection")
+        shot("58-sammlung-leer")
+        tap("Sammeln")
+        let link = app.textFields["Collection-URL"]
+        expect(link, "Neuer Beitrag")
+        link.tap()
+        link.typeText("https://www.tiktok.com/@creator/video/123")
+        shot("58-sammlung-neu")
+        tap("Collection-Save")
+        tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'Collection-Post-'")), "Beitrag")
+        expect(app.buttons["Collection-Heart"], "Beitrag offen")
+        shot("58-sammlung-beitrag")
+        tap("Orte erkennen")
+        shot("59-orte-erkennen")
+    }
+
+    func test67_ProfilUndKonto() {
+        launch(.leereUebersicht)
+        tap("library-profile")
+        expect(app.buttons["library-delete-account"], "Profil")
+        shot("67-profil")
+        tap("library-delete-account")
+        expect(app.buttons["account-deletion-review"], "Konto löschen")
+        shot("68-konto-loeschen")
+    }
+
+    func test69_Querformat() {
+        launch(.unterwegs)
+        expect(app.buttons["native-tab-plan"], "Dock")
+        openTab("plan")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        shot("69-quer-reise")
+        openTab("day")
+        shot("69-quer-tag")
+        openTab("ideas")
+        shot("69-quer-ideen")
     }
 
     // MARK: Neu, leer, unterwegs

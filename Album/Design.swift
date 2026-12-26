@@ -135,7 +135,7 @@ struct AlbumPhoto: View {
     @ViewBuilder var empty: some View {
         if showsPlaceholder {
             ZStack {
-                darkPlaceholder ? Stitch.scrim : Stitch.paper
+                darkPlaceholder ? Stitch.scrim : ReiseStil.auswahl
                 Image(systemName: "photo").font(.title2)
                     .foregroundStyle((darkPlaceholder ? Stitch.onAction : Stitch.inkSoft).opacity(0.7))
                     .accessibilityHidden(true)

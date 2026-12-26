@@ -204,6 +204,14 @@ Eingabefelder haben einen bleibenden Namen. Ein Beispiel im leeren Feld soll erk
 | [Karte](Album/TripMapView.swift) und [Ortsliste](Album/PlacesDrawer.swift) | Auswahl von Ort, Karte und Liste zusammenhalten. Fehlende Koordinaten unterbrechen die Linie. Gehzeit bleibt eine Schätzung. | Route direkt zeigen und Kamerafahrten auslassen. |
 | [Album und Rückblick](Album/Native/TripRecapStory.swift) | Ohne Orte oder Fotos entfällt die Story. Titel, Zahlen und Schlusskarte werden bei passender Datenlage durch Höhepunkt und Verbindungen ergänzt. Die Schlusskarte ist eine lokale Vorschau. | Manuell blättern, ebenso bei VoiceOver, ab XX Large und bei kompakter Höhe. |
 
+**Gemeinsame Bausteine, zuerst diese verwenden:**
+
+* `KartenDruck` für jede tippbare Karte mit Bild: Sie gibt beim Drücken leicht nach.
+* `LokalesFoto` und `LokaleFotoflaeche` für eigene Fotos. Sie öffnen das Bild verkleinert im Hintergrund. `UIImage(contentsOfFile:)` gehört nicht in eine Ansicht, die scrollt.
+* `StudioArtwork(portrait: true)` für hohe Flächen, `ReiseMotiv` für breite. Ein breites Motiv nicht auf Bildschirmhöhe vergrößern, es wird unscharf.
+* `StudioCity` ordnet ein Reiseziel seinem Motiv zu. Die Vorlagen der 14 Städte liegen in `Design/Stadtmotive`, `motive.py` und `rendern.js` erzeugen die Bilder neu. Ziele ohne Motiv zeigen eine neutrale Landschaft.
+* Fehlt ein Foto, ist die Fläche `ReiseStil.auswahl`, damit sie sich vom Hintergrund abhebt.
+
 Bei fehlenden Daten bleiben Hinzufügen und Rückweg erreichbar. Originale, lokale Fotos und Quellenhinweise haben Vorrang vor Beispielwerten. Bildauswahl, Import, Speichern und Abbrechen müssen bei großer Schrift und eingeblendeter Tastatur erreichbar bleiben. Für jeden Ablauf auch Rückkehr, Offline-Zustand, Schreibfehler und Neustart prüfen.
 
 ## Nachweise und Grenzen
