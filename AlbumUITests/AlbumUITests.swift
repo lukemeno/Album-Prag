@@ -150,7 +150,8 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Altstädter Ring'" )).firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Letná'" )).firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Route zu Altstädter Ring")).firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Route zu Letná")).firstMatch.waitForExistence(timeout: 5))
+        // Die Karte des Tages führt nur zum ersten offenen Halt; der Weg zu den anderen steht in deren Details.
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@", "Route zu Letná")).firstMatch.exists)
         let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dienstag, 6. Oktober, 1 Ort'" )).firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 5))
         today.tap()
@@ -745,6 +746,7 @@ final class AlbumUITests: XCTestCase {
         app.launch()
         let initialExpand = app.buttons["Liste ausklappen"]
         XCTAssertTrue(initialExpand.waitForExistence(timeout: 15))
+        app.showAllMapDays()
         initialExpand.tap()
         XCTAssertTrue(app.buttons["Liste einklappen"].waitForExistence(timeout: 5))
         let mapPlaces = app.scrollViews["map-places-list"]
@@ -811,6 +813,7 @@ final class AlbumUITests: XCTestCase {
         app.buttons["Fertig"].tap()
         app.terminate(); app.launch()
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 10))
+        app.showAllMapDays()
         let reloadExpand = app.buttons["Liste ausklappen"]
         if reloadExpand.waitForExistence(timeout: 5) { reloadExpand.tap() }
         XCTAssertTrue(app.buttons["Liste einklappen"].waitForExistence(timeout: 5))
@@ -834,6 +837,7 @@ final class AlbumUITests: XCTestCase {
 
         let grabber = app.buttons["Liste ausklappen"]
         XCTAssertTrue(grabber.waitForExistence(timeout: 15))
+        app.showAllMapDays()
         sleep(8) // Fotos laden
         shot("map-half")
         grabber.tap()
@@ -912,6 +916,7 @@ final class AlbumUITests: XCTestCase {
 
         let drawerHandle = app.buttons["Liste ausklappen"]
         XCTAssertTrue(drawerHandle.waitForExistence(timeout: 15))
+        app.showAllMapDays()
         let placesList = app.scrollViews["map-places-list"]
         XCTAssertTrue(placesList.waitForExistence(timeout: 5))
         let dragStart = drawerHandle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -1006,6 +1011,7 @@ final class AlbumUITests: XCTestCase {
         shot("04-karte")
         let expandDrawer = app.buttons["Liste ausklappen"]
         XCTAssertTrue(expandDrawer.waitForExistence(timeout: 5))
+        app.showAllMapDays()
         expandDrawer.tap()
         XCTAssertTrue(app.buttons["Liste einklappen"].waitForExistence(timeout: 5), "Die Karte muss für die Detailprüfung vollständig geöffnet sein")
         let details = app.buttons["place-details-qa-oldtown"]
@@ -1042,7 +1048,8 @@ final class AlbumUITests: XCTestCase {
         shot("08-vorschlag")
         app.buttons["Abbrechen"].tap()
 
-        // Die Karte hat keine Tab-Leiste: erst zurück, dann zum Ideen-Tab.
+        // Die Karte hat keine Tab-Leiste: erst zurück, dann zum Ideen-Tab. Unter der vollen Liste ist „Zurück“ verborgen.
+        if app.buttons["map-show-map"].exists { app.buttons["map-show-map"].tap() }
         app.buttons["trip-back-library"].tap()
         app.buttons["native-tab-ideas"].tap()
         app.buttons["native-ideas-first"].tap()
@@ -1269,9 +1276,8 @@ extension AlbumUITests {
             let ownPhoto = app.buttons["Eigenes Foto wählen"]
             let form = app.descendants(matching: .any).matching(identifier: "PlaceEditor-Form").firstMatch
             XCTAssertTrue(form.waitForExistence(timeout: 5))
-            for _ in 0..<8 where !ownPhoto.isHittable { form.swipeUp() }
             XCTAssertTrue(ownPhoto.waitForExistence(timeout: 5))
-            XCTAssertTrue(ownPhoto.isHittable)
+            revealAboveSaveBar(ownPhoto, in: app)
             let before = XCTAttachment(screenshot: app.screenshot())
             before.name = "Native photo picker vor Auswahl"
             before.lifetime = .keepAlways
@@ -1374,9 +1380,8 @@ extension AlbumUITests {
         let form = app.descendants(matching: .any).matching(identifier: "PlaceEditor-Form").firstMatch
         let ownPhoto = app.buttons["Eigenes Foto wählen"]
         XCTAssertTrue(form.waitForExistence(timeout: 5))
-        for _ in 0..<8 where !ownPhoto.isHittable { form.swipeUp() }
         XCTAssertTrue(ownPhoto.waitForExistence(timeout: 5))
-        XCTAssertTrue(ownPhoto.isHittable)
+        revealAboveSaveBar(ownPhoto, in: app)
         ownPhoto.tap()
         let picker = app.navigationBars["Fotos"]
         XCTAssertTrue(picker.waitForExistence(timeout: 30), "Der native Fotos-Picker muss für den Cancel-Test geöffnet werden")
@@ -1456,9 +1461,8 @@ extension AlbumUITests {
         app.buttons["Bearbeiten"].tap()
 
         let ownPhoto = app.buttons["Eigenes Foto wählen"]
-        for _ in 0..<8 where !ownPhoto.isHittable { app.swipeUp() }
         XCTAssertTrue(ownPhoto.waitForExistence(timeout: 5), "Die Editorquelle Eigenes Foto wählen muss exponiert sein")
-        XCTAssertTrue(ownPhoto.isHittable, "Die Editorquelle Eigenes Foto wählen muss hittable sein")
+        revealAboveSaveBar(ownPhoto, in: app)
         ownPhoto.tap()
 
         // Beim ersten Öffnen zeigt iOS zunächst nur „Laden …“. Auf die Bildliste
