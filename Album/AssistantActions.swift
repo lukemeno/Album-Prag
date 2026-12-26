@@ -12,6 +12,7 @@ final class AssistantActions {
         case staleRequest
         case invalidPlan(String)
         case noUndo
+        case expiredAnswer
         case undoConflict
         case persistenceFailed
         case refreshFailed
@@ -22,6 +23,7 @@ final class AssistantActions {
             case .staleRequest: "Die Reise wurde geändert, seit diese Antwort angefragt wurde."
             case .invalidPlan(let reason): reason
             case .noUndo: "Für diese Antwort gibt es keine Rücknahme."
+            case .expiredAnswer: "Dieser Vorschlag ist von früher. Frag noch einmal, dann passt er zum heutigen Stand der Reise."
             case .undoConflict: "Die betroffenen Orte wurden seit dem Anwenden geändert."
             case .persistenceFailed: "Der Tagesplan konnte nicht gespeichert werden."
             case .refreshFailed: "Die gemeinsame Reise konnte vor dem Anwenden nicht abgeglichen werden."
