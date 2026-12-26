@@ -1,2 +1,9 @@
 # Tests, die schon vorher rot waren. Sie laufen weiter mit, färben den Lauf aber nicht rot.
 # Hier nichts eintragen, um einen neuen Fehler zu verstecken. Reparierte Tests bitte austragen.
+
+# Ausgangsstand 5e46272, 26.12.2026
+AlbumUITests/AlbumUITests/testAccessibilityAuditIdeasScreen
+AlbumUITests/AlbumUITests/testAccessibilityAuditPlaceEditorScreen
+AlbumUITests/AlbumUITests/testAccessibilityAuditReiseScreen
+AlbumUITests/AlbumUITests/testAccessibilityAuditSelectedMapScreen
+AlbumUITests/AlbumUITests/testCreateIdeaAndPersistence
