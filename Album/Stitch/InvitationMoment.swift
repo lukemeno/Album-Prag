@@ -120,7 +120,8 @@ struct InvitationTicket: View {
             ReiseMotiv(destination: destination ?? "")
                 .frame(height: 200)
                 .clipped()
-                .overlay(alignment: .topTrailing) {
+                // Links, denn rechts steht in den meisten Motiven die Sonne.
+                .overlay(alignment: .topLeading) {
                     Postmark(bottom: "Reise", color: .white, size: 56).padding(Stitch.Space.s)
                 }
                 .accessibilityHidden(true)

@@ -108,7 +108,8 @@ final class SurpriseImportUITests: XCTestCase {
         ])
         tap("native-tab-ideas", in: app, timeout: 15)
         tap("native-ideas-collection", in: app)
-        tap("Sammeln", in: app)
+        // Die leere Sammlung zeigt „In Sammlung“ unten statt „Sammeln“ oben.
+        tap(app.buttons["In Sammlung"].waitForExistence(timeout: 3) ? "In Sammlung" : "Sammeln", in: app)
         let url = app.textFields["Collection-URL"]
         XCTAssertTrue(url.waitForExistence(timeout: 5), app.debugDescription)
         url.tap()
