@@ -9,7 +9,7 @@ struct BestMomentLine: View {
             Image(systemName: moment.symbol).accessibilityHidden(true)
             Text(moment.text).fixedSize(horizontal: false, vertical: true)
         }
-        .font(Stitch.Face.footnote.weight(.semibold)).foregroundStyle(ReiseStil.tinte)
+        .schrift(.klein.semibold).foregroundStyle(ReiseStil.tinte)
         .accessibilityElement(children: .combine)
     }
 }
@@ -28,7 +28,7 @@ private struct OutsideLink: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .font(Stitch.Face.footnote.weight(.semibold))
+            .schrift(.klein.semibold)
             .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -43,7 +43,7 @@ struct TourSearchLink: View {
 
     var body: some View {
         if let url = city.toursURL(for: place) {
-            OutsideLink(title: "Touren und Tickets auf der GetYourGuide Website", symbol: "arrow.up.right.square", url: url)
+            OutsideLink(title: "Touren bei GetYourGuide", symbol: "arrow.up.right.square", url: url)
                 .accessibilityLabel("Touren und Tickets für \(place.name). Öffnet die Website von GetYourGuide.")
                 .accessibilityIdentifier("trend-tours-\(place.id)")
         }
@@ -69,7 +69,7 @@ struct TonightSection: View {
         DisclosureGroup(isExpanded: Binding(get: { opened ?? evening }, set: { opened = $0 })) {
             VStack(alignment: .leading, spacing: Stitch.Space.m) {
                 Text("Programm und Öffnungszeiten kennt die App nicht. Bitte vor dem Besuch prüfen.")
-                    .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                    .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(city.eveningPlaces) { place in
                     row(place, today: today)
@@ -79,9 +79,9 @@ struct TonightSection: View {
             .padding(.top, Stitch.Space.s)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Heute Abend").font(Stitch.Face.section).foregroundStyle(ReiseStil.tinte)
+                Text("Heute Abend").schrift(.abschnitt).foregroundStyle(ReiseStil.tinte)
                 Text(evening ? "In \(city.name) ist jetzt Abend" : "Bars, Clubs und Abendorte in \(city.name)")
-                    .font(Stitch.Face.footnote.weight(.semibold))
+                    .schrift(.klein.semibold)
                     .foregroundStyle(evening ? Stitch.action : ReiseStil.sekundaer)
             }
             .multilineTextAlignment(.leading)
@@ -105,12 +105,12 @@ struct TonightSection: View {
     private func row(_ place: TrendPlace, today: TripDay) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
             Text(place.name)
-                .font(Stitch.Face.place(20, relativeTo: .title3))
+                .schrift(.ort)
                 .foregroundStyle(ReiseStil.tinte)
                 .accessibilityAddTraits(.isHeader)
             if let moment = city.bestMoment(for: place, on: today) { BestMomentLine(moment: moment) }
             Text(place.note)
-                .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
             if let source = city.source(for: place) {
                 OutsideLink(title: "Quelle: \(source.title)", symbol: "arrow.up.right.square", url: source.url)
                     .accessibilityIdentifier("trend-tonight-source-\(place.id)")

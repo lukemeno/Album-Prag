@@ -17,7 +17,7 @@ struct ReadyCityChips: View {
         if !cities.isEmpty {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 Text("Hier gibt es schon fertige Reisen")
-                    .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                    .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                     .fixedSize(horizontal: false, vertical: true)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: Stitch.Space.xs) {

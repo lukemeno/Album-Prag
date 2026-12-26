@@ -57,22 +57,18 @@ struct SurpriseView: View {
                     moodChoice
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { actions }
+            .festeAktion { actions }
             .background(ReiseStil.papier.ignoresSafeArea())
             .foregroundStyle(ReiseStil.tinte)
-            .navigationTitle("Überraschung")
-            .navigationBarTitleDisplayMode(.inline)
+            .blattKopf("Überraschung", closeIdentifier: "surprise-close", onClose: { dismiss() })
             .toolbar {
                 if deck != nil {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Stimmung") { restart(keepingDeck: false) }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Stimmung", systemImage: "slider.horizontal.3") { restart(keepingDeck: false) }
                             .disabled(flying)
                             .accessibilityLabel("Zurück zur Stimmung")
                             .accessibilityIdentifier("surprise-back")
                     }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Schließen") { dismiss() }.accessibilityIdentifier("surprise-close")
                 }
             }
         }
@@ -88,10 +84,10 @@ struct SurpriseView: View {
             VStack(alignment: .leading, spacing: Stitch.Space.m) {
                 VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                     Text("Worauf hast du Lust?")
-                        .font(Stitch.Face.place(34, relativeTo: .largeTitle))
+                        .schrift(.ortGross)
                         .accessibilityAddTraits(.isHeader)
                     Text("Wähle eins oder mehreres. Städte mit dem größten Anteil solcher Orte kommen zuerst.")
-                        .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                        .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 ForEach(SurpriseMood.allCases) { mood in
@@ -113,8 +109,8 @@ struct SurpriseView: View {
                     .frame(width: Stitch.Size.touch)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(mood.title).font(Stitch.Face.headline)
-                    Text(mood.hint).font(Stitch.Face.footnote)
+                    Text(mood.title).schrift(.text.semibold)
+                    Text(mood.hint).schrift(.klein)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -146,7 +142,7 @@ struct SurpriseView: View {
                         if let upcoming = deck.upcoming {
                             StudioArtwork(destination: upcoming.city.name, variant: 1, portrait: true)
                                 .frame(height: height)
-                                .clipShape(RoundedRectangle(cornerRadius: 29, style: .circular))
+                                .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
                                 .brightness(-0.12)
                                 .scaleEffect(0.96)
                                 .offset(y: 12)
@@ -167,7 +163,7 @@ struct SurpriseView: View {
                 Spacer(minLength: Stitch.Space.m)
                 HStack { Text("Ja"); Image(systemName: "arrow.right") }
             }
-            .font(Stitch.Face.footnote.weight(.medium))
+            .schrift(.klein)
             .foregroundStyle(ReiseStil.sekundaer)
             .padding(.horizontal, Stitch.Space.page)
             .padding(.vertical, Stitch.Space.xs)
@@ -270,10 +266,10 @@ struct SurpriseView: View {
                 } else {
                     VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                         Text("Deine Auswahl")
-                            .font(Stitch.Face.place(34, relativeTo: .largeTitle))
+                            .schrift(.ortGross)
                             .accessibilityAddTraits(.isHeader)
                         Text("Tippe auf die Stadt, in die es gehen soll.")
-                            .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
+                            .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     ForEach(deck.liked) { suggestion in
@@ -295,8 +291,8 @@ struct SurpriseView: View {
                     .frame(width: 64, height: 68)
                     .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(suggestion.city.name).font(Stitch.Face.place(25))
-                    Text(suggestion.reason).font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                    Text(suggestion.city.name).schrift(.ort)
+                    Text(suggestion.reason).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -315,45 +311,39 @@ struct SurpriseView: View {
 
     // MARK: Aktionen
 
-    private var actions: some View {
-        VStack(spacing: Stitch.Space.xs) {
-            if let deck {
-                // Rückgängig und Ziel behalten ihren Platz, damit die Karte beim Wischen nicht springt.
-                Button("Rückgängig") { restart(keepingDeck: true) }
-                    .buttonStyle(TextActionButton())
-                    .disabled(flying || deck.answers.isEmpty)
-                    .opacity(deck.answers.isEmpty ? 0 : 1)
-                    .accessibilityHidden(deck.answers.isEmpty)
-                    .accessibilityIdentifier("surprise-undo")
-                if let target = deck.destination(picked: picked) {
-                    Button("Los nach \(target.city.name)") { onGo(target.city) }
-                        .buttonStyle(StitchButton(primary: true))
-                        .disabled(flying)
-                        .accessibilityIdentifier("surprise-go")
-                } else if deck.current == nil {
-                    Button("Noch einmal ansehen") { self.deck = SurpriseDeck(cards: deck.cards) }
-                        .buttonStyle(StitchButton(primary: true))
-                        .accessibilityIdentifier("surprise-again")
-                } else {
-                    Text("Mit Ja merkst du dir eine Stadt.")
-                        .font(Stitch.Face.subheadline).foregroundStyle(ReiseStil.sekundaer)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: Stitch.Size.button)
-                }
+    @ViewBuilder private var actions: some View {
+        if let deck {
+            // Rückgängig und Ziel behalten ihren Platz, damit die Karte beim Wischen nicht springt.
+            Button("Rückgängig") { restart(keepingDeck: true) }
+                .buttonStyle(TextActionButton())
+                .disabled(flying || deck.answers.isEmpty)
+                .opacity(deck.answers.isEmpty ? 0 : 1)
+                .accessibilityHidden(deck.answers.isEmpty)
+                .accessibilityIdentifier("surprise-undo")
+            if let target = deck.destination(picked: picked) {
+                Button("Los nach \(target.city.name)") { onGo(target.city) }
+                    .buttonStyle(StitchButton(primary: true))
+                    .disabled(flying)
+                    .accessibilityIdentifier("surprise-go")
+            } else if deck.current == nil {
+                Button("Noch einmal ansehen") { self.deck = SurpriseDeck(cards: deck.cards) }
+                    .buttonStyle(StitchButton(primary: true))
+                    .accessibilityIdentifier("surprise-again")
             } else {
-                Button("Städte zeigen") {
-                    deck = SurpriseDeck(cards: SurpriseRanking.suggestions(for: moods, in: cities))
-                }
-                .buttonStyle(StitchButton(primary: true))
-                .disabled(moods.isEmpty)
-                .accessibilityIdentifier("surprise-show")
+                Text("Mit Ja merkst du dir eine Stadt.")
+                    .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: Stitch.Size.button)
             }
+        } else {
+            Button("Städte zeigen") {
+                deck = SurpriseDeck(cards: SurpriseRanking.suggestions(for: moods, in: cities))
+            }
+            .buttonStyle(StitchButton(primary: true))
+            .disabled(moods.isEmpty)
+            .accessibilityIdentifier("surprise-show")
         }
-        .padding(.horizontal, Stitch.Space.page)
-        .padding(.vertical, Stitch.Space.xs)
-        .frame(maxWidth: .infinity)
-        .background(ReiseStil.papier.ignoresSafeArea(edges: .bottom))
     }
 
     /// Nimmt die letzte Antwort zurück oder führt zur Stimmung zurück.
@@ -386,12 +376,11 @@ private struct SurpriseCard: View {
             .padding(Stitch.Space.m)
             Spacer(minLength: type.isAccessibilitySize ? 48 : 96)
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Text(suggestion.city.country).font(Stitch.Face.footnote.weight(.medium))
+                Text(suggestion.city.country).schrift(.klein)
                 Text(suggestion.city.name)
-                    .font(Stitch.Face.place(41, relativeTo: .largeTitle))
-                    .tracking(-0.9)
-                Text(suggestion.reason).font(Stitch.Face.subheadline.weight(.semibold))
-                Text("Zum Beispiel \(suggestion.examples)").font(Stitch.Face.subheadline)
+                    .schrift(.ortGross)
+                Text(suggestion.reason).schrift(.neben.semibold)
+                Text("Zum Beispiel \(suggestion.examples)").schrift(.neben)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -409,6 +398,6 @@ private struct SurpriseCard: View {
             StudioArtwork(destination: suggestion.city.name, variant: 1, portrait: true)
                 .overlay(ink.opacity(type.isAccessibilitySize ? 0.44 : 0.06))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 29, style: .circular))
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
     }
 }
