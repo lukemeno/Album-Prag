@@ -445,6 +445,8 @@ final class ScreenKatalogUITests: XCTestCase {
         launch(.einig)
         tap("Reisegruppe und Einladungen")
         expect(app.buttons["Mia: Entfernen"], "Mitglieder")
+        expect(app.buttons["Person ohne Namen: Entfernen"], "Mitglied ohne Namen")
+        expect(app.buttons["Tom: Zulassen"], "Gesperrte Person")
         shot("44-mitglieder")
         tap("Mia: Entfernen")
         expect(app.buttons["Entfernen und sperren"], "Rückfrage")
