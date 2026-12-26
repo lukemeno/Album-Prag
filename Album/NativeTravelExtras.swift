@@ -857,7 +857,7 @@ extension AlbumStore {
         if flights > 0 { parts.append(flights == 1 ? "1 Flug" : "\(flights) Flüge") }
         if data.trip.hotelDetails != nil || !data.trip.hotel.isEmpty { parts.append("Hotel") }
         if files > 0 { parts.append(files == 1 ? "1 PDF" : "\(files) PDFs") }
-        return parts.isEmpty ? "Flüge, Hotel und PDFs" : parts.formatted(.list(type: .and).locale(Locale(identifier: "de_DE")))
+        return parts.isEmpty ? "Flüge, Hotel und PDFs" : parts.joined(separator: ", ")
     }
 
     /// Eigene Reisefotos im Betrachter, geöffnet bei `photo`.
