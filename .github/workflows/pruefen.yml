@@ -1,0 +1,100 @@
+name: Prüfen
+
+# Baut die App, testet sie und nimmt Screenshots auf. Anleitung: QA-PRUEFSCHLEIFE.md
+# Bilder und Einzelheiten werden nur verschlüsselt abgelegt, weil das Repo öffentlich ist.
+on:
+  push:
+    branches: ["claude/**"]
+    paths-ignore: ["**.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruefen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  auswahl:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.wahl.outputs.matrix }}
+      geraet: ${{ steps.wahl.outputs.geraet }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: wahl
+        run: python3 .github/pruefen/auswahl.py
+
+  bauen:
+    needs: auswahl
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      GERAET: ${{ needs.auswahl.outputs.geraet }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bauen
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Album.xcodeproj -scheme Album \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 \
+            -skipPackagePluginValidation -IDEBuildingContinueBuildingAfterErrors=YES COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            | grep -E "error:|BUILD"
+      - name: Produkte weitergeben
+        if: needs.auswahl.outputs.matrix != '[]'
+        run: tar czf produkte.tgz -C build/Build Products
+      - uses: actions/upload-artifact@v4
+        if: needs.auswahl.outputs.matrix != '[]'
+        with:
+          name: produkte
+          path: produkte.tgz
+          retention-days: 1
+          compression-level: 0
+      - name: Simulator
+        run: .github/pruefen/simulator.sh
+      - name: Unit-Tests
+        run: .github/pruefen/testen.sh unit AlbumTests
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ergebnis-unit
+          path: unit.enc
+          retention-days: 14
+          if-no-files-found: ignore
+
+  oberflaeche:
+    needs: [auswahl, bauen]
+    # Auch bei roten Unit-Tests weiterprüfen. Ohne fertigen Build bricht der Download ab.
+    if: ${{ !cancelled() && needs.auswahl.outputs.matrix != '[]' && needs.auswahl.result == 'success' && needs.bauen.result != 'skipped' }}
+    runs-on: macos-26
+    timeout-minutes: 150
+    name: oberflaeche (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.auswahl.outputs.matrix) }}
+    env:
+      GERAET: ${{ needs.auswahl.outputs.geraet }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: produkte
+      - run: mkdir -p build/Build && tar xzf produkte.tgz -C build/Build
+      - name: Simulator
+        run: .github/pruefen/simulator.sh
+      - name: Testen
+        env:
+          TESTS: ${{ matrix.tests }}
+          NAME: ${{ matrix.name }}
+        run: |
+          ziele=(); for t in $TESTS; do ziele+=("AlbumUITests/$t"); done
+          .github/pruefen/testen.sh "$NAME" "${ziele[@]}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ergebnis-${{ matrix.name }}
+          path: ${{ matrix.name }}.enc
+          retention-days: 14
+          if-no-files-found: ignore
