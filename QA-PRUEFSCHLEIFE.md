@@ -11,7 +11,7 @@ Jeder Push auf einen Branch `claude/…` baut die App auf einem macOS-Rechner vo
    | keine | Build, alle Unit-Tests, Screenshot-Katalog |
    | `Pruefen: bauen` | nur Build und Unit-Tests |
    | `Pruefen: TripLibraryUITests NativePrototypeUITests/testHomeAndTripTabs` | Build, Unit-Tests und diese Oberflächentests |
-   | `Pruefen: alles` | alles, auf vier Macs verteilt. Vor dem Zusammenführen und nach großen Umbauten |
+   | `Pruefen: alles` | alles, in vier Gruppen, je zwei zugleich. Vor dem Zusammenführen und nach großen Umbauten |
    | `Geraet: SE` | zusätzlich zu einer der Zeilen oben: iPhone SE statt iPhone Pro |
 
 2. Ergebnis ansehen: `python3 QA/pruefen.py`. Das zeigt Baufehler, neue rote Tests mit Meldung und legt Kontaktbögen mit allen Screenshots unter `.qa-results/cloud/` ab. Mit `--gegen <Commit>` kommen Vorher-Nachher-Bögen aller geänderten Screens dazu. Zu roten Tests liegen Elementbaum und Video als `rot-…` im Ordner `bilder`.
