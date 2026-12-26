@@ -264,12 +264,11 @@ struct TageslichtIdeaDeck: View {
                     .padding(.top, Stitch.Space.s)
                 }
                 .schrift(.klein)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .frame(minHeight: 44)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .buttonStyle(.plain)
                 .foregroundStyle(ReiseStil.sekundaer)
                 .padding(.horizontal, 4)
                 .padding(.top, Stitch.Space.xs)
-                .accessibilityHidden(true)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { deckY = $0 }
@@ -292,10 +291,23 @@ struct TageslichtIdeaDeck: View {
         return min(1, max(0, choice.distance(drag.delta) / 90))
     }
 
-    /// Beim Ziehen tritt die Richtung hervor, die anderen beiden treten zurück.
+    /// Beim Ziehen tritt die Richtung hervor, die anderen beiden treten zurück. Tippen stimmt genauso ab.
     private func hint<Content: View>(_ choice: IdeaChoice, @ViewBuilder label: () -> Content) -> some View {
         let active = drag.choice
-        return label()
+        let spoken = switch choice {
+        case .yes: "Dafür stimmen"
+        case .no: "Dagegen stimmen"
+        case .later: "Später entscheiden"
+        }
+        return Button {
+            guard drag.id == nil, let place = cards.first else { return }
+            commit(choice, place)
+        } label: {
+            label()
+                .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch)
+                .contentShape(Rectangle())
+        }
+            .accessibilityLabel(spoken)
             .foregroundStyle(active == choice ? ReiseStil.tinte : ReiseStil.sekundaer)
             .scaleEffect(active == choice ? 1 + 0.15 * progress : 1)
             .opacity(active == nil || active == choice ? 1 : 0.35)

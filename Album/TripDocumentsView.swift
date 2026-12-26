@@ -330,7 +330,7 @@ struct TripEditor: View {
                 Section("Notizen") {
                     VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                         Text("Notizen").schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
-                        TextField("Eigene Hinweise zur Reise", text: $trip.notes, axis: .vertical)
+                        TextField("Eigene Hinweise zur Reise", text: $trip.notes, prompt: .platzhalter("Eigene Hinweise zur Reise"), axis: .vertical)
                             .schrift(.text)
                             .foregroundStyle(Stitch.ink)
                             .lineLimit(4...10)

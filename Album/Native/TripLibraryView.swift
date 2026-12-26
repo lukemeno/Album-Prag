@@ -570,7 +570,7 @@ struct TripCreateView: View {
                         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                             heading(of: "Name der Reise")
                             fieldBox {
-                                TextField("Name der Reise", text: $title)
+                                TextField("Name der Reise", text: $title, prompt: .platzhalter("Name der Reise"))
                                     .accessibilityIdentifier("trip-create-title")
                             }
                         }
@@ -628,7 +628,7 @@ struct TripCreateView: View {
             fieldBox {
                 Image(systemName: "mappin.and.ellipse").foregroundStyle(ReiseStil.sekundaer)
                     .accessibilityHidden(true)
-                TextField("Stadt oder Region", text: $destination)
+                TextField("Stadt oder Region", text: $destination, prompt: .platzhalter("Stadt oder Region"))
                     .textContentType(.addressCity)
                     .submitLabel(.done)
                     .focused($destinationFocused)

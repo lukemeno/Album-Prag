@@ -123,7 +123,7 @@ struct NativeIdeasView: View {
                 ScrollView {
                     if mode == .stack {
                         let split = heightClass == .compact && bounds.size.width >= 580 && type < .xxLarge
-                        let reserved: CGFloat = split ? 68 : type.isAccessibilitySize ? 296 : type >= .xxLarge ? 196 : 136
+                        let reserved: CGFloat = split ? 68 : type.isAccessibilitySize ? 336 : type >= .xxLarge ? 196 : 136
                         studioStack(height: max(split ? 212 : 280, min(625, viewportHeight - reserved)), split: split)
                             .id(viewport)
                             .onGeometryChange(for: Bool.self) { proxy in
