@@ -255,7 +255,7 @@ struct DocumentDetail: View {
         syncError = nil
         syncing = true
         Task {
-            let ok = await store.sync()
+            let ok = await store.syncNow()
             original = LocalBookingPDF(document, in: store.root)
             syncing = false
             if !ok {

@@ -766,6 +766,39 @@ struct AlbumData: Codable {
         case albumID, schemaVersion, places, trip, documents, dirty, collaboration, collectionEntries, collectionSync, tripMemories, tripMemorySync, formerNames
     }
 
+    /// Trennt die Kopie von der Gruppe: Alles bleibt, gehört ab jetzt aber nur noch zu dieser Reise und kann neu
+    /// geteilt werden. `hasFile` bekommt Pfade im Reiseordner; was nie geladen wurde, kann niemand weitergeben.
+    mutating func continueAsOwnTrip(hasFile: (String) -> Bool) {
+        collaboration = nil
+        places.removeAll(where: \.deleted)
+        for index in places.indices {
+            guard case .uploaded(var image) = places[index].image else { continue }
+            image.storagePath = nil
+            places[index].image = .uploaded(image)
+        }
+        documents.removeAll { !hasFile($0.filename) }
+        collectionEntries.removeAll(where: \.deleted)
+        collectionSync = Dictionary(uniqueKeysWithValues: collectionEntries.map {
+            ($0.id, CollectionSyncMetadata(serverVersion: nil, mutationToken: UUID().uuidString, lastErrorCode: nil))
+        })
+        tripMemories.removeAll { $0.deleted || !hasFile("trip-memories/" + $0.filename) || !hasFile("trip-memories/" + $0.thumbnailFilename) }
+        for index in tripMemories.indices {
+            tripMemories[index].authorID = ""
+            tripMemories[index].storagePath = nil
+        }
+        tripMemorySync = Dictionary(uniqueKeysWithValues: tripMemories.map {
+            ($0.id, TripMemorySyncMetadata(serverVersion: nil, mutationToken: UUID().uuidString))
+        })
+        dirty = everythingDirty
+    }
+
+    /// Merker für alles, was beim Teilen auf den Server gehört.
+    var everythingDirty: Set<String> {
+        Set(places.map(\.id)).union(documents.map { "doc-" + $0.id })
+            .union(collectionEntries.map { "collection:" + $0.id })
+            .union(tripMemories.map { "photo-" + $0.id }).union(["trip"])
+    }
+
     init() {}
 
     init(from decoder: Decoder) throws {
