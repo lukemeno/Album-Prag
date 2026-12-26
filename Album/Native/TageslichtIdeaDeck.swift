@@ -247,22 +247,20 @@ struct TageslichtIdeaDeck: View {
             }
             .mask { Rectangle().padding(.horizontal, -120) }
             if !cards.isEmpty {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        hint(.no) { Label("Dagegen", systemImage: "arrow.left") }.fixedSize()
-                        Spacer(minLength: 0)
-                        hint(.later) { Label("Später", systemImage: "arrow.up") }.fixedSize()
-                        Spacer(minLength: 0)
-                        hint(.yes) { HStack { Text("Dafür"); Image(systemName: "arrow.right") } }.fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                        hint(.no) { Label("Dagegen", systemImage: "arrow.left") }
-                        hint(.later) { Label("Später", systemImage: "arrow.up") }
-                        hint(.yes) { Label("Dafür", systemImage: "arrow.right") }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, Stitch.Space.s)
+                // Ein Layout, das nur die Richtung wechselt: So bleiben es beim Vergrößern dieselben Knöpfe.
+                let stacked = type.isAccessibilitySize
+                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs))
+                    : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
+                layout {
+                    hint(.no) { Label("Dagegen", systemImage: "arrow.left") }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    hint(.later) { Label("Später", systemImage: "arrow.up") }
+                        .fixedSize()
+                        .frame(maxWidth: .infinity, alignment: stacked ? .leading : .center)
+                    hint(.yes) { HStack { Text("Dafür"); Image(systemName: "arrow.right") } }
+                        .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
                 }
+                .lineLimit(1)
                 .schrift(.klein)
                 .buttonStyle(.plain)
                 .foregroundStyle(ReiseStil.sekundaer)

@@ -20,6 +20,13 @@ final class AlbumUITests: XCTestCase {
             "Reiseplan": "native-open-dayplan", "Tagesplan öffnen": "native-open-dayplan"
         ]
         let bounds = ["Reise", "Ideen"].contains(screen) && scroll.exists ? scroll.frame : nil
+        // Die Ortsliste auf der Karte. Unten läuft sie über der Leiste aus, dort ist kein Text in Ruhe lesbar.
+        let mapList = app.scrollViews["map-places-list"]
+        let mapListFrame = mapList.exists ? mapList.frame : nil
+        let readableMapList = mapListFrame.map { frame in
+            CGRect(x: frame.minX, y: frame.minY, width: frame.width,
+                   height: min(frame.maxY, app.frame.maxY - 34) - 40 - frame.minY)
+        }
         var retry = Set<String>()
         var findings: [String] = []
         var unsuppressedCount = 0
@@ -72,7 +79,20 @@ final class AlbumUITests: XCTestCase {
             let softEdge = issue.compactDescription == "Element has no description"
                 && element?.label.isEmpty == true && element?.frame.height == 24
 
-            suppressed = measuredOnArtwork || headerInitials || softEdge || mapAttribution || measuredHotelContrastFalsePositive || decorativeStamp || collapsedSyncLabel
+            // Das Audit meldet auch weggescrollte Zeilen und misst dann die Karte oder den Blattkopf darüber.
+            // Sichtbare Zeilen, etwa der gerade gewählte Ort, werden weiter geprüft.
+            let inMapList = element?.debugDescription.contains("map-places-list") == true
+            let scrolledOutOfMapList = issue.compactDescription.hasPrefix("Contrast failed") && inMapList
+                && element.map { readableMapList?.contains($0.frame) == false } == true
+            // Beim Vergrößern springt die Liste, das Audit verliert die Zeilen. Das Wachsen misst
+            // `testMapListGrowsWithDynamicType` direkt.
+            let measuredMapListGrowth = issue.compactDescription.contains("Dynamic Type") && inMapList
+            // Die Zahl auf der Gruppenmarke ist wie jedes Kartensymbol begrenzt, das Blatt darunter nennt alle Orte.
+            let clusterBadge = issue.compactDescription.contains("Dynamic Type")
+                && element?.label.hasSuffix(" Orte") == true
+                && mapListFrame.map { (element?.frame.maxY ?? .infinity) < $0.minY } == true
+
+            suppressed = scrolledOutOfMapList || measuredMapListGrowth || clusterBadge || measuredOnArtwork || headerInitials || softEdge || mapAttribution || measuredHotelContrastFalsePositive || decorativeStamp || collapsedSyncLabel
                 || measuredPaletteContrastFalsePositive || drawerRowGrowsWithDynamicType || drawerRowUnderTabBar
                 || mapSearchFieldClipping
             findings.append("""
@@ -921,6 +941,37 @@ final class AlbumUITests: XCTestCase {
     }
 
     /// Zusammengefasste Fotomarken zoomen in den Bereich; ein einzelner Pin öffnet denselben Ort in der Liste.
+    /// Texte in der Ortsliste wachsen mit der Schriftgröße. Das Audit kann das an der springenden Liste nicht messen.
+    func testMapListGrowsWithDynamicType() throws {
+        guard let store = ProcessInfo.processInfo.environment["ALBUM_PLAN_STORE"] else {
+            throw XCTSkip("Keine vorbereiteten Orte")
+        }
+        func heights(_ size: String) -> [String: CGFloat] {
+            let app = XCUIApplication()
+            app.launchEnvironment["ALBUM_TEST_STORE"] = store
+            app.launchEnvironment["ALBUM_MY_NAME"] = "Luke"
+            app.launchEnvironment["ALBUM_START_TAB"] = "Karte"
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
+            app.launch()
+            XCTAssertTrue(app.buttons["Liste ausklappen"].waitForExistence(timeout: 15))
+            app.showAllMapDays()
+            let list = app.scrollViews["map-places-list"]
+            XCTAssertTrue(list.waitForExistence(timeout: 5))
+            let row = list.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'place-row-'")).firstMatch
+            for _ in 0..<6 where !row.exists { list.swipeUp() }
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            let route = list.buttons["Route"].firstMatch
+            XCTAssertTrue(route.waitForExistence(timeout: 5))
+            defer { app.terminate() }
+            return ["Zeile": row.frame.height, "Route": route.frame.width]
+        }
+        let normal = heights("UICTContentSizeCategoryL")
+        let large = heights("UICTContentSizeCategoryAccessibilityL")
+        for (part, value) in normal {
+            XCTAssertGreaterThan(large[part] ?? 0, value * 1.25, "\(part) wächst nicht mit")
+        }
+    }
+
     func testMapPinClustersZoomToPlaces() throws {
         guard let store = ProcessInfo.processInfo.environment["ALBUM_PLAN_STORE"] else {
             throw XCTSkip("Keine vorbereiteten Orte")
