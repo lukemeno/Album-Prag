@@ -12,6 +12,7 @@ struct AlbumExperienceRoot: View {
     @State private var showingTrip = false
     @State private var section: NativeTripSection = .plan
     @State private var sheet: NativeSheet?
+    @State private var readyTripsFor: UUID?
     @State private var assistantSession: AssistantSession?
     @State private var assistantPrompt: String?
     @State private var fanOpen = false
@@ -114,6 +115,7 @@ struct AlbumExperienceRoot: View {
             } else {
                 VStack(spacing: 0) {
                     TripLibraryView()
+                        .environment(\.showReadyTrips, { readyTripsFor = $0 })
                     if !library.entries.isEmpty {
                         TageslichtDock(selection: Binding(get: { .plan }, set: { target in
                             guard target != .plan, library.restoreLastOpenedTrip() else { return }
@@ -136,11 +138,13 @@ struct AlbumExperienceRoot: View {
             assistantSession?.cancel()
             assistantSession = nil
             assistantPrompt = nil
+            showReadyTripsIfRequested()
         }) { route in
             if let store = library.activeStore {
                 Group {
                     switch route {
                     case .add(let place): PlaceEditor(place: place)
+                    case .readyTrips: NativeDiscoveryView(startsWithTrips: true)
                     case .detail(let id): PlaceDetail(placeID: id)
                     case .documents: TripDocumentsView()
                     case .sharing where isExampleTrip, .name where isExampleTrip, .assistant where isExampleTrip && !AssistantService.isLocal:
@@ -218,7 +222,7 @@ struct AlbumExperienceRoot: View {
             guard let activeID = library.activeID,
                   let store = library.activeStore,
                   store.myName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  !explicitQAName else { return }
+                  !explicitQAName else { showReadyTripsIfRequested(); return }
             // A library card can open a store while the create sheet is still
             // dismissing. Defer the prompt one turn so SwiftUI never stacks
             // two presentations; this also covers cold-start restore.
@@ -239,8 +243,18 @@ struct AlbumExperienceRoot: View {
             })
         }
 #endif
+        .readyTripsAfterCreate($readyTripsFor, sheet: $sheet, activeID: library.activeID)
         .onChange(of: newIdeas.order) { _, order in
             if !order.isEmpty { island.confirm("Idee hinzugefügt", identifier: "idea-added-toast") }
+        }
+    }
+
+    /// Nach „Los nach …“ öffnet die neue Reise ihre fertigen Reisen, nach einer offenen Namensfrage.
+    private func showReadyTripsIfRequested() {
+        Task { @MainActor in
+            await Task.yield()
+            guard sheet == nil, library.takeReadyTripsRequest() else { return }
+            sheet = .readyTrips
         }
     }
 
@@ -349,10 +363,11 @@ enum NativeTripSection: String, CaseIterable, Identifiable {
 }
 
 enum NativeSheet: Identifiable {
-    case add(Place), detail(String), documents, sharing, name, extraction(ExtractedTrip), assistant, expenses, memories, cameraMemories, recap, collectionComposer, addExpense, editTrip(focusDates: Bool)
+    case add(Place), readyTrips, detail(String), documents, sharing, name, extraction(ExtractedTrip), assistant, expenses, memories, cameraMemories, recap, collectionComposer, addExpense, editTrip(focusDates: Bool)
     var id: String {
         switch self {
         case .add(let place): "add-\(place.id)"
+        case .readyTrips: "ready-trips"
         case .detail(let id): "detail-\(id)"
         case .documents: "documents"
         case .sharing: "sharing"

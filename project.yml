@@ -8,6 +8,9 @@ settings:
     SWIFT_VERSION: '5.0'
     DEVELOPMENT_TEAM: X7K385PZ68
     CODE_SIGN_STYLE: Automatic
+    # Leer bis Luke eine Web-Adresse und die App-Store-Seite hat, siehe web/README.md.
+    ALBUM_WEB_URL: ""
+    ALBUM_STORE_URL: ""
     SUPABASE_URL: "https://akzrlkbylglwrlbaacjo.supabase.co"
     SUPABASE_ANON_KEY: "sb_publishable_yQgk23feVRz0OYzaIlff2g_zD999Wjh"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
@@ -52,6 +55,8 @@ targets:
         NSCameraUsageDescription: Album darf die Kamera verwenden, um eigene Reiseerinnerungen zu speichern.
         UIFileSharingEnabled: false
         LSSupportsOpeningDocumentsInPlace: true
+        AlbumWebURL: $(ALBUM_WEB_URL)
+        AlbumStoreURL: $(ALBUM_STORE_URL)
         SupabaseURL: $(SUPABASE_URL)
         SupabaseAnonKey: $(SUPABASE_ANON_KEY)
         CFBundleURLTypes:

@@ -49,7 +49,7 @@ struct PlaceEditor: View {
     private var exists: Bool { store.places.contains { $0.id == place.id } }
     private var isEditingPlace: Bool { exists && place.franked }
     private var editorTitle: String { isEditingPlace ? "Ort bearbeiten" : exists ? "Bearbeiten" : "Neue Idee" }
-    let categories = ["Idee", "Sehenswert", "Essen & Trinken", "Aussicht", "Unterkunft", "Shopping"]
+    let categories = ["Idee", "Sehenswert", "Essen & Trinken", "Aussicht", "Unterkunft", "Shopping", DayPlanGenerator.nightlife]
     /// Auch eine unbekannte oder leere Kategorie bleibt auswählbar und lesbar, statt die Anzeige zu leeren.
     private var categoryOptions: [String] {
         categories.contains(place.category) ? categories : [place.category] + categories

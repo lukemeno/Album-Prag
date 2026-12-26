@@ -32,6 +32,9 @@ enum DayPlanGenerator {
     }
 
     static let newAreaCost: Double = 1_500
+    static let nightlife = "Nachtleben"
+    /// Bars und Clubs beginnen im Plan nie vor 21 Uhr.
+    static let nightlifeStart = 21 * 60
     /// Gehen: 75 m pro Minute, Straßen sind etwa 30 % länger als die Luftlinie.
     static func walkingMinutes(_ meters: Double) -> Int { Int((meters * 1.3 / 75).rounded()) }
 
@@ -41,6 +44,7 @@ enum DayPlanGenerator {
         case "Sehenswert": 60
         case "Aussicht": 30
         case "Shopping": 45
+        case nightlife: 120
         default: 45
         }
     }
@@ -168,12 +172,12 @@ enum DayPlanGenerator {
             if keepAssigned, fixed.contains(where: { $0.dayOrder != nil || $0.visited }),
                let last = fixed.last?.coordinate {
                 let additions = ordered.filter { $0.plannedDate == nil }
-                plannedOrder = fixed + route(additions, from: last)
+                plannedOrder = fixed + Self.route(additions, from: last)
             } else if let start {
                 let visited = keepAssigned ? ordered.filter(\.visited) : []
                 let unvisited = keepAssigned ? ordered.filter { !$0.visited } : ordered
                 let routeStart = visited.last?.coordinate ?? start
-                plannedOrder = visited + route(unvisited, from: routeStart)
+                plannedOrder = visited + Self.route(unvisited, from: routeStart)
             } else {
                 plannedOrder = []
             }
@@ -194,6 +198,7 @@ enum DayPlanGenerator {
                 if index > 0 { walk = minutes }
             }
             position = place.coordinate
+            if place.category == nightlife { clock = max(clock, nightlifeStart) }
             let hours = place.openingHours.flatMap(OpeningHours.init)
             var note: String?
             if let hours {
@@ -231,7 +236,7 @@ enum DayPlanGenerator {
             order.append(next)
             position = coordinate
         }
-        guard order.count > 2 else { return separateMeals(order) }
+        guard order.count > 2 else { return nightlifeLast(separateMeals(order)) }
         var improved = true
         while improved {
             improved = false
@@ -243,7 +248,12 @@ enum DayPlanGenerator {
                 }
             }
         }
-        return separateMeals(order)
+        return nightlifeLast(separateMeals(order))
+    }
+
+    /// Bars und Clubs stehen am Ende des Tages, sonst bleibt die Reihenfolge gleich.
+    static func nightlifeLast(_ places: [Place]) -> [Place] {
+        places.filter { $0.category != nightlife } + places.filter { $0.category == nightlife }
     }
 
     static func separateMeals(_ places: [Place]) -> [Place] {
