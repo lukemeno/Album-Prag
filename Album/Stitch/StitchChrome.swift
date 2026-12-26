@@ -146,6 +146,8 @@ struct SegmentPair: View {
     private var options: some View {
         ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
             Button {
+                guard selection != index else { return }
+                Haptik.auswahl()
                 withAnimation(reduceMotion ? nil : Stitch.Motion.press) { selection = index }
             } label: {
                 Text(title)
@@ -176,7 +178,10 @@ struct FilterChip: View {
     let selected: Bool
     let action: () -> Void
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptik.auswahl()
+            action()
+        } label: {
             Text(title)
                 .schrift(.neben.semibold)
                 .foregroundStyle(selected ? Stitch.card : Stitch.ink)
@@ -186,7 +191,7 @@ struct FilterChip: View {
                 .background(selected ? Stitch.ink : Stitch.card, in: Capsule())
                 .overlay(Capsule().strokeBorder(Stitch.line, lineWidth: selected ? 0 : 1))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -258,7 +263,7 @@ struct ActionRow: View {
             .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ZeilenDruck())
     }
 }
 
@@ -614,7 +619,7 @@ struct OrtZeile<Trailing: View>: View {
             Button(action: onOpen) {
                 OrtInhalt(place: place, root: root, subtitle: subtitle, subtitleColor: subtitleColor, visited: visited)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ZeilenDruck())
             trailing
         }
     }

@@ -48,7 +48,7 @@ final class NativePrototypeUITests: XCTestCase {
         tap("native-tab-plan", in: app, file: file, line: line)
         let row = reveal(id, in: app, file: file, line: line)
         // Die feste Hauptaktion und die Tab-Leiste liegen über der Liste; die Zeile muss frei darüber stehen.
-        let obstructionIDs = ["trip-add-idea", "native-next-route", "after-trip-recap", "native-tab-plan"]
+        let obstructionIDs = ["trip-add-idea", "trip-vote-ideas", "trip-distribute", "trip-day-photos", "native-next-route", "after-trip-recap", "native-tab-plan"]
         var tries = 0
         while tries < 6 {
             let lowestSafeY = obstructionIDs
@@ -150,7 +150,7 @@ final class NativePrototypeUITests: XCTestCase {
         tap("native-tab-plan", in: app)
         XCTAssertTrue(reveal("native-group-expenses", in: app).isHittable)
         XCTAssertTrue(app.buttons["native-group-documents"].exists)
-        XCTAssertTrue(app.buttons["native-group-memories"].exists)
+        XCTAssertFalse(app.buttons["native-group-memories"].exists, "Fotos stehen im Album, nicht noch einmal hier")
         capture("group")
         reveal("native-group-documents", in: app)
         tap("native-group-documents", in: app)
@@ -302,8 +302,6 @@ final class NativePrototypeUITests: XCTestCase {
         tap("native-trip-prag", in: app)
         tap("native-tab-ideas", in: app)
         showIdeaList(in: app)
-        tap("Ideenbereiche", in: app) // „Bilder ergänzen“ liegt im Menü des Ideen-Tabs
-        tap("native-refresh-images", in: app)
         XCTAssertTrue(app.buttons["native-resolve-global-cafe"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["native-image-status-global-ramen"].exists)
         XCTAssertEqual(app.staticTexts["native-image-status-global-ramen"].label, "Ort bitte ergänzen")
@@ -396,7 +394,10 @@ final class NativePrototypeUITests: XCTestCase {
     func testMemoriesHasSeparateCameraAndLibraryActions() {
         let app = launch()
         tap("native-trip-prag", in: app)
-        tapGroup("native-group-memories", in: app)
+        tap("native-tab-album", in: app)
+        let add = app.buttons["album-add-photos"]
+        XCTAssertTrue(add.waitForExistence(timeout: 8))
+        add.tap()
         XCTAssertTrue(app.buttons["memories-camera"].waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(app.buttons["memories-library"].exists)
         capture("memories")

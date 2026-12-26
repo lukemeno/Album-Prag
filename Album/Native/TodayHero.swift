@@ -36,7 +36,11 @@ struct TodayDayPicker<Activity: View>: View {
                         onNow: { selection.now(in: plan.clock.calendar) },
                         canReturnToNow: selection.previewMinute != nil || plan.clock.calendar.todayInTrip != nil)
             }
-            activity
+            TagesInhalt(day: plan.day, forward: selection.forward) { activity }
+                .wischtTage(days, selected: plan.day) { day in
+                    Haptik.auswahl()
+                    selection.go(to: day, in: plan.clock.calendar)
+                }
         }
     }
 
@@ -62,6 +66,7 @@ struct TodayDayPicker<Activity: View>: View {
             HStack(spacing: Stitch.Space.xxs) {
                 Image(systemName: showsTime ? "chevron.up" : "clock")
                 Text(time).monospacedDigit()
+                    .contentTransition(reduceMotion ? .identity : .numericText())
             }
             .schrift(.neben)
             .frame(minHeight: Stitch.Size.touch)
@@ -111,8 +116,11 @@ struct TodayDayStrip: View {
             }
             .scrollTargetBehavior(.viewAligned)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .onChange(of: selected, initial: true) { _, day in
-                reader.scrollTo(day, anchor: .center)
+            .onChange(of: selected, initial: true) { old, day in
+                // Beim ersten Zeigen ohne Bewegung, danach fährt die Leiste mit.
+                withAnimation(old == day || reduceMotion ? nil : .smooth(duration: 0.3)) {
+                    reader.scrollTo(day, anchor: .center)
+                }
             }
             .onChange(of: diameter) { _, _ in
                 reader.scrollTo(selected, anchor: .center)
@@ -128,8 +136,9 @@ struct TodayDayStrip: View {
         let selected = self.selected == day
         let countLabel = count == 0 ? "Noch offen" : (count == 1 ? "1 Ort" : "\(count) Orte")
         return Button {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
-                selection.select(day == calendar.todayInTrip ? nil : day)
+            if !selected { Haptik.auswahl() }
+            withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.86)) {
+                selection.go(to: day, in: calendar)
             }
         } label: {
             VStack(spacing: 2) {

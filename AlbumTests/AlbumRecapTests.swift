@@ -87,6 +87,15 @@ final class AlbumRecapTests: XCTestCase {
         XCTAssertEqual(recap.days.first?.places.map(\.id), ["Savoy"])
     }
 
+    func testLinkedPhotoStaysAtItsPlaceEvenWhenTakenOnAnotherDay() {
+        let recap = AlbumRecap(places: [place("Savoy", day: "2026-10-05"), place("Loose", day: nil)],
+                               photos: [photo("late", takenAt: "2026-10-20T10:00:00Z", placeID: "Savoy"),
+                                        photo("free", takenAt: "2026-10-04T10:00:00Z", placeID: "Loose")], calendar: calendar())
+        XCTAssertEqual(days(recap), ["2026-10-05", "ohne"])
+        XCTAssertEqual(recap.days.map { $0.photos.map(\.id) }, [["late"], ["free"]])
+        XCTAssertTrue(recap.otherPhotos.isEmpty)
+    }
+
     func testPhotoNearTwoPlacesCountsForBoth() {
         let recap = AlbumRecap(places: [place("A", day: "2026-10-04", at: letna), place("B", day: "2026-10-04", at: (50.0970, 14.4170))],
                                photos: [photo("p", takenAt: "2026-10-04T10:00:00Z", at: letna)], calendar: calendar())

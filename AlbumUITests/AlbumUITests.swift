@@ -14,11 +14,16 @@ final class AlbumUITests: XCTestCase {
         let rows: [String: String] = [
             "Unterlagen": "native-group-documents", "Flüge, Hotel und PDFs": "native-group-documents",
             "Ausgaben": "native-group-expenses", "Kosten aufteilen": "native-group-expenses",
-            "Fotos": "native-group-memories", "Kamera und Mediathek": "native-group-memories",
-            "Reisehilfe": "assistant-launch", "Lokale Reisehilfe": "assistant-launch", "Deine Pläne und Orte": "assistant-launch",
+            "Alles ausgeglichen": "native-group-expenses",
+            "Mitreisende einladen": "native-group-sharing", "Zusammen Ideen sammeln und abstimmen": "native-group-sharing",
             "Orte vorschlagen": "native-discover",
             "Reiseplan": "native-open-dayplan", "Tagesplan öffnen": "native-open-dayplan"
         ]
+        // Unter Ausgaben und Unterlagen steht der echte Stand.
+        func rowID(_ label: String) -> String? {
+            rows[label] ?? (label.hasPrefix("Du bekommst") || label.hasPrefix("Du schuldest") ? "native-group-expenses" : nil)
+                ?? (label.contains("Flug") || label.contains("Flüge") || label.hasSuffix("PDF") || label.hasSuffix("PDFs") || label == "Hotel" ? "native-group-documents" : nil)
+        }
         let bounds = ["Reise", "Ideen"].contains(screen) && scroll.exists ? scroll.frame : nil
         // Die Ortsliste auf der Karte. Unten läuft sie über der Leiste aus, dort ist kein Text in Ruhe lesbar.
         let mapList = app.scrollViews["map-places-list"]
@@ -37,7 +42,7 @@ final class AlbumUITests: XCTestCase {
             // The audit samples pixels under the opaque dock even for rows outside the scroll view.
             // Recheck the affected controls in full view, with no exception on the second pass.
             if let bounds, issue.compactDescription.hasPrefix("Contrast failed"),
-               let element, let id = rows[element.label], element.frame.maxY > bounds.maxY {
+               let element, let id = rowID(element.label), element.frame.maxY > bounds.maxY {
                 retry.insert(id)
                 findings.append("Recheck \(element.label) at \(element.frame), viewport \(bounds)")
                 return true
@@ -130,9 +135,6 @@ final class AlbumUITests: XCTestCase {
         }
         if let auditError { throw auditError }
         if let bounds, !retry.isEmpty {
-            if retry.contains(where: { $0.hasPrefix("native-group-") }), app.buttons["assistant-launch"].exists {
-                retry.insert("assistant-launch")
-            }
             let controls = retry.sorted().map { app.buttons[$0] }
             func visible(_ row: XCUIElement) -> Bool {
                 row.exists && row.isHittable && bounds.insetBy(dx: -1, dy: -1).contains(row.frame)
@@ -1101,7 +1103,7 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Schließen"].waitForExistence(timeout: 5))
         app.buttons["Schließen"].tap()
 
-        app.openTripRow("native-group-sharing")
+        app.buttons["trip-people"].tap()
         shot("12-teilen")
         XCTAssertTrue(app.buttons["Schließen"].waitForExistence(timeout: 5))
         app.buttons["Schließen"].tap()
@@ -1632,7 +1634,7 @@ extension XCUIApplication {
         if !tab.isSelected { tab.tap() }
         let row = buttons[id]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Fehlt: \(id)", file: file, line: line)
-        let obstructionIDs = ["trip-add-idea", "native-next-route", "after-trip-recap", "native-tab-plan"]
+        let obstructionIDs = ["trip-add-idea", "trip-vote-ideas", "trip-distribute", "trip-day-photos", "native-next-route", "after-trip-recap", "native-tab-plan"]
         var tries = 0
         while tries < 6 {
             let lowestSafeY = obstructionIDs

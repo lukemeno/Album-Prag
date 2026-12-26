@@ -84,6 +84,14 @@ struct TripDaylightHost: ViewModifier {
     var selectedDay: TripDay?
     private(set) var previewMinute: Int?
     private(set) var settledMinute: Int?
+    /// Liegt der zuletzt gewählte Tag nach dem vorigen? Daraus ergibt sich, von welcher Seite er hereinkommt.
+    private(set) var forward = true
+
+    /// Wahl durch die Person: Richtung merken, heute bleibt „live“.
+    func go(to day: TripDay, in calendar: TripCalendar) {
+        if let current = self.day(in: calendar) { forward = day >= current }
+        select(day == calendar.todayInTrip ? nil : day)
+    }
 
     func select(_ day: TripDay?) {
         selectedDay = day

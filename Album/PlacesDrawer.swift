@@ -158,6 +158,7 @@ struct PlacesDrawer: View {
     }
 
     private func move(to target: DrawerDetent) {
+        if detent != target { Haptik.auswahl() }
         withAnimation(reduceMotion ? nil : Stitch.Motion.panel) {
             detent = target
             drag = 0
@@ -237,7 +238,10 @@ struct PlacesDrawer: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if canOrganize {
-                    Button(editing ? "Fertig" : "Ordnen") { editing.toggle() }
+                    Button(editing ? "Fertig" : "Ordnen") {
+                        Haptik.auswahl()
+                        editing.toggle()
+                    }
                         .buttonStyle(KopfTextButton())
                         .accessibilityHint(editing ? "" : "Tage und Reihenfolge von Hand ändern")
                 }
@@ -460,7 +464,7 @@ struct PlacesDrawer: View {
                             .padding(.horizontal, Stitch.Space.m)
                             .background(selectedID == stop.id ? ReiseStil.auswahl : .clear)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ZeilenDruck())
                     .contextMenu {
                         if stop.place.coordinate != nil {
                             Button("Route", systemImage: "figure.walk") { openWalkingRoute(to: stop.place) }
@@ -746,7 +750,7 @@ struct DayMenu: View {
     let place: Place
     var body: some View {
         Menu {
-            Picker("Tag", selection: Binding(get: { place.plannedDate }, set: { store.assign(place, toDate: $0) })) {
+            Picker("Tag", selection: Binding(get: { place.plannedDate }, set: { store.assign(place, toDate: $0); Haptik.ablegen() })) {
                 Text("Noch ohne Tag").tag(nil as TripDay?)
                 if let date = place.plannedDate, !calendar.contains(date) {
                     Text("\(calendar.dayTitle(date)) · außerhalb").tag(Optional(date))
