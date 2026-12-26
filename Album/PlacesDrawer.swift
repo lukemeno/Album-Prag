@@ -409,11 +409,11 @@ struct PlacesDrawer: View {
                     }
                         .buttonStyle(StitchButton())
                         .accessibilityLabel("Karte wieder anzeigen")
+                        .accessibilityIdentifier("map-show-map")
                         .padding(.horizontal, Stitch.Space.page)
                         .padding(.top, Stitch.Space.xs)
                         .padding(.bottom, Stitch.Space.s)
                         .background(Stitch.paper)
-                        .accessibilityIdentifier("map-show-map")
                 }
             }
             .onChange(of: selectionRequest) { _, _ in
