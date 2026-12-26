@@ -98,6 +98,8 @@ struct AlbumSettings: View {
     @State private var confirmation: TripInvitationStatus?
     @State private var checking = false
     @State private var checkMessage: String?
+    @State private var accessLost = false
+    @State private var confirmingOwnTrip = false
     @FocusState private var nameFocused: Bool
     /// Erst der fertige Name gilt. Beim Tippen hieße die Person sonst nacheinander „L“, „Lu“, „Luk“.
     @State private var nameDraft: String?
@@ -174,6 +176,12 @@ struct AlbumSettings: View {
                 Button("Abbrechen", role: .cancel) {}
             } message: { _ in
                 Text("Der bisherige Link wird sofort ungültig. Alle bisherigen Mitglieder behalten ihren Zugang. Der neue Link gilt 30 Tage.")
+            }
+            .confirmationDialog("Als eigene Reise weiterführen?", isPresented: $confirmingOwnTrip, titleVisibility: .visible) {
+                Button("Weiterführen") { Task { await continueAsOwnTrip() } }
+                Button("Abbrechen", role: .cancel) {}
+            } message: {
+                Text("Alles auf diesem iPhone bleibt und gehört ab jetzt zu deiner eigenen Reise. Du kannst sie wieder teilen. Änderungen der bisherigen Gruppe kommen hier nicht mehr an.")
             }
             .blattKopf(store.isShared ? "Reisegruppe" : "Gemeinsam planen", onClose: { dismiss() })
             .sheet(isPresented: $showingDetails) {
@@ -289,6 +297,16 @@ struct AlbumSettings: View {
                     .buttonStyle(StitchButton())
                     .accessibilityIdentifier("sharing-renew")
             }
+        } else if accessLost {
+            Text("Du hast keinen Zugang mehr zu dieser Gruppenreise. Mit einem gültigen Einladungslink kommst du wieder dazu.")
+                .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Als eigene Reise weiterführen") { confirmingOwnTrip = true }
+                .buttonStyle(StitchButton(primary: true))
+                .accessibilityIdentifier("sharing-continue-own")
+            Button("Zugang erneut prüfen") { Task { await checkInvitation() } }
+                .buttonStyle(StitchButton())
         } else if let checkMessage {
             Text(checkMessage).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
             Button("Einladung erneut prüfen") { Task { await checkInvitation() } }
@@ -307,14 +325,24 @@ struct AlbumSettings: View {
         checking = true
         invitation = nil
         checkMessage = nil
+        accessLost = false
         defer { checking = false }
         do {
             invitation = try await store.invitationStatus()
         } catch AlbumSyncError.membershipLost {
-            checkMessage = AlbumSyncError.membershipLost.localizedDescription
+            accessLost = true
         } catch {
             checkMessage = "Der Einladungslink konnte gerade nicht geprüft werden. Prüfe deine Internetverbindung."
         }
+    }
+
+    private func continueAsOwnTrip() async {
+        guard await store.continueAsOwnTrip() else {
+            localError = store.error ?? "Die Reise wird gerade abgeglichen. Bitte versuche es gleich noch einmal."
+            return
+        }
+        accessLost = false
+        library.refreshActiveEntry()
     }
 
     private func renew(_ confirmed: TripInvitationStatus) async {

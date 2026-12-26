@@ -76,6 +76,26 @@ final class SyncRegressionTests: XCTestCase {
         XCTAssertTrue(store.data.dirty.contains("trip"))
     }
 
+    /// Beim Erstellen der Einladung gehen Reise und Orte sofort hinaus. Eigene Bilder und PDFs bleiben vorgemerkt.
+    func testInvitationDoesNotWaitForPhotosAndDocuments() async throws {
+        let store = AlbumStore(root: root)
+        store.data.trip.planningSchemaVersion = 2
+        let photo = UploadedPlaceImage(id: "foto", storagePath: nil, pixelWidth: 8, pixelHeight: 8)
+        store.data.places = [Place(id: "text", title: "Ohne Bild"), Place(id: "bild", title: "Mit Bild", image: .uploaded(photo))]
+        store.data.documents = [TravelDocument(id: "pdf", name: "Buchung", filename: "pdf.pdf", extractedText: "")]
+        store.data.dirty = ["trip", "text", "bild", "doc-pdf"]
+        let transport = PausingSyncWriteTransport()
+        let sync = SupabaseSync(writeTransport: transport)
+        let tripID = UUID()
+        sync.seedRevisionCacheForTesting(V2SyncRevision(tripUpdatedAt: "2026-10-16T12:00:00.123456+00:00", placeUpdatedAt: [:]),
+                                         tripID: tripID, store: store)
+        try await sync.pushDirtyForTesting(store: store, tripID: tripID, withFiles: false)
+        XCTAssertEqual(transport.v2PlacePayloads.map(\.id), ["text"])
+        XCTAssertEqual(transport.documentWriteCount, 0)
+        XCTAssertEqual(transport.imageUploadCount, 0)
+        XCTAssertEqual(store.data.dirty, ["bild", "doc-pdf"])
+    }
+
     func testUnchangedTripWriteAcknowledgesDirtyMarkerRepeatedly() async throws {
         let store = AlbumStore(root: root)
         store.data.trip.notes = "stabil"

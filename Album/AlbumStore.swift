@@ -1899,11 +1899,28 @@ private struct PlaceResolutionSnapshot: Equatable {
         if shareContextActive { service.startRealtime { [weak self] in await self?.sync() } }
         guard let url = inviteURL else { throw AlbumSyncError.invalidInvitation }
         syncStatus = "Album kann geteilt werden"
-        // Was beim Erstellen nicht mehr hochgeladen werden konnte, geht gleich hinterher.
-        if data.places.contains(where: { data.dirty.contains($0.id) }) || data.documents.contains(where: { data.dirty.contains("doc-" + $0.id) }) || data.dirty.contains("trip") {
-            scheduleSync()
-        }
+        // Fotos, PDFs und alles, was beim Erstellen nicht mehr hinausging, folgen gleich.
+        if !data.dirty.isEmpty { scheduleSync() }
         return url
+    }
+
+    /// Der Zugang zur Gruppe ist weg, etwa nach dem Entfernen oder nach dem Löschen des Kontos. Die Kopie auf diesem
+    /// iPhone wird zu einer eigenen Reise, die sich bearbeiten und neu teilen lässt.
+    @discardableResult func continueAsOwnTrip() async -> Bool {
+        guard callbacksActive, !loadFailed, isShared, await waitForSync(upTo: .seconds(10)), callbacksActive else { return false }
+        let discovery = discoverySession
+        let previous = data
+        data.continueAsOwnTrip { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path) }
+        guard persist() else { data = previous; return false }
+        invitationRevision += 1
+        pendingSync?.cancel(); pendingSync = nil
+        pendingRetry?.cancel(); pendingRetry = nil
+        if error == AlbumSyncError.membershipLost.localizedDescription { error = nil }
+        syncStatus = "Auf diesem iPhone gespeichert"
+        discovery.switchToCurrentScope(copyLocal: true)
+        publishShareContext()
+        await syncService?.stopRealtime()
+        return true
     }
 
     /// Only adopt the grant verified by the staging store. The existing album owns its pending edits.

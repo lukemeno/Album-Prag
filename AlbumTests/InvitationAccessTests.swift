@@ -65,6 +65,11 @@ final class InvitationAccessTests: XCTestCase {
         }
     }
 
+    func testOwnPhotosStayManageableOfflineWithExpiredSession() async throws {
+        let id = try await SupabaseSync(client: client("refresh-offline", expired: true)).authenticatedUserID()
+        XCTAssertEqual(id, InvitationStub.me.uuidString.lowercased())
+    }
+
     func testReadingUserIDDoesNotCreateAnAccount() async throws {
         let service = try service("signed-out", signedIn: false)
         do {

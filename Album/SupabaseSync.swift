@@ -700,6 +700,9 @@ private struct V2RevisionCache: Codable {
     var tripUpdatedAt: String?
     var placeUpdatedAt: [String: String] = [:]
     var knownPlaceIDs: Set<String> = []
+    /// Der letzte gemeinsame Stand mit dem Server, Grundlage für das Zusammenführen einzelner Felder.
+    var tripBase: TripInfo?
+    var placeBases: [String: Place]?
 }
 
 @MainActor final class SupabaseSync: AlbumSyncService {
@@ -761,14 +764,15 @@ private struct V2RevisionCache: Codable {
         try await SupabaseConfiguration.sessionOrSignIn(for: client)
         let response: CreateTripResponse = try await client.functions.invoke("create-trip")
         activeTripID = response.tripID
-        let tripRows: [TripRow] = try await client.from("trips").select().eq("id", value: response.tripID).execute().value
-        if let tripRow = tripRows.first, !tripRow.revision.isEmpty {
-            var cache = revisionCache(tripID: response.tripID, store: store)
-            cache.tripUpdatedAt = tripRow.revision
-            saveRevisionCache(cache, tripID: response.tripID, store: store)
-        }
         do {
-            try await pushDirty(store: store, tripID: response.tripID)
+            let tripRows: [TripRow] = try await client.from("trips").select().eq("id", value: response.tripID).execute().value
+            if let tripRow = tripRows.first, !tripRow.revision.isEmpty {
+                var cache = revisionCache(tripID: response.tripID, store: store)
+                cache.tripUpdatedAt = tripRow.revision
+                saveRevisionCache(cache, tripID: response.tripID, store: store)
+            }
+            // Der Link soll sofort da sein. Fotos und PDFs brauchen unterwegs Minuten und folgen mit dem ersten Abgleich.
+            try await pushDirty(store: store, tripID: response.tripID, withFiles: false)
         } catch {
             if Self.isCancellation(error) { throw error }
             // Die Reise gibt es auf dem Server schon. Ohne ihre Kennung würde jeder neue Versuch eine weitere anlegen;
@@ -779,7 +783,9 @@ private struct V2RevisionCache: Codable {
     }
 
     func authenticatedUserID() async throws -> String {
-        (try await client.auth.session).user.id.uuidString.lowercased()
+        // Die gespeicherte Sitzung genügt und bleibt auch ohne Netz lesbar, wenn ihr Schlüssel gerade abgelaufen ist.
+        if let user = client.auth.currentSession?.user { return user.id.uuidString.lowercased() }
+        return (try await client.auth.session).user.id.uuidString.lowercased()
     }
 
     func joinTrip(token: String) async throws -> CollaborationState {
@@ -835,12 +841,18 @@ private struct V2RevisionCache: Codable {
         let files = FileTransfers()
         recordRevisions(trip: tripRows.first, places: remotePlaces, tripID: collaboration.tripID, store: store)
 
+        let bases = revisionCache(tripID: collaboration.tripID, store: store)
         if let remoteTrip = tripRows.first {
-            applyTripRow(remoteTrip, store: store)
+            applyTripRow(remoteTrip, base: bases.tripBase, store: store)
         }
 
+        var mergedPlaces: [String: Place] = [:]
         for row in remotePlaces {
-            try await files.attempt { try await applyPlaceRow(row, store: store, tripID: collaboration.tripID, download: files.reachable) }
+            try await files.attempt {
+                if try await applyPlaceRow(row, base: bases.placeBases?[row.id], store: store, tripID: collaboration.tripID, download: files.reachable) {
+                    mergedPlaces[row.id] = row.payload
+                }
+            }
         }
 
         if let remoteTrip = tripRows.first {
@@ -874,6 +886,12 @@ private struct V2RevisionCache: Codable {
         hasMissingFiles = files.firstError != nil
 
         guard store.persist() else { throw CocoaError(.fileWriteUnknown) }
+        // Erst jetzt steht die Zusammenführung auf der Platte. Früher vermerkt, gälte nach einem Absturz
+        // die Änderung der anderen als eigene Rücknahme.
+        var merged = revisionCache(tripID: collaboration.tripID, store: store)
+        if let remoteTrip = tripRows.first { merged.tripBase = remoteTrip.payload }
+        merged.placeBases = (merged.placeBases ?? [:]).merging(mergedPlaces) { _, new in new }
+        saveRevisionCache(merged, tripID: collaboration.tripID, store: store)
         try await pushDirty(store: store, tripID: collaboration.tripID)
         guard store.persist() else { throw CocoaError(.fileWriteUnknown) }
     }
@@ -903,8 +921,9 @@ private struct V2RevisionCache: Codable {
         }
     }
 
-    private func applyTripRow(_ row: TripRow, store: AlbumStore) {
-        let merged = AlbumMerge.trip(local: store.data.trip, remote: row.payload)
+    private func applyTripRow(_ row: TripRow, base: TripInfo?, store: AlbumStore) {
+        let merged = AlbumMerge.trip(local: store.data.trip, remote: row.payload,
+                                     base: store.data.dirty.contains("trip") ? base : nil)
         store.data.trip = merged
         let joinedAtTheSameTime = merged.updatedAt == row.payload.updatedAt && merged.travelers != row.payload.travelers
         if merged.expenses != row.payload.expenses || merged.settlements != row.payload.settlements || joinedAtTheSameTime {
@@ -1109,7 +1128,7 @@ private struct V2RevisionCache: Codable {
         }
     }
 
-    private func pushDirty(store: AlbumStore, tripID: UUID) async throws {
+    private func pushDirty(store: AlbumStore, tripID: UUID, withFiles: Bool = true) async throws {
         guard store.callbacksActive else { throw CancellationError() }
         let isV2Trip = store.data.trip.planningSchemaVersion == 2
         let tripSnapshot = store.data.dirty.contains("trip") ? store.data.trip : nil
@@ -1125,6 +1144,7 @@ private struct V2RevisionCache: Codable {
             let snapshot = store.data.places[index]
             var place = snapshot
             if case .uploaded(let image) = snapshot.image, image.storagePath == nil, image.hasSafeID {
+                guard withFiles else { continue }
                 let path = "\(tripID.uuidString)/\(snapshot.id)/\(image.id).jpg"
                 // Fehlt die Bilddatei auf diesem iPhone, geht der Ort trotzdem hinaus, nur ohne Bildpfad.
                 let bytes = try? Data(contentsOf: PlaceImageStorage.localURL(for: image, root: store.root))
@@ -1167,6 +1187,7 @@ private struct V2RevisionCache: Codable {
         if isV2Trip, tripSnapshot != nil || !v2PlaceWrites.isEmpty {
             try await pushV2(store: store, tripID: tripID, tripSnapshot: tripSnapshot, places: v2PlaceWrites)
         }
+        guard withFiles else { return }
         let documentIDs = store.data.documents.filter { store.data.dirty.contains("doc-" + $0.id) }.map(\.id)
         for documentID in documentIDs where files.reachable {
             try await files.attempt { try await pushDocument(documentID, store: store, tripID: tripID) }
@@ -1220,6 +1241,8 @@ private struct V2RevisionCache: Codable {
         revisions.tripUpdatedAt = result.tripUpdatedAt
         for (id, updatedAt) in result.placeUpdatedAt { revisions.placeUpdatedAt[id] = updatedAt }
         revisions.knownPlaceIDs.formUnion(writes.map(\.id))
+        if let tripSnapshot { revisions.tripBase = tripSnapshot }
+        for write in writes { revisions.placeBases = (revisions.placeBases ?? [:]).merging([write.id: write.payload]) { _, new in new } }
         saveRevisionCache(revisions, tripID: tripID, store: store)
         if let snapshot = tripSnapshot, encodedEqual(store.data.trip, snapshot) { store.data.dirty.remove("trip") }
         for write in writes {
@@ -1271,11 +1294,14 @@ private struct V2RevisionCache: Codable {
 
     #if DEBUG
     func reconcileTripForTesting(store: AlbumStore, remote: TripInfo, tripID: UUID, writtenAt: Date) {
-        applyTripRow(TripRow(id: tripID, payload: remote, updatedAt: writtenAt), store: store)
+        var cache = revisionCache(tripID: tripID, store: store)
+        applyTripRow(TripRow(id: tripID, payload: remote, updatedAt: writtenAt), base: cache.tripBase, store: store)
+        cache.tripBase = remote
+        saveRevisionCache(cache, tripID: tripID, store: store)
     }
 
-    func pushDirtyForTesting(store: AlbumStore, tripID: UUID) async throws {
-        try await pushDirty(store: store, tripID: tripID)
+    func pushDirtyForTesting(store: AlbumStore, tripID: UUID, withFiles: Bool = true) async throws {
+        try await pushDirty(store: store, tripID: tripID, withFiles: withFiles)
     }
 
     func activateTripForTesting(_ tripID: UUID) {
@@ -1283,8 +1309,10 @@ private struct V2RevisionCache: Codable {
     }
 
     func seedRevisionCacheForTesting(_ revision: V2SyncRevision, tripID: UUID, store: AlbumStore) {
+        let known = revisionCache(tripID: tripID, store: store)
         saveRevisionCache(V2RevisionCache(tripUpdatedAt: revision.tripUpdatedAt, placeUpdatedAt: revision.placeUpdatedAt,
-                                          knownPlaceIDs: Set(revision.placeUpdatedAt.keys)), tripID: tripID, store: store)
+                                          knownPlaceIDs: Set(revision.placeUpdatedAt.keys),
+                                          tripBase: known.tripBase, placeBases: known.placeBases), tripID: tripID, store: store)
     }
 
     func stageV2TransitionForTesting(store: AlbumStore, remoteTripVersion: Int?, remotePlaceIDs: Set<String>) {
@@ -1527,7 +1555,9 @@ private struct V2RevisionCache: Codable {
     }
 
     /// Fehlt nur das Bild, werden die übrigen Angaben trotzdem übernommen und der Fehler danach gemeldet.
-    private func applyPlaceRow(_ row: PlaceRow, store: AlbumStore, tripID: UUID, download: Bool = true) async throws {
+    /// Wahr, wenn der Serverstand eingerechnet ist und künftig als gemeinsame Grundlage gelten darf.
+    @discardableResult
+    private func applyPlaceRow(_ row: PlaceRow, base: Place? = nil, store: AlbumStore, tripID: UUID, download: Bool = true) async throws -> Bool {
         let index = store.data.places.firstIndex { $0.id == row.id }
         let local = index.map { store.data.places[$0] }
         let dirty = store.data.dirty.contains(row.id)
@@ -1539,7 +1569,7 @@ private struct V2RevisionCache: Codable {
             if row.updatedAt > remote.updatedAt { remote.updatedAt = row.updatedAt }
         }
         let votes: AlbumMerge.VoteRule = dirty ? .mine(Set(store.data.formerNames + [store.me])) : .remote
-        let merged = shouldApplyRemote ? AlbumMerge.place(local: local, remote: remote, votes: votes) : (local ?? remote)
+        let merged = shouldApplyRemote ? AlbumMerge.place(local: local, remote: remote, base: dirty ? base : nil, votes: votes) : (local ?? remote)
         let destination = downloadDestination(for: merged, root: store.root)
         let fileState = localFileState(at: destination)
         var downloaded: DownloadedFile?
@@ -1557,12 +1587,12 @@ private struct V2RevisionCache: Codable {
             // Während des Ladens hier geändert: Der Serverstand ist noch nicht eingerechnet und darf deshalb
             // nicht als Grundlage zum Überschreiben gelten. Der nächste Durchlauf liest ihn neu.
             forgetPlaceRevision(row.id, tripID: tripID, store: store)
-            return
+            return false
         }
         if let downloaded { try commit(downloaded) }
         guard shouldApplyRemote else {
             if let downloadError { throw downloadError }
-            return
+            return true
         }
         if let currentIndex = store.data.places.firstIndex(where: { $0.id == row.id }) {
             store.data.places[currentIndex] = merged
@@ -1571,6 +1601,7 @@ private struct V2RevisionCache: Codable {
         }
         if !dirty { store.data.dirty.remove(row.id) }
         if let downloadError { throw downloadError }
+        return true
     }
 
     private func forgetPlaceRevision(_ id: String, tripID: UUID, store: AlbumStore) {
@@ -1712,7 +1743,11 @@ private struct V2RevisionCache: Codable {
 
     func reconcilePlaceForTesting(store: AlbumStore, remote: Place, tripID: UUID) async throws {
         let row = PlaceRow(id: remote.id, tripID: tripID, payload: remote, updatedAt: remote.updatedAt, deleted: remote.deleted)
-        try await applyPlaceRow(row, store: store, tripID: tripID)
+        let base = revisionCache(tripID: tripID, store: store).placeBases?[remote.id]
+        guard try await applyPlaceRow(row, base: base, store: store, tripID: tripID) else { return }
+        var cache = revisionCache(tripID: tripID, store: store)
+        cache.placeBases = (cache.placeBases ?? [:]).merging([remote.id: remote]) { _, new in new }
+        saveRevisionCache(cache, tripID: tripID, store: store)
     }
     #endif
 }

@@ -1082,6 +1082,45 @@ final class TripLibraryTests: XCTestCase {
         XCTAssertEqual(library.entries.count, 1)
     }
 
+    func testLostAccessAlertsOnceAndTheCopyCanContinueAsOwnTrip() async throws {
+        let root = try temporaryRoot()
+        let behavior = JoinService.Behavior(remoteID: UUID())
+        let library = invitationLibrary(root: root, behavior: behavior)
+        let id = try await library.joinInvitation(try XCTUnwrap(InvitationLink.make(token: String(repeating: "a", count: 32))))
+        var store = try XCTUnwrap(library.activeStore)
+        XCTAssertTrue(store.upsert(Place(id: "platz", title: "Marktplatz")))
+        var photo = try XCTUnwrap(store.addTripMemory(data: jpeg()))
+        photo.authorID = UUID().uuidString
+        photo.storagePath = "gruppe/foto.jpg"
+        store.data.tripMemories = [photo]
+        store.data.documents = [TravelDocument(id: "fehlt", name: "Nie geladen", filename: "fehlt.pdf", extractedText: "")]
+        behavior.membershipLost = true
+        _ = await store.sync()
+        XCTAssertNotNil(store.error)
+        library.showLibrary()
+        XCTAssertTrue(library.open(id))
+        store = try XCTUnwrap(library.activeStore)
+        _ = await store.sync()
+        XCTAssertNil(store.error, "Der fehlende Zugang darf nicht bei jedem Start ein Fenster öffnen")
+
+        let continued = await store.continueAsOwnTrip()
+        XCTAssertTrue(continued)
+        library.refreshActiveEntry()
+        XCTAssertFalse(store.isShared)
+        XCTAssertNil(library.entries.first?.remoteTripID)
+        XCTAssertEqual(store.places.map(\.id), ["platz"])
+        XCTAssertTrue(store.data.documents.isEmpty)
+        XCTAssertEqual(store.tripMemories.first?.authorID, "")
+        XCTAssertNil(store.tripMemories.first?.storagePath)
+        XCTAssertEqual(store.data.dirty, ["platz", "trip", "photo-" + photo.id])
+    }
+
+    private func jpeg() -> Data {
+        UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+            UIColor.blue.setFill(); context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }.jpegData(compressionQuality: 0.8) ?? Data()
+    }
+
     func testFailedPausedInvitationCannotEraseConcurrentSuccessfulJoin() async throws {
         let root = try temporaryRoot()
         let remoteID = UUID()
