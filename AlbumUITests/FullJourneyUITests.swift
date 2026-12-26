@@ -113,9 +113,16 @@ final class FullJourneyUITests: XCTestCase {
         return control
     }
 
+    /// Tippt neben den Knopf des Schalters. Ein gehaltener Druck auf den Knopf selbst gilt auf langsamen Rechnern
+    /// als angefasst und losgelassen, dann schaltet er nicht um.
+    private func tapTrack(_ control: XCUIElement) {
+        let on = control.value as? String == "1"
+        control.coordinate(withNormalizedOffset: CGVector(dx: on ? 0.25 : 0.75, dy: 0.5)).tap()
+    }
+
     private func waitForSwitchValue(_ toggle: XCUIElement, _ value: String, name: String) {
         let changed = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: toggle)
-        wait(for: [changed], timeout: 3)
+        wait(for: [changed], timeout: 5)
         XCTAssertEqual(toggle.value as? String, value, name)
     }
 
@@ -215,7 +222,7 @@ final class FullJourneyUITests: XCTestCase {
         let visitedControl = revealVisitedToggle(app, visited, name: "Besucht aktivieren")
         XCTAssertEqual(visited.value as? String, "0", "Die Fixture startet mit einem unbesuchten Ort")
         XCTAssertEqual(visitedControl.value as? String, "0")
-        visitedControl.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).press(forDuration: 0.18)
+        tapTrack(visitedControl)
         waitForSwitchValue(visitedControl, "1", name: "Besucht wird über den echten Toggle aktiviert")
         XCTAssertEqual(visited.value as? String, "1", "Das äußere AX-Label übernimmt den neuen Zustand")
         let afterActivate = XCTAttachment(screenshot: app.screenshot())
@@ -260,7 +267,7 @@ final class FullJourneyUITests: XCTestCase {
         let undoControl = revealVisitedToggle(app, undoVisited, name: "Besucht zurücknehmen")
         XCTAssertEqual(undoVisited.value as? String, "1")
         XCTAssertEqual(undoControl.value as? String, "1")
-        undoControl.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).press(forDuration: 0.18)
+        tapTrack(undoControl)
         waitForSwitchValue(undoControl, "0", name: "Rückgängigmachen erfolgt über den aktuellen UI-Zustand")
         XCTAssertEqual(undoVisited.value as? String, "0", "Das äußere AX-Label übernimmt den Undo-Zustand")
         let afterUndo = XCTAttachment(screenshot: app.screenshot())
