@@ -188,20 +188,22 @@ final class PhotoResolutionCoordinator {
             // state from the stale callback.
             return
         }
-        guard jobs.indices.contains(index), let current = store.places.first(where: { $0.id == place.id }) else { return }
-        job = jobs[index]
+        // Während der Suche können andere Aufträge dazukommen oder wegfallen; der eigene steht dann an anderer Stelle.
+        guard let position = jobs.firstIndex(where: { $0.id == job.id }), jobs[position].state == .running,
+              let current = store.places.first(where: { $0.id == place.id }) else { return }
+        job = jobs[position]
         job.leaseUntil = nil
         let afterContext = store.tripRegionContext(for: current)
         let afterFingerprint = Self.fingerprint(place: current, context: afterContext, albumID: store.data.albumID)
         if afterFingerprint != job.fingerprint {
             job.state = .completed; job.lastErrorCode = "superseded"; job.updatedAt = now()
-            jobs[index] = job; save()
+            jobs[position] = job; save()
             enqueue(place: current, context: afterContext, startWorker: !stopWhenWaiting)
             return
         }
         if PlaceImageService.isUserChosen(current.image) {
             job.state = .completed; job.lastErrorCode = "user-image"; job.updatedAt = now()
-            jobs[index] = job; save(); return
+            jobs[position] = job; save(); return
         }
         switch store.placeImageStatus(for: current.id) {
         case .ready:
@@ -224,7 +226,7 @@ final class PhotoResolutionCoordinator {
             job.attempts += 1; job.lastErrorCode = "incomplete"
         }
         job.updatedAt = now()
-        jobs[index] = job
+        jobs[position] = job
         save()
     }
 

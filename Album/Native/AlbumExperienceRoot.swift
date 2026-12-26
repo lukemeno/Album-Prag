@@ -170,6 +170,8 @@ struct AlbumExperienceRoot: View {
                         TripCreateView(heading: "Reise bearbeiten", initial: store.data.trip, focusDates: focusDates) { title, destination, start, end in
                             var trip = store.data.trip
                             trip.title = title
+                            // Eine Zeitzone aus alten Daten gilt nur für das alte Ziel, sonst stimmt „heute“ nicht.
+                            if trip.destination != destination { trip.timeZoneIdentifier = nil }
                             trip.destination = destination
                             trip.startDate = start
                             trip.endDate = end
