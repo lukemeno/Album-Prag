@@ -863,4 +863,6 @@ Abschlussprüfung mit 445 Unit-Tests, davon 8 übersprungen und 0 fehlgeschlagen
 
 **Dämmerung (26.12.2026):** Das Kartenblatt war kurz um Sonnenaufgang und Sonnenuntergang grau und kaum lesbar, weil der Hintergrund stufenlos und der Text nur zwischen Hell und Dunkel wechselte. Karte, Ideen und Unterlagen nutzen jetzt durchgehend dieselben Farben. `testMapStaysReadableAtDawnAndDusk` prüft beide Zeiten.
 
+**iPhone SE (Commit dc92ada):** 532 Unit-Tests grün, 51 Oberflächentests grün, 1 bekannt rot. Alle Katalogbilder angesehen. Auf der letzten Seite des Rückblicks war „Als Video teilen“ auf dem SE abgeschnitten, die Reihe steht jetzt direkt unter der Karte.
+
 **Hochformat (26.12.2026):** Die App ist vorerst auf Hochformat festgelegt, weil im Querformat auf Reise und Tag kaum Platz für den Inhalt blieb. Auch Vollbildfotos drehen sich nicht mehr mit. Der Code für das seitliche Kartenblatt bleibt erhalten. Zurückdrehen: die drei anderen Ausrichtungen in `Album/Info.plist` und `project.yml` wieder eintragen und die Drehtests aus der Versionsgeschichte holen.

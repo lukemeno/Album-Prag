@@ -389,12 +389,7 @@ struct TripRecapStory: View {
                         if !voiceOver, location.x < 140 { advance(-1) }
                     }
                     .padding(.vertical, Stitch.Space.m)
-                Button { dismiss() } label: {
-                    Label("Fotos und Orte ansehen", systemImage: "photo.on.rectangle")
-                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityIdentifier("recap-gallery")
+                // Das Video zuerst: Auf dem kleinen iPhone ist unter der Karte nur Platz für eine Reihe.
                 // Nebeneinander, damit die Seite nicht höher wird; bei großer Schrift untereinander.
                 let links = type >= .xLarge ? AnyLayout(VStackLayout(spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
                 links {
@@ -409,6 +404,12 @@ struct TripRecapStory: View {
                     }
                     .accessibilityIdentifier("recap-map")
                 }
+                Button { dismiss() } label: {
+                    Label("Fotos und Orte ansehen", systemImage: "photo.on.rectangle")
+                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("recap-gallery")
             }
             .schrift(.text.semibold)
             .buttonStyle(.plain)
