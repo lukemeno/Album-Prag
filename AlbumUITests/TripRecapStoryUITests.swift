@@ -46,6 +46,11 @@ final class TripRecapStoryUITests: XCTestCase {
         tap("recap-open", in: app)
         tap("recap-pause", in: app)
         XCTAssertEqual(app.buttons["recap-pause"].label, "Fortsetzen")
+        // Auf einem langsamen Rechner blättert der Rückblick schon vor dem Anhalten weiter.
+        let first = app.staticTexts.matching(NSPredicate(format: "identifier == 'recap-progress' AND label == 'Rückblick · 1 von 5'")).firstMatch
+        for _ in 0..<4 where !first.waitForExistence(timeout: 1) {
+            app.coordinate(withNormalizedOffset: .init(dx: 0.12, dy: 0.4)).tap()
+        }
         try check(1, in: app, audit: true)
         forward(app)
         try check(2, in: app, audit: true)
