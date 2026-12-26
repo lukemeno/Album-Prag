@@ -1,8 +1,33 @@
 import SwiftUI
 
 enum SharedTripNotice {
-    static let data = "Die Gruppe sieht eure Namen, Ideen, Orte, Abstimmungen, Pläne, Fotos und Ausgaben. Auch Links, Kommentare, Beiträge in der Sammlung und Unterlagen samt Buchungscodes sind für alle Mitglieder sichtbar."
+    static let data = "Die Gruppe sieht eure Namen, Ideen, Orte, Abstimmungen, Pläne, Fotos samt Aufnahmezeit und Aufnahmeort und Ausgaben. Auch Links, Kommentare, Beiträge in der Sammlung und Unterlagen samt Buchungscodes sind für alle Mitglieder sichtbar."
     static let device = "Album nutzt auf diesem Gerät eine anonyme Sitzung bei Supabase. Auf einem neuen iPhone kannst du mit einem gültigen Link als Mitglied beitreten. Du siehst dort nur bereits abgeglichene Daten. Eigentümerrechte werden dabei nicht übertragen."
+}
+
+/// Zeile, die eine Album-Seite im Browser öffnet.
+struct WebZeile: View {
+    let title: String
+    let symbol: String
+    let url: URL
+
+    var body: some View {
+        Link(destination: url) {
+            HStack(spacing: Stitch.Space.s) {
+                Label(title, systemImage: symbol)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+            .schrift(.neben)
+            .foregroundStyle(ReiseStil.tinte)
+            .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Öffnet den Browser.")
+    }
 }
 
 /// Der vollständige Text zu den geteilten Daten, beim Verschicken und beim Annehmen derselbe.
@@ -37,6 +62,15 @@ struct GeteilteDatenBlatt: View {
                             .accessibilityAddTraits(.isHeader)
                         Text(SharedTripNotice.device)
                             .accessibilityIdentifier(idPrefix + deviceSuffix)
+                    }
+                    if let melden = AlbumWeb.melden, let datenschutz = AlbumWeb.datenschutz {
+                        VStack(alignment: .leading, spacing: 0) {
+                            WebZeile(title: "Inhalt oder Person melden", symbol: "exclamationmark.bubble", url: melden)
+                                .accessibilityIdentifier(idPrefix + "-report")
+                            Divider()
+                            WebZeile(title: "Datenschutz", symbol: "hand.raised", url: datenschutz)
+                                .accessibilityIdentifier(idPrefix + "-privacy")
+                        }
                     }
                 }
                 .schrift(.text)

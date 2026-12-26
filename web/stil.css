@@ -53,3 +53,10 @@ a, button { font: inherit; color: var(--link); -webkit-tap-highlight-color: tran
 noscript { display: block; padding: 1.25rem; text-align: center; }
 [data-seite="orte"] .motiv { height: min(24dvh, 16rem); }
 @media (max-height: 700px) { .motiv { height: 26dvh; } main { padding-top: 1.25rem; } }
+.lesen main { max-width: 42rem; padding-top: max(3rem, env(safe-area-inset-top)); }
+.lesen h2 { font-size: 1.25rem; line-height: 1.3; margin: 2.25rem 0 .5rem; scroll-margin-top: 1.5rem; }
+.lesen p + p { margin-top: .75rem; }
+.lesen ul { padding-left: 1.2rem; margin-top: .5rem; }
+.lesen a { overflow-wrap: anywhere; }
+.lesen .haupt { color: var(--auf-aktion); max-width: 22rem; }
+.lesen .fuss { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--linie); }

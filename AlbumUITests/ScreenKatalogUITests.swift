@@ -38,7 +38,7 @@ final class ScreenKatalogUITests: XCTestCase {
 
     // MARK: Start und Helfer
 
-    private func launch(_ fixture: Fixture, _ variant: Variant = .normal) {
+    private func launch(_ fixture: Fixture, _ variant: Variant = .normal, web: Bool = false) {
         self.variant = variant
         XCUIDevice.shared.appearance = variant == .dunkel ? .dark : .light
         app = XCUIApplication()
@@ -54,6 +54,7 @@ final class ScreenKatalogUITests: XCTestCase {
             args.append("-AlbumBeispielreisen")
         case .erinnerungen:
             env["ALBUM_DEMO_MEMORIES"] = "1"
+            env["ALBUM_DEMO_TITLE"] = "Prag"
             env["ALBUM_TODAY"] = "2026-10-10"
         case .unterwegs:
             env["ALBUM_DEMO_TRAVEL"] = "1"
@@ -73,6 +74,7 @@ final class ScreenKatalogUITests: XCTestCase {
             env["ALBUM_DELETION_PREVIEW"] = "1"
             env["ALBUM_EMPTY_TEST_STORE"] = "1"
         }
+        if web { env["ALBUM_DEMO_WEB_URL"] = "https://album.example" }
         if variant == .dunkel { args += ["-tageslicht.appearance", "dark"] }
         if variant == .ax3 {
             args += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
@@ -429,6 +431,16 @@ final class ScreenKatalogUITests: XCTestCase {
         shot("42-gruppe")
     }
 
+    /// Melden und Datenschutz müssen für die Prüfung im App Store in der App erreichbar sein.
+    func test43_GeteilteDaten() {
+        launch(.erinnerungen, web: true)
+        tap("Reisegruppe und Einladungen")
+        scrollTap(button("sharing-more"), "Mehr zu geteilten Daten")
+        expect(app.descendants(matching: .any)["sharing-report"].firstMatch, "Melden")
+        expect(app.descendants(matching: .any)["sharing-privacy"].firstMatch, "Datenschutz")
+        shot("43-geteilte-daten")
+    }
+
     // MARK: Entdecken, Überraschung, fertige Reisen
 
     private func entdecken(_ variant: Variant) {
@@ -556,9 +568,11 @@ final class ScreenKatalogUITests: XCTestCase {
     }
 
     func test67_ProfilUndKonto() {
-        launch(.leereUebersicht)
+        launch(.leereUebersicht, web: true)
         tap("library-profile")
         expect(app.buttons["library-delete-account"], "Profil")
+        expect(app.descendants(matching: .any)["library-help"].firstMatch, "Hilfe und Kontakt")
+        expect(app.descendants(matching: .any)["library-privacy"].firstMatch, "Datenschutz")
         shot("67-profil")
         tap("library-delete-account")
         expect(app.buttons["account-deletion-review"], "Konto löschen")

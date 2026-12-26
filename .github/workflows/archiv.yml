@@ -1,0 +1,34 @@
+name: Archiv
+
+# Baut das Release-Archiv ohne Signatur und prüft es. So fallen Fehler auf, die nur im Release-Build vorkommen.
+# Läuft nur mit der Zeile "Archiv: ja" in der Commit-Nachricht, weil Macs knapp sind.
+on:
+  push:
+    branches: ["claude/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archiv-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  archiv:
+    if: contains(github.event.head_commit.message, 'Archiv: ja')
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archiv bauen
+        run: |
+          set -o pipefail
+          xcodebuild archive -project Album.xcodeproj -scheme Album -configuration Release \
+            -destination "generic/platform=iOS" -archivePath Album.xcarchive -derivedDataPath build \
+            -skipPackagePluginValidation COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO \
+            | grep -E "error:|ARCHIVE"
+      - name: Archiv prüfen
+        run: |
+          xcodebuild -version
+          python3 QA/check-archive.py --unsigned Album.xcarchive
+          du -sh Album.xcarchive/Products/Applications/Album.app

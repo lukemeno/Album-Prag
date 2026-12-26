@@ -54,6 +54,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Album darf die Kamera verwenden, um eigene Reiseerinnerungen zu speichern.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Album legt Bilder, die du aus dem Teilen-Menü sicherst, in deiner Fotomediathek ab.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Dein Standort zeigt auf der Karte, wo du gerade bist und wie weit die nächsten Orte entfernt sind.</string>
 	<key>SupabaseAnonKey</key>
