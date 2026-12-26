@@ -9,9 +9,9 @@ Ohne Angabe gilt "schnell": Unit-Tests und Screenshot-Katalog.
 import json, os, pathlib, re, subprocess, sys
 
 GRUPPEN = {
-    "katalog": ["ScreenKatalogUITests", "TripRecapStoryUITests"],
     "album": ["AlbumUITests", "AlbumMotionUITests"],
     "reisen": ["TripLibraryUITests", "TageslichtUITests", "MapDayCarouselUITests"],
+    "katalog": ["ScreenKatalogUITests", "TripRecapStoryUITests"],
 }
 NAME = re.compile(r"[A-Za-z0-9_]+(/[A-Za-z0-9_]+)?")
 

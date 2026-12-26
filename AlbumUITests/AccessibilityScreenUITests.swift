@@ -66,6 +66,7 @@ extension AlbumUITests {
         app.launchEnvironment["ALBUM_START_TAB"] = "Karte"
         app.launch()
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 15))
+        app.showAllMapDays()
         let clusterQuery = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'map-cluster-'"))
         XCTAssertTrue(clusterQuery.firstMatch.waitForExistence(timeout: 10))
         let firstCluster = clusterQuery.firstMatch

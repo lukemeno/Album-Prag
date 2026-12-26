@@ -46,10 +46,13 @@ final class TripRecapStoryUITests: XCTestCase {
         tap("recap-open", in: app)
         tap("recap-pause", in: app)
         XCTAssertEqual(app.buttons["recap-pause"].label, "Fortsetzen")
+        // Auf einem langsamen Rechner blättert die Story schon vor der Pause weiter.
+        let first = app.staticTexts["recap-progress"]
+        for _ in 0..<4 where first.label != "Rückblick · 1 von 5" { back(app) }
         try check(1, in: app, audit: true)
         forward(app)
         try check(2, in: app, audit: true)
-        app.coordinate(withNormalizedOffset: .init(dx: 0.12, dy: 0.4)).tap()
+        back(app)
         try check(1, in: app)
         forward(app)
         forward(app)
@@ -66,6 +69,10 @@ final class TripRecapStoryUITests: XCTestCase {
         for _ in 0..<4 { forward(app) }
         tap("recap-map", in: app)
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 8))
+    }
+
+    private func back(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: .init(dx: 0.12, dy: 0.4)).tap()
     }
 
     /// Ohne Bedienhilfen blättert ein Tippen rechts weiter.

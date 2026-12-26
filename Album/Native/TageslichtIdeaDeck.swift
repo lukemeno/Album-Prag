@@ -128,7 +128,7 @@ private struct PosterPan: UIGestureRecognizerRepresentable {
             }
             let v = pan.velocity(in: nil)
             let horizontal = abs(v.x) > abs(v.y) * (isAccessibilitySize ? 2.2 : 1.8) && abs(v.x) > 35
-            let upward = !isAccessibilitySize && !canReadMore && -v.y > abs(v.x) * 1.8 && -v.y > 30
+            let upward = !canReadMore && -v.y > abs(v.x) * 1.8 && -v.y > 30
             return horizontal || upward
         }
 

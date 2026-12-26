@@ -8,7 +8,7 @@ final class MapDayCarouselUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launchEnvironment = [
             "ALBUM_TEST_STORE": "slot-map-day-" + UUID().uuidString,
-            "ALBUM_TAGESLICHT_QA": "1", "ALBUM_TODAY": "2026-10-05",
+            "ALBUM_TAGESLICHT_QA": "1", "ALBUM_MY_NAME": "Luke", "ALBUM_TODAY": "2026-10-05",
             "ALBUM_TAGESLICHT_TIME": "09:40", "ALBUM_START_TAB": "Karte"
         ]
     }

@@ -119,7 +119,8 @@ final class NativePrototypeUITests: XCTestCase {
         let rowReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: row)
         XCTAssertEqual(XCTWaiter.wait(for: [rowReady], timeout: 12), .completed, app.debugDescription)
         row.tap()
-        let credit = app.links.matching(NSPredicate(format: "label CONTAINS %@", expectedCredit)).firstMatch
+        // Ein SwiftUI-Link meldet sich je nach iOS als Link oder als Taste.
+        let credit = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", expectedCredit)).firstMatch
         XCTAssertTrue(credit.waitForExistence(timeout: 15), app.debugDescription)
         capture(live ? "live-automatic-photo-after-save" : "automatic-photo-after-save")
         app.terminate()
