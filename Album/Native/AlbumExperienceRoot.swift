@@ -219,6 +219,8 @@ struct AlbumExperienceRoot: View {
                 sheet = .extraction(extraction)
                 return
             }
+            // Bei einer Einladung geht es weiter, sobald ihr Bildschirm zu ist.
+            guard !library.isShowingInvitation else { return }
             guard let activeID = library.activeID,
                   let store = library.activeStore,
                   store.myName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -243,9 +245,27 @@ struct AlbumExperienceRoot: View {
             })
         }
 #endif
+        .onChange(of: library.isShowingInvitation) { _, showing in
+            if !showing { arriveFromInvitation() }
+        }
         .readyTripsAfterCreate($readyTripsFor, sheet: $sheet, activeID: library.activeID)
         .onChange(of: newIdeas.order) { _, order in
             if !order.isEmpty { island.confirm("Idee hinzugefügt", identifier: "idea-added-toast") }
+        }
+    }
+
+    /// Eingeladene landen direkt bei den Ideen, über die sie abstimmen können. Vorher fragt die App nach dem Namen.
+    private func arriveFromInvitation() {
+        guard let id = library.joinedInvitationID else { return }
+        library.joinedInvitationID = nil
+        guard id == library.activeID, let store = library.activeStore else { return }
+        if !store.inbox.isEmpty { section = .ideas }
+        guard store.myName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !explicitQAName else { return }
+        Task { @MainActor in
+            // Erst die Einladung ganz schließen lassen, sonst verschluckt iOS das Blatt.
+            try? await Task.sleep(for: .milliseconds(700))
+            guard library.activeID == id, sheet == nil else { return }
+            sheet = .name
         }
     }
 

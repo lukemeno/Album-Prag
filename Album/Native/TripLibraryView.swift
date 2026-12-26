@@ -202,8 +202,8 @@ struct TripLibraryView: View {
     /// iOS fragt beim ersten Lesen der Zwischenablage selbst nach.
     private func pasteInvitation() {
         let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if let url = URL(string: text), openInvitation(url) { invitationError = nil }
-        else { invitationError = "Das ist kein Einladungslink. Kopiere den Link aus der Einladung und versuch es noch einmal." }
+        if let url = InvitationLink.find(in: text) ?? TripShareLink.find(in: text), openInvitation(url) { invitationError = nil }
+        else { invitationError = "Das ist kein Einladungslink. Kopiere die ganze Einladung und versuch es noch einmal." }
     }
 
     private var countLine: String {

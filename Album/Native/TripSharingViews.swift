@@ -6,7 +6,7 @@ struct TripShareButton: View {
 
     var body: some View {
         ShareLink(item: share.text, subject: Text(share.title)) {
-            Label("Reise teilen", systemImage: "square.and.arrow.up")
+            Label("Plan teilen", systemImage: "square.and.arrow.up")
         }
         .accessibilityHint("Teilt Tage und Orte als Text. Namen, Unterkunft, Flüge und Notizen bleiben bei dir.")
         .accessibilityIdentifier("trip-share")

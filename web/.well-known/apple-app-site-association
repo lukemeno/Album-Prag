@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["X7K385PZ68.de.privatealbum.prague"],
+        "components": [
+          { "/": "/join" },
+          { "/": "/orte" }
+        ]
+      }
+    ]
+  }
+}

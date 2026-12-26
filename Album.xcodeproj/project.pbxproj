@@ -8,7 +8,9 @@
 
 /* Begin PBXBuildFile section */
 		2379D27CCCB9105D421A135D /* ReadyTripStartUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA96AB819F1317F4AD3010 /* ReadyTripStartUITests.swift */; };
+		74ED828DEFA0F48C6976D0C8 /* EinladenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3203D7C34E8F450E11698E5B /* EinladenUITests.swift */; };
 		20F1705C7573B7BB070953B7 /* TripSharingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 839CD48C3082514AB129E280 /* TripSharingTests.swift */; };
+		183622A8119AA15BDF132D5C /* InvitationMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32D541E7DA116EFCA81681DB /* InvitationMessageTests.swift */; };
 		711A593829027566C0F65374 /* TrendCatalogUpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C335B6A4427083CFEAB4618D /* TrendCatalogUpdateTests.swift */; };
 		D588ED6E77A94A0BD682D942 /* SurpriseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C97257678CC7415AB0BCB5D /* SurpriseTests.swift */; };
 		98ABD0E0CA0DBC7C5CF2BD8F /* RecapVideoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5360716D56B90374698C0DA /* RecapVideoTests.swift */; };
@@ -210,7 +212,9 @@
 
 /* Begin PBXFileReference section */
 		7EFA96AB819F1317F4AD3010 /* ReadyTripStartUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadyTripStartUITests.swift; sourceTree = "<group>"; };
+		3203D7C34E8F450E11698E5B /* EinladenUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EinladenUITests.swift; sourceTree = "<group>"; };
 		839CD48C3082514AB129E280 /* TripSharingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripSharingTests.swift; sourceTree = "<group>"; };
+		32D541E7DA116EFCA81681DB /* InvitationMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvitationMessageTests.swift; sourceTree = "<group>"; };
 		C335B6A4427083CFEAB4618D /* TrendCatalogUpdateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendCatalogUpdateTests.swift; sourceTree = "<group>"; };
 		8C97257678CC7415AB0BCB5D /* SurpriseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurpriseTests.swift; sourceTree = "<group>"; };
 		A5360716D56B90374698C0DA /* RecapVideoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecapVideoTests.swift; sourceTree = "<group>"; };
@@ -455,6 +459,7 @@
 				1355021F6D96FFFE9ABFCEF0 /* TageslichtUITests.swift */,
 				948033DBBE20EE96166F2AEB /* TripLibraryUITests.swift */,
 				7EFA96AB819F1317F4AD3010 /* ReadyTripStartUITests.swift */,
+				3203D7C34E8F450E11698E5B /* EinladenUITests.swift */,
 				5D9DB15C3CAF856B6902C604 /* TripRecapStoryUITests.swift */,
 			);
 			path = AlbumUITests;
@@ -485,6 +490,7 @@
 				350A77A5FC958D8DF7DBAD9A /* DiscoveryTests.swift */,
 				C8128CCDA30CEE643ADF4617 /* TrendCatalogTests.swift */,
 				839CD48C3082514AB129E280 /* TripSharingTests.swift */,
+				32D541E7DA116EFCA81681DB /* InvitationMessageTests.swift */,
 				C335B6A4427083CFEAB4618D /* TrendCatalogUpdateTests.swift */,
 				8C97257678CC7415AB0BCB5D /* SurpriseTests.swift */,
 				A5360716D56B90374698C0DA /* RecapVideoTests.swift */,
@@ -819,6 +825,7 @@
 				CFB7B317334B7CE738819639 /* TageslichtUITests.swift in Sources */,
 				B0281D3F25839045BB3361DF /* TripLibraryUITests.swift in Sources */,
 				2379D27CCCB9105D421A135D /* ReadyTripStartUITests.swift in Sources */,
+				74ED828DEFA0F48C6976D0C8 /* EinladenUITests.swift in Sources */,
 				7DD4354CEFFA22B8A6A16E7F /* TripRecapStoryUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -944,6 +951,7 @@
 				A3AB306714B5A7C1F4D89B70 /* DiscoveryTests.swift in Sources */,
 				25771177E422BC5112C4558E /* TrendCatalogTests.swift in Sources */,
 				20F1705C7573B7BB070953B7 /* TripSharingTests.swift in Sources */,
+				183622A8119AA15BDF132D5C /* InvitationMessageTests.swift in Sources */,
 				711A593829027566C0F65374 /* TrendCatalogUpdateTests.swift in Sources */,
 				D588ED6E77A94A0BD682D942 /* SurpriseTests.swift in Sources */,
 				98ABD0E0CA0DBC7C5CF2BD8F /* RecapVideoTests.swift in Sources */,

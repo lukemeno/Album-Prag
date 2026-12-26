@@ -117,13 +117,14 @@ import UIKit
                 }
                 // „Einladung öffnen“ in der Übersicht nimmt denselben Weg wie ein angetippter Link.
                 .environment(\.openInvitation) { url in
+                    if TripShareLink.isShareLink(url) { openSharedPlaces(url); return true }
                     guard InvitationLink.token(from: url) != nil else { return false }
                     startInvitation(url)
                     return true
                 }
                 .fullScreenCover(item: $invitation) { request in
                     InvitationMoment(request: request,
-                                     onDone: { invitation = nil },
+                                     onDone: { invitation = nil; library.isShowingInvitation = false },
                                      summaryProvider: invitationSummary)
                 }
                 .sheet(item: $sharedPlaces) { request in
@@ -137,7 +138,8 @@ import UIKit
                     configureQA(store)
 #if DEBUG
                     if invitation == nil, let mode = ProcessInfo.processInfo.environment["ALBUM_DEMO_INVITE"] {
-                        invitation = .demo(mode, sender: ProcessInfo.processInfo.environment["ALBUM_DEMO_SENDER"])
+                        invitation = .demo(mode, sender: ProcessInfo.processInfo.environment["ALBUM_DEMO_SENDER"],
+                                           destination: ProcessInfo.processInfo.environment["ALBUM_DEMO_DESTINATION"])
                     }
 #endif
                     if nativeShareQA {
@@ -155,9 +157,11 @@ import UIKit
 
     private func startInvitation(_ url: URL) {
         guard !library.isManagingAccount else { return }
-        invitation = InvitationRequest(sender: nil) {
+        let greeting = InvitationLink.greeting(from: url)
+        library.isShowingInvitation = true
+        invitation = InvitationRequest(sender: greeting.sender, destination: greeting.destination) {
             do {
-                _ = try await library.joinInvitation(url)
+                library.joinedInvitationID = try await library.joinInvitation(url)
                 return nil
             } catch {
                 return "Das hat nicht geklappt. \(error.localizedDescription)"
@@ -237,6 +241,7 @@ import UIKit
         guard let store = library.activeStore else { return "Reise bereit" }
         let places = store.places.count
         let days = Set(store.places.compactMap(\.plannedDate)).count
+        if !store.inbox.isEmpty { return store.inbox.count == 1 ? "1 Idee wartet auf deine Stimme" : "\(store.inbox.count) Ideen warten auf deine Stimme" }
         if places == 0 { return "Reise bereit" }
         return "\(places) \(places == 1 ? "Ort" : "Orte")" + (days > 0 ? " · \(days) \(days == 1 ? "Tag" : "Tage")" : "")
     }

@@ -279,6 +279,7 @@ Pastellränder (`Stitch.Mat`) nur als Markenrand, nie für Schrift: Essen & Trin
 - **Ortsdetail:** Route, Besucht (Wisch-Spur), Quelle. Zurücklegen und Löschen nur im Editor.
 - **Blätter:** links „Schließen“ (×), rechts die Aktion („Bearbeiten“ / „Speichern“).
 - **Teilen:** ein Knopf („Einladung erstellen“ → „Einladung senden“). Abgleich automatisch und per Herunterziehen.
+- **Einladen:** Die Einladung nennt Absender, Ziel und Zeitraum und erklärt, was zu tun ist. Eingeladene sehen eine Karte mit dem Stadtmotiv und landen danach bei den Ideen. Nach dem Abstimmen bietet der Abschluss an, Mitreisende abstimmen zu lassen.
 
 ### Bewegung
 

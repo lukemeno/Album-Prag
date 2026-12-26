@@ -19,6 +19,8 @@ struct StudioTag: View {
     @State private var mapWidth: CGFloat = 0
     @State private var ordering = false
     @State private var proposing = false
+    /// Der ganze Plan zum Verschicken. Wird nur bei geänderten Orten neu gebaut.
+    @State private var share: TripShare?
     @ScaledMetric(relativeTo: .subheadline) private var timeWidth: CGFloat = 50
 
     private var calendar: TripCalendar { clock?.calendar ?? store.tripCalendar }
@@ -39,6 +41,7 @@ struct StudioTag: View {
             .buttonStyle(.plain)
             .background(ReiseStil.papier.ignoresSafeArea())
             .onChange(of: day) { ordering = false }
+            .task(id: store.data.places) { share = store.sharedPlan }
             .sheet(isPresented: $proposing) { DayPlanPreview() }
         } else {
             TripIntro(title: "Wann geht’s los?", message: "Mit einem Zeitraum kannst du deine Ideen auf die Reisetage verteilen.", variant: 2) {
@@ -66,6 +69,11 @@ struct StudioTag: View {
                     route {
                         routePreview(day: day, stops: stops)
                         timeline(stops)
+                    }
+                    if let share, !stops.isEmpty {
+                        TripShareButton(share: share)
+                            .buttonStyle(TextActionButton(tint: ReiseStil.link))
+                            .frame(maxWidth: .infinity)
                     }
                 }
                 .padding(.horizontal, Stitch.Space.page)

@@ -395,13 +395,19 @@ struct TripRecapStory: View {
                         .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("recap-gallery")
-                Button {
-                    openMap()
-                    dismiss()
-                } label: {
-                    Label("Karte öffnen", systemImage: "map")
-                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
-                        .contentShape(Rectangle())
+                // Nebeneinander, damit die Seite nicht höher wird; bei großer Schrift untereinander.
+                let links = type >= .xLarge ? AnyLayout(VStackLayout(spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
+                links {
+                    RecapVideoButton()
+                    Button {
+                        openMap()
+                        dismiss()
+                    } label: {
+                        Label("Karte öffnen", systemImage: "map")
+                            .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("recap-map")
                 }
             }
             .schrift(.text.semibold)
@@ -690,6 +696,11 @@ struct TripRecapCard: View {
             if !credits.isEmpty {
                 Text(credits.joined(separator: " · ")).font(.footnote)
             }
+            // Wer die Karte geschickt bekommt, sieht, womit sie entstanden ist.
+            Text("Gemacht mit Album")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color(red: 0.38, green: 0.38, blue: 0.42))
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .foregroundStyle(Color(red: 0.04, green: 0.06, blue: 0.13))
         .padding(16)

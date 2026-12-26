@@ -836,3 +836,11 @@ In `Album/Native/StudioTag.swift` ist der Planvorschlag auch bei einem Ort errei
 Sichtprüfung in `.qa-results/planung-26/` abgeschlossen. Reise und Tag zeigen bei Standardschrift und AX3 alle vier Prager Reisetage vollständig. Planvorschlag und Route bleiben über der Tabbar sichtbar. Bei AX3 ist für die Stoppliste Scrollen nötig. Lange Reisen waren in diesen Aufnahmen nicht enthalten.
 
 Abschlussprüfung mit 445 Unit-Tests, davon 8 übersprungen und 0 fehlgeschlagen. Alle 10 unterschiedlichen UI-Tests bestanden, darunter beide direkten Tipp-Tests. Die App wurde auf dem iPhone ohne Deinstallation aktualisiert. Der Start wurde bestätigt.
+
+## 26.12.2026: Einladen und Teilen
+
+**Erledigt:** Die Einladung nennt Absender, Ziel und Zeitraum und lässt sich als ganze Nachricht einsetzen. Eingeladene sehen eine Karte mit Stadtmotiv und landen bei den Ideen. „Plan teilen“ steht unter dem Zeitstrang im Tag, „Mitreisende abstimmen lassen“ im Abschluss der Ideen, das Rückblick-Video direkt auf der letzten Seite. Die angesagten Orte und die fertigen Reisen sind mit dem neuen Design zusammengeführt.
+
+**Web-Adresse:** `ALBUM_WEB_URL` ist leer. Dann verschickt die App `album://`-Links mit Anleitung und lädt keine Trendliste nach. Die fertigen, nicht veröffentlichten Seiten und die Einrichtung stehen in `web/README.md`. Prüfstand der Seiten: zehn Fälle mit Chromium in Hell, Dunkel und am Rechner, auch mit kaputten und bösartigen Links.
+
+**Offen:** eigene Adresse festlegen, Seiten hochladen, „Associated Domains“ einschalten. Einladung zwischen zwei echten iPhones und Verhalten in Messengern prüfen.
