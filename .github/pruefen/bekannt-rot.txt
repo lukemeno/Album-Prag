@@ -2,6 +2,4 @@
 # Hier nichts eintragen, um einen neuen Fehler zu verstecken. Reparierte Tests bitte austragen.
 
 # Ausgangsstand 5e46272, 26.12.2026
-AlbumUITests/AlbumUITests/testAccessibilityAuditIdeasScreen
 AlbumUITests/AlbumUITests/testAccessibilityAuditSelectedMapScreen
-AlbumUITests/AlbumUITests/testCreateIdeaAndPersistence
