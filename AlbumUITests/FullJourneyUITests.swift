@@ -496,7 +496,13 @@ final class FullJourneyUITests: XCTestCase {
             app.buttons["Fertig"].tap()
             XCTAssertGreaterThanOrEqual(placesList.frame.height, 100, "Die Large-Type-Liste muss in \(name) sichtbar nutzbare Höhe haben")
             let planDays = app.buttons["Tage planen"]
-            for _ in 0..<10 where !(planDays.exists && planDays.isHittable) { placesList.swipeUp() }
+            // In großer Schrift ist „Karte wieder anzeigen“ unten so hoch, dass ein Wisch über die ganze Liste
+            // auf dem Knopf beginnt und nichts bewegt. Darum nur im freien Teil der Liste ziehen.
+            for _ in 0..<20 where !(planDays.exists && planDays.isHittable) {
+                placesList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    .press(forDuration: 0.05, thenDragTo: placesList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)),
+                           withVelocity: .fast, thenHoldForDuration: 0)
+            }
             XCTAssertTrue(planDays.waitForExistence(timeout: 5), "Tage planen muss in \(name) erreichbar sein")
             XCTAssertTrue(planDays.isHittable, "Tage planen muss in \(name) hittable sein")
             revealQADetails(name + "-nach-Menue")

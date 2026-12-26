@@ -1049,9 +1049,11 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(details.waitForExistence(timeout: 8), "Die Demo-Orte müssen eine erreichbare Detailansicht haben")
         let placesList = app.scrollViews["map-places-list"]
         XCTAssertTrue(placesList.waitForExistence(timeout: 5))
-        let todaySection = app.staticTexts["Dienstag, 6. Oktober"]
+        // Die Überschrift und ihr Text tragen denselben Namen, ohne `firstMatch` ist die Abfrage mehrdeutig.
+        let todaySection = app.staticTexts.matching(NSPredicate(format: "label == 'Dienstag, 6. Oktober'")).firstMatch
         let todayVisible = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: todaySection)
-        wait(for: [todayVisible], timeout: 5)
+        XCTAssertEqual(XCTWaiter.wait(for: [todayVisible], timeout: 5), .completed,
+                       "Die Liste muss zu heute springen: heute \(todaySection.exists ? todaySection.frame : .null), Liste \(placesList.frame)")
         for _ in 0..<8 where !details.isHittable {
             if details.exists && details.frame.minY < placesList.frame.minY {
                 placesList.swipeDown()
