@@ -354,7 +354,7 @@ struct TripRecapStory: View {
                                        .init(color: StudioArtwork.night.opacity(0.96), location: 0.72)],
                                startPoint: .top, endPoint: .bottom)
             case .connections, .card:
-                StudioArtwork.night.opacity(0.64)
+                StudioArtwork.night.opacity(0.82)
             }
         }
     }

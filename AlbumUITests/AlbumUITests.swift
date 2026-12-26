@@ -123,7 +123,7 @@ final class AlbumUITests: XCTestCase {
             scroll.swipeDown()
         }
         guard unsuppressedCount > 0 else { return }
-        XCTFail("Accessibility-Audit auf \(screen): \(unsuppressedCount) Fund(e); Details im Testanhang.", file: file, line: line)
+        XCTFail("Accessibility-Audit auf \(screen): \(unsuppressedCount) Fund(e)\n" + findings.filter { $0.contains("suppressed=false") }.map { String($0.prefix(500)) }.joined(separator: "\n\n"), file: file, line: line)
     }
 
     func testSelectTravelDay() throws {

@@ -434,6 +434,11 @@ struct PlaceSheetHeader: View {
     }
 }
 
+extension Text {
+    /// Platzhalter im Eingabefeld. Das Grau des Systems ist auf unserem Papier zu blass zum Lesen.
+    static func platzhalter(_ text: String) -> Text { Text(text).foregroundColor(ReiseStil.sekundaer) }
+}
+
 /// Feld mit kleiner Beschriftung oben, weißer Fläche, feiner Linie, Radius 16 (Figma 13, 14, 15).
 struct LabeledFieldBox<Content: View>: View {
     let label: String

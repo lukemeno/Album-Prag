@@ -193,7 +193,7 @@ struct PlaceEditor: View {
         let notePlaceholder = isEditingPlace ? "Kurze Notiz zum Ort" : "Was möchtet ihr dort erleben?"
         return editorCard {
             LabeledFieldBox(label: nameLabel) {
-                TextField("Zum Beispiel Café Savoy", text: $place.title)
+                TextField("Café Savoy", text: $place.title, prompt: .platzhalter(dynamicTypeSize.isAccessibilitySize ? "Name" : "Zum Beispiel Café Savoy"))
                     .accessibilityLabel(nameLabel)
                     .accessibilityIdentifier("PlaceEditor-Title")
                     .onChange(of: place.title) { _, title in
@@ -229,7 +229,7 @@ struct PlaceEditor: View {
                 .padding(.horizontal, Stitch.Space.xxs)
             }
             LabeledFieldBox(label: linkLabel) {
-                TextField("https://…", text: $place.sourceURL)
+                TextField("https://…", text: $place.sourceURL, prompt: .platzhalter("https://…"))
                     .accessibilityLabel("\(linkLabel), zum Beispiel von TikTok oder Instagram")
                     .accessibilityIdentifier("PlaceEditor-Source")
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -259,7 +259,7 @@ struct PlaceEditor: View {
                 .accessibilityValue(categoryTitle(place.category))
             }
             LabeledFieldBox(label: noteLabel) {
-                TextField(notePlaceholder, text: $place.note, axis: .vertical)
+                TextField(notePlaceholder, text: $place.note, prompt: .platzhalter(notePlaceholder), axis: .vertical)
                     .lineLimit(1...6)
                     .accessibilityLabel(noteLabel)
             }
@@ -391,7 +391,7 @@ struct PlaceEditor: View {
     private var locationSearchField: some View {
         VStack(spacing: Stitch.Space.xs) {
             LabeledFieldBox(label: "Ort oder Adresse") {
-                TextField("Name, Straße oder Stadt", text: queryBinding)
+                TextField("Name, Straße oder Stadt", text: queryBinding, prompt: .platzhalter(dynamicTypeSize.isAccessibilitySize ? "Suche" : "Name, Straße oder Stadt"))
                     .accessibilityLabel("Ort oder Adresse suchen")
                     .submitLabel(.search).onSubmit { search() }
             }
