@@ -97,7 +97,16 @@ struct NativeIdeasView: View {
             } else if mode == .stack && stack.isEmpty {
                 forLater
             } else {
-                ideaBrowser
+                // Die leere Sammlung hat ihre Hauptaktion fest unten, danach reicht das Plus daneben.
+                if mode == .collection && store.collectionPosts.isEmpty {
+                    ideaBrowser.tabAktion {
+                        Button("Ersten Link sammeln", systemImage: "plus") { sheet = .collectionComposer }
+                            .buttonStyle(StitchButton(primary: true))
+                            .accessibilityIdentifier("collection-first")
+                    }
+                } else {
+                    ideaBrowser
+                }
             }
         }
         .background(ReiseStil.papier.ignoresSafeArea())
@@ -157,7 +166,7 @@ struct NativeIdeasView: View {
             Section {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
                     if mode == .collection {
-                        CollectionFeed { sheet = .collectionComposer }
+                        CollectionFeed()
                     } else {
                         undoButton
                         listContent

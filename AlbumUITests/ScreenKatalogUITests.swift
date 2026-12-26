@@ -21,7 +21,7 @@ final class ScreenKatalogUITests: XCTestCase {
     private enum Fixture {
         /// Die drei Beispielreisen über einer leeren Übersicht (immer hell).
         case beispiele
-        case erinnerungen, unterwegs, eingang, leereReise, leereUebersicht
+        case erinnerungen, unterwegs, eingang, einig, leereReise, leereUebersicht
     }
 
     private var variant = Variant.normal
@@ -61,6 +61,9 @@ final class ScreenKatalogUITests: XCTestCase {
             env["ALBUM_TAGESLICHT_TIME"] = "10:00"
         case .eingang:
             env["ALBUM_DEMO_INBOX"] = "1"
+        case .einig:
+            env["ALBUM_DEMO_INBOX"] = "1"
+            env["ALBUM_DEMO_AGREE"] = "1"
         case .leereReise:
             env["ALBUM_EMPTY_TEST_STORE"] = "1"
             env["ALBUM_LINK_PREVIEW_TITLE"] = "Café Savoy"
@@ -474,14 +477,11 @@ final class ScreenKatalogUITests: XCTestCase {
     // MARK: Seltenere Seiten
 
     func test17_IdeenEinig() {
-        openPragueTab("ideas")
-        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'native-idea-'"))
+        launch(.einig)
+        expect(app.buttons["native-tab-ideas"], "Dock")
+        openTab("ideas")
+        tap("Dafür stimmen")
         let match = app.buttons["native-match-close"].firstMatch
-        for _ in 0..<3 where !match.exists {
-            guard let front = hittable(card) else { break }
-            front.swipeRight()
-            _ = match.waitForExistence(timeout: 3)
-        }
         expect(match, "Ihr seid euch einig")
         shot("17-ideen-einig")
     }
@@ -507,6 +507,7 @@ final class ScreenKatalogUITests: XCTestCase {
         shot("41-rueckblick-verbindungen")
         right.tap()
         tap("recap-video")
+        expect(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recap-video-'")).firstMatch, "Video")
         shot("41-rueckblick-video")
     }
 
@@ -529,7 +530,7 @@ final class ScreenKatalogUITests: XCTestCase {
         openTab("ideas")
         tap("native-ideas-collection")
         shot("58-sammlung-leer")
-        tap("Sammeln")
+        tap("collection-first")
         let link = app.textFields["Collection-URL"]
         expect(link, "Neuer Beitrag")
         link.tap()

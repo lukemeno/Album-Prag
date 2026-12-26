@@ -228,7 +228,8 @@ struct TripRecapStory: View {
                 .simultaneousGesture(DragGesture(minimumDistance: 0).updating($holding) { _, flag, _ in flag = true })
                 .simultaneousGesture(SpatialTapGesture().onEnded { event in
                     // Auch auf der letzten Seite, sonst führt ohne Leiste nichts zurück.
-                    guard !voiceOver else { return }
+                    // Auf der letzten Seite liegen Knöpfe, dort blättert nur ein Tipp auf die Karte zurück.
+                    guard !voiceOver, slide != .card else { return }
                     advance(event.location.x < proxy.size.width * 0.4 ? -1 : 1)
                 })
             }
@@ -372,6 +373,8 @@ struct TripRecapStory: View {
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, Stitch.Space.xl)
             }
+            // Sonst gilt die ganze Seite samt Bild als Fläche dieses einen Textes.
+            .accessibilityElement(children: .contain)
         case .highlight:
             if let highlight = snapshot.highlight {
                 title(highlight.title, subtitle: "Ein Ort aus eurer Reise", credit: highlight.photo.credit)
@@ -382,6 +385,9 @@ struct TripRecapStory: View {
             VStack(spacing: Stitch.Space.xs) {
                 TripRecapCard(snapshot: snapshot, root: root)
                     .rotationEffect(.degrees(manual ? 0 : -2))
+                    .onTapGesture { location in
+                        if !voiceOver, location.x < 140 { advance(-1) }
+                    }
                     .padding(.vertical, Stitch.Space.m)
                 Button { dismiss() } label: {
                     Label("Fotos und Orte ansehen", systemImage: "photo.on.rectangle")

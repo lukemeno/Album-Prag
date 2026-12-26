@@ -297,6 +297,12 @@ private struct PlaceResolutionSnapshot: Equatable {
                 Place(id: "motion-inbox-petrin", title: "Petřín", category: "Aussicht", author: "Mia",
                       image: .bundled(name: "imgPhotoLetna"), lat: 50.0831, lng: 14.3951)
             ]
+            if ProcessInfo.processInfo.environment["ALBUM_DEMO_AGREE"] == "1" {
+                // Mia hat schon zugestimmt. Die Reise gilt als geteilt, wird aber nicht abgeglichen (siehe `sync`).
+                data.trip.travelers = ["Luke", "Mia"]
+                for index in data.places.indices { data.places[index].approvals = ["Mia"] }
+                data.collaboration = CollaborationState(tripID: UUID(), inviteToken: nil)
+            }
         }
         if ProcessInfo.processInfo.environment["ALBUM_DEMO_IMAGE_CHOICE"] == "1",
            !data.places.contains(where: { $0.id == "image-choice-cafe" }) {
@@ -1612,6 +1618,10 @@ private struct PlaceResolutionSnapshot: Equatable {
     @discardableResult func sync() async -> Bool {
         guard callbacksActive else { return false }
         guard isShared, !loadFailed else { return !loadFailed }
+        #if DEBUG
+        // Die nur im Test geteilte Reise gibt es auf dem Server nicht, sie bleibt auf dem Gerät.
+        if isAutomatedTestStore, ProcessInfo.processInfo.environment["ALBUM_DEMO_AGREE"] == "1" { return true }
+        #endif
         let generation = lifecycleGeneration
         if syncing {
             syncRequestedWhileRunning = true
