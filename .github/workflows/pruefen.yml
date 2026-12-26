@@ -21,6 +21,8 @@ jobs:
     outputs:
       matrix: ${{ steps.wahl.outputs.matrix }}
       geraet: ${{ steps.wahl.outputs.geraet }}
+      direkt_name: ${{ steps.wahl.outputs.direkt_name }}
+      direkt_tests: ${{ steps.wahl.outputs.direkt_tests }}
     steps:
       - uses: actions/checkout@v4
       - id: wahl
@@ -29,12 +31,13 @@ jobs:
   bauen:
     needs: auswahl
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       GERAET: ${{ needs.auswahl.outputs.geraet }}
     steps:
       - uses: actions/checkout@v4
       - name: Bauen
+        id: bauen
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project Album.xcodeproj -scheme Album \
@@ -63,6 +66,21 @@ jobs:
           path: unit.enc
           retention-days: 14
           if-no-files-found: ignore
+      - name: Oberfläche
+        if: ${{ !cancelled() && steps.bauen.outcome == 'success' && needs.auswahl.outputs.direkt_name != '' }}
+        env:
+          TESTS: ${{ needs.auswahl.outputs.direkt_tests }}
+          NAME: ${{ needs.auswahl.outputs.direkt_name }}
+        run: |
+          ziele=(); for t in $TESTS; do ziele+=("AlbumUITests/$t"); done
+          .github/pruefen/testen.sh "$NAME" "${ziele[@]}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && needs.auswahl.outputs.direkt_name != '' }}
+        with:
+          name: ergebnis-${{ needs.auswahl.outputs.direkt_name }}
+          path: ${{ needs.auswahl.outputs.direkt_name }}.enc
+          retention-days: 14
+          if-no-files-found: ignore
 
   oberflaeche:
     needs: [auswahl, bauen]
@@ -73,6 +91,8 @@ jobs:
     name: oberflaeche (${{ matrix.name }})
     strategy:
       fail-fast: false
+      # Bei Engpässen bricht GitHub lange wartende Jobs ab. Zwei gleichzeitig lassen Platz für andere Branches.
+      max-parallel: 2
       matrix:
         include: ${{ fromJSON(needs.auswahl.outputs.matrix) }}
     env:

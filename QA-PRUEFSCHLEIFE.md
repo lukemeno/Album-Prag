@@ -11,15 +11,15 @@ Jeder Push auf einen Branch `claude/…` baut die App auf einem macOS-Rechner vo
    | keine | Build, alle Unit-Tests, Screenshot-Katalog |
    | `Pruefen: bauen` | nur Build und Unit-Tests |
    | `Pruefen: TripLibraryUITests NativePrototypeUITests/testHomeAndTripTabs` | Build, Unit-Tests und diese Oberflächentests |
-   | `Pruefen: alles` | alles, auf vier Rechner verteilt. Vor dem Zusammenführen und nach großen Umbauten |
+   | `Pruefen: alles` | alles, in vier Gruppen, zwei gleichzeitig. Vor dem Zusammenführen und nach großen Umbauten |
    | `Geraet: SE` | zusätzlich zu einer der Zeilen oben: iPhone SE statt iPhone Pro |
 
-2. Ergebnis ansehen: `python3 QA/pruefen.py`. Das zeigt Baufehler, neue rote Tests mit Meldung und legt Kontaktbögen mit allen Screenshots unter `.qa-results/cloud/` ab. Mit `--gegen <Commit>` kommen Vorher-Nachher-Bögen aller geänderten Screens dazu.
+2. Ergebnis ansehen: `python3 QA/pruefen.py`. Das zeigt Baufehler, neue rote Tests mit Meldung und legt Kontaktbögen mit allen Screenshots unter `.qa-results/cloud/` ab. Mit `--gegen <Commit>` kommen Vorher-Nachher-Bögen aller geänderten Screens dazu. Zu roten Tests liegen Elementbaum und Video als `rot-…` im Ordner `bilder`.
 3. Bilder wirklich ansehen, Fehler beheben, erneut pushen. Fertig ist eine Änderung, wenn der Lauf grün ist und die Bilder stimmen.
 
 ## Regeln
 
-* Es laufen höchstens fünf macOS-Jobs gleichzeitig, für alle Branches zusammen. Änderungen bündeln und während der Arbeit nur betroffene Tests wählen. Ein neuer Push bricht den alten Lauf desselben Branches ab.
+* Es laufen höchstens fünf macOS-Jobs gleichzeitig, für alle Branches zusammen. Änderungen bündeln und während der Arbeit nur betroffene Tests wählen. Ein neuer Push bricht den alten Lauf desselben Branches ab. Bei Engpässen findet GitHub manchmal keinen Mac und bricht den wartenden Job nach 15 bis 30 Minuten ab („not acquired by Runner“). Dann nur die abgebrochenen Jobs neu starten: `gh api -X POST repos/lukemeno/album-prag/actions/runs/<Lauf>/rerun-failed-jobs`.
 * `.github/pruefen/bekannt-rot.txt` nennt Tests, die schon vor der Einrichtung rot waren. Sie laufen mit, färben den Lauf aber nicht rot. Reparierte Tests austragen, neue Fehler nie eintragen.
 * Neue Screens bekommen einen Test in `ScreenKatalogUITests`, sonst fehlen sie in den Bildern. Neue Funktionen bekommen einen Test, der sie bedient. Neue Testdateien müssen auch in `Album.xcodeproj` eingetragen sein.
 * Protokolle und Artefakte sind öffentlich. Bilder und Meldungen werden deshalb verschlüsselt abgelegt. Den Schlüssel sucht `QA/pruefen.py` unter `PRUEF_SCHLUESSEL`, sonst im gemeinsamen Projektordner. Er gehört nie ins Repo.
