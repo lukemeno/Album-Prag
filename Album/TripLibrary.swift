@@ -82,6 +82,10 @@ struct LegacyMigrationReceipt: Codable, Equatable {
     var error: String?
     /// Reise, die nach dem Öffnen gleich ihre fertigen Reisen zeigt.
     var readyTripsID: UUID?
+    /// Die Einladung ist noch auf dem Bildschirm. Solange wartet die Namensfrage.
+    var isShowingInvitation = false
+    /// Eben beigetretene Reise, bis die Begrüßung fertig ist.
+    var joinedInvitationID: UUID?
 
     @ObservationIgnored private let availableCapacity: () -> Int64?
     @ObservationIgnored private let copier: (URL, URL) throws -> Void

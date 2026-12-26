@@ -8,7 +8,9 @@ struct RecapVideoButton: View {
 
     var body: some View {
         Button { presented = true } label: {
-            Label("Als Video teilen", systemImage: "film").frame(minHeight: 44)
+            Label("Als Video teilen", systemImage: "film")
+                .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
+                .contentShape(Rectangle())
         }
         .accessibilityIdentifier("recap-video")
         .sheet(isPresented: $presented) { RecapVideoSheet() }

@@ -217,8 +217,8 @@ struct AlbumSettings: View {
         } else if let invitation {
             TimelineView(.explicit([Date.now, invitation.expiresAt])) { context in
                 if let url = store.inviteURL, let token = InvitationLink.token(from: url),
-                   invitation.matches(token, now: context.date) {
-                    ShareLink(item: url, subject: Text(store.tripName), message: Text("Komm in unser Album „\(store.tripName)“")) {
+                   invitation.matches(token, now: context.date), let message = invitationText(token: token) {
+                    ShareLink(item: message, subject: Text(store.tripName)) {
                         Label("Einladung senden", systemImage: "paperplane")
                     }
                     .buttonStyle(StitchButton(primary: true))
@@ -247,6 +247,12 @@ struct AlbumSettings: View {
             Button("Einladung erneut prüfen") { Task { await checkInvitation() } }
                 .buttonStyle(StitchButton(primary: true))
         }
+    }
+
+    private func invitationText(token: String) -> String? {
+        InvitationLink.message(token: token,
+                               greeting: .init(sender: store.myName, destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName),
+                               dates: ReiseStil.zeitraum(store.data.trip))
     }
 
     private func checkInvitation() async {

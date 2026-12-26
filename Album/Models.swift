@@ -839,10 +839,91 @@ enum InvitationLink {
         return components.url
     }
 
-    static func token(from url: URL) -> String? {
-        guard url.scheme?.lowercased() == "album", url.host?.lowercased() == "join" else { return nil }
-        let token = url.pathComponents.dropFirst().first ?? ""
-        return token.count >= 32 ? token : nil
+    /// `album://join/<Token>` oder, mit eigener Web-Adresse, `https://…/join#<Token>`.
+    static func token(from url: URL, base: URL? = AlbumWeb.base) -> String? {
+        parts(of: url, base: base)?.token
+    }
+
+    /// Wer einlädt und wohin. Nur zur Begrüßung: Der Text kommt aus dem Link und beweist nichts.
+    struct Greeting: Equatable {
+        var sender: String?
+        var destination: String?
+
+        static let maxLength = 40
+
+        init(sender: String?, destination: String?) {
+            self.sender = Self.clean(sender)
+            self.destination = Self.clean(destination)
+        }
+
+        private static func clean(_ value: String?) -> String? {
+            guard let name = value.flatMap({ SharedPlace.cleanName($0) }) else { return nil }
+            return String(name.prefix(maxLength)).trimmingCharacters(in: .whitespaces).nilIfEmpty
+        }
+    }
+
+    static func greeting(from url: URL, base: URL? = AlbumWeb.base) -> Greeting {
+        let query = parts(of: url, base: base)?.query
+        var components = URLComponents()
+        components.percentEncodedQuery = query
+        func value(_ name: String) -> String? { components.queryItems?.first { $0.name == name }?.value }
+        return Greeting(sender: value("von"), destination: value("ziel"))
+    }
+
+    /// Der Link zum Verschicken, mit Begrüßung. Mit Web-Adresse steht alles im Anker, den kein Server sieht.
+    static func share(token: String, greeting: Greeting, base: URL? = AlbumWeb.base) -> URL? {
+        var components = URLComponents()
+        components.queryItems = [URLQueryItem(name: "von", value: greeting.sender),
+                                 URLQueryItem(name: "ziel", value: greeting.destination)].filter { $0.value != nil }
+        // „+“ und „&“ in Namen dürfen die Angaben nicht verfälschen.
+        let query = components.percentEncodedQuery.flatMap(\.nilIfEmpty)?.replacingOccurrences(of: "+", with: "%2B")
+        if base != nil {
+            return AlbumWeb.page("join", fragment: [token, query].compactMap { $0 }.joined(separator: "&"), base: base)
+        }
+        guard let link = make(token: token), var result = URLComponents(url: link, resolvingAgainstBaseURL: false) else { return nil }
+        result.percentEncodedQuery = query
+        return result.url
+    }
+
+    /// Findet den Einladungslink auch in einer ganzen kopierten Nachricht.
+    static func find(in text: String, base: URL? = AlbumWeb.base) -> URL? {
+        let edges = CharacterSet(charactersIn: "<>()[]„“”\"',;.!")
+        return text.split(whereSeparator: \.isWhitespace).lazy
+            .compactMap { URL(string: $0.trimmingCharacters(in: edges)) }
+            .first { token(from: $0, base: base) != nil }
+    }
+
+    private static func parts(of url: URL, base: URL?) -> (token: String, query: String?)? {
+        if url.scheme?.lowercased() == "album", url.host?.lowercased() == "join" {
+            let token = url.pathComponents.dropFirst().first ?? ""
+            guard token.count >= 32 else { return nil }
+            return (token, URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQuery)
+        }
+        guard let fragment = AlbumWeb.fragment(of: url, page: "join", base: base) else { return nil }
+        let pieces = fragment.split(separator: "&", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        guard let token = pieces.first, (32...128).contains(token.count),
+              token.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else { return nil }
+        return (token, pieces.count > 1 ? pieces[1] : nil)
+    }
+
+    /// Die ganze Nachricht: wer, wohin, wann und was zu tun ist. Verständlich auch für Leute, die Album nicht kennen.
+    static func message(token: String, greeting: Greeting, dates: String?,
+                        base: URL? = AlbumWeb.base, appStore: URL? = AlbumWeb.appStore) -> String? {
+        guard let link = share(token: token, greeting: greeting, base: base) else { return nil }
+        let trip = [greeting.destination, dates].compactMap { $0 }.joined(separator: ", ")
+        let first = greeting.sender.map { "\($0) plant eine Reise und möchte dich dabeihaben" } ?? "Du bist zu einer Reise eingeladen"
+        var lines = [trip.isEmpty ? first + "." : "\(first): \(trip).",
+                     "In Album stimmen wir ab, was wir machen, und sammeln danach unsere Fotos.", ""]
+        if base == nil {
+            // Eigene Links wie album:// lassen sich in vielen Messengern nicht antippen.
+            var steps: [String] = []
+            if let appStore { steps.append("Lade Album: \(appStore.absoluteString)") }
+            steps.append("Kopiere diese Nachricht.")
+            steps.append("Öffne Album und tippe auf „Einladungslink einsetzen“.")
+            lines += steps.enumerated().map { "\($0.offset + 1). \($0.element)" } + [""]
+        }
+        lines.append(link.absoluteString)
+        return lines.joined(separator: "\n")
     }
 }
 

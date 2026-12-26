@@ -31,6 +31,7 @@ struct NativeIdeasView: View {
     @State private var shownMatches = Set<String>()
     @Environment(\.tageslichtPalette) private var palette
     @State private var discoveryPresented = false
+    @Environment(\.isExampleTrip) private var isExampleTrip
     @State private var distributing = false
     @Environment(NewIdeaTracker.self) private var newIdeas: NewIdeaTracker?
     private let categories = ["Alle", "Essen & Trinken", "Sehenswert", "Aussicht", "Shopping", DayPlanGenerator.nightlife, "Idee"]
@@ -261,6 +262,7 @@ struct NativeIdeasView: View {
                         .frame(maxWidth: type.isAccessibilitySize ? .infinity : 260)
                         .accessibilityAddTraits(.isHeader)
                     openRow
+                    if !store.isShared && !isExampleTrip && !agreedIdeas.isEmpty { inviteRow }
                 }
                 .padding(.horizontal, Stitch.Space.page)
             }
@@ -294,6 +296,15 @@ struct NativeIdeasView: View {
             }
         }
         .sheet(isPresented: $distributing) { DayPlanPreview() }
+    }
+
+    /// Wer allein plant und Favoriten hat, kann jetzt die anderen abstimmen lassen.
+    private var inviteRow: some View {
+        ActionRow(title: "Mitreisende abstimmen lassen", subtitle: "Lade sie ein, bevor du alles verteilst",
+                  symbol: "person.badge.plus", mat: Stitch.Stamp.mint) { sheet = .sharing }
+            .padding(.horizontal, Stitch.Space.m)
+            .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+            .accessibilityIdentifier("native-ideas-invite")
     }
 
     @ViewBuilder private var openRow: some View {

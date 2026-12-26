@@ -119,11 +119,27 @@ enum TripShareLink {
     /// Sieht nach einem Orte-Link aus, auch wenn sein Inhalt unbrauchbar ist.
     static func isShareLink(_ url: URL) -> Bool {
         url.scheme?.lowercased() == scheme && url.host?.lowercased() == host
+            || AlbumWeb.fragment(of: url, page: host) != nil
+    }
+
+    /// Findet den Link auch in einem ganzen kopierten Reiseplan.
+    static func find(in text: String) -> URL? {
+        text.split(whereSeparator: \.isWhitespace).lazy.compactMap { URL(string: String($0)) }.first(where: isShareLink)
+    }
+
+    /// Mit Web-Adresse ein Link, der überall antippbar ist, sonst unverändert.
+    static func forSharing(_ link: URL, base: URL? = AlbumWeb.base) -> URL {
+        AlbumWeb.page(host, fragment: String(link.path.dropFirst()), base: base) ?? link
+    }
+
+    private static func appLink(_ url: URL) -> URL? {
+        guard let payload = AlbumWeb.fragment(of: url, page: host) else { return url }
+        return self.url(payload: payload)
     }
 
     /// Nil, sobald irgendetwas nicht stimmt. Es wird nie nur ein Teil übernommen.
-    static func places(from url: URL) -> [SharedPlace]? {
-        guard isShareLink(url), url.absoluteString.utf8.count <= maxPayloadLength + 32,
+    static func places(from source: URL) -> [SharedPlace]? {
+        guard isShareLink(source), let url = appLink(source), url.absoluteString.utf8.count <= maxPayloadLength + 32,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.user == nil, components.password == nil, components.port == nil,
               components.query == nil, components.fragment == nil,
@@ -243,10 +259,13 @@ struct TripShare: Equatable {
         }
         if let link {
             lines.append("")
-            lines.append("In Album als Ideen übernehmen:")
-            lines.append(link.absoluteString)
+            lines.append(AlbumWeb.base == nil
+                ? "Für deine eigene Reise: Kopiere diese Nachricht, öffne Album und tippe auf „Einladungslink einsetzen“."
+                : "Orte in deine eigene Reise übernehmen:")
+            lines.append(TripShareLink.forSharing(link).absoluteString)
             let included = TripShareLink.places(from: link)?.count ?? 0
             if included < Set(places).count { lines.append("Im Link stehen die ersten \(included) Orte.") }
+            if let store = AlbumWeb.appStore { lines.append("Album laden: \(store.absoluteString)") }
         }
         return lines.joined(separator: "\n")
     }

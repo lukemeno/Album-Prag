@@ -5,13 +5,14 @@ import SwiftUI
 struct InvitationRequest: Identifiable {
     let id = UUID()
     var sender: String?
+    var destination: String?
     var join: @MainActor () async -> String?
 
     #if DEBUG
     /// Simulierter Beitritt für Tests (`ALBUM_DEMO_INVITE=ok|fail|failthenok`). Ruft nie Supabase auf.
-    static func demo(_ mode: String, sender: String?) -> InvitationRequest {
+    static func demo(_ mode: String, sender: String?, destination: String? = nil) -> InvitationRequest {
         var attempts = 0
-        return InvitationRequest(sender: sender) {
+        return InvitationRequest(sender: sender, destination: destination) {
             attempts += 1
             try? await Task.sleep(for: .seconds(1.2))
             let fails = mode == "fail" || (mode == "failthenok" && attempts == 1)
@@ -42,7 +43,7 @@ struct InvitationMoment: View {
                       return await request.join()
                   },
                   keepsCardWhenReduced: true, onFinished: onDone) {
-            InvitationTicket(sender: request.sender)
+            InvitationTicket(sender: request.sender, destination: request.destination)
         } receipt: {
             receipt
         }
@@ -92,7 +93,7 @@ struct InvitationMoment: View {
     }
 
     private var ticketLabel: String {
-        ["Einladung für deine Reise", request.sender.map { "von \($0)" }].compactMap { $0 }.joined(separator: ", ")
+        [request.destination.map { "Einladung nach \($0)" } ?? "Einladung für deine Reise", request.sender.map { "von \($0)" }].compactMap { $0 }.joined(separator: ", ")
     }
 
     private var receipt: some View {
@@ -112,7 +113,41 @@ struct InvitationMoment: View {
 /// Die Einladung als ruhige Reisekarte mit Poststempel und Perforation.
 struct InvitationTicket: View {
     var sender: String?
+    var destination: String?
     var body: some View {
+        if let destination {
+            postcard(destination)
+        } else {
+            plain
+        }
+    }
+
+    /// Mit bekanntem Ziel: das Stadtmotiv, wer einlädt und wohin.
+    private func postcard(_ destination: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ReiseMotiv(destination: destination)
+                .frame(height: 132)
+                .clipped()
+                .overlay(alignment: .topTrailing) {
+                    Postmark(bottom: "Reise", color: .white, size: 48).padding(Stitch.Space.s)
+                }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+                Text(sender.map { "\($0) lädt dich ein" } ?? "Du bist eingeladen")
+                    .schrift(.neben.semibold).foregroundStyle(ReiseStil.sekundaer)
+                Text(destination).schrift(.ortGross).foregroundStyle(ReiseStil.tinte)
+                    .lineLimit(2).minimumScaleFactor(0.6)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(Stitch.Space.m)
+        }
+        .frame(minWidth: 200, maxWidth: 280, alignment: .leading)
+        .background(Stitch.card)
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+        .stitchElevation(.object)
+    }
+
+    private var plain: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
             HStack {
                 Image(systemName: "airplane").font(.body.weight(.semibold)).foregroundStyle(ReiseStil.tinte)
