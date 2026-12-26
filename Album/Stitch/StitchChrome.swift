@@ -78,7 +78,7 @@ struct KopfPersonen: View {
             StudioPeople().frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RundDruck())
         .accessibilityLabel("Reisegruppe und Einladungen")
         // Die Kreise wachsen im Kopf nur begrenzt, langes Drücken zeigt sie bei großer Schrift groß.
         .accessibilityShowsLargeContentViewer { Label("Reisegruppe", systemImage: "person.2") }

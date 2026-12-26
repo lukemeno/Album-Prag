@@ -832,7 +832,7 @@ struct DayChoiceSheet: View {
             .scrollIndicators(.hidden)
             .festeAktion {
                 Button("Noch offen lassen") {
-                    if place.franked { store.assign(place, toDate: nil) }
+                    if place.franked { store.assign(place, toDate: nil); Haptik.auswahl() }
                     close()
                 }
                 .buttonStyle(StitchButton())
