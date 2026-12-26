@@ -34,7 +34,9 @@ final class FullJourneyUITests: XCTestCase {
             app.launchEnvironment["ALBUM_DEMO_MEMORIES"] = "1"
         }
         app.launch()
-        XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: wait))
+        // Die Karte füllt den Bildschirm und hat keine Tab-Leiste.
+        let ready = startTab == "Karte" ? app.mapScreen : app.buttons["native-tab-plan"]
+        XCTAssertTrue(ready.waitForExistence(timeout: wait))
         return app
     }
 
@@ -61,6 +63,16 @@ final class FullJourneyUITests: XCTestCase {
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.35)))
         }
         XCTAssertTrue(element.exists && element.isHittable, "Nicht erreichbar: \(element)", file: file, line: line)
+    }
+
+    /// Die Notizen stehen am Ende der Reisedaten. Die Liste legt ihre Zeilen erst beim Scrollen an.
+    private func revealTripNotes(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let notes = app.descendants(matching: .any).matching(identifier: "TripEditor-Notes").firstMatch
+        let save = app.buttons["Speichern"]
+        func isClear() -> Bool { notes.exists && notes.isHittable && notes.frame.maxY < save.frame.minY }
+        for _ in 0..<8 where !isClear() { app.swipeUp() }
+        XCTAssertTrue(isClear(), "Reisedaten-Notizfeld ist erreichbar", file: file, line: line)
+        return notes
     }
 
     private func openPlaceEditor(_ app: XCUIApplication) {
@@ -132,8 +144,7 @@ final class FullJourneyUITests: XCTestCase {
         // Open the nested trip editor, exercise the keyboard, then cancel.
         app.buttons["Bearbeiten"].tap()
         XCTAssertTrue(app.navigationBars["Reisedaten"].waitForExistence(timeout: 5))
-        let notes = app.textFields["TripEditor-Notes"]
-        XCTAssertTrue(notes.waitForExistence(timeout: 5), "Reisedaten-Notizfeld ist erreichbar")
+        let notes = revealTripNotes(app)
         let originalNotes = notes.value as? String ?? ""
         notes.tap()
         notes.typeText(" Journey")
@@ -143,14 +154,13 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Unterlagen"].waitForExistence(timeout: 5))
         app.buttons["Bearbeiten"].tap()
         XCTAssertTrue(app.navigationBars["Reisedaten"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.textFields["TripEditor-Notes"].value as? String, originalNotes, "Abbrechen verwirft die Notizänderung")
+        XCTAssertEqual(revealTripNotes(app).value as? String, originalNotes, "Abbrechen verwirft die Notizänderung")
         app.buttons["Abbrechen"].tap()
 
         // Save a second edit, then dismiss the outer sheet.
         app.buttons["Bearbeiten"].tap()
         XCTAssertTrue(app.navigationBars["Reisedaten"].waitForExistence(timeout: 5))
-        let editorNotes = app.textFields["TripEditor-Notes"]
-        XCTAssertTrue(editorNotes.waitForExistence(timeout: 5))
+        let editorNotes = revealTripNotes(app)
         editorNotes.tap()
         editorNotes.typeText(" Saved")
         app.buttons["Speichern"].tap()
@@ -164,7 +174,7 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Unterlagen"].waitForExistence(timeout: 5))
         app.buttons["Bearbeiten"].tap()
         XCTAssertTrue(app.navigationBars["Reisedaten"].waitForExistence(timeout: 5))
-        XCTAssertTrue((app.textFields["TripEditor-Notes"].value as? String)?.contains("Saved") == true, "Gespeicherte Notiz bleibt nach Relaunch erhalten")
+        XCTAssertTrue((revealTripNotes(app).value as? String)?.contains("Saved") == true, "Gespeicherte Notiz bleibt nach Relaunch erhalten")
         app.buttons["Abbrechen"].tap()
         app.buttons["Schließen"].tap()
     }
@@ -178,6 +188,7 @@ final class FullJourneyUITests: XCTestCase {
         print("Journey revision: inner-switch-20261002-v1")
         let app = try launchFixture(startTab: "Karte")
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: wait))
+        app.showAllMapDays()
 
         let qaPlaceRow = app.buttons["place-row-qa-oldtown"]
         let placesList = app.descendants(matching: .any).matching(identifier: "map-places-list").firstMatch
@@ -231,6 +242,7 @@ final class FullJourneyUITests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 8))
+        app.showAllMapDays()
         let relaunchedQAPlaceRow = app.buttons["place-row-qa-oldtown"]
         let relaunchedPlacesList = app.descendants(matching: .any).matching(identifier: "map-places-list").firstMatch
         XCTAssertTrue(relaunchedPlacesList.waitForExistence(timeout: 5), "Die benannte Ortsliste muss nach Relaunch erreichbar sein")
@@ -372,6 +384,7 @@ final class FullJourneyUITests: XCTestCase {
         defer { restorePortrait() }
         let app = try launchFixture(startTab: "Karte", largeType: true)
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: wait))
+        app.showAllMapDays()
 
         let placesList = app.descendants(matching: .any).matching(identifier: "map-places-list").firstMatch
         XCTAssertTrue(placesList.waitForExistence(timeout: 5), "Ortsliste in der halben Ansicht")

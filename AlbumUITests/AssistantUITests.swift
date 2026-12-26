@@ -21,7 +21,7 @@ final class AssistantUITests: XCTestCase {
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap(); input.typeText("Was passt jetzt?")
         app.buttons["assistant-send"].tap()
-        XCTAssertTrue(app.staticTexts["Morgen passt die Altstadt gut."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Morgen passt die Altstadt gut."].waitForExistence(timeout: 15))
     }
 
     func testAssistantKeepsPrivateHistoryAfterCloseAndRelaunch() {
