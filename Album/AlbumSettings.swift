@@ -110,6 +110,7 @@ struct AlbumSettings: View {
                         let names = ReiseInitialen.companions(store.data.trip.travelers ?? [], me: store.me)
                         Text("Dabei: " + (names + ["Du"]).joined(separator: ", "))
                             .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
+                        MitgliederVerwalten { await checkInvitation() }
                     }
                     VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                         Text("Dein Name").schrift(.neben.semibold).foregroundStyle(ReiseStil.tinte)
@@ -326,5 +327,88 @@ struct AlbumSettings: View {
             localError = "Der neue Link konnte nicht bestätigt werden. Prüfe die Einladung, bevor du sie erneut versendest."
         }
         await checkInvitation()
+    }
+}
+
+/// Wer die Reise erstellt hat, kann hier Personen entfernen und wieder zulassen. Für alle anderen bleibt der Bereich leer.
+private struct MitgliederVerwalten: View {
+    @Environment(AlbumStore.self) private var store
+    /// Nach dem Entfernen gilt ein neuer Einladungslink.
+    let onRemoved: () async -> Void
+    @State private var group: TripGroup?
+    @State private var candidate: TripGroup.Person?
+    @State private var working = false
+    @State private var failure: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let group {
+                if !group.members.isEmpty {
+                    heading("Mitglieder")
+                    ForEach(group.members) { person in
+                        row(person, action: "Entfernen", tint: Stitch.action) { candidate = person }
+                            .accessibilityIdentifier("group-remove")
+                    }
+                }
+                if !group.blocked.isEmpty {
+                    heading("Gesperrt").padding(.top, group.members.isEmpty ? 0 : Stitch.Space.m)
+                    ForEach(group.blocked) { person in
+                        row(person, action: "Zulassen", tint: ReiseStil.link) { Task { await readmit(person) } }
+                            .accessibilityIdentifier("group-readmit")
+                    }
+                }
+            }
+        }
+        .disabled(working)
+        .task(id: store.data.collaboration?.tripID) { await load() }
+        .confirmationDialog("\(candidate?.displayName ?? "Person") entfernen?", isPresented: Binding(
+            get: { candidate != nil },
+            set: { if !$0 { candidate = nil } }
+        ), titleVisibility: .visible, presenting: candidate) { person in
+            Button("Entfernen und sperren", role: .destructive) { Task { await remove(person) } }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { _ in
+            Text("Die Person sieht keine neuen Inhalte mehr und kann nicht wieder beitreten. Was schon auf ihrem iPhone liegt, bleibt dort. Ihre Beiträge bleiben in der Reise. Bisherige Einladungslinks werden ungültig.")
+        }
+        .alert("Das hat nicht geklappt", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK") { failure = nil }
+        } message: { Text(failure ?? "") }
+    }
+
+    private func heading(_ text: String) -> some View {
+        Text(text).schrift(.neben.semibold).foregroundStyle(ReiseStil.tinte)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func row(_ person: TripGroup.Person, action: String, tint: Color, perform: @escaping () -> Void) -> some View {
+        HStack(spacing: Stitch.Space.s) {
+            Text(person.displayName).schrift(.text).foregroundStyle(ReiseStil.tinte)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: perform) {
+                Text(action).schrift(.neben.semibold).foregroundStyle(tint)
+                    .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(person.displayName): \(action)")
+        }
+    }
+
+    /// Ohne Netz oder auf einem älteren Server fehlt der Bereich, der Rest des Blatts bleibt nutzbar.
+    private func load() async { group = try? await store.tripGroup() }
+
+    private func remove(_ person: TripGroup.Person) async {
+        working = true
+        defer { working = false }
+        do { try await store.removeMember(person) } catch { failure = error.localizedDescription }
+        await load()
+        await onRemoved()
+    }
+
+    private func readmit(_ person: TripGroup.Person) async {
+        working = true
+        defer { working = false }
+        do { try await store.readmitMember(person) } catch { failure = "Die Sperre konnte nicht aufgehoben werden. Prüfe deine Internetverbindung." }
+        await load()
     }
 }

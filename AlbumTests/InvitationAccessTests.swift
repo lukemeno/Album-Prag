@@ -217,6 +217,40 @@ final class InvitationAccessTests: XCTestCase {
         XCTAssertEqual(InvitationStub.unavailableRequests.withLock { $0 }, before + 1)
     }
 
+    func testOwnerRemovesMemberAndKeepsOnlyTheNewLink() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = AlbumStore(root: root, shareInbox: ShareInbox(root: root.appendingPathComponent("inbox")),
+                               publishesShareContext: false, localName: "Lena")
+        store.data.collaboration = CollaborationState(tripID: InvitationStub.trip, inviteToken: token)
+        store.data.trip.travelers = ["Lena", "Mia"]
+        store.syncService = try service("group")
+        let loaded = try await store.tripGroup()
+        let group = try XCTUnwrap(loaded)
+        XCTAssertEqual(group.members.map(\.displayName), ["Mia"])
+        XCTAssertEqual(group.blocked.map(\.displayName), ["Person ohne Namen"])
+        store.syncService = try service("group-gone")
+        do {
+            try await store.removeMember(group.members[0])
+            XCTFail("Wer schon weg ist, lässt sich nicht entfernen.")
+        } catch AlbumSyncError.memberRemovalFailed {}
+        XCTAssertEqual(store.inviteURL, InvitationLink.make(token: token))
+        XCTAssertEqual(store.data.trip.travelers, ["Lena", "Mia"])
+        store.syncService = try service("group")
+        try await store.removeMember(group.members[0])
+        XCTAssertEqual(store.inviteURL, InvitationLink.make(token: InvitationStub.replacement))
+        XCTAssertEqual(store.data.trip.travelers, ["Lena"])
+        XCTAssertTrue(store.data.dirty.contains("trip"))
+        await store.shutdown()
+    }
+
+    func testGroupListIsHiddenForMembersAndOlderServers() async throws {
+        for scenario in ["group-denied", "group-legacy"] {
+            let group = try await service(scenario).tripGroup(tripID: InvitationStub.trip)
+            XCTAssertNil(group, scenario)
+        }
+    }
+
     func testExplicitJoinPreservesTheInvitation() async throws {
         let service = try service("join")
         let result = try await service.joinTrip(token: token)
@@ -256,6 +290,7 @@ private struct InvitationStorage: AuthLocalStorage {
 private final class InvitationStub: URLProtocol {
     static let me = UUID()
     static let trip = UUID()
+    static let member = UUID()
     static let tokenHash = "66d34fba71f8f450f7e45598853e53bfc23bbd129027cbb131a2f4ffd7878cd0"
     static let replacement = String(repeating: "b", count: 43)
     static let unavailableRequests = OSAllocatedUnfairLock(initialState: 0)
@@ -264,7 +299,7 @@ private final class InvitationStub: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
-    private func checkRPC(expectedHash: String? = nil) {
+    private func checkRPC(expectedHash: String? = nil, userID: UUID? = nil) {
         let body: Any?
         if let data = request.httpBody {
             body = try? JSONSerialization.jsonObject(with: data)
@@ -278,7 +313,8 @@ private final class InvitationStub: URLProtocol {
         let params = body as? [String: String]
         XCTAssertEqual(params?["p_trip_id"]?.lowercased(), Self.trip.uuidString.lowercased())
         XCTAssertEqual(params?["p_expected_hash"], expectedHash)
-        XCTAssertEqual(params?.count, expectedHash == nil ? 1 : 2)
+        XCTAssertEqual(params?["p_user_id"]?.lowercased(), userID?.uuidString.lowercased())
+        XCTAssertEqual(params?.count, 1 + (expectedHash == nil ? 0 : 1) + (userID == nil ? 0 : 1))
     }
 
     override func startLoading() {
@@ -347,6 +383,34 @@ private final class InvitationStub: URLProtocol {
                 status = 200
                 body = """
                     {"trip_id":"\(trip)","invite_token":"\(Self.replacement)"}
+                    """
+            }
+        case ("POST", "/rest/v1/rpc/trip_group"):
+            checkRPC()
+            switch host {
+            case "group-denied.invalid":
+                status = 403
+                body = #"{"code":"42501","message":"ALBUM_MEMBERS_DENIED"}"#
+            case "group-legacy.invalid":
+                status = 404
+                body = #"{"code":"PGRST202","message":"Unknown RPC"}"#
+            default:
+                XCTAssertEqual(host, "group.invalid")
+                status = 200
+                body = """
+                    {"members":[{"user_id":"\(Self.member)","name":"Mia"}],"blocked":[{"user_id":"\(UUID())","name":" "}]}
+                    """
+            }
+        case ("POST", "/rest/v1/rpc/remove_trip_member"):
+            checkRPC(userID: Self.member)
+            if host == "group-gone.invalid" {
+                status = 500
+                body = #"{"code":"P0002","message":"ALBUM_MEMBER_GONE"}"#
+            } else {
+                XCTAssertEqual(host, "group.invalid")
+                status = 200
+                body = """
+                    {"trip_id":"\(Self.trip)","invite_token":"\(Self.replacement)"}
                     """
             }
         case ("GET", "/rest/v1/trips"):

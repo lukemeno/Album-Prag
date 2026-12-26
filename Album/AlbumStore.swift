@@ -1664,6 +1664,7 @@ private struct PlaceResolutionSnapshot: Equatable {
             lastSyncAlert = nil
             succeeded = true
             registerMe()
+            await publishName(with: service)
         } catch {
             guard isActive(generation), revision == invitationRevision else { return false }
             switch error {
@@ -1708,6 +1709,17 @@ private struct PlaceResolutionSnapshot: Equatable {
         guard persist() else { data = previous; return }
         // Der laufende Durchgang ist fertig; der nächste bringt den Namen zu den anderen.
         scheduleSync()
+    }
+
+    @ObservationIgnored private var publishedName: (trip: UUID, name: String)?
+
+    /// Damit die Person, die die Reise erstellt hat, in der Mitgliederliste Namen statt Kennungen sieht.
+    /// Scheitert das, versucht es der nächste Abgleich erneut.
+    private func publishName(with service: AlbumSyncService) async {
+        let name = me
+        guard let id = data.collaboration?.tripID, name != "Ich",
+              publishedName?.trip != id || publishedName?.name != name else { return }
+        if (try? await service.publishName(name, tripID: id)) != nil { publishedName = (id, name) }
     }
 
     /// Nach einem Funkloch: abgleichen, sobald wieder Netz da ist, ohne dass jemand die App neu öffnet.
@@ -1777,6 +1789,41 @@ private struct PlaceResolutionSnapshot: Equatable {
         data.collaboration = next
         invitationRevision += 1
         guard persist() else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    func tripGroup() async throws -> TripGroup? {
+        guard let id = data.collaboration?.tripID, !loadFailed else { throw AlbumSyncError.missingTrip }
+        #if DEBUG
+        if isAutomatedTestStore, ProcessInfo.processInfo.environment["ALBUM_DEMO_AGREE"] == "1" {
+            return TripGroup(members: [.init(id: UUID(), name: "Mia"), .init(id: UUID(), name: "")],
+                             blocked: [.init(id: UUID(), name: "Tom")])
+        }
+        #endif
+        let generation = lifecycleGeneration
+        let group = try await service().tripGroup(tripID: id)
+        guard isActive(generation), data.collaboration?.tripID == id else { throw CancellationError() }
+        return group
+    }
+
+    func removeMember(_ person: TripGroup.Person) async throws {
+        guard callbacksActive, !loadFailed, let id = data.collaboration?.tripID else { throw AlbumSyncError.missingTrip }
+        guard !renewingInvitation else { throw AlbumSyncError.invitationChanged }
+        renewingInvitation = true
+        defer { renewingInvitation = false }
+        let generation = lifecycleGeneration
+        let next = try await service().removeMember(tripID: id, userID: person.id)
+        guard isActive(generation), data.collaboration?.tripID == id else { throw CancellationError() }
+        // Der Server hat den bisherigen Link schon gesperrt, deshalb gilt der neue auch bei einem Schreibfehler.
+        data.collaboration = next
+        invitationRevision += 1
+        if !TravelLedger.isSamePerson(person.name, me) { data.forgetTraveler(person.name) }
+        guard persist() else { throw CocoaError(.fileWriteUnknown) }
+        scheduleSync()
+    }
+
+    func readmitMember(_ person: TripGroup.Person) async throws {
+        guard let id = data.collaboration?.tripID, !loadFailed else { throw AlbumSyncError.missingTrip }
+        try await service().readmitMember(tripID: id, userID: person.id)
     }
 
     func createSharedTrip() async throws -> URL {

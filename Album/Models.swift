@@ -787,6 +787,15 @@ struct AlbumData: Codable {
     /// Trägt den eigenen Namen in die Reise ein, sonst sehen die anderen nicht, wer dabei ist.
     /// Der Zeitstempel rückt nur minimal vor, damit eine gleichzeitige Änderung an Titel oder Daten gewinnt.
     /// Geht der Eintrag dabei verloren, holt ihn der nächste Abgleich nach.
+    /// Nimmt eine entfernte Person aus „Dabei“. Ihre Beiträge, Stimmen und Ausgaben bleiben.
+    mutating func forgetTraveler(_ person: String) {
+        let kept = (trip.travelers ?? []).filter { !TravelLedger.isSamePerson($0, person) }
+        guard kept != trip.travelers ?? [] else { return }
+        trip.travelers = kept
+        trip.updatedAt = trip.updatedAt.addingTimeInterval(0.01)
+        dirty.insert("trip")
+    }
+
     @discardableResult mutating func registerTraveler(_ me: String) -> Bool {
         let name = me.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != "Ich" else { return false }
