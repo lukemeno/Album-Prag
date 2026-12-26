@@ -13,6 +13,7 @@ enum AlbumSyncError: LocalizedError {
     case invitationUnavailable
     case invitationRenewalDenied
     case invitationChanged
+    case memberRemovalFailed
     case missingTrip
     case membershipLost
     case protocolUpgradeRequired
@@ -32,6 +33,8 @@ enum AlbumSyncError: LocalizedError {
             return "Nur die Person, die die gemeinsame Reise erstellt hat, kann den Einladungslink erneuern."
         case .invitationChanged:
             return "Der Einladungslink wurde inzwischen erneuert. Bitte prüfe die Einladung noch einmal."
+        case .memberRemovalFailed:
+            return "Die Person konnte nicht entfernt werden. Vielleicht hat sie die Reise schon verlassen. Bitte sieh dir die Liste noch einmal an."
         case .missingTrip:
             return "Die gemeinsame Reise wurde nicht gefunden."
         case .membershipLost:
@@ -148,6 +151,12 @@ enum SupabaseConfiguration {
     func invitationStatus(tripID: UUID) async throws -> TripInvitationStatus
     func renewInvitation(tripID: UUID, expectedHash: String) async throws -> CollaborationState
     func endMembership(tripID: UUID, deleteForEveryone: Bool) async throws -> TripLifecycleResponse
+    /// Nil, wenn der Server das Entfernen noch nicht kennt.
+    func tripGroup(tripID: UUID) async throws -> TripGroup?
+    /// Entfernt und sperrt die Person. Der bisherige Link wird ungültig, zurück kommt der neue.
+    func removeMember(tripID: UUID, userID: UUID) async throws -> CollaborationState
+    func readmitMember(tripID: UUID, userID: UUID) async throws
+    func publishName(_ name: String, tripID: UUID) async throws
 }
 
 @MainActor extension AlbumSyncService {
@@ -166,9 +175,30 @@ enum SupabaseConfiguration {
         throw AlbumSyncError.missingConfiguration
     }
     func endMembership(tripID: UUID, deleteForEveryone: Bool) async throws -> TripLifecycleResponse { throw AlbumSyncError.missingConfiguration }
+    func tripGroup(tripID: UUID) async throws -> TripGroup? { nil }
+    func removeMember(tripID: UUID, userID: UUID) async throws -> CollaborationState { throw AlbumSyncError.missingConfiguration }
+    func readmitMember(tripID: UUID, userID: UUID) async throws { throw AlbumSyncError.missingConfiguration }
+    func publishName(_ name: String, tripID: UUID) async throws {}
 }
 
 enum TripMemberRole: String, Decodable { case owner, member }
+
+/// Wer außer der Person, die die Reise erstellt hat, dabei ist oder gesperrt wurde. Nur für diese Person sichtbar.
+struct TripGroup: Decodable, Equatable {
+    struct Person: Decodable, Equatable, Identifiable {
+        let id: UUID
+        let name: String
+
+        enum CodingKeys: String, CodingKey { case id = "user_id", name }
+
+        var displayName: String {
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? "Person ohne Namen" : trimmed
+        }
+    }
+    var members: [Person]
+    var blocked: [Person]
+}
 
 struct TripInvitationStatus: Equatable {
     let tripID: UUID
@@ -1007,6 +1037,39 @@ private struct V2RevisionCache: Codable {
         } catch let error as PostgrestError where error.code == "P0001" {
             throw AlbumSyncError.invitationChanged
         }
+    }
+
+    func tripGroup(tripID: UUID) async throws -> TripGroup? {
+        do {
+            _ = try await client.auth.session
+            return try await client.rpc("trip_group", params: ["p_trip_id": tripID]).execute().value
+        } catch let error as PostgrestError where error.code == "PGRST202" || error.code == "42501" {
+            return nil
+        }
+    }
+
+    func removeMember(tripID: UUID, userID: UUID) async throws -> CollaborationState {
+        do {
+            _ = try await client.auth.session
+            let response: CreateTripResponse = try await client
+                .rpc("remove_trip_member", params: ["p_trip_id": tripID, "p_user_id": userID])
+                .retry(enabled: false).execute().value
+            guard response.tripID == tripID, let url = InvitationLink.make(token: response.inviteToken),
+                  InvitationLink.token(from: url) == response.inviteToken else { throw AlbumSyncError.invalidInvitation }
+            return CollaborationState(tripID: tripID, inviteToken: response.inviteToken)
+        } catch is PostgrestError {
+            throw AlbumSyncError.memberRemovalFailed
+        }
+    }
+
+    func readmitMember(tripID: UUID, userID: UUID) async throws {
+        _ = try await client.auth.session
+        try await client.rpc("readmit_trip_member", params: ["p_trip_id": tripID, "p_user_id": userID]).execute()
+    }
+
+    func publishName(_ name: String, tripID: UUID) async throws {
+        _ = try await client.auth.session
+        try await client.rpc("set_my_trip_display_name", params: ["p_trip_id": tripID.uuidString, "p_display_name": name]).execute()
     }
 
     /// Owners delete for everyone, members leave. The server answers "gone"
