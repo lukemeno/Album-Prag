@@ -292,6 +292,7 @@ struct TripMapView: View {
             map
         } else {
             StudioArtwork(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName, variant: 1)
+                .ignoresSafeArea()
                 .onAppear { fitInitialCameraIfNeeded() }
         }
     }

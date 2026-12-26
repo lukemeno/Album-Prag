@@ -844,3 +844,15 @@ Abschlussprüfung mit 445 Unit-Tests, davon 8 übersprungen und 0 fehlgeschlagen
 **Web-Adresse:** `ALBUM_WEB_URL` ist leer. Dann verschickt die App `album://`-Links mit Anleitung und lädt keine Trendliste nach. Die fertigen, nicht veröffentlichten Seiten und die Einrichtung stehen in `web/README.md`. Prüfstand der Seiten: zehn Fälle mit Chromium in Hell, Dunkel und am Rechner, auch mit kaputten und bösartigen Links.
 
 **Offen:** eigene Adresse festlegen, Seiten hochladen, „Associated Domains“ einschalten. Einladung zwischen zwei echten iPhones und Verhalten in Messengern prüfen.
+
+## 26.12.2026: Gestaltung poliert (Branch claude/project-thread-3sbenp)
+
+**Ziel:** Alle Seiten auf den Stand der neuen Richtung bringen, ohne sie neu zu erfinden.
+
+**Entscheidungen:** Keine neue Gestaltungsrichtung, nur Politur nach `DESIGN.md`. 14 weitere Städte haben ein eigenes, selbst gezeichnetes Motiv. Überraschungskarten lassen sich wischen und tippen. Die Buchung als PDF wird auf der Seite Unterlagen fest unten hinzugefügt.
+
+**Runde 1 (Commit 144814f):** Fotos laden verkleinert im Hintergrund, Karten geben beim Drücken nach, Auswahl und Tageskreis gleiten, Abschluss bei Einigkeit neu, Angesagte Orte, Überraschung, Import und Rückblick-Video angeglichen. Geprüft mit 522 grünen Unit-Tests, 8 übersprungenen und 42 grünen Katalog-Tests, alle Bilder angesehen.
+
+**Runde 2 (Commit f88aa95):** Mängel aus diesen Bildern behoben, darunter Wortbruch bei großer Schrift, unscharfer Rückblick, Karten im Ideenfächer und Rand über der leeren Karte. Der Katalog zeigt sieben weitere Tests mit selteneren Seiten und Querformat.
+
+**Offen:** Bewegung, Haptik und Kamera auf einem echten iPhone sowie iOS 17 und 18. Der Katalog läuft nur auf dem neuesten Simulator.

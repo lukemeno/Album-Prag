@@ -104,12 +104,14 @@ struct SurpriseView: View {
             moods.formSymmetricDifference([mood])
         } label: {
             HStack(spacing: Stitch.Space.s) {
-                Image(systemName: mood.symbol).font(.body.weight(.semibold))
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .frame(width: Stitch.Size.touch)
-                    .accessibilityHidden(true)
+                // Bei großer Schrift braucht der Text die ganze Zeile, sonst bricht er mitten im Wort.
+                if !type.isAccessibilitySize {
+                    Image(systemName: mood.symbol).font(.body.weight(.semibold))
+                        .frame(width: Stitch.Size.touch)
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(mood.title).schrift(.text.semibold)
+                    Text(mood.title).schrift(.text.semibold).ohneWortbruch(mood.title)
                     Text(mood.hint).schrift(.klein)
                 }
                 .multilineTextAlignment(.leading)
@@ -158,16 +160,36 @@ struct SurpriseView: View {
                 // Jede Stadt beginnt oben, auch wenn man bei großer Schrift gescrollt hat.
                 .id(current.id)
             }
+            // Wer nicht wischen kann oder mag, tippt.
             HStack {
-                Label("Nein", systemImage: "arrow.left")
+                Button { decide(false) } label: {
+                    HStack(spacing: Stitch.Space.xs) { Image(systemName: "arrow.left"); Text("Nein") }
+                        .padding(.trailing, Stitch.Space.m)
+                        .frame(minHeight: Stitch.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Nein")
+                .accessibilityIdentifier("surprise-no")
                 Spacer(minLength: Stitch.Space.m)
-                HStack { Text("Ja"); Image(systemName: "arrow.right") }
+                Button { decide(true) } label: {
+                    HStack(spacing: Stitch.Space.xs) { Text("Ja"); Image(systemName: "arrow.right") }
+                        .padding(.leading, Stitch.Space.m)
+                        .frame(minHeight: Stitch.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Ja")
+                .accessibilityIdentifier("surprise-yes")
             }
-            .schrift(.klein)
-            .foregroundStyle(ReiseStil.sekundaer)
+            .buttonStyle(.plain)
+            .disabled(flying)
+            .schrift(.neben.semibold)
+            .foregroundStyle(ReiseStil.tinte)
             .padding(.horizontal, Stitch.Space.page)
-            .padding(.vertical, Stitch.Space.xs)
-            .accessibilityHidden(true)
+            .overlay(alignment: .top) {
+                if type.isAccessibilitySize { WeicherRand(color: ReiseStil.papier).offset(y: -24) }
+            }
+            // Der weiche Rand der festen Aktionen beginnt 24 pt darüber und soll die Zeile nicht verblassen lassen.
+            .padding(.bottom, Stitch.Space.l)
         }
         .onChange(of: trackingDrag) { _, tracking in
             if !tracking, !flying, drag != 0 { snapBack() }
@@ -314,12 +336,16 @@ struct SurpriseView: View {
     @ViewBuilder private var actions: some View {
         if let deck {
             // Rückgängig und Ziel behalten ihren Platz, damit die Karte beim Wischen nicht springt.
+            // Vor der ersten Antwort steht dort der Hinweis.
             Button("Rückgängig") { restart(keepingDeck: true) }
                 .buttonStyle(TextActionButton())
                 .disabled(flying || deck.answers.isEmpty)
                 .opacity(deck.answers.isEmpty ? 0 : 1)
                 .accessibilityHidden(deck.answers.isEmpty)
                 .accessibilityIdentifier("surprise-undo")
+                .overlay {
+                    if deck.answers.isEmpty { likeHint.fixedSize(horizontal: false, vertical: true) }
+                }
             if let target = deck.destination(picked: picked) {
                 Button("Los nach \(target.city.name)") { onGo(target.city) }
                     .buttonStyle(StitchButton(primary: true))
@@ -330,11 +356,10 @@ struct SurpriseView: View {
                     .buttonStyle(StitchButton(primary: true))
                     .accessibilityIdentifier("surprise-again")
             } else {
-                Text("Mit Ja merkst du dir eine Stadt.")
-                    .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: Stitch.Size.button)
+                Button("Los nach …") {}
+                    .buttonStyle(StitchButton(primary: true))
+                    .disabled(true)
+                    .accessibilityHidden(true)
             }
         } else {
             Button("Städte zeigen") {
@@ -344,6 +369,12 @@ struct SurpriseView: View {
             .disabled(moods.isEmpty)
             .accessibilityIdentifier("surprise-show")
         }
+    }
+
+    private var likeHint: some View {
+        Text("Mit Ja merkst du dir eine Stadt.")
+            .schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
+            .multilineTextAlignment(.center)
     }
 
     /// Nimmt die letzte Antwort zurück oder führt zur Stimmung zurück.

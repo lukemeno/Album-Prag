@@ -342,20 +342,14 @@ struct TripRecapStory: View {
                 RecapPicture(photo: photo, root: root, zoom: manual ? 1 : 1.11 - motion * 0.1)
                     .id(index)
             } else {
-                GeometryReader { proxy in
-                    ReiseMotiv(destination: snapshot.destination)
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                        .scaleEffect(1.12, anchor: .bottom)
-                        .offset(y: slide == .title || slide == .numbers ? proxy.size.height * 0.16 : 0)
-                }
-                .background(StudioArtwork.night)
-                .clipped()
+                // Die Hochkant-Fassung bleibt auf der ganzen Höhe scharf und reicht bis zum oberen Rand.
+                StudioArtwork(destination: snapshot.destination, variant: 1, portrait: true)
             }
             switch slide {
             case .title, .numbers, .highlight:
-                LinearGradient(stops: [.init(color: .black.opacity(0.86), location: 0),
-                                       .init(color: .black.opacity(0.58), location: 0.22),
-                                       .init(color: .clear, location: 0.38),
+                LinearGradient(stops: [.init(color: .black.opacity(0.66), location: 0),
+                                       .init(color: .black.opacity(0.54), location: 0.16),
+                                       .init(color: .clear, location: 0.34),
                                        .init(color: StudioArtwork.night.opacity(type >= .xxLarge ? 0.8 : 0.36), location: 0.52),
                                        .init(color: StudioArtwork.night.opacity(0.96), location: 0.72)],
                                startPoint: .top, endPoint: .bottom)
