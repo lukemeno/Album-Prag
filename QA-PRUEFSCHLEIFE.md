@@ -24,6 +24,11 @@ Jeder Push auf einen Branch `claude/…` baut die App auf einem macOS-Rechner vo
 * Neue Screens bekommen einen Test in `ScreenKatalogUITests`, sonst fehlen sie in den Bildern. Neue Funktionen bekommen einen Test, der sie bedient. Neue Testdateien müssen auch in `Album.xcodeproj` eingetragen sein.
 * Protokolle und Artefakte sind öffentlich. Bilder und Meldungen werden deshalb verschlüsselt abgelegt. Den Schlüssel sucht `QA/pruefen.py` unter `PRUEF_SCHLUESSEL`, sonst im gemeinsamen Projektordner. Er gehört nie ins Repo.
 
+## Für den App Store
+
+* Eine Commit-Zeile `Archiv: ja` baut zusätzlich das Release-Archiv ohne Signatur und prüft es mit `QA/check-archive.py`. Vor jeder Einreichung auf dem Endstand ausführen.
+* Store-Bilder: `python3 scripts/store_bilder.py <Ergebnisordner>/katalog/store <Ziel>`.
+
 ## Nicht abgedeckt
 
 Echte Kamera, Haptik, VoiceOver von Hand, zwei echte Geräte, iOS 17 und 18 sowie die Signierung für den App Store.
