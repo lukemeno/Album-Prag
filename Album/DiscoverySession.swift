@@ -60,6 +60,8 @@ private struct DiscoveryState: Codable {
         lastCityQuery = q
         generation += 1; let request = generation; let requestedLanguage = languageCode
         phase = .searchingCities; cityCandidates = []; lastRefreshError = nil
+        // Wird das Blatt während der Suche geschlossen, darf beim nächsten Öffnen kein endloser Ladekreis stehen.
+        defer { if request == generation, phase == .searchingCities { phase = .needsCity } }
         do {
             let result = try await service.searchCities(query: q, languageCode: requestedLanguage)
             guard !Task.isCancelled, request == generation, requestedLanguage == languageCode, destinationFingerprint == fingerprint(currentDestination) else { return }

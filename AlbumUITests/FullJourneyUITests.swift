@@ -34,7 +34,9 @@ final class FullJourneyUITests: XCTestCase {
             app.launchEnvironment["ALBUM_DEMO_MEMORIES"] = "1"
         }
         app.launch()
-        XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: wait))
+        // Die Karte füllt den Bildschirm und hat keine Tab-Leiste.
+        let ready = startTab == "Karte" ? app.mapScreen : app.buttons["native-tab-plan"]
+        XCTAssertTrue(ready.waitForExistence(timeout: wait))
         return app
     }
 
@@ -42,11 +44,9 @@ final class FullJourneyUITests: XCTestCase {
         XCUIDevice.shared.orientation = orientation
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 5))
-        if orientation == .portrait {
-            XCTAssertLessThan(window.frame.width, window.frame.height)
-        } else {
-            XCTAssertGreaterThan(window.frame.width, window.frame.height)
-        }
+        // Die App ist auf Hochformat festgelegt und dreht sich nicht mit.
+        sleep(1)
+        XCTAssertLessThan(window.frame.width, window.frame.height)
     }
 
     private func restorePortrait() {
@@ -63,14 +63,20 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertTrue(element.exists && element.isHittable, "Nicht erreichbar: \(element)", file: file, line: line)
     }
 
+    /// Die Notizen stehen am Ende der Reisedaten. Die Liste legt ihre Zeilen erst beim Scrollen an.
+    private func revealTripNotes(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let notes = app.descendants(matching: .any).matching(identifier: "TripEditor-Notes").firstMatch
+        let save = app.buttons["Speichern"]
+        func isClear() -> Bool { notes.exists && notes.isHittable && notes.frame.maxY < save.frame.minY }
+        for _ in 0..<8 where !isClear() { app.swipeUp() }
+        XCTAssertTrue(isClear(), "Reisedaten-Notizfeld ist erreichbar", file: file, line: line)
+        return notes
+    }
+
     private func openPlaceEditor(_ app: XCUIApplication) {
-        let edit = app.buttons["Bearbeiten"]
+        // Der Stift oben ist immer frei. Der Knopf im Text kann unter der festen Leiste mit „Besucht“ liegen.
+        let edit = app.buttons["place-detail-edit"]
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
-        let detail = app.scrollViews["place-detail-scroll"]
-        XCTAssertTrue(detail.waitForExistence(timeout: 5))
-        for _ in 0..<8 where !edit.isHittable {
-            detail.swipeUp()
-        }
         XCTAssertTrue(edit.isHittable, "Die Bearbeiten-Aktion muss im Ortsblatt erreichbar sein")
         edit.tap()
     }
@@ -107,9 +113,16 @@ final class FullJourneyUITests: XCTestCase {
         return control
     }
 
+    /// Tippt neben den Knopf des Schalters. Ein gehaltener Druck auf den Knopf selbst gilt auf langsamen Rechnern
+    /// als angefasst und losgelassen, dann schaltet er nicht um.
+    private func tapTrack(_ control: XCUIElement) {
+        let on = control.value as? String == "1"
+        control.coordinate(withNormalizedOffset: CGVector(dx: on ? 0.25 : 0.75, dy: 0.5)).tap()
+    }
+
     private func waitForSwitchValue(_ toggle: XCUIElement, _ value: String, name: String) {
         let changed = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: toggle)
-        wait(for: [changed], timeout: 3)
+        wait(for: [changed], timeout: 5)
         XCTAssertEqual(toggle.value as? String, value, name)
     }
 
@@ -132,23 +145,23 @@ final class FullJourneyUITests: XCTestCase {
         // Open the nested trip editor, exercise the keyboard, then cancel.
         app.buttons["Bearbeiten"].tap()
         XCTAssertTrue(app.navigationBars["Reisedaten"].waitForExistence(timeout: 5))
-        let notes = app.textFields["TripEditor-Notes"]
-        XCTAssertTrue(notes.waitForExistence(timeout: 5), "Reisedaten-Notizfeld ist erreichbar")
+        let notes = revealTripNotes(app)
         let originalNotes = notes.value as? String ?? ""
         notes.tap()
         notes.typeText(" Journey")
         app.buttons["Abbrechen"].tap()
+        let discard = app.buttons["Verwerfen"]
+        if discard.waitForExistence(timeout: 3) { discard.tap() }
         XCTAssertTrue(app.navigationBars["Unterlagen"].waitForExistence(timeout: 5))
         app.buttons["Bearbeiten"].tap()
         XCTAssertTrue(app.navigationBars["Reisedaten"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.textFields["TripEditor-Notes"].value as? String, originalNotes, "Abbrechen verwirft die Notizänderung")
+        XCTAssertEqual(revealTripNotes(app).value as? String, originalNotes, "Abbrechen verwirft die Notizänderung")
         app.buttons["Abbrechen"].tap()
 
         // Save a second edit, then dismiss the outer sheet.
         app.buttons["Bearbeiten"].tap()
         XCTAssertTrue(app.navigationBars["Reisedaten"].waitForExistence(timeout: 5))
-        let editorNotes = app.textFields["TripEditor-Notes"]
-        XCTAssertTrue(editorNotes.waitForExistence(timeout: 5))
+        let editorNotes = revealTripNotes(app)
         editorNotes.tap()
         editorNotes.typeText(" Saved")
         app.buttons["Speichern"].tap()
@@ -162,7 +175,7 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Unterlagen"].waitForExistence(timeout: 5))
         app.buttons["Bearbeiten"].tap()
         XCTAssertTrue(app.navigationBars["Reisedaten"].waitForExistence(timeout: 5))
-        XCTAssertTrue((app.textFields["TripEditor-Notes"].value as? String)?.contains("Saved") == true, "Gespeicherte Notiz bleibt nach Relaunch erhalten")
+        XCTAssertTrue((revealTripNotes(app).value as? String)?.contains("Saved") == true, "Gespeicherte Notiz bleibt nach Relaunch erhalten")
         app.buttons["Abbrechen"].tap()
         app.buttons["Schließen"].tap()
     }
@@ -176,6 +189,7 @@ final class FullJourneyUITests: XCTestCase {
         print("Journey revision: inner-switch-20261002-v1")
         let app = try launchFixture(startTab: "Karte")
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: wait))
+        app.showAllMapDays()
 
         let qaPlaceRow = app.buttons["place-row-qa-oldtown"]
         let placesList = app.descendants(matching: .any).matching(identifier: "map-places-list").firstMatch
@@ -208,7 +222,7 @@ final class FullJourneyUITests: XCTestCase {
         let visitedControl = revealVisitedToggle(app, visited, name: "Besucht aktivieren")
         XCTAssertEqual(visited.value as? String, "0", "Die Fixture startet mit einem unbesuchten Ort")
         XCTAssertEqual(visitedControl.value as? String, "0")
-        visitedControl.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).press(forDuration: 0.18)
+        tapTrack(visitedControl)
         waitForSwitchValue(visitedControl, "1", name: "Besucht wird über den echten Toggle aktiviert")
         XCTAssertEqual(visited.value as? String, "1", "Das äußere AX-Label übernimmt den neuen Zustand")
         let afterActivate = XCTAttachment(screenshot: app.screenshot())
@@ -218,9 +232,10 @@ final class FullJourneyUITests: XCTestCase {
         attachAX(app, name: "Besucht aktivieren-nach-Tap")
         app.buttons["PlaceEditor-Save"].tap()
         XCTAssertTrue(app.buttons["Bearbeiten"].waitForExistence(timeout: 5))
-        let visitedTrack = app.descendants(matching: .any).matching(identifier: "Besucht-Spur").firstMatch
-        XCTAssertTrue(visitedTrack.waitForExistence(timeout: 5))
-        XCTAssertEqual(visitedTrack.label, "Besucht")
+        let visitedUndo = app.buttons["besucht-rueckgaengig"]
+        XCTAssertTrue(visitedUndo.waitForExistence(timeout: 5))
+        let visitedText = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[cd] 'besucht'")).firstMatch
+        XCTAssertTrue(visitedText.waitForExistence(timeout: 5))
 
         // Persisted visited state must survive a relaunch before undo is attempted.
         app.buttons["Schließen"].tap()
@@ -228,6 +243,7 @@ final class FullJourneyUITests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 8))
+        app.showAllMapDays()
         let relaunchedQAPlaceRow = app.buttons["place-row-qa-oldtown"]
         let relaunchedPlacesList = app.descendants(matching: .any).matching(identifier: "map-places-list").firstMatch
         XCTAssertTrue(relaunchedPlacesList.waitForExistence(timeout: 5), "Die benannte Ortsliste muss nach Relaunch erreichbar sein")
@@ -239,9 +255,10 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertTrue(relaunchedQAPlaceDetails.isHittable, "Dieselbe Detailaktion muss nach dem Rückscrollen sichtbar sein")
         relaunchedQAPlaceDetails.tap()
         XCTAssertTrue(app.buttons["Bearbeiten"].waitForExistence(timeout: 5))
-        let persistedTrack = app.descendants(matching: .any).matching(identifier: "Besucht-Spur").firstMatch
-        XCTAssertTrue(persistedTrack.waitForExistence(timeout: 5))
-        XCTAssertEqual(persistedTrack.label, "Besucht", "Besucht bleibt nach Relaunch erhalten")
+        let persistedUndo = app.buttons["besucht-rueckgaengig"]
+        XCTAssertTrue(persistedUndo.waitForExistence(timeout: 5), "Besucht bleibt nach Relaunch erhalten")
+        let persistedText = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[cd] 'besucht'")).firstMatch
+        XCTAssertTrue(persistedText.waitForExistence(timeout: 5), "Besucht-Text bleibt nach Relaunch erhalten")
 
         // Explicit undo: inspect the current detail, open editor again, turn it off, save.
         openPlaceEditor(app)
@@ -250,7 +267,7 @@ final class FullJourneyUITests: XCTestCase {
         let undoControl = revealVisitedToggle(app, undoVisited, name: "Besucht zurücknehmen")
         XCTAssertEqual(undoVisited.value as? String, "1")
         XCTAssertEqual(undoControl.value as? String, "1")
-        undoControl.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).press(forDuration: 0.18)
+        tapTrack(undoControl)
         waitForSwitchValue(undoControl, "0", name: "Rückgängigmachen erfolgt über den aktuellen UI-Zustand")
         XCTAssertEqual(undoVisited.value as? String, "0", "Das äußere AX-Label übernimmt den Undo-Zustand")
         let afterUndo = XCTAttachment(screenshot: app.screenshot())
@@ -264,7 +281,7 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertTrue(undoneTrack.waitForExistence(timeout: 5))
         XCTAssertEqual(undoneTrack.label, "Als besucht markieren", "Der Besuch ist über den aktuellen Toggle zurückgenommen")
 
-        // Keep the nested sheet path usable after the round trip in both landscapes.
+        // Keep the nested sheet path usable after the round trip with the device turned both ways.
         for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight, .portrait] {
             rotate(app, orientation)
             XCTAssertTrue(app.buttons["Schließen"].isHittable)
@@ -276,33 +293,31 @@ final class FullJourneyUITests: XCTestCase {
     func testMemoriesJourneyRotatesAndDismisses() throws {
         defer { restorePortrait() }
         let app = try launchFixture(today: "2026-10-10", demoMemories: true)
-        let memories = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Album ansehen'" )).firstMatch
-        XCTAssertTrue(memories.waitForExistence(timeout: wait))
-        reveal(memories, in: app)
-        memories.tap()
+        let album = app.buttons["native-tab-album"]
+        XCTAssertTrue(album.waitForExistence(timeout: wait))
+        album.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Reiseerinnerungen").firstMatch.waitForExistence(timeout: 5))
         for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight, .portrait] {
             rotate(app, orientation)
-            XCTAssertTrue(app.buttons["Fertig"].isHittable)
+            XCTAssertTrue(app.buttons["native-tab-album"].isHittable)
         }
-        app.buttons["Fertig"].tap()
-        XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 5))
+        app.buttons["native-tab-plan"].tap()
+        XCTAssertTrue(app.buttons["native-tab-plan"].isSelected)
     }
 
     func testMemoriesPhotoPullAndNestedReturn() throws {
         defer { restorePortrait() }
         let app = try launchFixture(today: "2026-10-10", demoMemories: true)
-        let memories = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Album ansehen'" )).firstMatch
-        XCTAssertTrue(memories.waitForExistence(timeout: wait))
-        reveal(memories, in: app)
-        memories.tap()
+        let album = app.buttons["native-tab-album"]
+        XCTAssertTrue(album.waitForExistence(timeout: wait))
+        album.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Reiseerinnerungen").firstMatch.waitForExistence(timeout: 5))
 
         let stackedPhoto = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Foto von Letná'" )).firstMatch
         XCTAssertTrue(stackedPhoto.waitForExistence(timeout: 5), "Das Demo-Stapelfoto muss im Erinnerungsrückblick erreichbar sein")
         reveal(stackedPhoto, in: app)
         stackedPhoto.tap()
-        let viewerPhoto = app.images["Foto von Letná"]
+        let viewerPhoto = app.images["Foto von Letná"].firstMatch
         XCTAssertTrue(viewerPhoto.waitForExistence(timeout: 5))
         let close = app.buttons["Foto schließen"]
         XCTAssertTrue(close.waitForExistence(timeout: 5))
@@ -361,14 +376,16 @@ final class FullJourneyUITests: XCTestCase {
         app.buttons["Schließen"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Reiseerinnerungen").firstMatch.exists)
 
-        app.buttons["Fertig"].tap()
+        app.buttons["native-tab-plan"].tap()
         XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["native-tab-plan"].isSelected)
     }
 
     func testLargeTypeMapAndEditorJourney() throws {
         defer { restorePortrait() }
         let app = try launchFixture(startTab: "Karte", largeType: true)
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: wait))
+        app.showAllMapDays()
 
         let placesList = app.descendants(matching: .any).matching(identifier: "map-places-list").firstMatch
         XCTAssertTrue(placesList.waitForExistence(timeout: 5), "Ortsliste in der halben Ansicht")
@@ -379,6 +396,13 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertTrue(placesList.waitForExistence(timeout: 5), "Ortsliste nach dem Ausklappen")
 
         let qaPlaceDetails = app.buttons["place-details-qa-oldtown"]
+        /// Der Teil der Liste über dem festen Knopf „Karte wieder anzeigen“. Der Rahmen der Liste reicht bis darunter.
+        func freeList() -> CGRect {
+            let frame = placesList.frame
+            let button = app.buttons["map-show-map"]
+            guard button.exists else { return frame }
+            return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: max(0, button.frame.minY - frame.minY))
+        }
         func revealQADetails(_ phase: String) {
             var trace: [String] = []
             func dragPlaces(by deltaY: CGFloat, viewport: CGRect) {
@@ -411,7 +435,8 @@ final class FullJourneyUITests: XCTestCase {
                 }
                 let startY: CGFloat = deltaY < 0 ? 0.8 : 0.2
                 let startAbsoluteY = safeViewport.minY + safeViewport.height * startY
-                let startNormalizedY = (startAbsoluteY - viewport.minY) / viewport.height
+                let listFrame = placesList.frame
+                let startNormalizedY = (startAbsoluteY - listFrame.minY) / listFrame.height
                 let start = placesList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startNormalizedY))
                 let bounded = min(max(abs(deltaY), 36), maxDistance)
                 let signed = deltaY < 0 ? -bounded : bounded
@@ -428,12 +453,12 @@ final class FullJourneyUITests: XCTestCase {
                 add(screenshot)
             }
             addScreenshot("start")
-            for attempt in 0..<8 {
+            for attempt in 0..<14 {
                 // Noch nicht geladene Lazy-Zeilen haben weder Rahmen noch Tippfläche.
                 let exists = qaPlaceDetails.exists
                 let hittable = exists && qaPlaceDetails.isHittable
                 if hittable { break }
-                let viewport = placesList.frame
+                let viewport = freeList()
                 let target = exists ? qaPlaceDetails.frame : .null
                 let overlay = app.descendants(matching: .any).matching(identifier: "AdditionalDimmingOverlay").firstMatch
                 let overlayFrame = overlay.exists ? String(describing: overlay.frame) : "absent"
@@ -448,16 +473,8 @@ final class FullJourneyUITests: XCTestCase {
                         continue
                     }
                 }
-                // Ist die heutige Sektion sichtbar, liegt Altstädter Ring davor;
-                // andernfalls bringt ein begrenztes Hochscrollen die Lazy-Zeile hervor.
-                let todayHeader = app.staticTexts.matching(
-                    NSPredicate(format: "label BEGINSWITH 'Dienstag, 6. Oktober'")
-                ).firstMatch
-                if todayHeader.exists && todayHeader.isHittable {
-                    dragPlaces(by: viewport.height * 0.5, viewport: viewport)
-                } else {
-                    dragPlaces(by: -(viewport.height * 0.5), viewport: viewport)
-                }
+                // Altstädter Ring steht am ersten Tag. Fehlt die Lazy-Zeile, liegt sie weiter oben.
+                placesList.swipeDown()
             }
             let finalViewport = placesList.frame
             let finalTarget = qaPlaceDetails.exists ? qaPlaceDetails.frame : .null
@@ -471,36 +488,48 @@ final class FullJourneyUITests: XCTestCase {
             }
         }
         for (orientation, name) in [
-            (UIDeviceOrientation.portrait, "Portrait"),
-            (.landscapeLeft, "Landscape links"),
-            (.landscapeRight, "Landscape rechts"),
-            (.portrait, "Portrait zurück")
+            (UIDeviceOrientation.portrait, "Portrait")
         ] {
             rotate(app, orientation)
-            let compactMenu = app.buttons["Listenaktionen"]
-            XCTAssertTrue(compactMenu.waitForExistence(timeout: 5), "Das kompakte Menü bestätigt die Bedienungshilfen-Schriftgröße in \(name)")
-            XCTAssertTrue(compactMenu.isHittable, "Listenaktionen muss in \(name) hittable sein")
-            XCTAssertGreaterThanOrEqual(compactMenu.frame.width, 44, "Listenaktionen muss in \(name) mindestens 44pt breit sein")
-            XCTAssertGreaterThanOrEqual(compactMenu.frame.height, 44, "Listenaktionen muss in \(name) mindestens 44pt hoch sein")
-            let compactClose = app.buttons["Liste schließen"]
-            XCTAssertTrue(compactClose.isHittable, "Liste schließen muss in \(name) hittable sein")
-            XCTAssertGreaterThanOrEqual(compactClose.frame.width, 44, "Liste schließen muss in \(name) mindestens 44pt breit sein")
-            XCTAssertGreaterThanOrEqual(compactClose.frame.height, 44, "Liste schließen muss in \(name) mindestens 44pt hoch sein")
+            let collapseButton = app.buttons["Liste einklappen"]
+            XCTAssertTrue(collapseButton.waitForExistence(timeout: 5), "Liste einklappen muss in \(name) erreichbar sein")
+            XCTAssertTrue(collapseButton.isHittable, "Liste einklappen muss in \(name) hittable sein")
+            XCTAssertGreaterThanOrEqual(collapseButton.frame.width, 44, "Liste einklappen muss in \(name) mindestens 44pt breit sein")
+            XCTAssertGreaterThanOrEqual(collapseButton.frame.height, 44, "Liste einklappen muss in \(name) mindestens 44pt hoch sein")
+            let organize = app.buttons["Ordnen"]
+            XCTAssertTrue(organize.waitForExistence(timeout: 5), "Ordnen muss in \(name) erreichbar sein")
+            XCTAssertTrue(organize.isHittable, "Ordnen muss in \(name) hittable sein")
+            XCTAssertGreaterThanOrEqual(organize.frame.width, 44, "Ordnen muss in \(name) mindestens 44pt breit sein")
+            XCTAssertGreaterThanOrEqual(organize.frame.height, 44, "Ordnen muss in \(name) mindestens 44pt hoch sein")
             XCTAssertGreaterThanOrEqual(placesList.frame.height, 100, "Die Large-Type-Liste muss in \(name) sichtbar nutzbare Höhe haben")
             revealQADetails(name + "-vor-Menue")
             XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 8), "Die QA-Detailaktion muss in \(name) im gemeinsamen Listen-ScrollView existieren")
             XCTAssertTrue(qaPlaceDetails.isHittable, "Die QA-Detailaktion muss in \(name) vor dem Menü sichtbar sein")
-            compactMenu.tap()
-            for label in ["Tage planen", "Ordnen"] {
-                let action = app.buttons[label]
-                XCTAssertTrue(action.waitForExistence(timeout: 5), "\(label) muss im Menü vorhanden sein")
-                XCTAssertTrue(action.isHittable, "\(label) muss im Menü hittable sein")
-            }
             // Den Bearbeitungsmodus im selben Blatt öffnen und wieder schließen.
-            app.buttons["Ordnen"].tap()
+            organize.tap()
             XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
             app.buttons["Fertig"].tap()
             XCTAssertGreaterThanOrEqual(placesList.frame.height, 100, "Die Large-Type-Liste muss in \(name) sichtbar nutzbare Höhe haben")
+            let planDays = app.buttons["Tage planen"]
+            // Ein Wisch über die ganze Liste kann auf dem festen Knopf beginnen und bewegt dann nichts.
+            func dragUp() {
+                let free = freeList()
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                origin.withOffset(CGVector(dx: free.midX, dy: free.minY + free.height * 0.85))
+                    .press(forDuration: 0.05,
+                           thenDragTo: origin.withOffset(CGVector(dx: free.midX, dy: free.minY + free.height * 0.1)),
+                           withVelocity: .fast, thenHoldForDuration: 0)
+            }
+            // Die erste Zeile ist geladen. Nach dem Ziehen liegt sie höher oder ist schon entladen.
+            XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 5), "Nach dem Ordnen beginnt die Liste wieder oben")
+            let before = qaPlaceDetails.frame
+            dragUp()
+            let after = qaPlaceDetails.exists ? qaPlaceDetails.frame : .null
+            XCTAssertTrue(after.isNull || after.minY < before.minY - 20,
+                          "Die Liste muss nach dem Ordnen scrollen: vorher \(before), nachher \(after), frei \(freeList()), Liste \(placesList.frame)")
+            for _ in 0..<20 where !(planDays.exists && planDays.isHittable) { dragUp() }
+            XCTAssertTrue(planDays.waitForExistence(timeout: 5), "Tage planen muss in \(name) erreichbar sein")
+            XCTAssertTrue(planDays.isHittable, "Tage planen muss in \(name) hittable sein: \(planDays.frame), frei \(freeList())")
             revealQADetails(name + "-nach-Menue")
             XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 8), "Die QA-Detailaktion muss in \(name) im gemeinsamen Listen-ScrollView existieren")
             XCTAssertTrue(qaPlaceDetails.isHittable, "Die QA-Detailaktion muss in \(name) nach begrenztem Rückscrollen sichtbar sein")

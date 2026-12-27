@@ -4,8 +4,10 @@ public struct ShareContext: Codable, Equatable {
     public let tripKey: String
     public let albumID: String
     public let updatedAt: Date
-    public init(tripKey: String, albumID: String, updatedAt: Date = Date()) {
-        self.tripKey = tripKey; self.albumID = albumID; self.updatedAt = updatedAt
+    /// Name der Reise für die Anzeige beim Teilen. Fehlt in älteren Ablagen.
+    public let tripTitle: String?
+    public init(tripKey: String, albumID: String, updatedAt: Date = Date(), tripTitle: String? = nil) {
+        self.tripKey = tripKey; self.albumID = albumID; self.updatedAt = updatedAt; self.tripTitle = tripTitle
     }
 }
 
@@ -30,7 +32,7 @@ public enum ShareInboxError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .unavailable: return "Album konnte die gemeinsame Ablage nicht öffnen. Öffne Album einmal und versuche es erneut."
-        case .missingContext: return "Album einmal öffnen, damit das Ziel der Sammlung feststeht."
+        case .missingContext: return "Bitte Album einmal öffnen und eine Reise wählen. Danach landen geteilte Links in dieser Reise."
         case .invalidInput: return "Es wurde kein gültiger Link oder Text gefunden."
         }
     }
@@ -56,7 +58,7 @@ public struct ShareInbox {
         return try? JSONDecoder().decode(ShareContext.self, from: bytes)
     }
 
-    /// Clears only the active routing context. Queue files for other trips are
+    /// Clears only the routing context. Queue files for other trips are
     /// intentionally retained until that trip is opened again.
     public func clearContext() throws {
         let url = try contextURL()

@@ -17,10 +17,31 @@ export function createPlacePhotoHandler(clientFactory: typeof clients = clients)
   try {
     const { user, admin } = await clientFactory(request);
     const endpointQuota = await admin.rpc("place_photo_reserve_endpoint", { p_user_id: user.id });
-    if (endpointQuota.error || !endpointQuota.data?.ok) return new Response(JSON.stringify({ error: "Zu viele Bildanfragen", code: "endpoint_rate_limit", retry_after_seconds: Number(endpointQuota.data?.retry_after_seconds) || 60 }), { status: 429, headers: { ...jsonHeaders, "Retry-After": String(Number(endpointQuota.data?.retry_after_seconds) || 60) } });
+    if (endpointQuota.error) {
+      return new Response(JSON.stringify({ error: "Die Bildquelle ist vorübergehend nicht verfügbar. Bitte später erneut versuchen.", code: "endpoint_quota_unavailable", retry_after_seconds: 60 }), {
+        status: 503,
+        headers: { ...jsonHeaders, "Retry-After": "60" },
+      });
+    }
+    if (!endpointQuota.data?.ok) {
+      const retryAfter = Number(endpointQuota.data?.retry_after_seconds) || 60;
+      return new Response(JSON.stringify({ error: "Zu viele Bildanfragen", code: "endpoint_rate_limit", retry_after_seconds: retryAfter }), {
+        status: 429,
+        headers: { ...jsonHeaders, "Retry-After": String(retryAfter) },
+      });
+    }
     const contentLength = Number(request.headers.get("content-length") ?? 0);
     if (contentLength > 32 * 1024) return json({ error: "Anfrage ist zu groß" }, 413);
-    const body = await request.json();
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = await request.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return json({ error: "Ungültige Ortsdaten" }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return json({ error: "Ungültiges JSON" }, 400);
+    }
     if (JSON.stringify(body).length > 32 * 1024) return json({ error: "Anfrage ist zu groß" }, 413);
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const address = typeof body.address === "string" ? body.address.trim() : "";
@@ -112,16 +133,26 @@ export function createPlacePhotoHandler(clientFactory: typeof clients = clients)
         }
       }
     } else photos = await loadPhotos();
-    const candidates = body.selection_version >= 3 ? photos : photos.filter(photo => photo.confidence === "verified");
+    const wantsSuggestions = typeof body.selection_version === "number" && body.selection_version >= 3;
+    const candidates = wantsSuggestions ? photos : photos.filter(photo => photo.confidence === "verified");
     const image = photos.find(photo => photo.confidence === "verified");
     if (image) return json({ image, candidates, selection_version: 4 });
 
     const enabled = body.mode !== "automatic_photo_v1" && Deno.env.get("PAID_PHOTO_PROVIDERS_APPROVED")?.toLowerCase() === "true" && Deno.env.get("TRIPADVISOR_TERRA_ENABLED")?.toLowerCase() === "true";
     const key = Deno.env.get("TRIPADVISOR_TERRA_API_KEY");
-    if (enabled && key && region) {
+    if (enabled && key && region && wantsSuggestions) {
       await reserveRun();
-      const tripadvisor = await resolveTripadvisor(title, address, category, latitude, longitude, key, region, languageCode).catch(() => null);
-      if (tripadvisor && body.selection_version >= 3) return json({ image: null, candidates: [{ ...tripadvisor, confidence: "suggested" }, ...photos], selection_version: 4 });
+      const reserveTripadvisor = async () => {
+        const result = await admin.rpc("place_photo_reserve_upstream", { p_resolution_id: resolutionID, p_provider: "tripadvisor" });
+        if (result.error || !result.data?.ok) {
+          throw new WikimediaUnavailable("terra.tripadvisor.com", "quota", String(result.data?.code ?? "tripadvisor_quota_unavailable"), Number(result.data?.retry_after_seconds) || 60);
+        }
+      };
+      const tripadvisor = await resolveTripadvisor(title, address, category, latitude, longitude, key, region, languageCode, reserveTripadvisor).catch(error => {
+        if (error instanceof WikimediaUnavailable) throw error;
+        return null;
+      });
+      if (tripadvisor) return json({ image: null, candidates: [{ ...tripadvisor, confidence: "suggested" }, ...photos], selection_version: 4 });
     }
     return json({ image: null, candidates, selection_version: 4 });
   } catch (error) {
@@ -138,12 +169,14 @@ export function createPlacePhotoHandler(clientFactory: typeof clients = clients)
 
 if (import.meta.main) Deno.serve(createPlacePhotoHandler());
 
-async function resolveTripadvisor(title: string, address: string, category: string, latitude: number, longitude: number, key: string, region: string, languageCode?: string) {
+async function resolveTripadvisor(title: string, address: string, category: string, latitude: number, longitude: number, key: string, region: string, languageCode?: string, reserveUpstream?: () => Promise<void>) {
   const search = new URL("https://terra.tripadvisor.com/api/locations/search");
   search.searchParams.set("query", [title, address, region].filter(Boolean).join(", "));
   if (languageCode) search.searchParams.set("locale", languageCode);
   search.searchParams.set("size", "10");
   search.searchParams.set("category", category === "Essen & Trinken" ? "RESTAURANT" : category === "Unterkunft" ? "HOTEL" : "ATTRACTION");
+  if (!reserveUpstream) throw new WikimediaUnavailable("terra.tripadvisor.com", "quota", "tripadvisor_quota_unavailable", 60);
+  await reserveUpstream();
   const response = await terra(search, key);
   if (!response) return null;
   const place = choosePlace(firstArray(response).flatMap(tripadvisorCandidate), title, latitude, longitude);
@@ -151,6 +184,7 @@ async function resolveTripadvisor(title: string, address: string, category: stri
   const photosURL = new URL(`https://terra.tripadvisor.com/api/locations/${encodeURIComponent(place.id)}/photos`);
   photosURL.searchParams.set("size", "5");
   if (languageCode) photosURL.searchParams.set("locale", languageCode);
+  await reserveUpstream();
   const photos = await terra(photosURL, key);
   const photo = firstImageURL(photos);
   if (!photo) return null;

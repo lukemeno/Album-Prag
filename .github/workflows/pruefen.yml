@@ -1,0 +1,164 @@
+name: Prüfen
+
+# Baut die App, testet sie und nimmt Screenshots auf. Anleitung: QA-PRUEFSCHLEIFE.md
+# Bilder und Einzelheiten werden nur verschlüsselt abgelegt, weil das Repo öffentlich ist.
+on:
+  push:
+    branches: ["claude/**"]
+    paths-ignore: ["**.md"]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pruefung-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  auswahl:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.wahl.outputs.matrix }}
+      geraet: ${{ steps.wahl.outputs.geraet }}
+      direkt_name: ${{ steps.wahl.outputs.direkt_name }}
+      direkt_tests: ${{ steps.wahl.outputs.direkt_tests }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: wahl
+        run: python3 .github/pruefen/auswahl.py
+
+  bauen:
+    needs: auswahl
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      GERAET: ${{ needs.auswahl.outputs.geraet }}
+    steps: &bauschritte
+      - uses: actions/checkout@v4
+      - name: Bauen
+        id: bauen
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Album.xcodeproj -scheme Album \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 \
+            -skipPackagePluginValidation -IDEBuildingContinueBuildingAfterErrors=YES COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            | grep -E "error:|BUILD"
+      - name: Produkte weitergeben
+        if: needs.auswahl.outputs.matrix != '[]'
+        run: tar czf produkte.tgz -C build/Build Products
+      - uses: actions/upload-artifact@v4
+        if: needs.auswahl.outputs.matrix != '[]'
+        with:
+          name: produkte
+          path: produkte.tgz
+          retention-days: 1
+          compression-level: 0
+      - name: Simulator
+        run: .github/pruefen/simulator.sh
+      - name: Unit-Tests
+        run: .github/pruefen/testen.sh unit AlbumTests
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ergebnis-unit
+          path: unit.enc
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Oberfläche
+        if: ${{ !cancelled() && steps.bauen.outcome == 'success' && needs.auswahl.outputs.direkt_name != '' }}
+        env:
+          TESTS: ${{ needs.auswahl.outputs.direkt_tests }}
+          NAME: ${{ needs.auswahl.outputs.direkt_name }}
+        run: |
+          ziele=(); for t in $TESTS; do ziele+=("AlbumUITests/$t"); done
+          .github/pruefen/testen.sh "$NAME" "${ziele[@]}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && needs.auswahl.outputs.direkt_name != '' }}
+        with:
+          name: ergebnis-${{ needs.auswahl.outputs.direkt_name }}
+          path: ${{ needs.auswahl.outputs.direkt_name }}.enc
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Ein verworfener Job meldet weder success noch failure noch skipped. Nur dann gibt es einen zweiten Versuch.
+  bauen_nachholen:
+    needs: [auswahl, bauen]
+    if: ${{ !cancelled() && needs.auswahl.result == 'success' && !contains(fromJSON('["success", "failure", "skipped"]'), needs.bauen.result) }}
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      GERAET: ${{ needs.auswahl.outputs.geraet }}
+    steps: *bauschritte
+
+  oberflaeche:
+    needs: [auswahl, bauen, bauen_nachholen]
+    # Auch bei roten Unit-Tests weiterprüfen. Ohne fertigen Build bricht der Download ab.
+    if: ${{ !cancelled() && needs.auswahl.outputs.matrix != '[]' && needs.auswahl.result == 'success' && (contains(fromJSON('["success", "failure"]'), needs.bauen.result) || contains(fromJSON('["success", "failure"]'), needs.bauen_nachholen.result)) }}
+    runs-on: macos-26
+    timeout-minutes: 150
+    name: oberflaeche (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      # GitHub bricht Jobs ab, die zu lange auf einen Mac warten. Darum höchstens zwei zugleich anfragen.
+      max-parallel: 2
+      matrix:
+        include: ${{ fromJSON(needs.auswahl.outputs.matrix) }}
+    env:
+      GERAET: ${{ needs.auswahl.outputs.geraet }}
+    steps: &oberflaechenschritte
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: produkte
+      - run: mkdir -p build/Build && tar xzf produkte.tgz -C build/Build
+      - name: Simulator
+        run: .github/pruefen/simulator.sh
+      - name: Testen
+        env:
+          TESTS: ${{ matrix.tests }}
+          NAME: ${{ matrix.name }}
+        run: |
+          ziele=(); for t in $TESTS; do ziele+=("AlbumUITests/$t"); done
+          .github/pruefen/testen.sh "$NAME" "${ziele[@]}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: ergebnis-${{ matrix.name }}
+          path: ${{ matrix.name }}.enc
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # GitHub verwirft Jobs, für die etwa 15 Minuten lang kein Mac frei ist. Sie bekommen hier einen zweiten Versuch.
+  verworfen:
+    needs: [auswahl, oberflaeche]
+    if: ${{ !cancelled() && needs.oberflaeche.result != 'success' && needs.oberflaeche.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.fehlend.outputs.matrix }}
+    steps:
+      - id: fehlend
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MATRIX: ${{ needs.auswahl.outputs.matrix }}
+        run: |
+          fertig=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq '[.artifacts[].name]')
+          matrix=$(jq -cn --argjson matrix "$MATRIX" --argjson fertig "$fertig" \
+            '[$matrix[] | select(("ergebnis-" + .name) as $n | $fertig | index($n) | not)]')
+          echo "matrix=$matrix" | tee -a "$GITHUB_OUTPUT"
+
+  nachholen:
+    needs: [auswahl, verworfen]
+    if: ${{ !cancelled() && needs.verworfen.result == 'success' && needs.verworfen.outputs.matrix != '[]' }}
+    runs-on: macos-26
+    timeout-minutes: 150
+    name: nachholen (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include: ${{ fromJSON(needs.verworfen.outputs.matrix) }}
+    env:
+      GERAET: ${{ needs.auswahl.outputs.geraet }}
+    steps: *oberflaechenschritte

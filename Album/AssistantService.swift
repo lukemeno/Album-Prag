@@ -22,8 +22,12 @@ enum AssistantServiceError: LocalizedError {
 
     static var isLocal: Bool {
         #if ALBUM_ENABLE_PAID_ASSISTANT
+        #if DEBUG
         let environment = ProcessInfo.processInfo.environment
         return environment["ALBUM_TEST_STORE"] != nil || environment["XCTestConfigurationFilePath"] != nil
+        #else
+        return false
+        #endif
         #else
         return true
         #endif
@@ -47,28 +51,58 @@ enum AssistantServiceError: LocalizedError {
 
         #if ALBUM_ENABLE_PAID_ASSISTANT
         if Self.isLocal { return LocalTravelHelp.reply(to: message, store: store) }
-        let client = try SupabaseConfiguration.client()
-        let authSession = try await SupabaseConfiguration.sessionOrSignIn(for: client)
-        let endpointValue = Bundle.main.object(forInfoDictionaryKey: "SupabaseURL") as? String
-        guard let endpointValue, let baseURL = URL(string: endpointValue), !endpointValue.contains("YOUR_PROJECT") else { throw AssistantServiceError.unavailable }
-        let endpoint = baseURL.appendingPathComponent("functions/v1/assistant-chat")
-        var request = URLRequest(url: endpoint, timeoutInterval: 60)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(authSession.accessToken)", forHTTPHeaderField: "Authorization")
-        let context = AssistantContextBuilder.make(store: store, message: message)
-        let body = AssistantWireRequest(
-            protocolVersion: AssistantProtocol.version,
-            requestID: UUID().uuidString,
-            tripID: store.data.collaboration?.tripID,
-            message: String(message.prefix(4_000)),
-            history: history.suffix(12).map { .init(role: $0.role == "assistant" ? "assistant" : "user", text: String($0.text.prefix(1_300))) },
-            context: context,
-            preferences: preferences.prefix(30).map { String($0.prefix(200)) },
-            location: location.map { .init(latitude: $0.latitude, longitude: $0.longitude) },
-            webSearch: webSearch
-        )
         do {
+            let trimmedMessage = String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(4_000))
+            guard !trimmedMessage.isEmpty else {
+                throw AssistantServiceError.server("Bitte gib zuerst eine Nachricht ein.")
+            }
+            let client = try SupabaseConfiguration.client()
+            let authSession = try await SupabaseConfiguration.sessionOrSignIn(for: client)
+            guard let endpointValue = Bundle.main.object(forInfoDictionaryKey: "SupabaseURL") as? String else {
+                throw AssistantServiceError.unavailable
+            }
+            let trimmedEndpoint = endpointValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let baseURL = URL(string: trimmedEndpoint),
+                  let scheme = baseURL.scheme?.lowercased(), ["https", "http"].contains(scheme),
+                  let host = baseURL.host, !host.isEmpty,
+                  !trimmedEndpoint.contains("YOUR_PROJECT") else {
+                throw AssistantServiceError.unavailable
+            }
+            let endpoint = baseURL.appendingPathComponent("functions/v1/assistant-chat")
+            var request = URLRequest(url: endpoint, timeoutInterval: 60)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer \(authSession.accessToken)", forHTTPHeaderField: "Authorization")
+            let context = AssistantContextBuilder.make(store: store, message: trimmedMessage)
+            let validHistory = history
+                .compactMap { entry -> AssistantWireRequest.History? in
+                    let text = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !text.isEmpty else { return nil }
+                    return .init(role: entry.role == "assistant" ? "assistant" : "user", text: String(text.prefix(1_300)))
+                }
+                .suffix(12)
+            let validPreferences = preferences
+                .compactMap { preference -> String? in
+                    let trimmed = preference.trimmingCharacters(in: .whitespacesAndNewlines)
+                    return trimmed.isEmpty ? nil : String(trimmed.prefix(200))
+                }
+                .prefix(30)
+            let validLocation = location.flatMap { coordinate in
+                CLLocationCoordinate2DIsValid(coordinate)
+                    ? AssistantWireRequest.Location(latitude: coordinate.latitude, longitude: coordinate.longitude)
+                    : nil
+            }
+            let body = AssistantWireRequest(
+                protocolVersion: AssistantProtocol.version,
+                requestID: UUID().uuidString,
+                tripID: store.data.collaboration?.tripID,
+                message: trimmedMessage,
+                history: Array(validHistory),
+                context: context,
+                preferences: Array(validPreferences),
+                location: validLocation,
+                webSearch: webSearch
+            )
             request.httpBody = try JSONEncoder().encode(body)
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw AssistantServiceError.unavailable }
@@ -77,7 +111,22 @@ enum AssistantServiceError: LocalizedError {
                     if apiError.code == "billing_required" || apiError.code == "credit_balance_exhausted" {
                         throw AssistantServiceError.server("Der Reise-Assistent ist vorübergehend nicht verfügbar.")
                     }
-                    throw AssistantServiceError.server(apiError.error)
+                    if apiError.code == "timeout" {
+                        throw AssistantServiceError.server("Die Anfrage hat zu lange gedauert. Bitte erneut versuchen.")
+                    }
+                    let serverMessage = apiError.error.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !serverMessage.isEmpty {
+                        throw AssistantServiceError.server(serverMessage)
+                    }
+                }
+                if http.statusCode == 408 || http.statusCode == 504 {
+                    throw AssistantServiceError.server("Die Anfrage hat zu lange gedauert. Bitte erneut versuchen.")
+                }
+                if http.statusCode == 429 {
+                    throw AssistantServiceError.server("Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.")
+                }
+                if (500..<600).contains(http.statusCode) {
+                    throw AssistantServiceError.unavailable
                 }
                 throw AssistantServiceError.server("Die Anfrage konnte nicht verarbeitet werden.")
             }
@@ -88,8 +137,21 @@ enum AssistantServiceError: LocalizedError {
             throw AssistantServiceError.cancelled
         } catch let error as AssistantServiceError {
             throw error
+        } catch let error as URLError {
+            switch error.code {
+            case .cancelled:
+                throw AssistantServiceError.cancelled
+            case .timedOut:
+                throw AssistantServiceError.server("Die Anfrage hat zu lange gedauert. Bitte erneut versuchen.")
+            default:
+                throw AssistantServiceError.server("Keine Verbindung zum Reise-Assistenten.")
+            }
+        } catch is EncodingError {
+            throw AssistantServiceError.server("Die Anfrage konnte nicht vorbereitet werden.")
+        } catch AlbumSyncError.missingConfiguration {
+            throw AssistantServiceError.unavailable
         } catch {
-            throw AssistantServiceError.server("Keine Verbindung zum Reise-Assistenten.")
+            throw AssistantServiceError.server("Die Anmeldung für den Reise-Assistenten hat nicht geklappt. Bitte erneut versuchen.")
         }
         #else
         return LocalTravelHelp.reply(to: message, store: store)
@@ -137,36 +199,72 @@ private struct AssistantAPIError: Decodable { let error: String; let code: Strin
         trip.hotel = String(trip.hotel.prefix(300)); trip.outbound = String(trip.outbound.prefix(300)); trip.arrival = String(trip.arrival.prefix(300))
         trip.route = String(trip.route.prefix(300)); trip.flightNumber = String(trip.flightNumber.prefix(150)); trip.notes = String(trip.notes.prefix(2_000))
         let calendar = store.tripCalendar
-        // Der Server lehnt Daten außerhalb des Reisezeitraums ab; solche Orte gehen ohne Datum mit.
-        let places = store.places.prefix(150).map { place in
-            ContextPlace(id: String(place.id.prefix(180)), title: String(place.title.prefix(180)), note: String(place.note.prefix(500)), category: String(place.category.prefix(100)), address: String(place.address.prefix(300)),
-                         lat: place.lat, lng: place.lng, plannedDate: place.plannedDate.flatMap { calendar.contains($0) ? $0 : nil }, franked: place.franked, openingHours: place.openingHours.map { String($0.prefix(400)) })
+        // Unvollständige oder verdrehte Reisedaten lehnt der Server ab; sie gehen nicht als Zeitraum mit.
+        if !calendar.isValidRange {
+            trip.startDate = nil
+            trip.endDate = nil
         }
+        // Der Server lehnt Daten außerhalb des Reisezeitraums und IDs über 200 Zeichen ab.
+        var contextPlaces = Array(store.places.compactMap { place -> ContextPlace? in
+            let id = place.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty, id.count <= 200 else { return nil }
+            let validLat = place.lat.flatMap { $0.isFinite && (-90...90).contains($0) ? $0 : nil }
+            let validLng = place.lng.flatMap { $0.isFinite && (-180...180).contains($0) ? $0 : nil }
+            let hasPair = validLat != nil && validLng != nil
+            return ContextPlace(
+                id: id,
+                title: String(place.title.prefix(180)),
+                note: String(place.note.prefix(500)),
+                category: String(place.category.prefix(100)),
+                address: String(place.address.prefix(300)),
+                lat: hasPair ? validLat : nil,
+                lng: hasPair ? validLng : nil,
+                plannedDate: place.plannedDate.flatMap { calendar.contains($0) ? $0 : nil },
+                franked: place.franked,
+                openingHours: place.openingHours.map { String($0.prefix(400)) }
+            )
+        }.prefix(150))
         let keywords = Set(message.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 3 })
-        var docs = store.data.documents.compactMap { doc -> ContextDocument? in
-            let hits = keywords.filter { doc.extractedText.range(of: $0, options: .caseInsensitive) != nil || doc.name.range(of: $0, options: .caseInsensitive) != nil }
+        var docs = Array(store.data.documents.compactMap { doc -> ContextDocument? in
+            let id = doc.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = doc.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty, id.count <= 200, !name.isEmpty else { return nil }
+            let hits = keywords.filter { doc.extractedText.range(of: $0, options: .caseInsensitive) != nil || name.range(of: $0, options: .caseInsensitive) != nil }
             guard !hits.isEmpty || keywords.contains(where: { ["flug", "hotel", "unterlagen", "buchung", "dokument", "checkin"].contains($0) }) else { return nil }
             let excerpt: String
             if let keyword = hits.sorted().first,
-                                      let range = doc.extractedText.range(of: keyword, options: .caseInsensitive) {
+               let range = doc.extractedText.range(of: keyword, options: .caseInsensitive) {
                 let start = doc.extractedText.index(range.lowerBound, offsetBy: -min(700, doc.extractedText.distance(from: doc.extractedText.startIndex, to: range.lowerBound)))
                 let end = doc.extractedText.index(range.upperBound, offsetBy: min(1_800, doc.extractedText.distance(from: range.upperBound, to: doc.extractedText.endIndex)))
                 excerpt = String(doc.extractedText[start..<end])
             } else { excerpt = String(doc.extractedText.prefix(2_500)) }
-            return ContextDocument(id: doc.id, name: doc.name, text: String((excerpt.isEmpty ? doc.extractedText : excerpt).prefix(1_500)))
-        }
-        docs = Array(docs.prefix(5))
-        let collection = store.data.collectionEntries.filter { !$0.deleted }.prefix(100).map {
-            ContextCollection(id: String($0.id.prefix(180)), text: String(($0.text ?? $0.caption ?? $0.displayTitle ?? "").prefix(700)), url: ($0.url ?? $0.canonicalURL).flatMap { String($0.prefix(1_000)) })
-        }
-        var contextPlaces = Array(places)
-        var context = AssistantRequestContext(trip: trip, places: contextPlaces, documents: docs, collection: collection)
+            return ContextDocument(id: id, name: String(name.prefix(500)), text: String((excerpt.isEmpty ? doc.extractedText : excerpt).prefix(1_500)))
+        }.prefix(5))
+        var contextCollection = Array(store.data.collectionEntries.compactMap { entry -> ContextCollection? in
+            guard !entry.deleted else { return nil }
+            let id = entry.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty, id.count <= 200 else { return nil }
+            guard let text = [entry.text, entry.caption, entry.displayTitle]
+                .compactMap({ $0?.trimmingCharacters(in: .whitespacesAndNewlines) })
+                .first(where: { !$0.isEmpty }) else { return nil }
+            let url = [entry.url, entry.canonicalURL]
+                .compactMap({ $0?.trimmingCharacters(in: .whitespacesAndNewlines) })
+                .first(where: { !$0.isEmpty })
+                .map { String($0.prefix(1_000)) }
+            return ContextCollection(id: id, text: String(text.prefix(700)), url: url)
+        }.prefix(100))
+        var context = AssistantRequestContext(trip: trip, places: contextPlaces, documents: docs, collection: contextCollection)
         while encodedSize(context) > 40_000 {
             if !docs.isEmpty { docs.removeLast() }
-            else if !context.collection.isEmpty { context = AssistantRequestContext(trip: trip, places: context.places, documents: context.documents, collection: Array(context.collection.dropLast())) }
-            else if !contextPlaces.isEmpty { contextPlaces.removeLast(); context = AssistantRequestContext(trip: trip, places: contextPlaces, documents: context.documents, collection: context.collection) }
-            else { break }
-            context = AssistantRequestContext(trip: trip, places: contextPlaces, documents: docs, collection: context.collection)
+            else if !contextCollection.isEmpty { contextCollection.removeLast() }
+            else if !contextPlaces.isEmpty { contextPlaces.removeLast() }
+            else if trip.expenses != nil || trip.settlements != nil {
+                trip.expenses = nil
+                trip.settlements = nil
+            } else if !trip.notes.isEmpty {
+                trip.notes = String(trip.notes.prefix(trip.notes.count / 2))
+            } else { break }
+            context = AssistantRequestContext(trip: trip, places: contextPlaces, documents: docs, collection: contextCollection)
         }
         return context
     }
@@ -184,33 +282,76 @@ private struct AssistantAPIError: Decodable { let error: String; let code: Strin
         return manager
     }()
     private var continuation: CheckedContinuation<CLLocationCoordinate2D?, Never>?
+    private var requestID: UUID?
+    private var timeoutTask: Task<Void, Never>?
     private var timedOut = false
 
+    private func scheduleTimeout(for id: UUID) {
+        timeoutTask?.cancel()
+        timeoutTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            guard let self, self.requestID == id, self.continuation != nil else { return }
+            self.timedOut = true
+            self.finish(requestID: id, with: nil)
+        }
+    }
+
+    private func finish(requestID: UUID? = nil, with coordinate: CLLocationCoordinate2D?) {
+        if let requestID, self.requestID != requestID { return }
+        timeoutTask?.cancel()
+        timeoutTask = nil
+        self.requestID = nil
+        manager.stopUpdatingLocation()
+        guard let continuation else { return }
+        self.continuation = nil
+        continuation.resume(returning: coordinate)
+    }
+
     func request() async -> CLLocationCoordinate2D? {
-        guard AssistantService.allowsLocation, continuation == nil else { return nil }
-        if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted { return nil }
-        return await withCheckedContinuation { continuation in
-            self.continuation = continuation
-            self.timedOut = false
-            manager.requestWhenInUseAuthorization()
-            if manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse { manager.startUpdatingLocation() }
+        guard AssistantService.allowsLocation, continuation == nil, !Task.isCancelled else { return nil }
+        let status = manager.authorizationStatus
+        if status == .denied || status == .restricted { return nil }
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                self.requestID = id
+                self.continuation = continuation
+                self.timedOut = false
+                if status == .authorizedAlways || status == .authorizedWhenInUse {
+                    manager.startUpdatingLocation()
+                } else {
+                    manager.requestWhenInUseAuthorization()
+                }
+                guard self.requestID == id, self.continuation != nil else { return }
+                scheduleTimeout(for: id)
+            }
+        } onCancel: {
             Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(8))
-                guard let self, self.continuation != nil else { return }
-                self.timedOut = true; self.manager.stopUpdatingLocation(); self.continuation?.resume(returning: nil); self.continuation = nil
+                self?.finish(requestID: id, with: nil)
             }
         }
     }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        guard continuation != nil else { return }
-        if manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse { manager.startUpdatingLocation() }
-        else if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted { continuation?.resume(returning: nil); continuation = nil }
+        guard let id = requestID, continuation != nil else { return }
+        if manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse {
+            manager.startUpdatingLocation()
+            scheduleTimeout(for: id)
+        } else if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted {
+            finish(requestID: id, with: nil)
+        }
     }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let location = locations.last, !timedOut else { return }
-        manager.stopUpdatingLocation(); continuation?.resume(returning: location.coordinate); continuation = nil
+        guard let id = requestID, continuation != nil, !timedOut,
+              let location = locations.last(where: { $0.horizontalAccuracy >= 0 && CLLocationCoordinate2DIsValid($0.coordinate) }) else { return }
+        finish(requestID: id, with: location.coordinate)
     }
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        manager.stopUpdatingLocation(); continuation?.resume(returning: nil); continuation = nil
+        guard let id = requestID, continuation != nil else { return }
+        if let clError = error as? CLError, clError.code == .locationUnknown { return }
+        finish(requestID: id, with: nil)
     }
 }

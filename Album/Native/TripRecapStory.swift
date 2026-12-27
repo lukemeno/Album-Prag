@@ -24,6 +24,14 @@ struct TripRecapSnapshot: Identifiable {
             }
         }
 
+        func load(root: URL) async -> UIImage? {
+            if let url = localURL(root: root) { return UIImage(contentsOfFile: url.path) }
+            guard case .place(let asset) = self else { return nil }
+            if case .bundled(let name) = asset { return UIImage(named: name) }
+            guard let url = asset.displayImageURL(width: 960) else { return nil }
+            return try? await RemoteImageLoader.load(url)
+        }
+
         func available(root: URL) -> Bool {
             if let local = localURL(root: root) { return FileManager.default.fileExists(atPath: local.path) }
             guard case .place(let asset) = self else { return false }
@@ -48,6 +56,8 @@ struct TripRecapSnapshot: Identifiable {
 
     let id = UUID()
     let title: String
+    /// Für das Panorama im Hintergrund.
+    let destination: String
     let dates: String?
     let dayCount: Int
     let placeCount: Int
@@ -67,7 +77,8 @@ struct TripRecapSnapshot: Identifiable {
 
     init(recap: AlbumRecap, title: String, calendar: TripCalendar, available: (Photo) -> Bool = { _ in true }) {
         self.title = title
-        dates = calendar.rangeLabel(wideMonth: true, includeYear: true)
+        destination = calendar.trip.destination?.nilIfEmpty ?? title
+        dates = ReiseStil.zeitraum(calendar.trip, includeYear: true)
         dayCount = calendar.days.count
         let places = recap.days.flatMap(\.places)
         let memories = recap.days.flatMap(\.photos) + recap.otherPhotos
@@ -160,6 +171,20 @@ struct TripRecapSnapshot: Identifiable {
         let km = (meters / 1000).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "de_DE")))
         return "\(km) km"
     }
+
+    /// Die Reise in einem Satz, etwa „6 Tage, 3 Orte und 1,1 km zu Fuß“.
+    var sentence: String {
+        var parts: [String] = []
+        if dayCount > 0 { parts.append(dayCount == 1 ? "1 Tag" : "\(dayCount) Tage") }
+        if placeCount > 0 { parts.append(placeCount == 1 ? "1 Ort" : "\(placeCount) Orte") }
+        if let estimatedMeters {
+            parts.append("etwa " + distance(estimatedMeters).replacingOccurrences(of: " ", with: "\u{00a0}") + " Luftlinie")
+        } else if placeCount == 0 {
+            parts.append(photoCount == 1 ? "1 Foto" : "\(photoCount) Fotos")
+        }
+        guard let last = parts.popLast() else { return "" }
+        return parts.isEmpty ? last : parts.joined(separator: ", ") + " und " + last
+    }
 }
 
 struct TripRecapStory: View {
@@ -172,11 +197,14 @@ struct TripRecapStory: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var heightClass
-    @ScaledMetric(relativeTo: .largeTitle) private var statisticSize = 66.0
     @State private var index = 0
     @State private var progress = 0.0
     @State private var paused = false
     @GestureState private var holding = false
+    /// Weg beim Herunterziehen; die Story folgt dem Finger.
+    @State private var pull: CGFloat = 0
+    @State private var shareImage: Image?
+    @State private var sharePreviewImage: Image?
 
     private var slides: [TripRecapSnapshot.Slide] { snapshot.slides }
     private var slide: TripRecapSnapshot.Slide { slides[index] }
@@ -199,16 +227,26 @@ struct TripRecapStory: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .simultaneousGesture(DragGesture(minimumDistance: 0).updating($holding) { _, flag, _ in flag = true })
                 .simultaneousGesture(SpatialTapGesture().onEnded { event in
+                    // Auch auf der letzten Seite, sonst führt ohne Leiste nichts zurück.
+                    // Auf der letzten Seite liegen Knöpfe, dort blättert nur ein Tipp auf die Karte zurück.
                     guard !voiceOver, slide != .card else { return }
                     advance(event.location.x < proxy.size.width * 0.4 ? -1 : 1)
                 })
             }
-            controls
+            share
+            if manual { controls }
         }
         .foregroundStyle(.white)
         .background { backdrop.ignoresSafeArea() }
         .background(Color(red: 0.03, green: 0.04, blue: 0.1).ignoresSafeArea())
+        .offset(y: reduceMotion ? 0 : pull)
+        .simultaneousGesture(pullToClose)
         .statusBarHidden()
+        .task {
+            let rendered = await TripRecapCard.images(of: snapshot, root: root)
+            shareImage = rendered.card
+            sharePreviewImage = rendered.preview
+        }
         // Die Schließen-Geste gehört zur ganzen Story, nicht zu jedem einzelnen Text.
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { dismiss() }
@@ -225,6 +263,23 @@ struct TripRecapStory: View {
         }
     }
 
+    /// Nach unten ziehen schließt, wie beim Foto. Auf der letzten Seite mit großer Schrift scrollt der Inhalt selbst.
+    private var pullToClose: some Gesture {
+        DragGesture(minimumDistance: 20)
+            .onChanged { value in
+                guard !scrolls, value.translation.height > abs(value.translation.width) else { return }
+                pull = value.translation.height
+            }
+            .onEnded { value in
+                guard pull > 0 else { return }
+                if pull > 110 || value.predictedEndTranslation.height > 320 { dismiss() }
+                else { withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) { pull = 0 } }
+            }
+    }
+
+    /// Bei großer Schrift und im Querformat ist die Seite höher als der Bildschirm.
+    private var scrolls: Bool { type >= .xxLarge || heightClass == .compact }
+
     private func advance(_ direction: Int) {
         let target = index + direction
         guard slides.indices.contains(target) else { return }
@@ -234,8 +289,8 @@ struct TripRecapStory: View {
     }
 
     private var header: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 4) {
+        VStack(spacing: Stitch.Space.xs) {
+            HStack(spacing: Stitch.Space.xs) {
                 ForEach(slides.indices, id: \.self) { i in
                     GeometryReader { proxy in
                         let fraction = i < index ? 1.0 : (i == index ? (slide == .card ? 1 : motion) : 0)
@@ -246,64 +301,80 @@ struct TripRecapStory: View {
                     }
                 }
             }
-            .frame(height: 3)
+            .frame(height: 4)
             .accessibilityHidden(true)
-            HStack {
-                Text(heading).font(.subheadline.weight(.semibold))
+            HStack(spacing: Stitch.Space.s) {
+                Text(snapshot.title).schrift(.neben.semibold)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: 44, alignment: .leading)
+                    .frame(minHeight: Stitch.Size.touch, alignment: .leading)
+                    .accessibilityLabel(heading)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("recap-progress")
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.body.bold())
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .frame(width: 44, height: 44)
-                        .background(.white.opacity(0.16), in: Circle())
+                Spacer(minLength: 0)
+                if !manual {
+                    round(paused ? "Fortsetzen" : "Pause", symbol: paused ? "play.fill" : "pause.fill", id: "pause") {
+                        paused.toggle()
+                    }
+                    .disabled(slide == .card)
                 }
-                .accessibilityLabel("Schließen")
-                .accessibilityIdentifier("recap-close")
+                round("Schließen", symbol: "xmark", id: "close") { dismiss() }
             }
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+        .padding(.horizontal, Stitch.Space.m)
+        .padding(.top, Stitch.Space.xs)
+    }
+
+    private func round(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.body.bold())
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
+                .background(.white.opacity(0.16), in: Circle())
+        }
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("recap-\(id)")
     }
 
     @ViewBuilder private var backdrop: some View {
-        switch slide {
-        case .title, .highlight:
-            let photo = slide == .title ? snapshot.photos.first : snapshot.highlight?.photo
-            ZStack {
-                LinearGradient(colors: [.indigo, .black], startPoint: .topLeading, endPoint: .bottomTrailing)
-                if let photo {
-                    RecapPicture(photo: photo, root: root, zoom: manual ? 1 : 1.11 - motion * 0.1)
-                        .id(index)
-                } else {
-                    ReiseMotiv(destination: snapshot.title)
-                }
-                LinearGradient(stops: [.init(color: .black.opacity(0.84), location: 0),
-                                       .init(color: .black.opacity(0.18), location: 0.33),
-                                       .init(color: .black.opacity(0.65), location: 0.59),
-                                       .init(color: .black.opacity(0.96), location: 1)],
+        ZStack {
+            if slide == .highlight, let photo = snapshot.highlight?.photo {
+                StudioArtwork.night
+                RecapPicture(photo: photo, root: root, zoom: manual ? 1 : 1.11 - motion * 0.1)
+                    .id(index)
+            } else {
+                // Die Hochkant-Fassung bleibt auf der ganzen Höhe scharf und reicht bis zum oberen Rand.
+                StudioArtwork(destination: snapshot.destination, variant: 1, portrait: true)
+            }
+            switch slide {
+            case .title, .numbers, .highlight:
+                LinearGradient(stops: [.init(color: .black.opacity(0.66), location: 0),
+                                       .init(color: .black.opacity(0.54), location: 0.16),
+                                       .init(color: .clear, location: 0.34),
+                                       .init(color: StudioArtwork.night.opacity(type >= .xxLarge ? 0.8 : 0.36), location: 0.52),
+                                       .init(color: StudioArtwork.night.opacity(0.96), location: 0.72)],
                                startPoint: .top, endPoint: .bottom)
+            case .connections, .card:
+                StudioArtwork.night.opacity(0.82)
             }
-        case .numbers:
-            ZStack {
-                RadialGradient(colors: [.blue.opacity(0.56), .clear], center: .topLeading, startRadius: 0, endRadius: 440)
-                RadialGradient(colors: [.pink.opacity(0.45), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 320)
-            }
-        case .connections: Color.black.opacity(0.45)
-        case .card: LinearGradient(colors: [.black.opacity(0.32), .indigo.opacity(0.24)], startPoint: .top, endPoint: .bottom)
         }
     }
 
     @ViewBuilder private var page: some View {
         switch slide {
         case .title:
-            title(snapshot.title, subtitle: snapshot.dates, credit: snapshot.photos.first?.credit)
+            title(snapshot.title, subtitle: snapshot.dates, credit: nil)
         case .numbers:
-            numbers
+            VStack(alignment: .leading) {
+                Spacer(minLength: Stitch.Space.xl)
+                Text(snapshot.sentence).schrift(.seitentitel)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, Stitch.Space.xl)
+            }
+            // Sonst gilt die ganze Seite samt Bild als Fläche dieses einen Textes.
+            .accessibilityElement(children: .contain)
         case .highlight:
             if let highlight = snapshot.highlight {
                 title(highlight.title, subtitle: "Ein Ort aus eurer Reise", credit: highlight.photo.credit)
@@ -311,100 +382,90 @@ struct TripRecapStory: View {
         case .connections:
             RecapConnections(snapshot: snapshot, progress: paused ? 1 : motion)
         case .card:
-            VStack(spacing: 14) {
+            VStack(spacing: Stitch.Space.xs) {
                 TripRecapCard(snapshot: snapshot, root: root)
                     .rotationEffect(.degrees(manual ? 0 : -2))
-                    .padding(.vertical, 16)
+                    .onTapGesture { location in
+                        if !voiceOver, location.x < 140 { advance(-1) }
+                    }
+                    .padding(.vertical, Stitch.Space.m)
+                // Das Video zuerst: Auf dem kleinen iPhone ist unter der Karte nur Platz für eine Reihe.
+                // Nebeneinander, damit die Seite nicht höher wird; bei großer Schrift untereinander.
+                let links = type >= .xLarge ? AnyLayout(VStackLayout(spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
+                links {
+                    RecapVideoButton()
+                    Button {
+                        openMap()
+                        dismiss()
+                    } label: {
+                        Label("Karte öffnen", systemImage: "map")
+                            .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("recap-map")
+                }
                 Button { dismiss() } label: {
                     Label("Fotos und Orte ansehen", systemImage: "photo.on.rectangle")
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .padding(.vertical, 4)
-                        .foregroundStyle(.black)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 22))
+                        .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("recap-gallery")
-                Button {
-                    openMap()
-                    dismiss()
-                } label: {
-                    Label("Karte öffnen", systemImage: "map").frame(minHeight: 44)
-                }
-                .accessibilityIdentifier("recap-map")
             }
-            .font(.body.weight(.semibold))
+            .schrift(.text.semibold)
             .buttonStyle(.plain)
         }
     }
 
+    /// Die eine Hauptaktion: die Karte als Bild verschicken. Der Platz steht, bevor das Bild fertig ist.
+    private var share: some View {
+        Group {
+            if let shareImage {
+                ShareLink(item: shareImage, preview: SharePreview(snapshot.title, image: sharePreviewImage ?? shareImage)) { shareLabel }
+            } else {
+                Button {} label: { shareLabel }.disabled(true)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Rückblick teilen")
+        .accessibilityIdentifier("recap-share")
+        .padding(.horizontal, Stitch.Space.page)
+        .padding(.vertical, Stitch.Space.s)
+    }
+
+    private var shareLabel: some View {
+        Label("Teilen", systemImage: "square.and.arrow.up")
+            .schrift(.text.semibold)
+            .foregroundStyle(.black)
+            .frame(maxWidth: .infinity, minHeight: Stitch.Size.button)
+            .background(.white, in: Capsule())
+            .contentShape(Capsule())
+    }
+
     private func title(_ text: String, subtitle: String?, credit: String?) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Spacer(minLength: 40)
-            VStack(alignment: .leading, spacing: 8) {
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                RecapHeading(text: text, size: 62)
-                if let credit { Text(credit).font(.footnote) }
+        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+            Spacer(minLength: Stitch.Space.xl)
+            if let subtitle {
+                Text(subtitle)
+                    .schrift(.neben.semibold)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, Color(white: 0.04)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 100)
-                    Color(white: 0.04)
-                }
-                .padding(.top, -112).padding(.bottom, -32).padding(.horizontal, -Stitch.Space.page)
-            }
-            .padding(.bottom, 30)
+            RecapHeading(text: text, size: 62)
+            if let credit { Text(credit).schrift(.klein) }
         }
-    }
-
-    private var numbers: some View {
-        let fraction = paused ? 1.0 : 1 - pow(max(0, 1 - motion * 3.7), 4)
-        return VStack(alignment: .leading, spacing: 14) {
-            if snapshot.dayCount > 0 {
-                statistic("\(Int(Double(snapshot.dayCount) * fraction))", final: "\(snapshot.dayCount)",
-                          label: snapshot.dayCount == 1 ? "Reisetag" : "Reisetage")
-            }
-            statistic("\(Int(Double(snapshot.placeCount) * fraction))", final: "\(snapshot.placeCount)",
-                      label: snapshot.placeCount == 1 ? "Ort besucht" : "Orte besucht")
-            if let meters = snapshot.estimatedMeters {
-                statistic(snapshot.distance(meters * fraction), final: snapshot.distance(meters), label: "Geschätzte Strecke")
-            }
-            statistic("\(Int(Double(snapshot.photoCount) * fraction))", final: "\(snapshot.photoCount)",
-                      label: snapshot.photoCount == 1 ? "Eigenes Foto" : "Eigene Fotos im Album")
-        }
-        .padding(.vertical, 14)
-    }
-
-    private func statistic(_ value: String, final: String, label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.system(size: statisticSize, weight: .thin)).monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
-            Text(label).font(.body.weight(.semibold))
-            Divider().overlay(.white.opacity(0.3))
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(final) \(label)")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, Stitch.Space.xl)
     }
 
     private var controls: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Stitch.Space.xs) {
             control("Zurück", symbol: "chevron.left", id: "previous") { advance(-1) }
                 .disabled(index == 0)
-            if !manual && slide != .card {
-                control(paused ? "Fortsetzen" : "Pause", symbol: paused ? "play.fill" : "pause.fill", id: "pause") {
-                    paused.toggle()
-                }
-            }
             control("Weiter", symbol: "chevron.right", id: "next") { advance(1) }
                 .disabled(slide == .card)
         }
-        .font(.subheadline.weight(.semibold))
+        .schrift(.neben.semibold)
         .buttonStyle(StoryControlStyle())
-        .padding(12)
+        .padding(Stitch.Space.s)
         .background(.black.opacity(0.82))
     }
 
@@ -420,7 +481,7 @@ struct TripRecapStory: View {
 
     private func control(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 4) {
+            VStack(spacing: Stitch.Space.xxs) {
                 Image(systemName: symbol)
                 Text(title)
             }
@@ -449,11 +510,13 @@ private struct RecapPicture: View {
     let photo: TripRecapSnapshot.Photo
     let root: URL
     var zoom: Double = 1
+    /// Schon geladen, für das Bild zum Teilen: Beim Zeichnen als Datei wird nichts nachgeladen.
+    var loaded: UIImage?
     @State private var image: UIImage?
 
     var body: some View {
         GeometryReader { proxy in
-            if let image {
+            if let image = image ?? loaded {
                 Image(uiImage: image)
                     .resizable().scaledToFill()
                     .frame(width: proxy.size.width, height: proxy.size.height)
@@ -464,14 +527,8 @@ private struct RecapPicture: View {
         .accessibilityHidden(true)
         .task(id: photo) {
             image = nil
-            if let url = photo.localURL(root: root) {
-                image = UIImage(contentsOfFile: url.path)
-            } else if case .place(.bundled(let name)) = photo {
-                image = UIImage(named: name)
-            } else if case .place(let place) = photo, let url = place.displayImageURL(width: 960) {
-                let downloaded = try? await RemoteImageLoader.load(url)
-                if !Task.isCancelled { image = downloaded }
-            }
+            let loaded = await photo.load(root: root)
+            if !Task.isCancelled { image = loaded }
         }
     }
 }
@@ -479,10 +536,10 @@ private struct RecapPicture: View {
 private struct RecapConnections: View {
     let snapshot: TripRecapSnapshot
     let progress: Double
-    private let colors: [Color] = [.orange, .yellow, .mint, .cyan, .purple, .pink]
+    private let colors: [Color] = [Stitch.Stamp.butter, Stitch.Stamp.rose, Stitch.Stamp.mint, Stitch.Stamp.sky, Stitch.Stamp.lilac]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Stitch.Space.m) {
             Canvas { context, size in
                 let side = max(1, min(size.width, size.height) - 30)
                 func position(_ p: CGPoint) -> CGPoint {
@@ -498,7 +555,7 @@ private struct RecapConnections: View {
                     }
                     let trace = line.trimmedPath(from: 0, to: fraction)
                     context.drawLayer { layer in
-                        layer.addFilter(.shadow(color: color.opacity(0.9), radius: 6))
+                        layer.addFilter(.shadow(color: color.opacity(0.45), radius: 6))
                         layer.stroke(trace, with: .color(color), style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     }
                     for segment in route.segments {
@@ -516,7 +573,7 @@ private struct RecapConnections: View {
             .accessibilityHidden(true)
             if let meters = snapshot.estimatedMeters {
                 RecapHeading(text: snapshot.distance(meters), size: 56)
-                Text("Geschätzte Strecke zwischen besuchten Orten").font(.subheadline)
+                Text("Geschätzte Strecke zwischen besuchten Orten").schrift(.neben)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)]) {
                 ForEach(Array(snapshot.routes.enumerated()), id: \.element.id) { index, route in
@@ -524,11 +581,11 @@ private struct RecapConnections: View {
                         Circle().fill(colors[index % colors.count]).frame(width: 10, height: 10)
                         Text(route.label)
                     }
-                    .font(.subheadline.weight(.semibold))
+                    .schrift(.neben.semibold)
                 }
             }
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, Stitch.Space.s)
     }
 }
 
@@ -536,17 +593,83 @@ private struct RecapConnections: View {
 struct TripRecapCard: View {
     let snapshot: TripRecapSnapshot
     let root: URL
+    var pictures: [UIImage?] = []
     @Environment(\.dynamicTypeSize) private var type
 
+    private func picture(_ i: Int) -> some View {
+        RecapPicture(photo: snapshot.photos[i], root: root, loaded: pictures.indices.contains(i) ? pictures[i] : nil)
+    }
+
+    /// Die Karte als Bild zum Verschicken sowie eine kompakte, quadratische Vorschau für das Teilen-Blatt.
+    @MainActor static func images(of snapshot: TripRecapSnapshot, root: URL) async -> (card: Image?, preview: Image?) {
+        var pictures: [UIImage?] = []
+        for photo in snapshot.photos { pictures.append(await photo.load(root: root)) }
+        guard !Task.isCancelled else { return (nil, nil) }
+        let renderer = ImageRenderer(content: TripRecapCard(snapshot: snapshot, root: root, pictures: pictures)
+            .frame(width: 402)
+            .dynamicTypeSize(.large)
+            .environment(\.colorScheme, .light))
+        renderer.scale = 3
+        let card = renderer.uiImage.map { Image(uiImage: $0) }
+        let preview = previewImage(of: snapshot, pictures: pictures)
+        return (card, preview)
+    }
+
+    @MainActor static func image(of snapshot: TripRecapSnapshot, root: URL) async -> Image? {
+        await images(of: snapshot, root: root).card
+    }
+
+    @MainActor private static func previewImage(of snapshot: TripRecapSnapshot, pictures: [UIImage?]) -> Image? {
+        let metrics = [
+            snapshot.dayCount > 0 ? (snapshot.dayCount == 1 ? "1 Tag" : "\(snapshot.dayCount) Tage") : nil,
+            snapshot.placeCount == 1 ? "1 Ort" : "\(snapshot.placeCount) Orte",
+            snapshot.photoCount == 1 ? "1 Foto" : "\(snapshot.photoCount) Fotos"
+        ].compactMap { $0 }.joined(separator: ", ")
+
+        let preview = VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+            Group {
+                if let first = pictures.compactMap({ $0 }).first {
+                    Image(uiImage: first).resizable().scaledToFill()
+                } else {
+                    ReiseMotiv(destination: snapshot.destination, thumbnail: true)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 150)
+            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+
+            Text(snapshot.title)
+                .font(Font.custom("TimesNewRomanPSMT", size: 28))
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+            Text(metrics)
+                .schrift(.neben.semibold)
+                .foregroundStyle(Color(red: 0.25, green: 0.26, blue: 0.32))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(Color(red: 0.04, green: 0.06, blue: 0.13))
+        .padding(Stitch.Space.m)
+        .frame(width: 280, height: 280, alignment: .topLeading)
+        .background(.white)
+        .dynamicTypeSize(.large)
+        .environment(\.colorScheme, .light)
+
+        let renderer = ImageRenderer(content: preview)
+        renderer.scale = 2
+        return renderer.uiImage.map { Image(uiImage: $0) }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let first = snapshot.photos.first {
+        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+            if !snapshot.photos.isEmpty {
                 HStack(spacing: 4) {
-                    RecapPicture(photo: first, root: root)
+                    picture(0)
                     if snapshot.photos.count > 1 {
                         VStack(spacing: 4) {
                             ForEach(1..<snapshot.photos.count, id: \.self) { i in
-                                RecapPicture(photo: snapshot.photos[i], root: root)
+                                picture(i)
                             }
                         }
                     }
@@ -574,6 +697,11 @@ struct TripRecapCard: View {
             if !credits.isEmpty {
                 Text(credits.joined(separator: " · ")).font(.footnote)
             }
+            // Wer die Karte geschickt bekommt, sieht, womit sie entstanden ist.
+            Text("Gemacht mit Album")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color(red: 0.38, green: 0.38, blue: 0.42))
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .foregroundStyle(Color(red: 0.04, green: 0.06, blue: 0.13))
         .padding(16)
@@ -586,7 +714,7 @@ struct TripRecapCard: View {
         let number = Text("\(value)").font(.title2.bold())
         return Text("\(number)\n\(label)")
             .font(.subheadline)
-            .lineSpacing(3)
+            .lineSpacing(4)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel("\(value) \(label)")

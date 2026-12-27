@@ -33,6 +33,17 @@ enum IdeaChoice: String {
     }
 }
 
+private extension IdeaChoice {
+    /// Fläche des Stempels je Richtung; alle drei tragen weiße Schrift mit mindestens 6:1 Kontrast.
+    var stampColor: Color {
+        switch self {
+        case .yes: Color(red: 0.05, green: 0.40, blue: 0.24)
+        case .no: Color(red: 0.66, green: 0.13, blue: 0.13)
+        case .later: Color(red: 0.24, green: 0.21, blue: 0.56)
+        }
+    }
+}
+
 struct IdeaDecision {
     let id: String
     let choice: IdeaChoice
@@ -100,17 +111,25 @@ struct IdeaDecision {
 @available(iOS 18.0, *)
 private struct PosterPan: UIGestureRecognizerRepresentable {
     let canReadMore: Bool
+    var isAccessibilitySize = false
     let changed: (CGSize, CGSize) -> Void
     let ended: (CGSize, CGSize) -> Void
     let cancel: () -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var canReadMore = true
+        var isAccessibilitySize = false
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            if let window = pan.view?.window, window.bounds.width > 56 {
+                let x = pan.location(in: window).x
+                if x < 28 || x > window.bounds.width - 28 { return false }
+            }
             let v = pan.velocity(in: nil)
-            return abs(v.x) > abs(v.y) * 1.5 || (!canReadMore && -v.y > abs(v.x) * 1.5)
+            let horizontal = abs(v.x) > abs(v.y) * (isAccessibilitySize ? 2.2 : 1.8) && abs(v.x) > 35
+            let upward = !canReadMore && -v.y > abs(v.x) * 1.8 && -v.y > 30
+            return horizontal || upward
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
@@ -126,12 +145,14 @@ private struct PosterPan: UIGestureRecognizerRepresentable {
         let pan = UIPanGestureRecognizer()
         pan.maximumNumberOfTouches = 1
         context.coordinator.canReadMore = canReadMore
+        context.coordinator.isAccessibilitySize = isAccessibilitySize
         pan.delegate = context.coordinator
         return pan
     }
 
     func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
         context.coordinator.canReadMore = canReadMore
+        context.coordinator.isAccessibilitySize = isAccessibilitySize
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
@@ -156,9 +177,15 @@ struct TageslichtIdeaDeck: View {
     let remainingLabel: String
     let canReadMore: Bool
     @Binding var sheet: NativeSheet?
+    @Binding var returning: IdeaDecision?
     let decide: (Place, IdeaChoice) -> Bool
     @Environment(AlbumStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    /// Der Stapel zeigt nur beim allerersten Mal mit einem kurzen Ruck, dass er sich ziehen lässt.
+    @AppStorage("album.ideaStackNudged") private var nudged = false
+    @State private var nudge: CGFloat = 0
+    @State private var entry = CGSize.zero
     @Environment(\.dynamicTypeSize) private var type
     @AccessibilityFocusState private var focused: Bool
     @State private var exit: Exit?
@@ -194,7 +221,7 @@ struct TageslichtIdeaDeck: View {
                         let shift = CGFloat(depth) - progress
                         IdeaPoster(place: place, position: seen + depth + 1, total: total, height: height, store: store)
                             .frame(height: height, alignment: .top)
-                            .clipShape(RoundedRectangle(cornerRadius: 29, style: .circular))
+                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .circular))
                             .scaleEffect(1 - shift * 0.04)
                             .offset(y: 12 * shift)
                             .brightness(-0.12 * shift)
@@ -220,27 +247,25 @@ struct TageslichtIdeaDeck: View {
             }
             .mask { Rectangle().padding(.horizontal, -120) }
             if !cards.isEmpty {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        Label("Dagegen", systemImage: "arrow.left").fixedSize()
-                        Spacer(minLength: 0)
-                        Label("Später", systemImage: "arrow.up").fixedSize()
-                        Spacer(minLength: 0)
-                        HStack { Text("Dafür"); Image(systemName: "arrow.right") }.fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                        Label("Dagegen", systemImage: "arrow.left")
-                        Label("Später", systemImage: "arrow.up")
-                        Label("Dafür", systemImage: "arrow.right")
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, Stitch.Space.s)
+                // Ein Layout, das nur die Richtung wechselt: So bleiben es beim Vergrößern dieselben Knöpfe.
+                let stacked = type.isAccessibilitySize
+                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs))
+                    : AnyLayout(HStackLayout(spacing: Stitch.Space.xs))
+                layout {
+                    hint(.no) { Label("Dagegen", systemImage: "arrow.left") }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    hint(.later) { Label("Später", systemImage: "arrow.up") }
+                        .fixedSize()
+                        .frame(maxWidth: .infinity, alignment: stacked ? .leading : .center)
+                    hint(.yes) { HStack { Text("Dafür"); Image(systemName: "arrow.right") } }
+                        .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
                 }
-                .font(.custom("Inter", size: 13, relativeTo: .footnote).weight(.medium))
-                .frame(minHeight: 52)
+                .lineLimit(1)
+                .schrift(.klein)
+                .buttonStyle(.plain)
                 .foregroundStyle(ReiseStil.sekundaer)
                 .padding(.horizontal, 4)
-                .accessibilityHidden(true)
+                .padding(.top, Stitch.Space.xs)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { deckY = $0 }
@@ -248,6 +273,8 @@ struct TageslichtIdeaDeck: View {
             drag = DragState()
             focused = true
         }
+        .onChange(of: returning?.id, initial: true) { _, _ in flyBack() }
+        .task(id: cards.first?.id) { await showDraggability() }
         .onChange(of: trackingDrag) { _, tracking in
             if !tracking, drag.id != nil { resetDrag() }
         }
@@ -259,6 +286,50 @@ struct TageslichtIdeaDeck: View {
     private var progress: CGFloat {
         guard !reduceMotion, let choice = drag.choice else { return 0 }
         return min(1, max(0, choice.distance(drag.delta) / 90))
+    }
+
+    /// Beim Ziehen tritt die Richtung hervor, die anderen beiden treten zurück. Tippen stimmt genauso ab.
+    private func hint<Content: View>(_ choice: IdeaChoice, @ViewBuilder label: () -> Content) -> some View {
+        let active = drag.choice
+        let spoken = switch choice {
+        case .yes: "Dafür stimmen"
+        case .no: "Dagegen stimmen"
+        case .later: "Später entscheiden"
+        }
+        return Button {
+            guard drag.id == nil, let place = cards.first else { return }
+            commit(choice, place)
+        } label: {
+            label()
+                .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch)
+                .contentShape(Rectangle())
+        }
+            .accessibilityLabel(spoken)
+            .foregroundStyle(active == choice ? ReiseStil.tinte : ReiseStil.sekundaer)
+            .scaleEffect(active == choice ? 1 + 0.15 * progress : 1)
+            .opacity(active == nil || active == choice ? 1 : 0.35)
+    }
+
+    private func showDraggability() async {
+        guard !nudged, !reduceMotion, !voiceOver, !cards.isEmpty else { return }
+        do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
+        guard drag.id == nil else { return }
+        nudged = true
+        withAnimation(.easeOut(duration: 0.22)) { nudge = 28 }
+        try? await Task.sleep(for: .milliseconds(220))
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { nudge = 0 }
+    }
+
+    /// Die zurückgenommene Karte kommt aus der Richtung zurück, in die sie geflogen ist.
+    private func flyBack() {
+        guard let last = returning, cards.first?.id == last.id else { return }
+        returning = nil
+        guard !reduceMotion else { return }
+        entry = last.choice.offset(520)
+        Task {
+            try? await Task.sleep(for: .milliseconds(20))
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { entry = .zero }
+        }
     }
 
     @ViewBuilder private func front(_ place: Place) -> some View {
@@ -274,11 +345,13 @@ struct TageslichtIdeaDeck: View {
                 stamp(choice).opacity(reduceMotion ? 1 : min(1, progress * 1.6))
             }
         }
-        .rotationEffect(.degrees(reduceMotion ? 0 : Double(drag.delta.width / 18)), anchor: .bottom)
-        .offset(reduceMotion ? .zero : drag.delta)
+        .rotationEffect(.degrees(reduceMotion ? 0 : Double((drag.delta.width + nudge + entry.width) / 18)), anchor: .bottom)
+        .offset(reduceMotion ? .zero : CGSize(width: drag.delta.width + nudge + entry.width,
+                                              height: drag.delta.height + entry.height))
         if canReadMore || type.isAccessibilitySize || height < 375 {
             if #available(iOS 18.0, *) {
-                card.gesture(PosterPan(canReadMore: canReadMore, changed: { updateDrag(place, $0, $1) },
+                card.gesture(PosterPan(canReadMore: canReadMore, isAccessibilitySize: type.isAccessibilitySize,
+                                       changed: { updateDrag(place, $0, $1) },
                                        ended: { endDrag(place, $0, $1) }, cancel: resetDrag))
             } else {
                 card.simultaneousGesture(throwGesture(place, minimumDistance: 24))
@@ -290,10 +363,10 @@ struct TageslichtIdeaDeck: View {
 
     private func stamp(_ choice: IdeaChoice) -> some View {
         Text(choice.rawValue.uppercased())
-            .font(.title2.bold())
+            .schrift(.titel)
             .foregroundStyle(.white)
             .padding(.horizontal, 18).padding(.vertical, 10)
-            .background(.black.opacity(0.75), in: Capsule())
+            .background(choice.stampColor, in: Capsule())
             .overlay(Capsule().stroke(.white, lineWidth: 2))
             .rotationEffect(.degrees(reduceMotion ? 0 : -9))
             .allowsHitTesting(false)
@@ -310,8 +383,20 @@ struct TageslichtIdeaDeck: View {
         // Bei überlangen Karten muss der Scrollbereich den vertikalen Zug zuerst erkennen.
         DragGesture(minimumDistance: minimumDistance, coordinateSpace: .global)
             .updating($trackingDrag) { _, tracking, _ in tracking = true }
-            .onChanged { updateDrag(place, $0.translation, $0.predictedEndTranslation) }
-            .onEnded { endDrag(place, $0.translation, $0.predictedEndTranslation) }
+            .onChanged { value in
+                let screenWidth = UIApplication.shared.connectedScenes
+                    .compactMap { ($0 as? UIWindowScene)?.keyWindow?.bounds.width }
+                    .first ?? 0
+                if drag.id == nil, screenWidth > 56,
+                   (value.startLocation.x < 28 || value.startLocation.x > screenWidth - 28) {
+                    return
+                }
+                updateDrag(place, value.translation, value.predictedEndTranslation)
+            }
+            .onEnded { value in
+                guard drag.id == place.id else { return }
+                endDrag(place, value.translation, value.predictedEndTranslation)
+            }
     }
 
     private func updateDrag(_ place: Place, _ delta: CGSize, _ predicted: CGSize) {
@@ -354,11 +439,11 @@ struct TageslichtIdeaDeck: View {
 private struct IdeaPill: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .font(.custom("Inter", size: 13, relativeTo: .footnote).weight(.medium))
+            .schrift(.klein)
             .foregroundStyle(.white)
             .frame(minHeight: 33)
-            .background(Color(red: 0.094, green: 0.082, blue: 0.2).opacity(0.69), in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.14)))
+            .background(Color(red: 0.094, green: 0.082, blue: 0.2).opacity(0.69), in: RoundedRectangle(cornerRadius: Stitch.Radius.small))
+            .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.small).strokeBorder(.white.opacity(0.14)))
     }
 }
 
@@ -405,16 +490,20 @@ struct IdeaPoster: View {
     private var note: String? { place.note.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
 
     private var votes: (text: String, approvals: Int, members: Int) {
+        let meKey = store.me.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let companions = ReiseInitialen.companions(store.data.trip.travelers ?? [], me: store.me)
+        let count = companions.count + 1
         let declined = Set(place.passedBy.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
             .subtracting(["wir", ""])
         var seen = declined.union(["wir", ""])
         let names = place.approvals.compactMap { person -> String? in
             let name = person.trimmingCharacters(in: .whitespacesAndNewlines)
-            return seen.insert(name.lowercased()).inserted ? name : nil
+            let key = name.lowercased()
+            if key == "ich" || key == "du" {
+                return seen.insert(meKey).inserted ? name : nil
+            }
+            return seen.insert(key).inserted ? name : nil
         }
-        let members = (store.data.trip.travelers ?? []) + [store.me, place.author]
-        for member in members { seen.insert(member.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) }
-        let count = seen.subtracting(["wir", ""]).count
         let text: String
         switch names.count {
         case 0: text = declined.isEmpty ? "Noch keine Stimmen" : "\(declined.count) dagegen"
@@ -434,17 +523,17 @@ struct IdeaPoster: View {
         return VStack(alignment: .leading, spacing: 0) {
             if !metadata.isEmpty {
                 Text(metadata)
-                    .font(Stitch.Face.footnote.weight(.medium))
+                    .schrift(.klein)
                     .foregroundStyle(.white.opacity(0.9)).lineLimit(2)
             }
             Text(place.title)
-                .font(.custom("TimesNewRomanPSMT", size: height < 300 ? 33 : 41, relativeTo: .largeTitle))
-                .tracking(-0.9).lineLimit(type.isAccessibilitySize ? nil : 2)
+                .schrift(height < 300 ? .ort : .ortGross)
+                .lineLimit(type.isAccessibilitySize ? nil : 2)
                 .minimumScaleFactor(0.78)
                 .padding(.top, 6)
             if let note {
                 Text("„\(note)“")
-                    .font(.custom("Inter", size: 15, relativeTo: .subheadline))
+                    .schrift(.neben)
                     .lineSpacing(3).lineLimit(type.isAccessibilitySize ? nil : 3)
                     .padding(.top, 9)
             }
@@ -463,7 +552,7 @@ struct IdeaPoster: View {
                     .frame(width: min(112, CGFloat(status.members * 31 - 7)))
                 }
                 Text(status.text)
-                    .font(.custom("Inter", size: 14, relativeTo: .footnote).weight(.regular))
+                    .schrift(.neben)
                     .foregroundStyle(Color(red: 0.89, green: 0.87, blue: 0.91))
                     .lineLimit(type.isAccessibilitySize ? nil : 2)
             }
@@ -476,7 +565,7 @@ struct IdeaPoster: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
-                    Text(initial).font(.system(size: 12, weight: .semibold))
+                    Text(initial).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xLarge)
                         .foregroundStyle(Color(white: 0.09))
                         .frame(width: 24, height: 24)
                         .background(Color(red: 0.90, green: 0.85, blue: 0.80), in: Circle())
@@ -494,17 +583,17 @@ struct IdeaPoster: View {
             .frame(minHeight: 44)
             .padding(.horizontal, 15)
             .padding(.top, 10)
-            Spacer(minLength: height < 300 ? 12 : type.isAccessibilitySize ? 48 : 105)
+            Spacer(minLength: height < 300 ? 12 : type.isAccessibilitySize ? 72 : 105)
             caption
                 .background {
                     if type.isAccessibilitySize || height < 455 {
                         let ink = Color(red: 0.05, green: 0.05, blue: 0.14)
                         VStack(spacing: 0) {
-                            LinearGradient(colors: [.clear, ink.opacity(0.74)], startPoint: .top, endPoint: .bottom)
-                                .frame(height: 60)
-                            LinearGradient(colors: [ink.opacity(0.74), .clear], startPoint: .top, endPoint: .bottom)
+                            LinearGradient(colors: [.clear, ink.opacity(0.68)], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 44)
+                            LinearGradient(colors: [ink.opacity(0.68), ink.opacity(0.86)], startPoint: .top, endPoint: .bottom)
                         }
-                        .padding(.top, -60)
+                        .padding(.top, -44)
                     }
                 }
         }
@@ -522,13 +611,13 @@ struct IdeaPoster: View {
                 .overlay {
                     let navy = Color(red: 0.051, green: 0.055, blue: 0.14)
                     LinearGradient(stops: [
-                        .init(color: .clear, location: type.isAccessibilitySize ? 0.16 : 0.38),
-                        .init(color: navy.opacity(type.isAccessibilitySize ? 0.9 : 0.64), location: type.isAccessibilitySize ? 0.42 : 0.61),
-                        .init(color: navy, location: 1)
+                        .init(color: .clear, location: type.isAccessibilitySize ? 0.28 : 0.38),
+                        .init(color: navy.opacity(type.isAccessibilitySize ? 0.72 : 0.64), location: type.isAccessibilitySize ? 0.56 : 0.61),
+                        .init(color: navy.opacity(0.96), location: 1)
                     ], startPoint: .top, endPoint: .bottom)
                 }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 29, style: .circular))
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .circular))
         .contentShape(Rectangle())
     }
 }
@@ -543,52 +632,79 @@ struct IdeaMatchView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
     @State private var choosing = false
     @State private var appeared = false
 
     private var place: Place? { store.places.first { $0.id == result.id } }
 
+    private var canPlan: Bool { !store.tripCalendar.days.isEmpty && place?.plannedDate == nil && place != nil }
+
     var body: some View {
-        ZStack {
-            if let place {
-                AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 1000)
-                    .background(place.mat)
-                    .overlay(.black.opacity(0.7))
-                    .accessibilityHidden(true)
-                    .ignoresSafeArea()
-            } else { Color.black.ignoresSafeArea() }
-            GeometryReader { bounds in
-                ScrollView {
-                    VStack(spacing: 20) {
-                        if let place {
-                            Image(systemName: "heart.fill")
-                                .font(.system(size: 56))
-                                .scaleEffect(appeared || reduceMotion ? 1 : 0.6)
-                                .accessibilityHidden(true)
-                            Text(result.title).font(.headline)
-                                .accessibilityIdentifier("native-idea-match-title")
-                            Text(place.title)
-                                .font(.custom("TimesNewRomanPSMT", size: 44, relativeTo: .largeTitle))
-                                .lineLimit(3).minimumScaleFactor(0.6)
-                                .accessibilityAddTraits(.isHeader)
-                            if !store.tripCalendar.days.isEmpty && place.plannedDate == nil {
-                                Button("Tag auswählen") { choosing = true }
-                                    .buttonStyle(StitchButton(primary: true))
-                                    .accessibilityIdentifier("native-match-day")
-                            }
-                        } else { Text("Die Idee ist nicht mehr verfügbar.") }
-                        Button("Weiter") { dismiss() }
-                            .font(.headline)
-                            .frame(minWidth: 100, minHeight: 48)
-                            .accessibilityIdentifier("native-match-close")
-                    }
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding(24)
-                    .frame(maxWidth: .infinity, minHeight: bounds.size.height)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                if let place {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 44))
+                        .foregroundStyle(Stitch.Stamp.rose)
+                        .scaleEffect(appeared || reduceMotion ? 1 : 0.4)
+                        .rotationEffect(.degrees(appeared || reduceMotion ? 0 : -18))
+                        .background { if appeared && !reduceMotion { VisitSparkles() } }
+                        .padding(.bottom, Stitch.Space.xs)
+                        .accessibilityHidden(true)
+                    Text(result.title).schrift(.text.semibold)
+                        .accessibilityIdentifier("native-idea-match-title")
+                    Text(place.title)
+                        .schrift(.ortGross)
+                        .ohneWortbruch(place.title)
+                        .accessibilityAddTraits(.isHeader)
+                } else { Text("Die Idee ist nicht mehr verfügbar.").schrift(.text) }
+            }
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Stitch.Space.page)
+            .padding(.top, Stitch.Space.xxl)
+            .padding(.bottom, Stitch.Space.m)
+        }
+        .defaultScrollAnchor(.bottom)
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: Stitch.Space.xs) {
+                if canPlan {
+                    Button("Weiter") { dismiss() }
+                        .buttonStyle(TextActionButton(tint: .white))
+                        .accessibilityIdentifier("native-match-close")
+                    Button("Tag auswählen") { choosing = true }
+                        .buttonStyle(StitchButton(primary: true))
+                        .accessibilityIdentifier("native-match-day")
+                } else {
+                    Button("Weiter") { dismiss() }
+                        .buttonStyle(StitchButton(primary: true))
+                        .accessibilityIdentifier("native-match-close")
                 }
             }
+            // Auf dem dunklen Foto ist die Hauptaktion in beiden Modi hell.
+            .environment(\.colorScheme, .dark)
+            .padding(.horizontal, Stitch.Space.page)
+            .padding(.bottom, Stitch.Space.s)
         }
+        .background {
+            ZStack {
+                StudioArtwork.night
+                if let place {
+                    ReiseOrtsbild(place: place, root: store.root, width: 1000)
+                    LinearGradient(stops: [
+                        .init(color: StudioArtwork.night.opacity(type.isAccessibilitySize ? 0.6 : 0.1), location: 0),
+                        .init(color: StudioArtwork.night.opacity(type.isAccessibilitySize ? 0.8 : 0.62), location: 0.55),
+                        .init(color: StudioArtwork.night.opacity(0.96), location: 0.85)
+                    ], startPoint: .top, endPoint: .bottom)
+                }
+            }
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+        }
+        .sensoryFeedback(.success, trigger: appeared) { _, new in new }
         .onAppear { withAnimation(reduceMotion ? nil : .spring(duration: 0.48)) { appeared = true } }
         .sheet(isPresented: $choosing, onDismiss: { dismiss() }) {
             if let place {

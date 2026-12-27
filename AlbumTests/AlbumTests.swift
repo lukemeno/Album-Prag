@@ -5,7 +5,7 @@ import MapKit
 
 final class AlbumTests: XCTestCase {
     private let drawerExtents: [DrawerDetent: CGFloat] = [
-        .hidden: 0, .collapsed: 150, .half: 400, .full: 800
+        .collapsed: 150, .half: 400, .full: 800
     ]
 
     func testShortDrawerDragDoesNotFollowAnExtremeSystemProjection() {
@@ -28,13 +28,13 @@ final class AlbumTests: XCTestCase {
                 predictedTranslation: 560,
                 extents: drawerExtents
             ),
-            .hidden
+            .collapsed
         )
     }
 
-    func testCollapsedDrawerLongDragReachesHiddenWithRealHeaderExtent() {
+    func testCollapsedDrawerLongDragStaysCollapsedWithRealHeaderExtent() {
         let extents: [DrawerDetent: CGFloat] = [
-            .hidden: 0, .collapsed: 210, .half: 400, .full: 800
+            .collapsed: 210, .half: 400, .full: 800
         ]
 
         XCTAssertEqual(
@@ -44,13 +44,13 @@ final class AlbumTests: XCTestCase {
                 predictedTranslation: 130,
                 extents: extents
             ),
-            .hidden
+            .collapsed
         )
     }
 
     func testCollapsedDrawerShortDragStaysCollapsedWithRealHeaderExtent() {
         let extents: [DrawerDetent: CGFloat] = [
-            .hidden: 0, .collapsed: 210, .half: 400, .full: 800
+            .collapsed: 210, .half: 400, .full: 800
         ]
 
         XCTAssertEqual(
@@ -159,6 +159,23 @@ final class AlbumTests: XCTestCase {
         XCTAssertFalse(String(describing: applied).contains("1990"))
         XCTAssertEqual(applied.flightNumber, "EW4241"); XCTAssertEqual(applied.route, "Köln → Prag")
         XCTAssertEqual(applied.hotel, "Hotel Beispielhaus")
+    }
+
+    func testSeparateReturnBookingKeepsOutboundFlightAndGroupNames() {
+        func leg(_ number: String, _ from: String, _ to: String, _ date: String) -> FlightLeg {
+            FlightLeg(direction: .outbound, number: number, airline: nil, from: from, to: to, date: date,
+                      departure: "10:00", arrival: "11:00", arriveBy: nil, bookingCode: nil)
+        }
+        var trip = TripInfo()
+        trip.travelers = ["Mia", "Tom"]
+        trip = ExtractedTrip(flights: [leg("EW1", "Köln", "Prag", "04.10.2026")], travelers: ["Tom Beispiel"]).applied(to: trip)
+        XCTAssertEqual(trip.travelers, ["Tom Beispiel", "Mia"])
+        trip = ExtractedTrip(flights: [leg("LH2", "Prag", "Köln", "09.10.2026")]).applied(to: trip)
+        XCTAssertEqual(trip.flights?.map(\.number), ["EW1", "LH2"])
+        XCTAssertEqual(trip.flights?.map(\.direction), [.outbound, .inbound])
+        XCTAssertEqual(trip.flightNumber, "EW1")
+        trip = ExtractedTrip(flights: [leg("EW9", "Köln", "Prag", "04.10.2026")]).applied(to: trip)
+        XCTAssertEqual(trip.flights?.map(\.number), ["EW9", "LH2"], "Eine Umbuchung ersetzt nur den Hinflug")
     }
 
     func testRealBookingPDFIfAvailable() throws {

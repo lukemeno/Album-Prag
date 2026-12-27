@@ -33,28 +33,33 @@ struct PhotoStack: View {
     private let threshold: CGFloat = 80
 
     private var current: [Int] { order.isEmpty ? Array(photos.indices) : order }
-    private var front: Int { current[0] }
+    private var front: Int? { current.first }
     /// Wer dem Finger folgt: die vorderste Karte, beim Hinausfliegen die fliegende.
-    private var mover: Int { flying ?? front }
+    private var mover: Int? { flying ?? front }
     private var progress: CGFloat { min(abs(drag) / threshold, 1) }
 
     var body: some View {
-        ZStack {
-            // Hinten zuerst zeichnen, damit die vordere Karte oben liegt.
-            ForEach(Array(current.enumerated().reversed()), id: \.element) { position, id in
-                if !reduceMotion || position == 0 { card(id, position: position) }
+        if let front, !photos.isEmpty {
+            ZStack {
+                // Hinten zuerst zeichnen, damit die vordere Karte oben liegt.
+                ForEach(Array(current.enumerated().reversed()), id: \.element) { position, id in
+                    if !reduceMotion || position == 0 { card(id, position: position) }
+                }
             }
+            .padding(.horizontal, Stitch.Space.xs)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard photos.indices.contains(front) else { return }
+                onOpen(photos[front], frame)
+            }
+            .simultaneousGesture(reduceMotion ? nil : swipe)
+            .overlay(alignment: .topTrailing) { counter(front: front) }
+            .sensoryFeedback(.selection, trigger: flip)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("Foto-Stapel")
+            .accessibilityAction(named: "Nächstes Foto") { advance(-1) }
         }
-        .padding(.horizontal, Stitch.Space.xs)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-        .contentShape(Rectangle())
-        .onTapGesture { onOpen(photos[front], frame) }
-        .simultaneousGesture(reduceMotion ? nil : swipe)
-        .overlay(alignment: .topTrailing) { counter }
-        .sensoryFeedback(.selection, trigger: flip)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("Foto-Stapel")
-        .accessibilityAction(named: "Nächstes Foto") { advance(-1) }
     }
 
     @ViewBuilder private func card(_ id: Int, position: Int) -> some View {
@@ -95,10 +100,10 @@ struct PhotoStack: View {
                 from.1 + (to.1 - from.1) * t)
     }
 
-    private var counter: some View {
+    private func counter(front: Int) -> some View {
         Button { advance(-1) } label: {
             Text("\(front + 1) / \(photos.count)")
-                .font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Stitch.onAction)
+                .schrift(.klein.semibold).monospacedDigit().foregroundStyle(Stitch.onAction)
                 .padding(.horizontal, Stitch.Space.s).padding(.vertical, Stitch.Space.xxs)
                 .background(Capsule().fill(.black.opacity(0.68)))
                 .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch)

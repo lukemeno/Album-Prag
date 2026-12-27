@@ -3,6 +3,12 @@ import XCTest
 
 @MainActor
 final class TripLibraryTests: XCTestCase {
+    // Ein Name aus einem früheren Test würde sich sonst als Mitreisender eintragen.
+    override func setUp() {
+        super.setUp()
+        UserDefaults.standard.removeObject(forKey: "album.myName")
+    }
+
     func testIllustratedCardDatesKeepAmbiguousYears() {
         var trip = TripInfo()
         XCTAssertNil(ReiseStil.zeitraum(trip))
@@ -199,6 +205,97 @@ final class TripLibraryTests: XCTestCase {
         try await library.remove(id, as: kind)
         XCTAssertEqual(service.calls.map(\.1), [false])
         XCTAssertFalse(library.entries.contains { $0.id == id })
+    }
+
+    func testRemovedTripComesBackWithItsContent() throws {
+        let root = try temporaryRoot()
+        let folder = root.appendingPathComponent("Library"), legacy = root.appendingPathComponent("Legacy")
+        let inbox = ShareInbox(root: root.appendingPathComponent("Share"))
+        let library = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+        let id = try XCTUnwrap(library.createBlankTrip(title: "Porto"))
+        XCTAssertTrue(library.open(id))
+        XCTAssertTrue(library.activeStore?.upsert(Place(id: "ribeira", title: "Ribeira")) == true)
+        XCTAssertTrue(library.removeTripFromDevice(id))
+        XCTAssertEqual(library.discardedTrips.map(\.title), ["Porto"])
+
+        XCTAssertEqual(library.restoreDiscardedTrip(try XCTUnwrap(library.discardedTrips.first)), id)
+        XCTAssertTrue(library.discardedTrips.isEmpty)
+        XCTAssertFalse(library.hasDiscardedTrips)
+        XCTAssertEqual(library.entries.map(\.title), ["Porto"])
+        XCTAssertTrue(library.open(id))
+        XCTAssertEqual(library.activeStore?.places.map(\.id), ["ribeira"])
+        let reopened = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+        XCTAssertEqual(reopened.entries.map(\.id), [id])
+    }
+
+    func testRestoredMigratedTripStaysAfterRestart() throws {
+        let root = try temporaryRoot()
+        let folder = root.appendingPathComponent("Library"), legacy = root.appendingPathComponent("Legacy")
+        let inbox = ShareInbox(root: root.appendingPathComponent("Share"))
+        try write(AlbumData(), to: legacy)
+        let library = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+        let id = try XCTUnwrap(library.entries.first?.id)
+        XCTAssertTrue(library.removeTripFromDevice(id))
+        XCTAssertEqual(library.restoreDiscardedTrip(try XCTUnwrap(library.discardedTrips.first)), id)
+        let reopened = TripLibrary(root: folder, legacyRoot: legacy, shareInbox: inbox)
+        XCTAssertEqual(reopened.entries.map(\.id), [id])
+        XCTAssertTrue(reopened.open(id))
+    }
+
+    /// Mit dem Entfernen endet der Zugang zur Gruppe. Die Kopie muss danach trotzdem vollständig und wieder teilbar sein.
+    func testLeftTripComesBackAsOwnTrip() async throws {
+        let service = RemovalService(); service.role = .member
+        let (library, id, _) = try sharedTripLibrary(service)
+        XCTAssertTrue(library.open(id))
+        XCTAssertTrue(library.activeStore?.upsert(Place(id: "alfama", title: "Alfama")) == true)
+        library.showLibrary()
+        try await library.remove(id, as: .leave)
+        let trip = try XCTUnwrap(library.discardedTrips.first)
+        XCTAssertTrue(trip.wasShared)
+        XCTAssertEqual(library.restoreDiscardedTrip(trip), id)
+        XCTAssertNil(library.entries.first?.remoteTripID)
+        XCTAssertTrue(library.open(id))
+        let store = try XCTUnwrap(library.activeStore)
+        XCTAssertFalse(store.isShared)
+        XCTAssertEqual(store.places.map(\.id), ["alfama"])
+        XCTAssertEqual(store.data.dirty, ["alfama", "trip"])
+    }
+
+    /// Ein kurzer Lesefehler darf eine Reise nicht für immer sperren, und ein Tipp braucht immer eine Antwort.
+    func testUnreadableTripExplainsItselfAndOpensOnceReadable() throws {
+        let root = try temporaryRoot()
+        let library = TripLibrary(root: root.appendingPathComponent("Library"), legacyRoot: root.appendingPathComponent("Legacy"),
+                                  shareInbox: ShareInbox(root: root.appendingPathComponent("Share")))
+        let id = try XCTUnwrap(library.createBlankTrip(title: "Rom"))
+        let file = library.root.appendingPathComponent("Trips/\(id.uuidString)/album.json")
+        let bytes = try Data(contentsOf: file)
+        try Data("kaputt".utf8).write(to: file)
+        XCTAssertFalse(library.open(id))
+        XCTAssertNotNil(library.error)
+        library.error = nil
+        XCTAssertFalse(library.open(id))
+        XCTAssertNotNil(library.error)
+        try bytes.write(to: file)
+        XCTAssertTrue(library.open(id))
+        XCTAssertNil(library.entries.first?.unavailableReason)
+    }
+
+    func testRemovingWaitsForTheRunningSync() async throws {
+        let service = RemovalService(); service.role = .owner
+        let (library, id, _) = try sharedTripLibrary(service)
+        XCTAssertTrue(library.open(id))
+        let store = try XCTUnwrap(library.activeStore)
+        store.syncing = true
+        library.removalPatience = .milliseconds(120)
+        do {
+            try await library.remove(id, as: .deleteForEveryone)
+            XCTFail("Solange der Abgleich läuft, darf die Reise nicht verschwinden")
+        } catch TripLibrary.RemovalFailure.busy {}
+        XCTAssertEqual(library.activeID, id)
+        library.removalPatience = .seconds(5)
+        Task { try? await Task.sleep(for: .milliseconds(150)); store.syncing = false }
+        try await library.remove(id, as: .deleteForEveryone)
+        XCTAssertTrue(library.entries.isEmpty)
     }
 
     func testServerFailureKeepsTheTripOnDevice() async throws {
@@ -750,7 +847,7 @@ final class TripLibraryTests: XCTestCase {
         XCTAssertEqual(inbox.items().first?.state, .pending)
     }
 
-    func testLibraryOverviewClearsContextButRetainsTripQueue() throws {
+    func testLibraryOverviewKeepsShareTargetAndTripQueue() throws {
         let root = try temporaryRoot()
         let inbox = ShareInbox(root: root.appendingPathComponent("share"))
         let library = TripLibrary(root: root.appendingPathComponent("library"),
@@ -762,7 +859,8 @@ final class TripLibraryTests: XCTestCase {
         let contextA = try XCTUnwrap(inbox.loadContext())
         try inbox.save(ShareQueueItem(payload: "A queue item", url: nil, tripKey: contextA.tripKey))
         XCTAssertTrue(library.showLibrary())
-        XCTAssertNil(inbox.loadContext())
+        XCTAssertEqual(inbox.loadContext()?.tripKey, contextA.tripKey)
+        XCTAssertEqual(inbox.loadContext()?.tripTitle, "A")
         XCTAssertEqual(inbox.items().count, 1)
         XCTAssertTrue(library.open(tripB))
         XCTAssertNotEqual(inbox.loadContext()?.tripKey, contextA.tripKey)
@@ -770,6 +868,8 @@ final class TripLibraryTests: XCTestCase {
         XCTAssertTrue(library.open(tripA))
         XCTAssertEqual(inbox.loadContext()?.tripKey, contextA.tripKey)
         XCTAssertTrue(inbox.items().isEmpty)
+        XCTAssertTrue(library.removeTripFromDevice(tripA))
+        XCTAssertNil(inbox.loadContext(), "Eine entfernte Reise darf kein Teilen-Ziel bleiben")
     }
 
     func testShutdownStopsRealtimeAndLocalCallbacks() async throws {
@@ -980,6 +1080,45 @@ final class TripLibraryTests: XCTestCase {
         XCTAssertEqual(library.activeStore?.inviteURL, first)
         XCTAssertEqual(library.activeStore?.data.places.first?.title, "Lokal")
         XCTAssertEqual(library.entries.count, 1)
+    }
+
+    func testLostAccessAlertsOnceAndTheCopyCanContinueAsOwnTrip() async throws {
+        let root = try temporaryRoot()
+        let behavior = JoinService.Behavior(remoteID: UUID())
+        let library = invitationLibrary(root: root, behavior: behavior)
+        let id = try await library.joinInvitation(try XCTUnwrap(InvitationLink.make(token: String(repeating: "a", count: 32))))
+        var store = try XCTUnwrap(library.activeStore)
+        XCTAssertTrue(store.upsert(Place(id: "platz", title: "Marktplatz")))
+        var photo = try XCTUnwrap(store.addTripMemory(data: jpeg()))
+        photo.authorID = UUID().uuidString
+        photo.storagePath = "gruppe/foto.jpg"
+        store.data.tripMemories = [photo]
+        store.data.documents = [TravelDocument(id: "fehlt", name: "Nie geladen", filename: "fehlt.pdf", extractedText: "")]
+        behavior.membershipLost = true
+        _ = await store.sync()
+        XCTAssertNotNil(store.error)
+        library.showLibrary()
+        XCTAssertTrue(library.open(id))
+        store = try XCTUnwrap(library.activeStore)
+        _ = await store.sync()
+        XCTAssertNil(store.error, "Der fehlende Zugang darf nicht bei jedem Start ein Fenster öffnen")
+
+        let continued = await store.continueAsOwnTrip()
+        XCTAssertTrue(continued)
+        library.refreshActiveEntry()
+        XCTAssertFalse(store.isShared)
+        XCTAssertNil(library.entries.first?.remoteTripID)
+        XCTAssertEqual(store.places.map(\.id), ["platz"])
+        XCTAssertTrue(store.data.documents.isEmpty)
+        XCTAssertEqual(store.tripMemories.first?.authorID, "")
+        XCTAssertNil(store.tripMemories.first?.storagePath)
+        XCTAssertEqual(store.data.dirty, ["platz", "trip", "photo-" + photo.id])
+    }
+
+    private func jpeg() -> Data {
+        UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+            UIColor.blue.setFill(); context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }.jpegData(compressionQuality: 0.8) ?? Data()
     }
 
     func testFailedPausedInvitationCannotEraseConcurrentSuccessfulJoin() async throws {

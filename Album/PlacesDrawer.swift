@@ -1,8 +1,8 @@
 import SwiftUI
 import MapKit
 
-/// Die Höhen des Blatts über der Karte, einschließlich vollständig geschlossen.
-enum DrawerDetent: CaseIterable, Hashable { case hidden, collapsed, half, full }
+/// Die Höhen des Blatts über der Karte; eingeklappt bleibt der Kopf mit dem Tag stehen.
+enum DrawerDetent: CaseIterable, Hashable { case collapsed, half, full }
 
 /// Wählt den Rastpunkt aus der tatsächlichen Fingerposition und einem kleinen, begrenzten Schwunganteil.
 /// So kann die Systemprognose einen Zug unterstützen, aber keinen kurzen Zug über mehrere Rastpunkte werfen.
@@ -48,23 +48,20 @@ struct PlacesDrawer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.tripClock) private var clock
-    @Environment(\.tageslichtPalette) private var palette
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
     @Binding var detent: DrawerDetent
     @Binding var filter: MapFilter
     /// Suchtext aus der Kartenleiste; leer zeigt alles.
     var query = ""
+    /// Der gewählte Tag; nil zeigt alle.
+    var day: TripDay?
     @Binding var selectedID: String?
     @Binding var selectionRequest: Int
     /// Eingerasteter Blattrand, damit die Karte zwischen Rastpunkten stabil bleibt.
     @Binding var coveredHeight: CGFloat
     @Binding var coveredWidth: CGFloat
-    let namespace: Namespace.ID
     let isLandscape: Bool
     let availableHeight: CGFloat
     let availableWidth: CGFloat
-    let carousel: MapDayCarousel
     var onShow: (Place) -> Void
     var onDetails: (Place) -> Void
 
@@ -80,23 +77,11 @@ struct PlacesDrawer: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if detent != .hidden {
-                if detent == .collapsed {
-                    navigationStrip
-                    ScrollView { carousel }
-                        .scrollBounceBehavior(.basedOnSize)
-                } else {
-                    Group {
-                        if dynamicTypeSize.isAccessibilitySize { compactHeader } else { header }
-                    }
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { headerSize = $0 }
-                    .contentShape(Rectangle())
-                    if editing {
-                        editList
-                    } else {
-                        drawerList(includesHeader: dynamicTypeSize.isAccessibilitySize)
-                    }
-                }
+            header
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { headerSize = $0 }
+                .contentShape(Rectangle())
+            if detent != .collapsed {
+                if editing { editList } else { drawerList }
             }
         }
         .frame(width: isLandscape ? layoutExtent : nil,
@@ -107,18 +92,10 @@ struct PlacesDrawer: View {
                alignment: .topLeading)
         .clipped()
         .background(alignment: .topLeading) {
-            if detent != .hidden {
-                // Karte (Halb) oder Papier (Liste voll); reicht unter die Tab-Leiste oder an die linke Bildschirmkante.
-                Rectangle().fill(.regularMaterial)
-                    .overlay {
-                        let color = listOnPaper ? palette.page : palette.card
-                        color.opacity(listOnPaper || reduceTransparency || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)
-                    }
-                    .matchedGeometryEffect(id: "places-drawer-surface", in: namespace, isSource: detent != .hidden)
-                    .clipShape(surfaceShape)
-                    .stitchElevation(listOnPaper ? .flat : .floating)
-                    .ignoresSafeArea(edges: isLandscape ? .leading : .bottom)
-            }
+            Rectangle().fill(Stitch.paper)
+                .clipShape(surfaceShape)
+                .stitchElevation(detent == .full && !isLandscape ? .flat : .floating)
+                .ignoresSafeArea(edges: isLandscape ? [.leading, .bottom] : .bottom)
         }
         // Unterhalb des kleinsten Blatts bleibt der Kopf vollständig und fährt als Einheit aus dem Bild.
         .offset(x: isLandscape ? currentExtent - layoutExtent : 0,
@@ -134,6 +111,7 @@ struct PlacesDrawer: View {
         .onChange(of: headerSize) { _, _ in reportCovered() }
         .onAppear(perform: reportCovered)
         .onChange(of: editing) { _, isEditing in if isEditing { move(to: .full) } }
+        .onChange(of: day) { editing = false }
         .sheet(isPresented: $proposing) { DayPlanPreview() }
     }
 
@@ -143,10 +121,9 @@ struct PlacesDrawer: View {
 
     private func extent(for detent: DrawerDetent) -> CGFloat {
         switch detent {
-        case .hidden: 0
-        case .collapsed: isLandscape ? min(360, availableWidth) : min(232, availableHeight * 0.39)
+        case .collapsed: isLandscape ? min(320, availableWidth) : min(headerSize.height, availableHeight * 0.5)
         case .half:
-            isLandscape ? min(max(availableWidth * 0.46, 420), availableWidth) : max(headerSize.height, availableHeight * 0.5)
+            isLandscape ? min(max(availableWidth * 0.46, 420), availableWidth) : max(headerSize.height + 60, availableHeight * (dynamicTypeSize.isAccessibilitySize ? 0.5 : 0.4))
         case .full:
             isLandscape ? min(max(availableWidth * 0.66, 480), availableWidth) : max(headerSize.height, availableHeight)
         }
@@ -161,9 +138,6 @@ struct PlacesDrawer: View {
         // die ganze Fläche folgt dem Finger über den Offset, statt die Liste pro Frame neu zu setzen.
         max(max(extent(for: detent), currentExtent), extent(for: .collapsed))
     }
-
-    /// Voll aufgezogen liegt die Liste direkt auf dem Papier (Figma 06); sonst ist das Blatt eine weiße Karte (Figma 05).
-    private var listOnPaper: Bool { detent == .full && !isLandscape }
 
     private var surfaceShape: UnevenRoundedRectangle {
         UnevenRoundedRectangle(
@@ -184,6 +158,7 @@ struct PlacesDrawer: View {
     }
 
     private func move(to target: DrawerDetent) {
+        if detent != target { Haptik.auswahl() }
         withAnimation(reduceMotion ? nil : Stitch.Motion.panel) {
             detent = target
             drag = 0
@@ -246,104 +221,54 @@ struct PlacesDrawer: View {
 
     private var planned: [Place] { store.franked.filter { $0.category != "Unterkunft" } }
 
+    /// Griff, Tag und „Ordnen“, mehr steht nicht im Kopf.
     private var header: some View {
-        VStack(spacing: Stitch.Space.s) {
-            navigationStrip
-            HStack(alignment: .center, spacing: Stitch.Space.s) {
-                headerIdentity
-                Spacer(minLength: 0)
-                if hasHeaderActions {
-                    if !editing { planDaysButton }
-                    organizeButton
+        VStack(spacing: 0) {
+            // 44 pt zum Greifen; die unteren 12 pt liegen hinter dem Titel, damit der Kopf nicht höher wird.
+            grabber.padding(.bottom, -12)
+            let stacked = dynamicTypeSize.isAccessibilitySize
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+            layout {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).schrift(.abschnitt).foregroundStyle(Stitch.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(subtitle).schrift(.klein).foregroundStyle(Stitch.inkSoft).monospacedDigit()
+                        .accessibilityIdentifier("map-day-estimate")
                 }
-                closeHeaderButton
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if canOrganize {
+                    Button(editing ? "Fertig" : "Ordnen") {
+                        Haptik.auswahl()
+                        editing.toggle()
+                    }
+                        .buttonStyle(KopfTextButton())
+                        .accessibilityHint(editing ? "" : "Tage und Reihenfolge von Hand ändern")
+                }
             }
             .padding(.horizontal, Stitch.Space.page)
         }
         .padding(.bottom, Stitch.Space.s)
     }
 
-    /// Bei großer Schrift scrollen Titel und Untertitel mit den Orten.
-    private var compactHeader: some View {
-        HStack(spacing: Stitch.Space.s) {
-            navigationStrip
-            if editing {
-                Button { editing = false } label: {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(width: Stitch.Size.button, height: Stitch.Size.button)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Fertig")
-            } else if hasHeaderActions {
-                Menu {
-                    planDaysButton
-                    organizeButton
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(width: Stitch.Size.button, height: Stitch.Size.button)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Listenaktionen")
-            }
-            closeHeaderButton
-        }
-        .padding(.trailing, Stitch.Space.page)
-    }
-
-    private var headerIdentity: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-            Text(title)
-                .font(Stitch.Face.section)
-                .foregroundStyle(Stitch.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .matchedGeometryEffect(id: "places-drawer-title", in: namespace, isSource: detent != .hidden)
-            Text(subtitle).font(.footnote).foregroundStyle(Stitch.inkSoft)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var hasHeaderActions: Bool { !planned.isEmpty && (!isLandscape || detent != .collapsed) }
-
-    private var planDaysButton: some View {
-        Button("Planen") { proposing = true }
-            .buttonStyle(TextActionButton())
-            .accessibilityLabel("Tage planen")
-            .accessibilityHint("Schlägt für jeden Tag eine Runde vor")
-    }
-
-    private var organizeButton: some View {
-        Button(editing ? "Fertig" : "Ordnen") { editing.toggle() }
-            .buttonStyle(TextActionButton(tint: Stitch.ink))
-            .accessibilityHint(editing ? "" : "Tage und Reihenfolge von Hand ändern")
-    }
-
-    private var closeHeaderButton: some View {
-        let size = dynamicTypeSize.isAccessibilitySize ? Stitch.Size.button : Stitch.Size.touch
-        return Button {
-            editing = false
-            move(to: .hidden)
-        } label: {
-            Image(systemName: "xmark")
-                .font(.footnote.weight(.semibold))
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .foregroundStyle(Stitch.inkSoft)
-                .frame(width: size, height: size)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Liste schließen")
+    private var canOrganize: Bool {
+        guard let day else { return !planned.isEmpty }
+        return !store.plan(for: day).isEmpty
     }
 
     private var title: String {
-        if planned.isEmpty { return "Noch keine Orte" }
-        let count = visiblePlaces.count
-        return count == 1 ? "1 Ort" : "\(count) Orte"
+        if let day { return calendar.dayTitle(day) }
+        return planned.isEmpty ? "Noch keine Orte" : "Alle Tage"
     }
 
     private var subtitle: String {
+        if let day {
+            let stops = dayStops(day)
+            if stops.isEmpty { return "Noch frei" }
+            let walk = stops.dropFirst().compactMap(\.walkingMinutes).reduce(0, +)
+            let count = stops.count == 1 ? "1 Ort" : "\(stops.count) Orte"
+            return walk > 0 ? "\(count), \(walk) Min. zu Fuß" : count
+        }
         if planned.isEmpty { return "Orte mit Reisetag stehen hier. Ideen siehst du als Punkte auf der Karte." }
         if let today = store.tripCalendar.todayInTrip {
             let count = store.plan(for: today).count
@@ -351,51 +276,23 @@ struct PlacesDrawer: View {
         }
         let days = Set(planned.compactMap(\.plannedDate)).count
         let open = planned.filter { $0.plannedDate == nil }.count
-        var parts = [days == 1 ? "1 Tag geplant" : "\(days) Tage geplant"]
+        var parts = [planned.count == 1 ? "1 Ort" : "\(planned.count) Orte", days == 1 ? "1 Tag geplant" : "\(days) Tage geplant"]
         if open > 0 { parts.append("\(open) ohne Tag") }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
+    }
+
+    private var calendar: TripCalendar { clock?.calendar ?? store.tripCalendar }
+
+    /// Zeiten aus dem ganzen Tag rechnen, erst dann filtern: Ein Filter verschiebt keine Uhrzeiten.
+    private func dayStops(_ day: TripDay) -> [PlanStop] {
+        store.stops(for: day, calendar: calendar).filter { filter.matches($0.place.category) && matchesQuery($0.place) }
     }
 
     /// Griff: Ziehen oder Tippen ändert die Höhe.
-    private var navigationStrip: some View {
-        let compact = detent == .collapsed
-        let full = detent == .full
-        return HStack(spacing: 0) {
-            Button {
-                editing = false
-                move(to: compact ? .half : .collapsed)
-            } label: {
-                Image(systemName: compact ? "list.bullet" : "calendar")
-                    .frame(width: 48, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel(compact ? "Liste öffnen" : "Tagesroute anzeigen")
-            .accessibilityIdentifier(compact ? "map-day-list" : "map-day-overview")
-            grabber
-            if compact {
-                closeHeaderButton
-            } else {
-                Button {
-                    if full { editing = false }
-                    toggleGrabber()
-                } label: {
-                    Image(systemName: full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                        .frame(width: 48, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(full ? "Verkleinern" : "Vergrößern")
-                .accessibilityIdentifier("map-list-resize")
-            }
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .padding(.horizontal, 10)
-        .foregroundStyle(palette.link)
-        .buttonStyle(.plain)
-    }
-
     private var grabber: some View {
         Capsule().fill(Stitch.inkSoft.opacity(0.4)).frame(width: 40, height: 5)
-            .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch)
+            .padding(.top, Stitch.Space.xs)
+            .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .top)
             .contentShape(Rectangle())
             .gesture(grabberGesture)
             .accessibilityElement()
@@ -410,8 +307,7 @@ struct PlacesDrawer: View {
                 switch detent {
                 case .full: move(to: .half)
                 case .half: move(to: .collapsed)
-                case .collapsed: move(to: .hidden)
-                case .hidden: break
+                case .collapsed: break
                 }
             @unknown default: break
             }
@@ -448,7 +344,6 @@ struct PlacesDrawer: View {
     private var visiblePlaces: [Place] { store.franked.filter { filter.matches($0.category) && matchesQuery($0) } }
 
     private var sections: [Section] {
-        let calendar = clock?.calendar ?? store.tripCalendar
         let today = calendar.todayInTrip
         var result: [Section] = []
         // Die Unterkunft zuerst: Unterwegs ist ihre Adresse das, was man am häufigsten sucht.
@@ -491,47 +386,114 @@ struct PlacesDrawer: View {
         }
     }
 
-    private func drawerList(includesHeader: Bool) -> some View {
+    private var drawerList: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if includesHeader {
-                        headerIdentity
-                            .padding(.bottom, Stitch.Space.s)
-                    }
-                    ForEach(listItems) { item in
-                        switch item {
-                        case .section(let section, let topSpacing):
-                            sectionHeader(section)
-                                .padding(.top, topSpacing)
-                        case .place(let stop):
-                            PlaceRow(stop: stop, root: store.root, selected: selectedID == stop.id, onPaper: listOnPaper,
-                                     onShow: { onShow(stop.place) }, onDetails: { onDetails(stop.place) })
-                                .padding(.top, Stitch.Space.s)
-                        }
-                    }
-                    if listOnPaper {
-                        Button { move(to: .half) } label: { Label("Karte wieder anzeigen", systemImage: "map") }
+                VStack(alignment: .leading, spacing: 0) {
+                    if let day { dayCard(day) } else { allDays }
+                    if !calendar.days.isEmpty && (!planned.isEmpty || !DayPlanPreview.agreedIdeas(in: store).isEmpty) {
+                        Button("Tage planen", systemImage: "wand.and.stars") { proposing = true }
                             .buttonStyle(StitchButton())
-                            .padding(.top, Stitch.Space.xl)
-                            .accessibilityIdentifier("map-show-map")
+                            .padding(.top, Stitch.Space.l)
+                            .accessibilityHint("Zeigt einen Vorschlag für alle Reisetage")
                     }
                 }
-                .scrollTargetLayout()
                 .padding(.horizontal, Stitch.Space.page)
-                .padding(.top, Stitch.Space.s)
                 .padding(.bottom, Stitch.Space.xl)
             }
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("map-places-list")
+            // Das Blatt schneidet die Liste unten ab, deshalb läuft sie dort aus.
+            .overlay(alignment: .bottom) { WeicherRand(color: Stitch.paper, height: 32).ignoresSafeArea(edges: .bottom) }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if detent == .full && !isLandscape {
+                    Button { move(to: .half) } label: {
+                        // In sehr großer Schrift reicht ein Wort, sonst nimmt der Knopf der Liste den Platz.
+                        Label(dynamicTypeSize.isAccessibilitySize ? "Karte" : "Karte wieder anzeigen", systemImage: "map")
+                    }
+                        .buttonStyle(StitchButton())
+                        .accessibilityLabel("Karte wieder anzeigen")
+                        .accessibilityIdentifier("map-show-map")
+                        .padding(.horizontal, Stitch.Space.page)
+                        .padding(.top, Stitch.Space.xs)
+                        .padding(.bottom, Stitch.Space.s)
+                        .background(Stitch.paper)
+                }
+            }
             .onChange(of: selectionRequest) { _, _ in
                 updateListPosition(using: proxy)
             }
             .onChange(of: detent) { _, _ in
                 updateListPosition(using: proxy)
             }
+            // Die Karte öffnet erst ohne, dann mit Tag. Der Sprung zu heute zählt erst, wenn „Alle“ zu sehen ist.
+            .onChange(of: day) { _, _ in
+                pendingInitialScrollTarget = nil
+                initialScrollApplied = false
+            }
+            // Während die Tageskarte zur ganzen Liste wechselt, geht der Sprung ins Leere. Darum erst danach.
+            .task(id: day) {
+                guard day == nil else { return }
+                try? await Task.sleep(for: .milliseconds(reduceMotion ? 50 : 450))
+                guard !Task.isCancelled else { return }
+                updateListPosition(using: proxy)
+            }
             .onAppear {
                 updateListPosition(using: proxy)
+            }
+        }
+    }
+
+    /// Die Halte des gewählten Tages in einer Karte, mit denselben Nummern wie auf der Karte darüber.
+    @ViewBuilder private func dayCard(_ day: TripDay) -> some View {
+        let stops = dayStops(day)
+        let next = store.plan(for: day).first { !$0.visited }?.id
+        let order = store.plan(for: day).map(\.id)
+        if stops.isEmpty {
+            Text(filter == .all && query.isEmpty ? "Dieser Tag ist noch frei." : "An diesem Tag passt nichts zur Suche.")
+                .schrift(.text).foregroundStyle(Stitch.inkSoft)
+                .padding(.vertical, Stitch.Space.s)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(stops) { stop in
+                    let isNext = stop.id == next
+                    if stop.id != stops.first?.id { Rectangle().fill(Stitch.line).frame(height: 1) }
+                    Button { onDetails(stop.place) } label: {
+                        HaltZeile(number: (order.firstIndex(of: stop.id) ?? 0) + 1, stop: stop, next: isNext,
+                                  detail: stop.place.visited ? "Besucht" : isNext ? "Als Nächstes" : stop.place.category, showsArrow: true)
+                            .padding(.horizontal, Stitch.Space.m)
+                            .background(selectedID == stop.id ? ReiseStil.auswahl : .clear)
+                    }
+                    .buttonStyle(ZeilenDruck())
+                    .contextMenu {
+                        if stop.place.coordinate != nil {
+                            Button("Route", systemImage: "figure.walk") { openWalkingRoute(to: stop.place) }
+                            Button("Auf der Karte zeigen", systemImage: "mappin.and.ellipse") { onShow(stop.place) }
+                        }
+                    }
+                    .accessibilityAddTraits(selectedID == stop.id ? .isSelected : [])
+                    .accessibilityHint("Öffnet die Ortsdetails")
+                    .accessibilityIdentifier("place-row-\(stop.id)")
+                    .id(stop.id)
+                }
+            }
+            .background(Stitch.card)
+            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+        }
+    }
+
+    private var allDays: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(listItems) { item in
+                switch item {
+                case .section(let section, let topSpacing):
+                    sectionHeader(section)
+                        .padding(.top, topSpacing)
+                case .place(let stop):
+                    PlaceRow(stop: stop, root: store.root, selected: selectedID == stop.id, onPaper: true,
+                             onShow: { onShow(stop.place) }, onDetails: { onDetails(stop.place) })
+                        .padding(.top, Stitch.Space.s)
+                }
             }
         }
     }
@@ -575,10 +537,10 @@ struct PlacesDrawer: View {
     private func updateListPosition(using proxy: ScrollViewProxy) {
         guard listIsVisible else { return }
         if revealPendingSelection(using: proxy) { return }
-        guard !initialScrollApplied,
+        guard !initialScrollApplied, day == nil,
               selectionRequest == 0,
               selectedID == nil,
-              let today = (clock?.calendar ?? store.tripCalendar).todayInTrip else { return }
+              let today = calendar.todayInTrip else { return }
         let targetID = "section-day-\(today.rawValue)"
         let expectedFilter = filter.rawValue
         guard sections.contains(where: { $0.id == targetID }) else { return }
@@ -606,11 +568,11 @@ struct PlacesDrawer: View {
     @ViewBuilder private func sectionHeader(_ section: Section) -> some View {
         if section.stops.isEmpty {
             let date = Text(section.title)
-            let title = section.isToday ? Text("\(Text("Heute").foregroundStyle(palette.link)) \(date)") : date
-            let status = Text("Noch frei").font(.subheadline)
+            let title = section.isToday ? Text("\(Text("Heute").foregroundStyle(Stitch.action)) \(date)") : date
+            let status = Text("Noch frei").font(AlbumSchrift.neben.font)  // bleibt Text für die Einbettung
             Text("\(title)\n\(status)")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(palette.ink)
+                .schrift(.abschnitt)
+                .foregroundStyle(Stitch.ink)
                 .lineSpacing(Stitch.Space.xxs)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -631,14 +593,14 @@ struct PlacesDrawer: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Stitch.Space.xs))
         return layout {
             HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.xs) {
-                if section.isToday { Text("Heute").foregroundStyle(palette.link) }
-                Text(section.title).foregroundStyle(palette.ink)
+                if section.isToday { Text("Heute").foregroundStyle(Stitch.action) }
+                Text(section.title).foregroundStyle(Stitch.ink)
             }
-            .font(Stitch.Face.section)
+            .schrift(.abschnitt)
             if !stacked { Spacer(minLength: 0) }
             Text(status)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(palette.ink)
+                .schrift(.klein)
+                .foregroundStyle(Stitch.ink)
                 .fixedSize(horizontal: !stacked, vertical: true)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -653,7 +615,7 @@ struct PlacesDrawer: View {
 
     private var editList: some View {
         List {
-            ForEach(store.tripCalendar.days) { day in
+            ForEach(day.map { [$0] } ?? store.tripCalendar.days) { day in
                 let places = store.plan(for: day)
                 SwiftUI.Section(store.tripCalendar.dayTitle(day)) {
                     if places.isEmpty { Text("Noch frei").foregroundStyle(DrawerAccessibilityColors.secondary) }
@@ -667,12 +629,12 @@ struct PlacesDrawer: View {
                 .listRowBackground(Stitch.card)
             }
             let outside = planned.filter { $0.plannedDate.map { !store.tripCalendar.contains($0) } == true }
-            if !outside.isEmpty {
+            if day == nil && !outside.isEmpty {
                 SwiftUI.Section("Außerhalb der Reise") { ForEach(outside) { editRow($0) } }
                     .listRowBackground(Stitch.card)
             }
             let open = planned.filter { $0.plannedDate == nil }
-            if !open.isEmpty {
+            if day == nil && !open.isEmpty {
                 SwiftUI.Section("Noch ohne Tag") { ForEach(open) { editRow($0) } }
                     .listRowBackground(Stitch.card)
             }
@@ -686,15 +648,15 @@ struct PlacesDrawer: View {
             ReiseOrtsbild(place: place, root: store.root, width: 120).frame(width: Stitch.Size.thumb, height: Stitch.Size.thumb)
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous))
                 .accessibilityHidden(true)
-            Text(place.title).font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
+            Text(place.title).schrift(.text.semibold).foregroundStyle(Stitch.ink)
             Spacer(minLength: 0)
             DayMenu(place: place)
         }
     }
 }
 
-/// Ein Ort als Zeile: kleine Marke, Name in Serif, Art und Tageszeit; darunter Route und Tag.
-/// Tippen zeigt ihn auf der Karte, der Pfeil öffnet das Detail.
+/// Ein Ort als Zeile; darunter Route, Tag und „Karte“.
+/// Tippen öffnet wie überall die Details.
 private struct PlaceRow: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -706,49 +668,28 @@ private struct PlaceRow: View {
     var onShow: () -> Void
     var onDetails: () -> Void
     private var place: Place { stop.place }
-    /// Breite des Vorschaubilds. Die Aktionszeile rückt um Bild und Abstand ein, damit sie unter dem Namen beginnt.
-    private let thumbWidth: CGFloat = 52
 
     var body: some View {
         let largeType = dynamicTypeSize.isAccessibilitySize
         let actions = largeType
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
-            : AnyLayout(HStackLayout(spacing: Stitch.Space.l))
+            : AnyLayout(HStackLayout(spacing: Stitch.Space.m))
         VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            HStack(spacing: Stitch.Space.s) {
-                Button(action: onShow) {
-                    HStack(spacing: Stitch.Space.s) {
-                        if !largeType {
-                            ReiseOrtsbild(place: place, root: root, width: 160)
-                                .frame(width: thumbWidth, height: 56)
-                                .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
-                                .accessibilityHidden(true)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: Stitch.Space.xs) {
-                                Text(place.title).font(Stitch.Face.place(22, relativeTo: .title3)).foregroundStyle(Stitch.ink)
-                                    .multilineTextAlignment(.leading).lineLimit(largeType ? nil : 2)
-                                if place.visited {
-                                    Image(systemName: "checkmark.seal.fill").foregroundStyle(Stitch.inkSoft).accessibilityLabel("Besucht")
-                                }
-                            }
-                            Text(meta).font(.footnote).foregroundStyle(stop.note == nil ? DrawerAccessibilityColors.secondary : DrawerAccessibilityColors.accent)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
+            HStack(spacing: Stitch.Space.xxs) {
+                Button(action: onDetails) {
+                    OrtInhalt(place: place, root: root, subtitle: meta,
+                              subtitleColor: stop.note == nil ? DrawerAccessibilityColors.secondary : DrawerAccessibilityColors.accent,
+                              visited: place.visited)
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint(place.coordinate == nil ? "Keine Kartenposition verfügbar; öffnet die Ortsdetails" : "Zeigt den Ort auf der Karte")
+                .buttonStyle(ZeilenDruck())
+                .accessibilityHint("Öffnet die Ortsdetails")
                 .accessibilityIdentifier("place-row-\(place.id)")
                 Button(action: onDetails) {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
+                    ZeilenPfeil()
                         .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(RundDruck())
                 .accessibilityLabel("Details zu \(place.title)")
                 .accessibilityIdentifier("place-details-\(place.id)")
             }
@@ -758,9 +699,14 @@ private struct PlaceRow: View {
                         .buttonStyle(TextActionButton(tint: DrawerAccessibilityColors.accent))
                 }
                 if place.category != "Unterkunft" { DayMenu(place: place) }
+                if place.coordinate != nil {
+                    Button(action: onShow) { Label("Karte", systemImage: "mappin.and.ellipse") }
+                        .buttonStyle(TextActionButton(tint: DrawerAccessibilityColors.accent))
+                        .accessibilityLabel("\(place.title) auf der Karte zeigen")
+                        .accessibilityIdentifier("place-show-\(place.id)")
+                }
                 if !largeType { Spacer(minLength: 0) }
             }
-            .padding(.leading, largeType ? 0 : thumbWidth + Stitch.Space.s)
         }
         .padding(Stitch.Space.s)
         .background(onPaper ? Stitch.card : Stitch.paper,
@@ -777,12 +723,14 @@ private struct PlaceRow: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// „Sehenswert · vormittags · bis 18:00“ – nur was stimmt; Unbekanntes bleibt weg.
+    /// „Sehenswert · 10:06 · bis 18:00“ – nur was stimmt; Unbekanntes bleibt weg.
     private var meta: String {
         var parts = [place.category]
-        if !stop.slot.isEmpty { parts.append(stop.slot) }
+        if let minute = stop.arrivalMinute { parts.append(SunArcScale.label(minute)) }
+        else if !stop.slot.isEmpty { parts.append(stop.slot) }
         if let note = stop.note { parts.append(note) } else if let hint = closingHint { parts.append(hint) }
-        return parts.joined(separator: " · ")
+        return parts.filter { !$0.isEmpty }.map { $0.replacingOccurrences(of: " ", with: "\u{00a0}") }
+            .joined(separator: " · ")
     }
 
     private var calendar: TripCalendar { store.tripCalendar }
@@ -802,7 +750,7 @@ struct DayMenu: View {
     let place: Place
     var body: some View {
         Menu {
-            Picker("Tag", selection: Binding(get: { place.plannedDate }, set: { store.assign(place, toDate: $0) })) {
+            Picker("Tag", selection: Binding(get: { place.plannedDate }, set: { store.assign(place, toDate: $0); Haptik.ablegen() })) {
                 Text("Noch ohne Tag").tag(nil as TripDay?)
                 if let date = place.plannedDate, !calendar.contains(date) {
                     Text("\(calendar.dayTitle(date)) · außerhalb").tag(Optional(date))
@@ -811,7 +759,7 @@ struct DayMenu: View {
             }
         } label: {
             Label(label, systemImage: "calendar")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(DrawerAccessibilityColors.accent)
+                .schrift(.neben.semibold).foregroundStyle(DrawerAccessibilityColors.accent)
                 .frame(minHeight: Stitch.Size.touch)
         }
         .accessibilityLabel(place.plannedDate.map { "Tag ändern, jetzt \(calendar.dayTitle($0))" }

@@ -7,8 +7,6 @@ enum ReiseStil {
     static let sekundaer = Stitch.dynamic(light: (96, 96, 106), dark: (184, 187, 200))
     static let link = Stitch.dynamic(light: (41, 36, 72), dark: (204, 198, 255))
     static let auswahl = Stitch.dynamic(light: (233, 232, 230), dark: (52, 54, 72))
-    static let titel = Font.custom("Inter", size: 36, relativeTo: .largeTitle).weight(.bold)
-    static let ort = Font.custom("TimesNewRomanPSMT", size: 41, relativeTo: .largeTitle)
 
     static func zeitraum(_ trip: TripInfo, includeYear: Bool = false) -> String? {
         let year = includeYear || trip.startDate?.rawValue.prefix(4) != trip.endDate?.rawValue.prefix(4)
@@ -27,9 +25,7 @@ struct ReiseMotiv: View {
         switch StudioCity(destination) {
         case .prag: return thumbnail ? "ReisePragMini" : "ReisePrag"
         case .paris: return thumbnail ? "StudioParis" : "ReiseParis"
-        case .porto: return "ReisePorto"
-        case .luzern: return "ReiseLuzern"
-        case .other: return "ReiseSee"
+        case .landscape(let name): return name
         }
     }
 
@@ -71,16 +67,16 @@ struct ReiseKontext: View {
         layout {
             ReiseMotiv(destination: city, thumbnail: true)
                 .frame(width: 64, height: 68)
-                .clipShape(RoundedRectangle(cornerRadius: 17))
+                .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small))
             VStack(alignment: .leading, spacing: 4) {
-                Text(store.tripName).font(Stitch.Face.place(30, relativeTo: .title))
-                    .tracking(-0.65).foregroundStyle(ReiseStil.tinte)
+                Text(store.tripName).schrift(.ort)
+                    .foregroundStyle(ReiseStil.tinte)
                 if people {
                     let names = ReiseInitialen.companions(store.data.trip.travelers ?? [], me: store.me)
                     Text((names + ["Du"]).joined(separator: ", "))
-                        .font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                        .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                 } else if let dates = ReiseStil.zeitraum(store.data.trip) {
-                    Text(dates).font(Stitch.Face.footnote).foregroundStyle(ReiseStil.sekundaer)
+                    Text(dates).schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -91,16 +87,37 @@ struct ReiseKontext: View {
     }
 }
 
-private enum StudioCity {
-    case prag, paris, porto, luzern, other
+/// Städte mit eigenem Bild. Neue Motive entstehen in `Design/Stadtmotive`; alle anderen Ziele zeigen den See.
+private enum StudioCity: Equatable {
+    case prag, paris
+    case landscape(String)
+
+    private static let motifs: [String: String] = [
+        "porto": "ReisePorto", "oporto": "ReisePorto",
+        "luzern": "ReiseLuzern", "lucerne": "ReiseLuzern",
+        "rom": "ReiseRom", "rome": "ReiseRom", "roma": "ReiseRom",
+        "barcelona": "ReiseBarcelona",
+        "lissabon": "ReiseLissabon", "lisbon": "ReiseLissabon", "lisboa": "ReiseLissabon",
+        "london": "ReiseLondon",
+        "amsterdam": "ReiseAmsterdam",
+        "kopenhagen": "ReiseKopenhagen", "copenhagen": "ReiseKopenhagen", "københavn": "ReiseKopenhagen", "kobenhavn": "ReiseKopenhagen",
+        "budapest": "ReiseBudapest",
+        "tokio": "ReiseTokio", "tokyo": "ReiseTokio",
+        "berlin": "ReiseBerlin",
+        "wien": "ReiseWien", "vienna": "ReiseWien",
+        "istanbul": "ReiseIstanbul", "istambul": "ReiseIstanbul",
+        "madrid": "ReiseMadrid",
+        "dubrovnik": "ReiseDubrovnik",
+        "mexiko-stadt": "ReiseMexiko", "mexiko stadt": "ReiseMexiko", "mexico city": "ReiseMexiko",
+        "ciudad de méxico": "ReiseMexiko", "ciudad de mexico": "ReiseMexiko", "cdmx": "ReiseMexiko"
+    ]
 
     init(_ destination: String) {
-        switch destination.split(separator: ",").first?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        let name = destination.split(separator: ",").first?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        switch name {
         case "prag", "praha", "prague": self = .prag
         case "paris": self = .paris
-        case "porto", "oporto": self = .porto
-        case "luzern", "lucerne": self = .luzern
-        default: self = .other
+        default: self = .landscape(Self.motifs[name] ?? "ReiseSee")
         }
     }
 }
@@ -116,16 +133,14 @@ struct StudioArtwork: View {
         switch StudioCity(destination) {
         case .prag: return "StudioPrag" + light
         case .paris: return "StudioParis" + light
-        case .porto: return "ReisePorto"
-        case .luzern: return "ReiseLuzern"
-        case .other: return "ReiseSee"
+        case .landscape(let name): return name
         }
     }
 
     var body: some View {
         GeometryReader { geo in
             let city = StudioCity(destination)
-            let landscape = city == .other || city == .porto || city == .luzern
+            let landscape = city != .prag && city != .paris
             let height = portrait && landscape ? min(geo.size.height, geo.size.width * 1.08) : geo.size.height
             let offset = portrait && landscape ? max(0, 2 * height - geo.size.width) * 0.30 : 0
             Image(asset).resizable().scaledToFill()
@@ -158,10 +173,18 @@ struct StudioPeople: View {
 
 struct ReiseInitialen: View {
     let names: [String]
+    @Environment(\.colorScheme) private var colorScheme
 
     static func companions(_ travelers: [String], me: String) -> [String] {
-        var seen = Set(["wir", "ich", "du", me.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()])
-        return travelers.compactMap {
+        let own = me.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var seen = Set(["wir", "ich", "du", own])
+        var others = travelers
+        // Aus einer Buchung kommt „Mia Muster“, in der App heißt dieselbe Person „Mia“. Sie ist „Du“ und steht nicht doppelt da.
+        if !others.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == own }),
+           let booked = others.firstIndex(where: { TravelLedger.isSamePerson($0, me) }) {
+            others.remove(at: booked)
+        }
+        return others.compactMap {
             let name = $0.trimmingCharacters(in: .whitespacesAndNewlines)
             return !name.isEmpty && seen.insert(name.lowercased()).inserted ? name : nil
         }
@@ -174,15 +197,17 @@ struct ReiseInitialen: View {
                      ? Color(red: 0.91, green: 0.855, blue: 0.784)
                      : Color(red: 0.827, green: 0.875, blue: 0.886))
             }
-            mark("Du", color: Color(red: 0.09, green: 0.09, blue: 0.12))
+            mark("Du", color: isMeColor, isMe: true)
         }
         .accessibilityHidden(true)
     }
 
-    private func mark(_ text: String, color: Color) -> some View {
-        Text(text).font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(text == "Du" ? .white : Color(white: 0.09))
-            .frame(width: 32, height: 32)
+    private var isMeColor: Color { ReiseStil.tinte }
+
+    private func mark(_ text: String, color: Color, isMe: Bool = false) -> some View {
+        Text(text).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .foregroundStyle(isMe ? ReiseStil.papier : Color(white: 0.09))
+            .frame(minWidth: 32, minHeight: 32)
             .background(color, in: Circle())
             .overlay(Circle().stroke(ReiseStil.papier, lineWidth: 2))
     }
@@ -239,7 +264,7 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
                 let compact = heightClass == .compact && !type.isAccessibilitySize
                 let split = compact && Header.self != EmptyView.self && geo.size.width >= 560
                 ScrollView {
-                    let layout = split ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 12))
+                    let layout = split ? AnyLayout(HStackLayout(spacing: Stitch.Space.m)) : AnyLayout(VStackLayout(spacing: Stitch.Space.s))
                     layout {
                         if split {
                             VStack(spacing: 8) { header; details }
@@ -260,7 +285,9 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
             }
             actions
                 .padding(.horizontal, Stitch.Space.page)
-                .padding(.vertical, Stitch.Space.xs)
+                .padding(.top, Stitch.Space.xs)
+                .overlay(alignment: .top) { WeicherRand().offset(y: -24) }
+                .meldetFesteHoehe()
         }
         .foregroundStyle(ReiseStil.tinte)
         .background(ReiseStil.papier.ignoresSafeArea())
@@ -271,26 +298,25 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
         let ink = StudioArtwork.night
         return VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: compact ? 10 : type.isAccessibilitySize ? 54 : 84)
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 Text(title)
-                    .font(Stitch.Face.place(compact ? 29 : 41, relativeTo: .largeTitle))
-                    .tracking(-0.9)
+                    .schrift(compact ? .ort : .ortGross)
                     .accessibilityAddTraits(.isHeader)
                 Text(message)
-                    .font(Stitch.Face.subheadline)
+                    .schrift(.neben)
                     .lineSpacing(compact ? 1 : 3)
                     .foregroundStyle(.white.opacity(0.94))
                 if let link {
-                    Rectangle().fill(.white.opacity(0.32)).frame(height: 1).padding(.top, 5)
+                    Rectangle().fill(.white.opacity(0.32)).frame(height: 1).padding(.top, Stitch.Space.xs)
                     Button(action: link.action) {
-                        HStack(spacing: 10) {
+                        HStack(spacing: Stitch.Space.xs) {
                             Image(systemName: link.symbol)
                             Text(link.title).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
                         }
-                        .font(Stitch.Face.headline)
-                        .frame(minHeight: 44)
+                        .schrift(.text.semibold)
+                        .frame(minHeight: Stitch.Size.touch)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -299,8 +325,8 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.bottom, link == nil ? 22 : 12)
+            .padding(.horizontal, Stitch.Space.page)
+            .padding(.bottom, link == nil ? Stitch.Space.l : Stitch.Space.s)
             .foregroundStyle(.white)
             .background {
                 LinearGradient(colors: [ink.opacity(0), ink.opacity(0.73), ink],
@@ -313,6 +339,6 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
             StudioArtwork(destination: destination, variant: variant, portrait: true)
                 .overlay(ink.opacity(compact || type.isAccessibilitySize ? 0.44 : 0.06))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 29, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
     }
 }

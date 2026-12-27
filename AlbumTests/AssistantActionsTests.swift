@@ -63,6 +63,27 @@ final class AssistantActionsTests: XCTestCase {
         XCTAssertEqual(store.data.places.first(where: { $0.id == "untouched" })?.note, "Notiz der anderen Person")
     }
 
+    func testAnswerFromAnEarlierSessionExplainsItself() async {
+        let store = makeStore([place("a")])
+        do {
+            try await AssistantSession(store: store).applyPlan([day(5, "a")], messageID: "von-gestern")
+            XCTFail("Ein Vorschlag ohne bekannten Reisestand darf nichts ändern")
+        } catch {
+            XCTAssertEqual(error as? AssistantActions.ActionError, .expiredAnswer)
+        }
+        XCTAssertNil(store.data.places.first?.plannedDate)
+    }
+
+    func testDayAssignmentsLeaveDeletedPlacesAndClosedTripsAlone() {
+        var deleted = place("deleted"); deleted.deleted = true
+        let store = makeStore([place("a"), deleted])
+        let date = TripDay(rawValue: "2026-10-05")
+        XCTAssertFalse(store.applyAssistantDayAssignments([.init(placeID: "deleted", date: date, dayOrder: 0)]))
+        store.stopOwnedCallbacks()
+        XCTAssertFalse(store.applyAssistantDayAssignments([.init(placeID: "a", date: date, dayOrder: 0)]))
+        XCTAssertTrue(store.data.places.allSatisfy { $0.plannedDate == nil })
+    }
+
     func testApplyRejectsUnknownDuplicateUnfrankedDeletedAndUnlocatedPlaces() throws {
         var deleted = place("deleted"); deleted.deleted = true
         let store = makeStore([place("good"), place("unfranked", franked: false), deleted, Place(id: "unlocated", title: "unlocated", franked: true)])

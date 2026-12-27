@@ -5,6 +5,10 @@ enum TageslichtMetrics {
     static let inset: CGFloat = 16
     static let radius: CGFloat = 30
     static let hit: CGFloat = 44
+    /// Der runde Plus-Knopf neben der Leiste.
+    static let plus: CGFloat = 56
+    /// Luft über und unter der Leiste.
+    static let dockAbstand: CGFloat = 6
     static let change = Animation.easeInOut(duration: 0.35)
 
     static func title(_ size: CGFloat, relativeTo style: Font.TextStyle = .largeTitle) -> Font {
@@ -199,7 +203,7 @@ private struct TageslichtTheme: ViewModifier {
         content
             .environment(\.tageslichtPalette, palette)
             .preferredColorScheme(scheme)
-            .tint(palette.link)
+            .tint(ReiseStil.link)
             .animation(reduceMotion ? nil : TageslichtMetrics.change, value: appearance)
             .onChange(of: automatic?.darkness, initial: true) {
                 lastScheme = automatic?.scheme(previous: lastScheme)

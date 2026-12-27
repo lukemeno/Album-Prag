@@ -214,13 +214,51 @@ function quotaError(code: string): PlaceRatingError {
   return new PlaceRatingProviderError();
 }
 
+export const MAX_PLACE_RATING_BODY_BYTES = 16 * 1024;
+
+async function readBoundedBody(request: Request, maxBytes: number): Promise<Uint8Array> {
+  const rawLength = request.headers.get("content-length");
+  if (rawLength !== null) {
+    const contentLength = Number(rawLength);
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      throw new PlaceRatingError("Die Anfrage ist zu groß.", "request_too_large", 413);
+    }
+  }
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new PlaceRatingError("Die Anfrage ist zu groß.", "request_too_large", 413);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged;
+}
+
 export function createPlaceRatingHandler(deps: PlaceRatingHandlerDependencies) {
   return async (request: Request): Promise<Response> => {
     if (request.method !== "POST") return new Response(null, { status: 405, headers: { "Cache-Control": "no-store" } });
     try {
       const auth = await deps.authenticate(request);
+      const rawBytes = await readBoundedBody(request, MAX_PLACE_RATING_BODY_BYTES);
       let body: unknown;
-      try { body = JSON.parse(new TextDecoder().decode(new Uint8Array(await request.arrayBuffer()))); }
+      try { body = JSON.parse(new TextDecoder().decode(rawBytes)); }
       catch { throw new PlaceRatingValidationError("Ungültiges JSON"); }
       const input = parsePlaceRatingRequest(body);
       const key = deps.getKey();

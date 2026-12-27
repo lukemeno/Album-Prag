@@ -27,6 +27,19 @@ final class TodayPresentationTests: XCTestCase {
         XCTAssertFalse(plan.stops[1].place.visited)
     }
 
+    func testNextStopMovesOnWhenNobodyMarksVisits() {
+        let minutes: [Int] = [600, 720, 900]
+        let stops: [PlanStop] = minutes.map {
+            PlanStop(place: Place(id: "\($0)", title: "Halt"), slot: "", arrivalMinute: $0, durationMinutes: 45)
+        }
+        XCTAssertEqual(stops.nextOpen(at: 540)?.id, "600")
+        XCTAssertEqual(stops.nextOpen(at: 610)?.id, "600")
+        XCTAssertEqual(stops.nextOpen(at: 700)?.id, "720")
+        XCTAssertEqual(stops.nextOpen(at: 730)?.id, "720")
+        XCTAssertEqual(stops.nextOpen(at: 1200)?.id, "900", "Der letzte Halt bleibt erreichbar, bis er abgehakt ist")
+        XCTAssertEqual(stops.nextOpen(at: nil)?.id, "600")
+    }
+
     func testOtherDayStartsWithFirstStopEvenWithoutAnArrivalTime() throws {
         let before = try plan(at: "2026-10-03T08:00:00Z")
         let first = PlanStop(place: Place(id: "untimed", title: "Frühstück"), slot: "morgens")

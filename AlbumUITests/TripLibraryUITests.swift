@@ -53,7 +53,7 @@ final class TripLibraryUITests: XCTestCase {
         XCTAssertFalse(app.textFields["trip-create-title"].exists, "Beim Anlegen gibt es nur ein Feld")
         destinationField.tap()
         destinationField.typeText(destination)
-        if !withDates { tap("Weiß ich noch nicht", in: app) }
+        app.chooseTripDates(withDates ? "Zeitraum wählen" : "Weiß ich noch nicht")
         tap("trip-create-save", in: app)
     }
 
@@ -141,7 +141,8 @@ final class TripLibraryUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 6))
         let list = app.buttons["native-ideas-list"].firstMatch
         let add = app.buttons["native-new-place"].firstMatch
-        XCTAssertLessThanOrEqual(list.frame.maxX, add.frame.minX + 1)
+        // Die Liste steht im Kopf, das Plus unten neben der Leiste.
+        XCTAssertLessThanOrEqual(list.frame.maxY, add.frame.minY)
         if card.frame.maxY > dock[1].frame.minY {
             let origin = card.frame.minY
             app.swipeUp()
@@ -151,12 +152,69 @@ final class TripLibraryUITests: XCTestCase {
             for _ in 0..<3 where card.frame.maxY > dock[1].frame.minY { app.swipeUp() }
             XCTAssertTrue(card.exists)
             capture("studio-large-text", from: app)
+            // Unter der Karte folgen noch die Richtungen. Erst wenn auch sie zu sehen sind, zählt der Wisch.
+            let undo = app.buttons["native-decide-undo"]
             let start = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.48))
-            start.press(forDuration: 0.08, thenDragTo: start.withOffset(.init(dx: 0, dy: -162)))
-            XCTAssertTrue(app.buttons["native-decide-undo"].waitForExistence(timeout: 4),
+            for _ in 0..<4 where !undo.exists {
+                start.press(forDuration: 0.08, thenDragTo: start.withOffset(.init(dx: 0, dy: -162)))
+                _ = undo.waitForExistence(timeout: 2)
+            }
+            XCTAssertTrue(undo.exists,
                           "Am Ende der Karte soll der nächste Wisch nach oben die Idee zurücklegen")
             XCTAssertFalse(card.exists)
         }
+    }
+
+    private func openPragueExample() -> XCUIApplication {
+        let app = launch()
+        tap("library-examples", in: app)
+        let prague = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library-trip-' AND label CONTAINS 'Prag'")).firstMatch
+        XCTAssertTrue(prague.waitForExistence(timeout: 10))
+        prague.tap()
+        return app
+    }
+
+    func testLocalAssistantOpensDayPlan() {
+        let app = openPragueExample()
+        app.openAssistant()
+        tap("assistant-plan-day", in: app)
+        XCTAssertTrue(app.scrollViews["day-plan-preview-list"].waitForExistence(timeout: 5))
+        let apply = app.buttons["day-plan-apply"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: apply)
+        wait(for: [ready], timeout: 20)
+        tap("Abbrechen", in: app)
+        XCTAssertTrue(app.textFields["assistant-input"].waitForExistence(timeout: 5))
+    }
+
+    func testPopulatedDayOpensPlanPreviewWithoutReordering() {
+        let app = openPragueExample()
+        let days = app.buttons.matching(identifier: "native-tab-day").allElementsBoundByIndex.filter(\.isHittable)
+        XCTAssertEqual(days.count, 1)
+        days.first?.tap()
+        XCTAssertTrue(app.buttons["studio-day-map"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["studio-day-plan"].exists, "Der Beispieltag enthält mehrere Stopps")
+        let propose = app.buttons["native-dayplan-propose"]
+        XCTAssertTrue(propose.waitForExistence(timeout: 5))
+        XCTAssertTrue(propose.isHittable, "Die Planung muss ohne Umweg über Ordnen erreichbar sein")
+        capture("day-planning", from: app)
+        propose.tap()
+        let preview = app.scrollViews["day-plan-preview-list"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        let apply = app.buttons["day-plan-apply"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: apply)
+        wait(for: [ready], timeout: 20)
+        let stop = preview.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'St. Nikolaus'")).firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 5), "Die Vorschau muss den vorhandenen Prager Halt enthalten")
+        XCTAssertTrue(app.staticTexts["day-plan-scope"].exists)
+        XCTAssertTrue(app.staticTexts["day-plan-unchanged"].exists)
+        XCTAssertEqual(apply.label, "Fertig")
+        XCTAssertTrue(apply.isHittable)
+        capture("day-preview", from: app)
+        apply.tap()
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["studio-day-map"].waitForExistence(timeout: 5))
     }
 
     func testDayPlanMovesStopAndKeepsReorderedRoute() {
@@ -168,18 +226,31 @@ final class TripLibraryUITests: XCTestCase {
         XCTAssertEqual(days.count, 1)
         days.first?.tap()
         tap("studio-day-plan", in: app)
-        let down = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'dayplan-down-' AND label BEGINSWITH 'St. Nikolaus'")).firstMatch
-        XCTAssertTrue(down.waitForExistence(timeout: 8))
-        down.tap()
-        let up = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'dayplan-up-' AND label BEGINSWITH 'St. Nikolaus'")).firstMatch
-        XCTAssertTrue(down.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(up.exists)
-        tap("Schließen", in: app)
+        // „Ordnen“ macht aus demselben Screen die Liste mit Ziehgriffen.
+        let cells = app.cells
+        let row = cells.containing(.staticText, identifier: "St. Nikolaus").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertGreaterThan(cells.count, 1, "Zum Umsortieren werden mindestens zwei Halte benötigt")
+        let allCells = cells.allElementsBoundByIndex
+        let start = row.frame.midY
+        let targetCell: XCUIElement
+        if let below = allCells.filter({ $0.frame.midY > start + 4 }).min(by: { $0.frame.midY < $1.frame.midY }) {
+            targetCell = below
+        } else if let above = allCells.filter({ $0.frame.midY < start - 4 }).max(by: { $0.frame.midY < $1.frame.midY }) {
+            targetCell = above
+        } else {
+            return XCTFail("Keine Nachbarzeile zum Umsortieren gefunden\n\(app.debugDescription)")
+        }
+        let grip = row.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5))
+        // Genau auf der Mitte der Nachbarzeile entscheidet ein Pixel, ob sie Platz macht. Darum klar darüber hinaus ziehen.
+        let destination = targetCell.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: targetCell.frame.midY > start ? 0.9 : 0.1))
+        grip.press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.5)
+        XCTAssertNotEqual(row.frame.midY, start, accuracy: 4, "Die Reihenfolge hat sich geändert\n\(app.debugDescription)")
+        let moved = row.frame.midY
         tap("studio-day-plan", in: app)
-        XCTAssertTrue(up.waitForExistence(timeout: 8))
-        XCTAssertFalse(down.exists)
-        up.tap()
-        XCTAssertTrue(down.waitForExistence(timeout: 5))
+        tap("studio-day-plan", in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        XCTAssertEqual(row.frame.midY, moved, accuracy: 4, "Die neue Reihenfolge bleibt gespeichert")
     }
 
     func testStudioLaunchAndExampleSwipe() {
@@ -281,6 +352,50 @@ final class TripLibraryUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Nur in Paris")).firstMatch.waitForExistence(timeout: 8), app.debugDescription)
     }
 
+    /// Neue Reise ohne Datum: eine fertige Reise legt Zeitraum und Tagesplan in einem Schritt an.
+    func testReadyTripFillsNewTrip() {
+        let app = launch()
+        create("Paris", destination: "Paris", in: app)
+        XCTAssertTrue(app.buttons["trip-ready-trips"].waitForExistence(timeout: 8))
+        capture("ready-start", from: app)
+        tap("trip-ready-trips", in: app)
+        XCTAssertTrue(app.buttons["trend-trip-paris-drei-tage"].waitForExistence(timeout: 8))
+        capture("ready-trips", from: app)
+        tap("discovery-mode-trends", in: app)
+        XCTAssertTrue(app.buttons["trend-theme-all"].waitForExistence(timeout: 5))
+        capture("ready-places", from: app)
+        tap("discovery-mode-trips", in: app)
+        tap("trend-trip-paris-drei-tage", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["trend-start-date"].waitForExistence(timeout: 5))
+        capture("ready-detail", from: app)
+        tap("trend-adopt-plan", in: app)
+        XCTAssertTrue(app.staticTexts["trend-adopted"].waitForExistence(timeout: 5))
+        capture("ready-adopted", from: app)
+        tap("trend-done", in: app)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'today-day-'")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["trip-ready-trips"].exists)
+        capture("ready-plan", from: app)
+    }
+
+    /// Große Schrift: Texte brechen um, die Hauptaktion bleibt erreichbar.
+    func testReadyTripWithLargeText() {
+        let app = launch(largeText: true)
+        create("Tokio", destination: "Tokio", in: app)
+        capture("ready-large-start", from: app)
+        tap("trip-ready-trips", in: app)
+        XCTAssertTrue(app.buttons["trend-trip-tokio-drei-tage"].waitForExistence(timeout: 8))
+        capture("ready-large-trips", from: app)
+        tap("discovery-mode-trends", in: app)
+        XCTAssertTrue(app.buttons["trend-theme-all"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        capture("ready-large-places", from: app)
+        tap("discovery-mode-trips", in: app)
+        tap("trend-trip-tokio-drei-tage", in: app)
+        XCTAssertTrue(app.buttons["trend-adopt-plan"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["trend-adopt-plan"].isHittable)
+        capture("ready-large-detail", from: app)
+    }
+
     /// Ohne Datum kann man sofort Ideen sammeln und später den Zeitraum festlegen.
     func testTripDatesCanBeSetAfterCreation() {
         let app = launch()
@@ -288,13 +403,14 @@ final class TripLibraryUITests: XCTestCase {
         let idea = app.buttons["trip-add-idea"]
         let dates = app.buttons["native-set-dates"]
         XCTAssertTrue(idea.waitForExistence(timeout: 8))
+        XCTAssertTrue(dates.waitForExistence(timeout: 5))
         XCTAssertTrue(dates.isHittable)
         XCTAssertGreaterThan(idea.frame.midY, app.frame.height * 0.6)
         XCTAssertLessThanOrEqual(dates.frame.maxY, idea.frame.minY)
         XCTAssertLessThanOrEqual(idea.frame.maxY, app.buttons["native-tab-plan"].frame.minY)
         let ideaY = idea.frame.midY
         capture("open-trip", from: app)
-        for (tab, action) in [("ideas", "native-ideas-first"), ("album", "album-add-photos")] {
+        for (tab, action) in [("ideas", "native-ideas-first"), ("album", "album-empty-add-photos")] {
             tap("native-tab-" + tab, in: app)
             let button = app.buttons[action]
             XCTAssertTrue(button.waitForExistence(timeout: 5))
@@ -309,19 +425,17 @@ final class TripLibraryUITests: XCTestCase {
         capture("open-day", from: app)
         tap("native-tab-plan", in: app)
         XCTAssertFalse(app.buttons["native-open-dayplan"].exists, "Ohne Zeitraum kein leerer Reiseplan")
-        XCTAssertFalse(app.buttons["native-fab"].exists)
 
         tap("native-set-dates", in: app)
         XCTAssertTrue(app.navigationBars["Reise bearbeiten"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["trip-create-title"].value as? String, "Paris", "Bearbeiten startet mit den Werten der Reise")
-        XCTAssertTrue(app.buttons["Mit Daten"].isSelected, "„Zeitraum festlegen“ öffnet mit gewähltem Zeitraum")
+        XCTAssertTrue(app.buttons["Zeitraum wählen"].isSelected, "„Zeitraum festlegen“ öffnet mit gewähltem Zeitraum")
         tap("trip-create-save", in: app)
 
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'today-day-'")).firstMatch.waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["native-open-dayplan"].exists)
         XCTAssertFalse(app.buttons["trip-time-preview"].exists)
         XCTAssertFalse(dates.exists)
-        XCTAssertFalse(app.buttons["native-fab"].exists)
         XCTAssertTrue(idea.isHittable)
         XCTAssertGreaterThan(idea.frame.midY, app.frame.height * 0.7)
         capture("dates-set", from: app)
@@ -336,6 +450,53 @@ final class TripLibraryUITests: XCTestCase {
         let again = relaunched.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "library-trip-", "Paris")).firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 8))
         XCTAssertFalse(again.label.contains("Zeitraum offen"))
+    }
+
+    /// Wie ein Tipp in einer anderen App. `XCUIApplication.open` startet die App neu und schließt damit jedes offene Blatt.
+    private func openLink(_ url: URL) {
+        XCUIDevice.shared.system.open(url)
+        let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons
+            .matching(NSPredicate(format: "label IN %@", ["Öffnen", "Open"])).firstMatch
+        if confirm.waitForExistence(timeout: 2) { confirm.tap() }
+    }
+
+    /// Ein angetippter Link und jede Fehlermeldung müssen auch dann erscheinen, wenn gerade ein Blatt offen ist.
+    func testLinksAndErrorsAppearOverAnOpenSheet() throws {
+        let app = launch()
+        create("Lissabon", destination: "Lissabon", in: app)
+        tap("trip-back-library", in: app)
+        tap("library-profile", in: app)
+        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5), app.debugDescription)
+        openLink(try XCTUnwrap(URL(string: "album://orte/kaputt")))
+        let alert = app.alerts["Album"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), app.debugDescription)
+        capture("error-over-sheet", from: app)
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5), app.debugDescription)
+        openLink(try XCTUnwrap(URL(string: "album://orte/q1YqULKKjlYKyS8qSlVISVVwSs1JzVXSMbbQM7M0NDPQ0bXUMwLSBjpKwakZqXnF5alFJUqxsTpKZUpWhrUA")))
+        XCTAssertTrue(app.staticTexts["Torre de Belem"].waitForExistence(timeout: 10), app.debugDescription)
+        capture("link-over-sheet", from: app)
+    }
+
+    /// Entfernt, im Profil zurückgeholt, wieder da.
+    func testRemovedTripReturnsFromTrash() {
+        let app = launch()
+        create("Berlin", destination: "Berlin", in: app)
+        tap("trip-more-menu", in: app)
+        tap("trip-delete", in: app)
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Löschen"].tap()
+        tap("library-profile", in: app)
+        XCTAssertTrue(app.buttons["library-restore-trip"].waitForExistence(timeout: 5), app.debugDescription)
+        capture("trash-with-trip", from: app)
+        tap("library-restore-trip", in: app)
+        XCTAssertFalse(app.buttons["library-restore-trip"].waitForExistence(timeout: 2))
+        app.buttons["Fertig"].firstMatch.tap()
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "library-trip-", "Berlin")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), app.debugDescription)
+        card.tap()
+        XCTAssertTrue(app.buttons["trip-more-menu"].waitForExistence(timeout: 8))
     }
 
     /// Paket 3: Aus der geöffneten Reise heraus löschen – derselbe Ablauf wie in der Übersicht, danach „Deine Reisen“.
@@ -385,7 +546,9 @@ final class TripLibraryUITests: XCTestCase {
 
     /// Eigene Reise behält ihre Daten über einen Neustart, und die echte Ortssuche findet den Ort.
     /// Braucht Netz, deshalb nur mit `ALBUM_LIVE_SEARCH_QA`, das diese Prüfung selbst setzt.
-    func testNewTripKeepsItsDatesAndLiveSearchFindsThePlace() {
+    func testNewTripKeepsItsDatesAndLiveSearchFindsThePlace() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["ALBUM_RUN_LIVE_QA"] == "1",
+                          "Live-Netzsuche nur explizit ausführen")
         func start() -> XCUIApplication {
             let app = XCUIApplication()
             app.launchEnvironment["ALBUM_TEST_STORE"] = slot
@@ -458,7 +621,9 @@ final class TripLibraryUITests: XCTestCase {
         let paste = app.buttons["library-paste-invitation"]
         XCTAssertTrue(paste.waitForExistence(timeout: 8), app.debugDescription)
         paste.tap()
-        XCTAssertTrue(app.staticTexts["library-invitation-error"].waitForExistence(timeout: 5))
+        app.allowPaste()
+        XCTAssertTrue(app.staticTexts["library-invitation-error"].waitForExistence(timeout: 5),
+                      XCUIApplication(bundleIdentifier: "com.apple.springboard").debugDescription)
         capture("paste-no-invitation", from: app)
     }
 
@@ -562,5 +727,30 @@ final class TripLibraryUITests: XCTestCase {
         field.typeText("Alex")
         tap("Los geht’s", in: app)
         XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 8), app.debugDescription)
+    }
+}
+
+extension XCUIApplication {
+    /// Schließt erst die Tastatur und holt die Auswahl über den festen Knopf.
+    /// Sonst liegt sie dahinter, und der Tipp trifft „Reise erstellen“.
+    func chooseTripDates(_ choice: String) {
+        if keyboards.firstMatch.exists {
+            typeText("\n")
+            XCTAssertTrue(keyboards.firstMatch.waitForNonExistence(timeout: 4))
+        }
+        let option = buttons[choice]
+        let save = buttons["trip-create-save"]
+        XCTAssertTrue(option.waitForExistence(timeout: 8) && save.exists, debugDescription)
+        for _ in 0..<4 where option.frame.maxY > save.frame.minY { swipeUp() }
+        XCTAssertLessThanOrEqual(option.frame.maxY, save.frame.minY)
+        option.tap()
+    }
+
+    /// iOS fragt, bevor die App Fremdes aus der Zwischenablage liest.
+    func allowPaste() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons.matching(NSPredicate(
+            format: "label IN {'Einsetzen erlauben', 'Einfügen erlauben', 'Allow Paste'}")).firstMatch
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
     }
 }

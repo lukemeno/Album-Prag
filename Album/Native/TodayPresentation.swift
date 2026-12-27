@@ -84,6 +84,14 @@ struct TripDaylightHost: ViewModifier {
     var selectedDay: TripDay?
     private(set) var previewMinute: Int?
     private(set) var settledMinute: Int?
+    /// Liegt der zuletzt gewählte Tag nach dem vorigen? Daraus ergibt sich, von welcher Seite er hereinkommt.
+    private(set) var forward = true
+
+    /// Wahl durch die Person: Richtung merken, heute bleibt „live“.
+    func go(to day: TripDay, in calendar: TripCalendar) {
+        if let current = self.day(in: calendar) { forward = day >= current }
+        select(day == calendar.todayInTrip ? nil : day)
+    }
 
     func select(_ day: TripDay?) {
         selectedDay = day
@@ -130,11 +138,22 @@ struct TodayPresentation {
 
     func focus(previewMinute: Int?) -> PlanStop? {
         guard let minute = previewMinute else {
-            return isToday ? stops.first { !$0.place.visited } : stops.first
+            return isToday ? stops.nextOpen(at: clock.minute) : stops.first
         }
         return stops.first { stop in
             guard let start = stop.arrivalMinute else { return false }
             return start + (stop.durationMinutes ?? 1) > minute
         }
+    }
+}
+
+extension [PlanStop] {
+    /// Der nächste Halt, auch wenn unterwegs niemand „Besucht“ tippt: Hat ein späterer Halt schon begonnen,
+    /// ist der frühere vorbei. Nach dem letzten Halt bleibt dieser stehen, bis er abgehakt ist.
+    func nextOpen(at minute: Int?) -> PlanStop? {
+        let open = filter { !$0.place.visited }
+        guard let minute, let started = open.lastIndex(where: { ($0.arrivalMinute ?? .max) <= minute }) else { return open.first }
+        let over = open[started].arrivalMinute.map { $0 + (open[started].durationMinutes ?? 0) <= minute } ?? false
+        return over && open.indices.contains(started + 1) ? open[started + 1] : open[started]
     }
 }

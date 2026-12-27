@@ -814,3 +814,57 @@ Mac entsperrt. Root hat Stadtsuche Prag/Q1085, 13 reale Katalogorte, sichtbar ge
 * Bilder aus dem Test über einen aus `#filePath` abgeleiteten Pfad nach `.qa-results/` schreiben.
 * Neue Testdateien brauchen einen Eintrag im Projekt (`xcodegen` mit `project.yml`), vorher den Diff der `pbxproj` prüfen.
 * Am 24.12. waren auf dem Mac nur etwa 5 GB frei. Keine zusätzlichen Simulatoren oder DerivedData-Kopien anlegen.
+
+## 25.12.2026: Design-Paket A und B (Branch claude/project-thread-fu63lv)
+
+**Ziel:** Bedienung und Aufbau nach Designsystem-Recherche überarbeiten; 13 Screens neu (von Luke freigegeben).
+
+**Entscheidungen:** siehe `DESIGN.md`, Abschnitte „Verbindliche Regeln“ und „Aufbau der Screens“.
+
+**Erledigt:** beide Pakete lokal committet. Ganze Testreihe einmal gelaufen (516 bestanden, 18 übersprungen, 28 rot), die 10 neuen Fehlschläge behoben und grün wiederholt. Schnellmenü-Abdunklung danach korrigiert, mit Build und drei Katalogtests geprüft.
+
+**Offen:** 18 schon vor Paket B rote Tests (Accessibility-Audits, Foto-Picker, offene Ideen auf Karte, u. a.). Tests, die nur mit Extra-Umgebungsvariablen laufen, suchen noch entfernte Elemente. Nichts gepusht.
+
+**Nächster Schritt:** Lukes Rückmeldung zu den Screenshots, dann Push auf den Branch, wenn er es möchte.
+
+## 26.12.2026: Tagesleiste und Tagesplanung (Codex)
+
+Die neue Tagesleiste in `Album/Native/TodayHero.swift` markiert das Datum mit einem Kreis und rastet bei ganzen Tagen ein. Parser und Diff geprüft. Die bisherigen AX3-Aufnahmen zeigten links einen angeschnittenen Tag.
+
+In `Album/Native/StudioTag.swift` ist der Planvorschlag auch bei einem Ort erreichbar. `Album/AssistantView.swift` und `Album/Native/AlbumExperienceRoot.swift` öffnen die Planung per Taste oder Text auch in Beispielreisen. `Album/DayPlanPreview.swift` zeigt den lokalen Vorschlag sofort für alle Reisetage. Fehlende Öffnungszeiten werden im Hintergrund geprüft. Der kostenpflichtige Onlinechat bleibt deaktiviert.
+
+Sichtprüfung in `.qa-results/planung-26/` abgeschlossen. Reise und Tag zeigen bei Standardschrift und AX3 alle vier Prager Reisetage vollständig. Planvorschlag und Route bleiben über der Tabbar sichtbar. Bei AX3 ist für die Stoppliste Scrollen nötig. Lange Reisen waren in diesen Aufnahmen nicht enthalten.
+
+Abschlussprüfung mit 445 Unit-Tests, davon 8 übersprungen und 0 fehlgeschlagen. Alle 10 unterschiedlichen UI-Tests bestanden, darunter beide direkten Tipp-Tests. Die App wurde auf dem iPhone ohne Deinstallation aktualisiert. Der Start wurde bestätigt.
+
+## 26.12.2026: Einladen und Teilen
+
+**Erledigt:** Die Einladung nennt Absender, Ziel und Zeitraum und lässt sich als ganze Nachricht einsetzen. Eingeladene sehen eine Karte mit Stadtmotiv und landen bei den Ideen. „Plan teilen“ steht unter dem Zeitstrang im Tag, „Mitreisende abstimmen lassen“ im Abschluss der Ideen, das Rückblick-Video direkt auf der letzten Seite. Die angesagten Orte und die fertigen Reisen sind mit dem neuen Design zusammengeführt.
+
+**Web-Adresse:** `ALBUM_WEB_URL` ist leer. Dann verschickt die App `album://`-Links mit Anleitung und lädt keine Trendliste nach. Die fertigen, nicht veröffentlichten Seiten und die Einrichtung stehen in `web/README.md`. Prüfstand der Seiten: zehn Fälle mit Chromium in Hell, Dunkel und am Rechner, auch mit kaputten und bösartigen Links.
+
+**Offen:** eigene Adresse festlegen, Seiten hochladen, „Associated Domains“ einschalten. Einladung zwischen zwei echten iPhones und Verhalten in Messengern prüfen.
+
+## 26.12.2026: Gestaltung poliert (Branch claude/project-thread-3sbenp)
+
+**Ziel:** Alle Seiten auf den Stand der neuen Richtung bringen, ohne sie neu zu erfinden.
+
+**Entscheidungen:** Keine neue Gestaltungsrichtung, nur Politur nach `DESIGN.md`. 14 weitere Städte haben ein eigenes, selbst gezeichnetes Motiv. Überraschungskarten lassen sich wischen und tippen. Die Buchung als PDF wird auf der Seite Unterlagen fest unten hinzugefügt.
+
+**Runde 1 (Commit 144814f):** Fotos laden verkleinert im Hintergrund, Karten geben beim Drücken nach, Auswahl und Tageskreis gleiten, Abschluss bei Einigkeit neu, Angesagte Orte, Überraschung, Import und Rückblick-Video angeglichen. Geprüft mit 522 grünen Unit-Tests, 8 übersprungenen und 42 grünen Katalog-Tests, alle Bilder angesehen.
+
+**Runde 2 (Commit f88aa95):** Mängel aus diesen Bildern behoben, darunter Wortbruch bei großer Schrift, unscharfer Rückblick, Karten im Ideenfächer und Rand über der leeren Karte. Der Katalog zeigt sieben weitere Tests mit selteneren Seiten und Querformat.
+
+**Runde 2, Prüfstand (Commit 1d1f269):** 532 Unit-Tests grün, 49 Oberflächentests grün, 4 rot. Editor-Audit jetzt grün.
+
+**Runde 3:** Auf der letzten Seite des Rückblicks blätterte „Als Video teilen“ zurück, statt das Video zu öffnen, das ist behoben. Die leere Sammlung hat ihre Aktion fest unten. Das X steht auf jedem Blatt ganz rechts. Drei Ausnahmen im Audit sind im Test mit Messwerten begründet. Für „Ihr seid beide dafür“ gibt es die Testreise `ALBUM_DEMO_AGREE`.
+
+**Offen:** Bewegung, Haptik und Kamera auf einem echten iPhone sowie iOS 17 und 18. Der Katalog läuft nur auf dem neuesten Simulator.
+
+**Dämmerung (26.12.2026):** Das Kartenblatt war kurz um Sonnenaufgang und Sonnenuntergang grau und kaum lesbar, weil der Hintergrund stufenlos und der Text nur zwischen Hell und Dunkel wechselte. Karte, Ideen und Unterlagen nutzen jetzt durchgehend dieselben Farben. `testMapStaysReadableAtDawnAndDusk` prüft beide Zeiten.
+
+**iPhone SE (Commit dc92ada):** 532 Unit-Tests grün, 51 Oberflächentests grün, 1 bekannt rot. Alle Katalogbilder angesehen. Auf der letzten Seite des Rückblicks war „Als Video teilen“ auf dem SE abgeschnitten, die Reihe steht jetzt direkt unter der Karte.
+
+**Hochformat (26.12.2026):** Die App ist vorerst auf Hochformat festgelegt, weil im Querformat auf Reise und Tag kaum Platz für den Inhalt blieb. Auch Vollbildfotos drehen sich nicht mehr mit. Der Code für das seitliche Kartenblatt bleibt erhalten. Zurückdrehen: die drei anderen Ausrichtungen in `Album/Info.plist` und `project.yml` wieder eintragen und die Drehtests aus der Versionsgeschichte holen.
+
+**Interaktionen und Platzierung (26.12.2026):** Tage lassen sich auf Reise und Tag seitlich wischen (ab iOS 18, die Leiste bleibt der sichtbare Weg). Die Reise wächst aus ihrer Karte. Die Hauptaktion der Reise ist der nächste Schritt. Entfallen sind doppelte Wege: Fotos und Reisehilfe auf der Reise, „Ort bearbeiten“ unten im Ort und „Ausblenden“ bei Ideen, das für alle galt. Fotos aus dem Album landen beim gewählten Ort. Haptik und Bewegung sind nur im Simulator geprüft, nicht auf einem echten iPhone.

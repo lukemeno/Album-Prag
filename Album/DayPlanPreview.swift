@@ -4,117 +4,239 @@ import SwiftUI
 struct DayPlanPreview: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// Worauf sich die Gruppe geeinigt hat; allein unterwegs die eigenen Favoriten.
+    static func agreedIdeas(in store: AlbumStore) -> [Place] {
+        store.places.filter {
+            $0.category != "Unterkunft" && !$0.deferred && $0.passedBy.isEmpty
+                && $0.approvals.contains(store.me) && (!store.isShared || store.isShared($0))
+        }
+    }
+
+    private var including: Set<String> { Set(Self.agreedIdeas(in: store).map(\.id)) }
+
+    private var hasStops: Bool {
+        proposal?.days.values.contains { !$0.isEmpty } == true
+    }
+
+    private var unchanged: Bool {
+        guard let proposal, hasStops else { return false }
+        return proposal.days.allSatisfy { day, stops in
+            guard !stops.isEmpty else { return true }
+            let ids = stops.map(\.id)
+            let proposed = Set(ids)
+            return store.plan(for: day).map(\.id).filter { proposed.contains($0) } == ids
+        }
+    }
+
     @State private var keepAssigned = true
     @State private var proposal: DayPlanProposal?
+    @State private var updatedProposal: DayPlanProposal?
+    @State private var checkingHours = false
+    @State private var loadingError: String?
+    @State private var saveError: String?
+    @State private var reloadToken = 0
     @State private var applied = 0
 
+    private struct ProposalKey: Equatable {
+        let calendar: TripCalendar.Snapshot
+        let keepAssigned: Bool
+        let including: Set<String>
+        let reloadToken: Int
+    }
+
+    private var proposalKey: ProposalKey {
+        ProposalKey(calendar: store.tripCalendar.snapshot, keepAssigned: keepAssigned,
+                    including: including, reloadToken: reloadToken)
+    }
+
     /// Vorschlag im ReiseStil: warmes Papier, ruhige Tageskarten, eine dunkle Hauptaktion unten.
-    /// Die Navigationsleiste heißt weiter „Vorschlag“, „Übernehmen“ bleibt in der Leiste erreichbar.
+    /// „Übernehmen“ steht fest unten.
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text("Vorschlag · Änderungen werden erst nach Übernahme gespeichert. Nahe Orte landen am selben Tag, jeder Tag ist eine Runde ab dem Hotel. Öffnungszeiten stammen aus OpenStreetMap.")
-                        .font(.custom("Inter", size: 15, relativeTo: .subheadline))
+                VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                    Text("Dieser Vorschlag gilt für alle Reisetage.")
+                        .schrift(.text.semibold)
+                        .foregroundStyle(ReiseStil.tinte)
+                        .accessibilityIdentifier("day-plan-scope")
+                    Text(keepAssigned
+                         ? "Geplante Orte bleiben an ihrem Tag. Deine manuelle Reihenfolge bleibt erhalten."
+                         : "Auch bereits geplante Orte können auf andere Tage wechseln. Erst „Übernehmen“ speichert die Änderungen.")
+                        .schrift(.neben)
                         .foregroundStyle(ReiseStil.sekundaer)
                         .fixedSize(horizontal: false, vertical: true)
                     Toggle("Schon geplante Orte behalten", isOn: $keepAssigned)
-                        .font(.custom("Inter", size: 16, relativeTo: .body).weight(.semibold))
+                        .schrift(.text.semibold)
                         .foregroundStyle(ReiseStil.tinte)
                         .tint(ReiseStil.link)
-                        .padding(.horizontal, 16).frame(minHeight: 55)
-                        .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .padding(.horizontal, Stitch.Space.m).frame(minHeight: 55)
+                        .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                     if let proposal {
-                        ForEach(store.tripCalendar.days) { day in
+                        if unchanged {
+                            Text(keepAssigned
+                                 ? "Dein Plan bleibt unverändert. Schalte „Schon geplante Orte behalten“ aus, um die Orte neu zu verteilen."
+                                 : "Dein Plan bleibt auch nach der Neuverteilung unverändert.")
+                                .schrift(.neben)
+                                .foregroundStyle(ReiseStil.tinte)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("day-plan-unchanged")
+                        } else if !hasStops {
+                            Text(emptyMessage)
+                                .schrift(.text)
+                                .foregroundStyle(ReiseStil.tinte)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("day-plan-empty")
+                        }
+                        ForEach(hasStops ? store.tripCalendar.days : []) { day in
                             let stops = proposal.days[day] ?? []
-                            VStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: Stitch.Space.s) {
                                 Text(store.tripCalendar.dayTitle(day))
-                                    .font(.custom("Inter", size: 20, relativeTo: .title3).weight(.bold))
+                                    .schrift(.abschnitt)
                                     .foregroundStyle(ReiseStil.tinte)
                                     .accessibilityAddTraits(.isHeader)
                                 if stops.isEmpty {
                                     Text("Frei")
-                                        .font(.custom("Inter", size: 15, relativeTo: .subheadline))
+                                        .schrift(.neben)
                                         .foregroundStyle(ReiseStil.sekundaer)
                                 }
                                 ForEach(stops) { stop in
-                                    HStack(alignment: .center, spacing: 12) {
-                                        AlbumPhoto(asset: stop.place.displayImage, root: store.root, thumbnailWidth: 120)
+                                    HStack(alignment: .center, spacing: Stitch.Space.s) {
+                                        ReiseOrtsbild(place: stop.place, root: store.root, width: 120)
                                             .frame(width: 60, height: 60).background(stop.place.mat)
-                                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                                             .accessibilityHidden(true)
-                                        VStack(alignment: .leading, spacing: 4) {
+                                        VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                                             Text(stop.place.title)
-                                                .font(.custom("TimesNewRomanPSMT", size: 21, relativeTo: .title3))
+                                                .schrift(.ort)
                                                 .foregroundStyle(ReiseStil.tinte)
                                                 .fixedSize(horizontal: false, vertical: true)
                                             Text(stop.note.map { "\(stop.slot) · \($0)" } ?? stop.slot)
-                                                .font(.custom("Inter", size: 13, relativeTo: .footnote).weight(stop.note == nil ? .regular : .semibold))
+                                                .schrift(stop.note == nil ? .klein : .klein.semibold)
                                                 .foregroundStyle(stop.note == nil ? ReiseStil.sekundaer : ReiseStil.link)
                                                 .monospacedDigit()
                                         }
                                         Spacer(minLength: 0)
                                     }
-                                    .padding(12)
+                                    .padding(Stitch.Space.s)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                    .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                                     .accessibilityElement(children: .combine)
                                 }
                             }
                         }
                         if !proposal.leftOver.isEmpty {
-                            VStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: Stitch.Space.s) {
                                 Text(store.unresolvedLegacyPlaces.isEmpty && store.outOfRangePlannedPlaces.isEmpty
                                      ? "Passt nicht mehr rein" : "Nicht eingeplant")
-                                    .font(.custom("Inter", size: 20, relativeTo: .title3).weight(.bold))
+                                    .schrift(.abschnitt)
                                     .foregroundStyle(ReiseStil.tinte)
                                 ForEach(proposal.leftOver) {
                                     Text($0.title)
-                                        .font(.custom("TimesNewRomanPSMT", size: 19, relativeTo: .body))
+                                        .schrift(.ort)
                                         .foregroundStyle(ReiseStil.tinte)
                                 }
                             }
                         }
-                    } else {
-                        Label { Text("Öffnungszeiten werden geprüft …") } icon: { ProgressView() }
-                            .font(.custom("Inter", size: 16, relativeTo: .body))
-                            .foregroundStyle(ReiseStil.sekundaer)
+                    }
+                    Text("Fehlende Öffnungszeiten fragen wir bei OpenStreetMap ab und speichern sie am Ort.")
+                        .schrift(.klein)
+                        .foregroundStyle(ReiseStil.sekundaer)
+                    if let loadingError {
+                        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                            Label(loadingError, systemImage: "exclamationmark.circle")
+                                .schrift(.klein)
+                                .foregroundStyle(Stitch.action)
+                            Button("Erneut versuchen") {
+                                self.loadingError = nil
+                                reloadToken += 1
+                            }
+                            .buttonStyle(TextActionButton())
+                        }
                     }
                 }
-                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 28)
+                .padding(.horizontal, Stitch.Space.page).padding(.top, Stitch.Space.xs).padding(.bottom, Stitch.Space.l)
             }
             .accessibilityIdentifier("day-plan-preview-list")
             .scrollIndicators(.hidden)
             .background(ReiseStil.papier.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                Button("Vorschlag übernehmen") { applyProposal() }
-                    .buttonStyle(StitchButton(primary: true))
-                    .disabled(proposal == nil)
-                    .accessibilityIdentifier("day-plan-apply")
-                    .padding(.horizontal, 20).padding(.vertical, 8)
-                    .background { ReiseStil.papier.ignoresSafeArea() }
-            }
-            .navigationTitle("Vorschlag").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") { applyProposal() }
-                        .disabled(proposal == nil)
+            .blattKopf("Vorschlag", closeLabel: "Abbrechen", onClose: { dismiss() })
+            .festeAktion {
+                if let updatedProposal {
+                    Button("Vorschlag mit neuen Öffnungszeiten anzeigen") {
+                        proposal = updatedProposal
+                        self.updatedProposal = nil
+                        saveError = nil
+                    }
+                    .buttonStyle(TextActionButton(tint: ReiseStil.link))
+                    .accessibilityIdentifier("day-plan-refresh")
+                } else if checkingHours {
+                    Label { Text("Öffnungszeiten werden geprüft …") } icon: { ProgressView() }
+                        .schrift(.klein)
+                        .foregroundStyle(ReiseStil.sekundaer)
                 }
+                if let saveError {
+                    Label(saveError, systemImage: "exclamationmark.circle")
+                        .schrift(.klein)
+                        .foregroundStyle(Stitch.action)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button(unchanged ? "Fertig" : "Übernehmen") {
+                    if unchanged { dismiss() } else { applyProposal() }
+                }
+                    .buttonStyle(StitchButton(primary: true))
+                    .disabled(!hasStops)
+                    .accessibilityIdentifier("day-plan-apply")
             }
-            .task(id: keepAssigned) {
-                let requestedKeepAssigned = keepAssigned
-                proposal = nil
-                let nextProposal = await store.proposeDayPlan(keepAssigned: requestedKeepAssigned)
-                guard !Task.isCancelled, requestedKeepAssigned == keepAssigned else { return }
-                proposal = nextProposal
+            .task(id: proposalKey) {
+                let requestedKey = proposalKey
+                let previousError = store.error
+                let local = store.currentDayPlan(keepAssigned: requestedKey.keepAssigned, including: requestedKey.including)
+                proposal = local
+                updatedProposal = nil
+                loadingError = nil
+                saveError = nil
+                checkingHours = true
+                let checked = await store.proposeDayPlan(keepAssigned: requestedKey.keepAssigned, including: requestedKey.including)
+                guard !Task.isCancelled, requestedKey == proposalKey else { return }
+                checkingHours = false
+                if store.error != previousError, let error = store.takeError() {
+                    loadingError = error
+                }
+                // Ein späteres Netzergebnis darf die gerade geprüfte Reihenfolge nicht ersetzen.
+                if Self.previewChanged(from: local, to: checked) { updatedProposal = checked }
             }
             .sensoryFeedback(.success, trigger: applied)
         }
     }
 
+    static func previewChanged(from local: DayPlanProposal, to checked: DayPlanProposal) -> Bool {
+        guard local.leftOver.map(\.id) == checked.leftOver.map(\.id),
+              local.days.keys == checked.days.keys else { return true }
+        return local.days.contains { day, stops in
+            !stops.elementsEqual(checked.days[day] ?? []) { old, new in
+                old.id == new.id && old.slot == new.slot && old.note == new.note
+            }
+        }
+    }
+
+    private var emptyMessage: String {
+        if store.tripCalendar.days.isEmpty {
+            return "Lege zuerst den Reisezeitraum fest."
+        }
+        if proposal?.leftOver.isEmpty == false {
+            return "Keiner der Orte passt in die verfügbaren Zeiten. Prüfe die Reisedaten oder ordne die Orte einzeln einem Tag zu."
+        }
+        return "Für einen Vorschlag brauchen wir mindestens einen Ort mit Kartenposition. Wähle unter „Ideen“ einen Favoriten und prüfe seine Adresse."
+    }
+
     private func applyProposal() {
-        guard let proposal, store.apply(proposal) else { return }
+        saveError = nil
+        guard let proposal else { return }
+        guard store.apply(proposal) else {
+            saveError = store.takeError() ?? "Der Vorschlag konnte nicht gespeichert werden. Bitte erneut versuchen."
+            return
+        }
         applied += 1
         dismiss()
     }

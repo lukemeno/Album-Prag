@@ -32,7 +32,16 @@ Deno.serve(async request => {
   try {
     const { user, admin } = await clients(request);
     if (Deno.env.get("DISCOVERY_ENABLED")?.toLowerCase() !== "true") return jsonError("Discovery is disabled", "disabled", 503);
-    const body = await request.json();
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = await request.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return jsonError("Ungültige Anfrage", "invalid_request", 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return jsonError("Ungültiges JSON", "invalid_request", 400);
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(new DOMException("Discovery deadline exceeded", "TimeoutError")), 20_000);
     const abortRequest = () => controller.abort(request.signal.reason);

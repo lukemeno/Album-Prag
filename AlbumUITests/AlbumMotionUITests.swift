@@ -92,8 +92,10 @@ final class AlbumMotionUITests: XCTestCase {
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.9) { shot("C-4-beitritt") }
         app.buttons["Einladung einlösen"].tap()
         }
-        XCTAssertTrue(app.buttons["Album wird geöffnet …"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Album geöffnet"].waitForExistence(timeout: 8))
+        // Der Zwischenstand steht nur gut eine Sekunde da und ist auf einem langsamen Rechner schon vorbei.
+        let opened = app.staticTexts["Album geöffnet"]
+        XCTAssertTrue(app.buttons["Album wird geöffnet …"].waitForExistence(timeout: 3) || opened.exists)
+        XCTAssertTrue(opened.waitForExistence(timeout: 8))
         sleep(1); shot("C-5-zettel")
         XCTAssertTrue(app.buttons["Reise öffnen"].isEnabled)
         app.buttons["Reise öffnen"].tap()
@@ -132,6 +134,7 @@ final class AlbumMotionUITests: XCTestCase {
         let grabber = app.buttons["Liste ausklappen"]
         XCTAssertTrue(grabber.waitForExistence(timeout: 15))
         grabber.tap()
+        app.showAllMapDays()
         let photoPlace = ProcessInfo.processInfo.environment["ALBUM_PHOTO_STACK_PLACE"] ?? "Savoy"
         let detail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Details zu' AND label CONTAINS %@", photoPlace)).firstMatch
         XCTAssertTrue(detail.waitForExistence(timeout: 8))
@@ -206,38 +209,22 @@ final class AlbumMotionUITests: XCTestCase {
         shot("D-4-zu")
     }
 
-    /// E · Als besucht markieren: zu früh losgelassen federt zurück, über der Schwelle rastet es ein, der Stempel landet.
+    /// E · Als besucht markieren: ein Tippen, der Stempel landet, Rückgängig steht darunter.
     func testVisitedTrack() throws {
         let (app, shot) = try launch(["ALBUM_START_TAB": "Karte", "ALBUM_DEMO_MOTION": "1"], allowEmptyStore: true)
         let grabber = app.buttons["Liste ausklappen"]
         XCTAssertTrue(grabber.waitForExistence(timeout: 15))
         grabber.tap()
+        app.showAllMapDays()
         let savoy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Details zu' AND label CONTAINS 'Savoy'")).firstMatch
         XCTAssertTrue(savoy.waitForExistence(timeout: 8))
         savoy.tap()
-        let track = app.descendants(matching: .any).matching(identifier: "Besucht-Spur").firstMatch
-        XCTAssertTrue(track.waitForExistence(timeout: 8))
-        sleep(2); shot("E-1-spur")
-        if reduceMotionRequested {
-            XCTAssertEqual(track.label, "Als besucht markieren")
-            track.tap()
-            let done = expectation(for: NSPredicate(format: "label == 'Besucht'"), evaluatedWith: track)
-            wait(for: [done], timeout: 5)
-            XCTAssertEqual(track.label, "Besucht")
-            shot("E-4-besucht")
-            return
-        }
-        let start = track.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
-        // Zu früh losgelassen: federt zurück, nichts ist besucht.
-        DispatchQueue.global().asyncAfter(deadline: .now() + 1.4) { shot("E-2-halb") }
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 120, dy: 0)), withVelocity: .slow, thenHoldForDuration: 2.5)
-        sleep(1)
-        XCTAssertEqual(track.label, "Als besucht markieren")
-        // Über der Schwelle: das Label rastet ein, beim Loslassen ist der Ort besucht.
-        DispatchQueue.global().asyncAfter(deadline: .now() + 1.6) { shot("E-3-eingerastet") }
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 330, dy: 0)), withVelocity: .slow, thenHoldForDuration: 2.5)
-        let done = expectation(for: NSPredicate(format: "label == 'Besucht'"), evaluatedWith: track)
-        wait(for: [done], timeout: 5)
+        let visit = app.buttons["Besucht-Spur"]
+        XCTAssertTrue(visit.waitForExistence(timeout: 8))
+        XCTAssertEqual(visit.label, "Als besucht markieren")
+        sleep(2); shot("E-1-offen")
+        visit.tap()
+        XCTAssertTrue(app.buttons["besucht-rueckgaengig"].waitForExistence(timeout: 5))
         sleep(2); shot("E-4-besucht")
     }
 }

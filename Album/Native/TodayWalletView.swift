@@ -33,19 +33,20 @@ enum TodayWalletCard {
 }
 
 struct TodayWalletView: View {
+    var title = "Unterlagen"
     let day: TripDay
     let calendar: TripCalendar
     let onDocuments: () -> Void
     @Environment(AlbumStore.self) private var store
-    @Environment(\.tageslichtPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.todayScrollTo) private var scrollTo
     @State private var expanded = false
     @State private var selected: TravelDocument?
 
     var body: some View {
         let cards = TodayWalletCard.ordered(for: day, trip: store.data.trip, documents: store.data.documents)
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: expanded ? Stitch.Space.xs : Stitch.Space.s) {
             if let first = cards.first {
                 Button(action: toggle) {
                     adaptive {
@@ -53,17 +54,19 @@ struct TodayWalletView: View {
                         if !type.isAccessibilitySize { Spacer(minLength: 0) }
                         Label(expanded ? "Zusammenlegen" : "Auffächern",
                               systemImage: expanded ? "chevron.up" : "rectangle.stack")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(palette.link)
+                            .schrift(.neben.semibold)
+                            .foregroundStyle(Stitch.action)
                     }
                     .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .id("today.wallet.toggle")
                 .accessibilityIdentifier("today.wallet.toggle")
                 if expanded {
                     ForEach(cards.indices, id: \.self) { i in
-                        card(cards[i], interactive: true)
+                        card(cards[i], index: i, interactive: true)
+                            .id("today.wallet.card.\(i)")
                     }
                 } else {
                     Button(action: toggle) {
@@ -76,7 +79,7 @@ struct TodayWalletView: View {
                                     .offset(y: CGFloat(i) * 11)
                                     .accessibilityHidden(true)
                             }
-                            card(first, interactive: false)
+                            card(first, index: 0, interactive: false)
                         }
                         .padding(.bottom, CGFloat(min(2, cards.count - 1)) * 11)
                     }
@@ -92,8 +95,8 @@ struct TodayWalletView: View {
                             Image(systemName: "folder.badge.plus").font(.title2).accessibilityHidden(true)
                         }
                         VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                            Text("Unterlagen hinzufügen").font(.headline)
-                            Text("Flüge, Unterkunft und PDFs").font(.footnote)
+                            Text("Unterlagen hinzufügen").schrift(.text.semibold)
+                            Text("Flüge, Unterkunft und PDFs").schrift(.klein)
                         }
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -101,38 +104,46 @@ struct TodayWalletView: View {
                     .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit, alignment: .leading)
                     .padding(.horizontal, TageslichtMetrics.inset)
                     .padding(.vertical, Stitch.Space.s)
-                    .background(palette.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+                    .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                     .contentShape(Rectangle())
                 } else {
                     Label("Alle Unterlagen", systemImage: "folder")
-                        .font(.subheadline.weight(.semibold))
+                        .schrift(.neben.semibold)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit)
                         .contentShape(Rectangle())
                 }
             }
-            .foregroundStyle(palette.ink)
+            .foregroundStyle(Stitch.ink)
             .buttonStyle(.plain)
             .accessibilityIdentifier("today.wallet.documents")
         }
+        .padding(.bottom, expanded ? Stitch.Space.m : 0)
         .sheet(item: $selected) { document in
             DocumentDetail(document: document)
         }
     }
 
     private var heading: some View {
-        Text("Unterlagen").font(TageslichtMetrics.title(32, relativeTo: .title))
-            .foregroundStyle(palette.ink).accessibilityAddTraits(.isHeader)
+        Text(expanded ? "Unterlagen" : title).schrift(.abschnitt)
+            .foregroundStyle(Stitch.ink).accessibilityAddTraits(.isHeader)
     }
 
     private var adaptive: AnyLayout {
-        type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 12))
+        type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xs))
+            : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
     }
 
     private func toggle() {
+        let opening = !expanded
         withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.88)) {
-            expanded.toggle()
+            expanded = opening
+        }
+        if opening {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 120))
+                scrollTo?("today.wallet.toggle", .top)
+            }
         }
     }
 
@@ -146,9 +157,15 @@ struct TodayWalletView: View {
         return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
-    @ViewBuilder private func card(_ card: TodayWalletCard, interactive: Bool) -> some View {
+    @ViewBuilder private func card(_ card: TodayWalletCard, index: Int, interactive: Bool) -> some View {
         if case .flight(let leg) = card, interactive {
-            FlightTicket(leg: leg, legs: store.data.trip.flights ?? [], openDocuments: onDocuments)
+            FlightTicket(leg: leg, legs: store.data.trip.flights ?? [], calendar: calendar, openDocuments: onDocuments) { opening in
+                guard opening else { return }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 220))
+                    scrollTo?("today.wallet.card.\(index)", .top)
+                }
+            }
         } else if case .pdf(let doc) = card, interactive {
             Button { selected = doc } label: { face(card, interactive: true) }
                 .buttonStyle(.plain)
@@ -164,8 +181,8 @@ struct TodayWalletView: View {
             case .flight(let leg):
                 flight(leg, interactive: interactive)
             case .hotel(let name, let details):
-                Label("Unterkunft", systemImage: "bed.double.fill").font(.caption.bold())
-                Text(name).font(TageslichtMetrics.title(34, relativeTo: .title))
+                Label("Unterkunft", systemImage: "bed.double.fill").schrift(.klein.semibold)
+                Text(name).schrift(.ort)
                 if let address = details.address, !address.isEmpty {
                     if interactive, let url = mapURL(address) {
                         Link(destination: url) {
@@ -174,18 +191,22 @@ struct TodayWalletView: View {
                         }.tint(.white).accessibilityHint("In Karten öffnen")
                     } else { Text(address) }
                 }
-                adaptive {
-                    if let time = details.checkIn { fact("Check-in", time) }
-                    if let time = details.checkOut { fact("Check-out", time) }
+                let checkIn = details.checkIn?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+                let checkOut = details.checkOut?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+                if checkIn != nil || checkOut != nil {
+                    adaptive {
+                        if let time = checkIn { fact("Check-in", time) }
+                        if let time = checkOut { fact("Check-out", time) }
+                    }
                 }
                 if interactive, !details.included.isEmpty {
-                    Text("Inklusive " + details.included.joined(separator: ", ")).font(.subheadline)
+                    Text("Inklusive " + details.included.joined(separator: ", ")).schrift(.neben)
                 }
             case .pdf(let doc):
-                Label("PDF", systemImage: "doc.fill").font(.caption.bold())
-                Text(doc.name).font(TageslichtMetrics.title(32, relativeTo: .title))
+                Label("PDF", systemImage: "doc.fill").schrift(.klein.semibold)
+                Text(doc.name).schrift(.titel)
                 if interactive {
-                    Label("Original öffnen", systemImage: "arrow.up.right").font(.subheadline.bold())
+                    Label("Original öffnen", systemImage: "arrow.up.right").schrift(.neben.semibold)
                 }
             }
         }
@@ -194,7 +215,7 @@ struct TodayWalletView: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(TageslichtMetrics.inset)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(gradient(card), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background(gradient(card), in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
     }
 
     private func flight(_ leg: FlightLeg, interactive: Bool) -> some View {
@@ -204,7 +225,7 @@ struct TodayWalletView: View {
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                 if !type.isAccessibilitySize { Spacer(minLength: 0) }
                 Text(leg.shortDate(in: calendar))
-            }.font(.caption.bold())
+            }.schrift(.klein.semibold)
             adaptive {
                 airport(leg.from, time: leg.departure, label: "Abflug")
                 if !type.isAccessibilitySize {
@@ -214,11 +235,17 @@ struct TodayWalletView: View {
                 }
                 airport(leg.to, time: leg.arrival, label: "Ankunft")
             }
-            if let time = leg.arriveBy { fact("Am Flughafen", time) }
-            if let code = leg.bookingCode, !code.isEmpty {
-                if interactive {
-                    fact("Buchungscode", code).textSelection(.enabled)
-                } else { fact("Buchungscode", code) }
+            let bookingCode = leg.bookingCode?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            if leg.arriveBy != nil || bookingCode != nil {
+                adaptive {
+                    if let time = leg.arriveBy { fact("Am Flughafen", time) }
+                    if let code = bookingCode {
+                        if !type.isAccessibilitySize && leg.arriveBy != nil { Spacer(minLength: 0) }
+                        if interactive {
+                            fact("Buchungscode", code).textSelection(.enabled)
+                        } else { fact("Buchungscode", code) }
+                    }
+                }
             }
         }
     }
@@ -232,8 +259,8 @@ struct TodayWalletView: View {
 
     private func fact(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-            Text(label).font(.caption.weight(.medium))
-            Text(value).font(.headline.monospacedDigit())
+            Text(label).schrift(.klein)
+            Text(value).schrift(.text.semibold).monospacedDigit()
         }.accessibilityElement(children: .combine)
     }
 

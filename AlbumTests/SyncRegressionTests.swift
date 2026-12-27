@@ -76,6 +76,26 @@ final class SyncRegressionTests: XCTestCase {
         XCTAssertTrue(store.data.dirty.contains("trip"))
     }
 
+    /// Beim Erstellen der Einladung gehen Reise und Orte sofort hinaus. Eigene Bilder und PDFs bleiben vorgemerkt.
+    func testInvitationDoesNotWaitForPhotosAndDocuments() async throws {
+        let store = AlbumStore(root: root)
+        store.data.trip.planningSchemaVersion = 2
+        let photo = UploadedPlaceImage(id: "foto", storagePath: nil, pixelWidth: 8, pixelHeight: 8)
+        store.data.places = [Place(id: "text", title: "Ohne Bild"), Place(id: "bild", title: "Mit Bild", image: .uploaded(photo))]
+        store.data.documents = [TravelDocument(id: "pdf", name: "Buchung", filename: "pdf.pdf", extractedText: "")]
+        store.data.dirty = ["trip", "text", "bild", "doc-pdf"]
+        let transport = PausingSyncWriteTransport()
+        let sync = SupabaseSync(writeTransport: transport)
+        let tripID = UUID()
+        sync.seedRevisionCacheForTesting(V2SyncRevision(tripUpdatedAt: "2026-10-16T12:00:00.123456+00:00", placeUpdatedAt: [:]),
+                                         tripID: tripID, store: store)
+        try await sync.pushDirtyForTesting(store: store, tripID: tripID, withFiles: false)
+        XCTAssertEqual(transport.v2PlacePayloads.map(\.id), ["text"])
+        XCTAssertEqual(transport.documentWriteCount, 0)
+        XCTAssertEqual(transport.imageUploadCount, 0)
+        XCTAssertEqual(store.data.dirty, ["bild", "doc-pdf"])
+    }
+
     func testUnchangedTripWriteAcknowledgesDirtyMarkerRepeatedly() async throws {
         let store = AlbumStore(root: root)
         store.data.trip.notes = "stabil"
@@ -238,7 +258,7 @@ final class SyncRegressionTests: XCTestCase {
     }
 
     func testDirtyPlaceMergesStampedPlanWithNewerRemoteVoteAndKeepsDirtyMarker() async throws {
-        let store = AlbumStore(root: root)
+        let store = AlbumStore(root: root, localName: "Luke")
         let id = "dirty-plan-vote"
         let planDate = try XCTUnwrap(TripDay(rawValue: "2027-05-01"))
         let localPlanStamp = Date(timeIntervalSinceReferenceDate: 100)
@@ -265,6 +285,94 @@ final class SyncRegressionTests: XCTestCase {
         XCTAssertTrue(store.data.dirty.contains(id), "Lokale Änderungen bleiben bis zur Schreibbestätigung dirty")
     }
 
+    /// Regression: Die Vereinigung beider Listen holte ein geändertes oder zurückgenommenes Ja immer wieder zurück.
+    func testChangedAndWithdrawnVotesSurviveTheNextSync() async throws {
+        let store = AlbumStore(root: root)
+        store.myName = "Luke"
+        let old = Date(timeIntervalSinceReferenceDate: 10), new = Date(timeIntervalSinceReferenceDate: 20)
+        let sync = SupabaseSync(writeTransport: PausingSyncWriteTransport())
+
+        // Eigene, noch nicht übertragene Änderung: aus Ja wird Nein, Mias neue Stimme kommt dazu.
+        store.data.places = [Place(id: "vote", title: "Letná", passedBy: ["Luke"], updatedAt: new)]
+        store.data.dirty = ["vote"]
+        let remote = Place(id: "vote", title: "Letná", approvals: ["Luke", "Mia"], updatedAt: old)
+        try await sync.reconcilePlaceForTesting(store: store, remote: remote, tripID: UUID())
+        XCTAssertEqual(store.data.places.first?.approvals, ["Mia"])
+        XCTAssertEqual(store.data.places.first?.passedBy, ["Luke"])
+
+        // Zurückgenommen heißt: weder Ja noch Nein.
+        store.data.places = [Place(id: "vote", title: "Letná", updatedAt: new)]
+        try await sync.reconcilePlaceForTesting(store: store, remote: remote, tripID: UUID())
+        XCTAssertEqual(store.data.places.first?.approvals, ["Mia"])
+        XCTAssertEqual(store.data.places.first?.passedBy, [])
+
+        // Auf dem anderen iPhone steht nichts aus: Dort gilt der Serverstand.
+        store.myName = "Mia"
+        store.data.places = [remote]
+        store.data.dirty = []
+        let changed = Place(id: "vote", title: "Letná", approvals: ["Mia"], passedBy: ["Luke"], updatedAt: new)
+        try await sync.reconcilePlaceForTesting(store: store, remote: changed, tripID: UUID())
+        XCTAssertEqual(store.data.places.first?.approvals, ["Mia"])
+        XCTAssertEqual(store.data.places.first?.passedBy, ["Luke"])
+    }
+
+    /// Regression: Ein fehlendes PDF hielt alle folgenden Dateien und bei Bildern sogar alle Orte zurück.
+    func testMissingLocalFilesDoNotBlockOtherChanges() async throws {
+        let tripID = UUID()
+        let store = AlbumStore(root: root)
+        store.data.trip.planningSchemaVersion = 2
+        let image = UploadedPlaceImage(id: "gone", storagePath: nil, pixelWidth: 10, pixelHeight: 10)
+        store.data.places = [Place(id: "without-file", title: "Foto weg", image: .uploaded(image)),
+                             Place(id: "plain", title: "Letná")]
+        store.data.documents = [
+            TravelDocument(id: "missing", name: "Fehlt", filename: "missing.pdf", extractedText: "", updatedAt: Date()),
+            TravelDocument(id: "present", name: "Da", filename: "present.pdf", extractedText: "", updatedAt: Date())
+        ]
+        try Data("pdf".utf8).write(to: root.appendingPathComponent("present.pdf"))
+        store.data.dirty = ["without-file", "plain", "doc-missing", "doc-present"]
+        let transport = PausingSyncWriteTransport()
+        let sync = SupabaseSync(writeTransport: transport)
+
+        do {
+            try await sync.pushDirtyForTesting(store: store, tripID: tripID)
+            XCTFail("Das fehlende PDF muss gemeldet werden")
+        } catch {}
+
+        XCTAssertEqual(Set(transport.v2PlacePayloads.map(\.id)), ["without-file", "plain"])
+        XCTAssertEqual(transport.imageUploadCount, 0)
+        XCTAssertEqual(transport.documentPayload, "Da")
+        XCTAssertEqual(store.data.dirty, ["doc-missing"])
+    }
+
+    func testSavingAnOpenFormKeepsVotesThatArrivedMeanwhile() {
+        let opened = Place(title: "Café", note: "alt", lat: 50, lng: 14, approvals: ["Mia"])
+        var edited = opened; edited.note = "neu"
+        var current = opened; current.approvals = ["Mia", "Tom"]; current.title = "Café Savoy"
+        let saved = edited.applyingChanges(since: opened, to: current)
+        XCTAssertEqual(saved.note, "neu")
+        XCTAssertEqual(saved.title, "Café Savoy")
+        XCTAssertEqual(saved.approvals, ["Mia", "Tom"])
+    }
+
+    func testRenamingKeepsVotesAndExpensesWithTheSamePerson() async throws {
+        let store = AlbumStore(root: root, localName: "Luk")
+        store.data.places = [Place(id: "p", title: "Letná", author: "Luk", approvals: ["Luk", "Mia"])]
+        store.data.trip.expenses = [TravelExpense(id: "e", title: "Bahn", amountCents: 1000, payer: "Luk", participants: ["Luk", "Mia"])]
+        XCTAssertTrue(store.renameMe(from: "Luk", to: "Luke"))
+        store.myName = "Luke"
+        XCTAssertEqual(store.data.places.first?.approvals, ["Luke", "Mia"])
+        XCTAssertEqual(store.data.places.first?.author, "Luke")
+        XCTAssertEqual(store.data.trip.expenses?.first?.payer, "Luke")
+        XCTAssertEqual(store.data.trip.expenses?.first?.participants, ["Luke", "Mia"])
+        XCTAssertTrue(store.data.dirty.isSuperset(of: ["p", "trip"]))
+
+        // Der alte Name auf dem Server darf nicht als dritte Person zurückkommen.
+        let remote = Place(id: "p", title: "Letná", author: "Luk", approvals: ["Luk", "Mia"], updatedAt: .distantPast)
+        try await SupabaseSync(writeTransport: PausingSyncWriteTransport()).reconcilePlaceForTesting(store: store, remote: remote, tripID: UUID())
+        XCTAssertEqual(Set(store.data.places.first?.approvals ?? []), ["Luke", "Mia"])
+        XCTAssertFalse(store.renameMe(from: "Luke", to: "Mia"), "Gleicher Name wie eine andere Person verschmilzt keine Stimmen")
+    }
+
     func testPlaceMutationDuringWriteKeepsDirtyMarkerAndPayload() async throws {
         let store = AlbumStore(root: root)
         let original = Place(id: "place-1", title: "Vorher")
@@ -288,6 +396,33 @@ final class SyncRegressionTests: XCTestCase {
         XCTAssertEqual(transport.placePayload?.title, "Vorher")
         XCTAssertEqual(store.data.places.first?.title, "Neu während Upload")
         XCTAssertTrue(store.data.dirty.contains(original.id))
+    }
+
+    /// Der Server lässt Mitglieder Unterlagen nur ersetzen. Das Original muss trotzdem überall verschwinden.
+    func testDeletedDocumentIsReplacedOnServerAndRemovedElsewhere() async throws {
+        let store = AlbumStore(root: root)
+        store.data.dirty = ["doc-delete:buchung"]
+        let transport = PausingSyncWriteTransport()
+        let sync = SupabaseSync(writeTransport: transport)
+        try await sync.pushDirtyForTesting(store: store, tripID: UUID())
+        XCTAssertEqual(transport.documentWriteCount, 1)
+        XCTAssertEqual(transport.documentUploadPath?.hasSuffix("/buchung.pdf"), true)
+        XCTAssertEqual(transport.documentPayload, "")
+        XCTAssertTrue(store.data.dirty.isEmpty)
+
+        let tombstone = TravelDocument(id: "buchung", name: "", filename: "buchung.pdf", extractedText: "", updatedAt: Date())
+        store.data.documents = [TravelDocument(id: "buchung", name: "Buchung", filename: "buchung.pdf", extractedText: "ABC123")]
+        let file = root.appendingPathComponent("buchung.pdf")
+        try Data("pdf".utf8).write(to: file)
+        try await sync.reconcileDocumentForTesting(store: store, remote: tombstone, storagePath: "x/buchung.pdf")
+        XCTAssertTrue(store.data.documents.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+
+        // Solange die eigene Löschung aussteht, holt der Abgleich das Original nicht zurück.
+        store.data.dirty = ["doc-delete:buchung"]
+        let original = TravelDocument(id: "buchung", name: "Buchung", filename: "buchung.pdf", extractedText: "ABC123", updatedAt: Date())
+        try await sync.reconcileDocumentForTesting(store: store, remote: original, storagePath: "x/buchung.pdf")
+        XCTAssertTrue(store.data.documents.isEmpty)
     }
 
     func testDocumentMutationDuringUploadDoesNotUpsertOldMetadata() async throws {

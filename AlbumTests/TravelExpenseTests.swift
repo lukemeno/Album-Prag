@@ -69,6 +69,20 @@ final class TravelExpenseTests: XCTestCase {
         XCTAssertNil(GermanMoneyParser.parseMinorUnits("9999999,99"))
     }
 
+    func testGermanMoneyParserAcceptsCZKAndEURCurrencyTokens() throws {
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("500 Kč"), 50_000)
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("500\u{00A0}Kč"), 50_000)
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("500 CZK"), 50_000)
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("1.250,50 czk"), 125_050)
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("24,50 €"), 2_450)
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("24,50 EUR"), 2_450)
+
+        let expense = try TravelExpense.make(title: "Bier", amountText: "500 Kč", currency: .czk,
+                                             exchangeRateText: "25", payer: "Alice", participants: ["Alice"])
+        XCTAssertEqual(expense.originalMinor, 50_000)
+        XCTAssertEqual(expense.amountCents, 2_000)
+    }
+
     func testRemainderAllocationAndSettlementReachZero() throws {
         let expense = try TravelExpense.make(title: "Abendessen", amountText: "10", currency: .eur,
                                               exchangeRateText: nil, payer: "Alice",
@@ -143,5 +157,13 @@ final class TravelExpenseTests: XCTestCase {
         let merged = AlbumMerge.trip(local: local, remote: remote)
         XCTAssertEqual(merged.expenses?.first?.title, "neu")
         XCTAssertEqual(merged.settlements?.map(\.id), ["settlement"])
+    }
+
+    func testBookingNamesDoNotCountTheSamePersonTwice() {
+        let expense = TravelExpense(title: "Essen", amountCents: 1000, payer: "Tom", participants: ["Mia", "Tom"])
+        XCTAssertEqual(TravelLedger.people(me: "Mia", travelers: ["Mia Muster", "Tom Beispiel", "Ada Muster"], expenses: [expense]),
+                       ["Mia", "Ada Muster", "Tom"])
+        XCTAssertEqual(TravelLedger.people(me: "Ich", travelers: ["Anna Klein", "Anna Groß"], expenses: []),
+                       ["Ich", "Anna Groß", "Anna Klein"])
     }
 }

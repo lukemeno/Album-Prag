@@ -46,8 +46,27 @@ final class NativePrototypeUITests: XCTestCase {
     /// Reise-Tab, dann zum Element der früheren Gruppe scrollen und tippen.
     private func tapGroup(_ id: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         tap("native-tab-plan", in: app, file: file, line: line)
-        reveal(id, in: app, file: file, line: line)
+        let row = reveal(id, in: app, file: file, line: line)
+        // Die feste Hauptaktion und die Tab-Leiste liegen über der Liste; die Zeile muss frei darüber stehen.
+        let obstructionIDs = ["trip-add-idea", "trip-vote-ideas", "trip-distribute", "trip-day-photos", "native-next-route", "after-trip-recap", "native-tab-plan"]
+        var tries = 0
+        while tries < 6 {
+            let lowestSafeY = obstructionIDs
+                .map { app.buttons[$0] }
+                .filter { $0.exists && $0.isHittable }
+                .map { $0.frame.minY }
+                .min()
+            if row.isHittable, let limit = lowestSafeY, row.frame.maxY <= limit - 8 { break }
+            if row.isHittable, lowestSafeY == nil { break }
+            app.swipeUp()
+            tries += 1
+        }
         tap(id, in: app, file: file, line: line)
+        let leftTrip = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == false"), object: app.buttons["native-tab-plan"])
+        XCTAssertEqual(XCTWaiter.wait(for: [leftTrip], timeout: 6), .completed,
+                       "Zielansicht für \(id) hat sich nicht geöffnet", file: file, line: line)
+        XCTAssertFalse(app.buttons["PlaceEditor-Cancel"].exists,
+                       "Tippen auf \(id) hat versehentlich den Ortseditor geöffnet", file: file, line: line)
     }
 
     /// Ideen starten im Stapel; die Zeilenliste erscheint erst nach Tipp auf „Liste“.
@@ -100,7 +119,8 @@ final class NativePrototypeUITests: XCTestCase {
         let rowReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: row)
         XCTAssertEqual(XCTWaiter.wait(for: [rowReady], timeout: 12), .completed, app.debugDescription)
         row.tap()
-        let credit = app.links.matching(NSPredicate(format: "label CONTAINS %@", expectedCredit)).firstMatch
+        // Ein SwiftUI-Link meldet sich je nach iOS als Link oder als Taste.
+        let credit = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", expectedCredit)).firstMatch
         XCTAssertTrue(credit.waitForExistence(timeout: 15), app.debugDescription)
         capture(live ? "live-automatic-photo-after-save" : "automatic-photo-after-save")
         app.terminate()
@@ -125,10 +145,12 @@ final class NativePrototypeUITests: XCTestCase {
         capture("ideas")
         app.openMapFromDay()
         capture("map")
+        // Die Karte hat keine Leiste: erst zurück, dann zum Reise-Tab.
+        app.buttons["trip-back-library"].tap()
         tap("native-tab-plan", in: app)
         XCTAssertTrue(reveal("native-group-expenses", in: app).isHittable)
         XCTAssertTrue(app.buttons["native-group-documents"].exists)
-        XCTAssertTrue(app.buttons["native-group-memories"].exists)
+        XCTAssertFalse(app.buttons["native-group-memories"].exists, "Fotos stehen im Album, nicht noch einmal hier")
         capture("group")
         reveal("native-group-documents", in: app)
         tap("native-group-documents", in: app)
@@ -142,7 +164,9 @@ final class NativePrototypeUITests: XCTestCase {
         tap("native-trip-prag", in: app)
         tap("native-fab", in: app)
         capture("fan")
-        XCTAssertTrue(app.buttons["native-fan-doc"].isHittable, "Unterlagen bleiben im Aktionsmenü erreichbar")
+        let fanDoc = app.buttons["native-fan-doc"]
+        XCTAssertTrue(fanDoc.waitForExistence(timeout: 4), "Unterlagen bleiben im Aktionsmenü erreichbar")
+        XCTAssertTrue(fanDoc.isHittable, "Unterlagen bleiben im Aktionsmenü erreichbar")
         tap("native-fan-exp", in: app)
         XCTAssertTrue(app.textFields["expense-title"].waitForExistence(timeout: 5), app.debugDescription)
         app.buttons["Abbrechen"].tap()
@@ -156,13 +180,25 @@ final class NativePrototypeUITests: XCTestCase {
         tap("native-trip-prag", in: app)
         let fab = app.buttons["native-fab"]
         XCTAssertTrue(fab.waitForExistence(timeout: 5))
+        // Zielposition dynamisch aus dem geöffneten Schnellmenü messen statt feste Pixelwerte zu raten.
+        fab.tap()
+        let expenseRow = app.buttons["native-fan-exp"]
+        XCTAssertTrue(expenseRow.waitForExistence(timeout: 4), app.debugDescription)
+        Thread.sleep(forTimeInterval: 0.45)
+        let fabFrame = fab.frame
+        let expFrame = expenseRow.frame
+        let offset = CGVector(dx: expFrame.midX - fabFrame.midX, dy: expFrame.midY - fabFrame.midY)
+        fab.tap()
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: expenseRow)
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 4), .completed)
+
         let center = fab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        center.press(forDuration: 0.45, thenDragTo: center.withOffset(CGVector(dx: -170, dy: 0)))
+        center.press(forDuration: 0.45, thenDragTo: center.withOffset(offset))
         XCTAssertTrue(app.textFields["expense-title"].waitForExistence(timeout: 8))
         capture("fan-drag-expense")
     }
 
-    func testFanSuggestionUsesRealAssistantSessionWithFixture() {
+    func testFanOpensAssistantFromQuickMenu() {
         let app = launch()
         tap("native-trip-prag", in: app)
         tap("native-fab", in: app)
@@ -171,10 +207,7 @@ final class NativePrototypeUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [expanded], timeout: 4), .completed, app.debugDescription)
         XCTAssertTrue(app.buttons["native-fan-doc"].waitForExistence(timeout: 4), app.debugDescription)
         tap("native-fan-ai", in: app)
-        XCTAssertTrue(app.buttons["native-fan-sub-food"].waitForExistence(timeout: 5))
-        capture("fan-submenu")
-        tap("native-fan-sub-food", in: app)
-        XCTAssertTrue(app.staticTexts["Antwort aus dem Testalbum."].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.descendants(matching: .any)["assistant-input"].waitForExistence(timeout: 12), app.debugDescription)
         capture("assistant")
     }
 
@@ -203,7 +236,7 @@ final class NativePrototypeUITests: XCTestCase {
         tap("native-tab-ideas", in: app)
         showIdeaList(in: app)
         tap("Mehr für Letná Park", in: app)
-        tap("Für mich", in: app)
+        tap("Dafür", in: app)
         XCTAssertTrue(app.buttons["native-idea-example-letna"].exists)
         tap("native-tab-plan", in: app)
         XCTAssertFalse(app.staticTexts["Letná Park"].exists)
@@ -239,7 +272,7 @@ final class NativePrototypeUITests: XCTestCase {
         app.textFields["expense-amount"].tap()
         app.textFields["expense-amount"].typeText("12,50")
         tap("expense-save", in: app)
-        tap("Aktionen für Korrekturtest", in: app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Korrekturtest,")).firstMatch.tap()
         tap("Ausgabe Korrekturtest bearbeiten", in: app)
         XCTAssertEqual(app.textFields["expense-title"].value as? String, "Korrekturtest")
         replace(app.textFields["expense-title"], with: "Korrigiert")
@@ -248,11 +281,11 @@ final class NativePrototypeUITests: XCTestCase {
         capture("expense-edited")
         app.terminate(); app.launch()
         openExpenses()
-        tap("Aktionen für Korrigiert", in: app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Korrigiert,")).firstMatch.tap()
         tap("Ausgabe Korrigiert bearbeiten", in: app)
         XCTAssertEqual(app.textFields["expense-amount"].value as? String, "20,00")
         tap("Abbrechen", in: app)
-        tap("Aktionen für Korrigiert", in: app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Korrigiert,")).firstMatch.tap()
         tap("Ausgabe Korrigiert löschen", in: app)
         let confirmation = app.buttons.matching(identifier: "expense-delete-confirm").firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
@@ -269,8 +302,6 @@ final class NativePrototypeUITests: XCTestCase {
         tap("native-trip-prag", in: app)
         tap("native-tab-ideas", in: app)
         showIdeaList(in: app)
-        tap("Ideenbereiche", in: app) // „Bilder ergänzen“ liegt im Menü des Ideen-Tabs
-        tap("native-refresh-images", in: app)
         XCTAssertTrue(app.buttons["native-resolve-global-cafe"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["native-image-status-global-ramen"].exists)
         XCTAssertEqual(app.staticTexts["native-image-status-global-ramen"].label, "Ort bitte ergänzen")
@@ -298,7 +329,9 @@ final class NativePrototypeUITests: XCTestCase {
         let app = launch(discovery: true)
         tap("native-trip-prag", in: app)
         tap("native-tab-ideas", in: app)
+        showIdeaList(in: app)
         tap("native-discover", in: app)
+        tap("discovery-mode-search", in: app)
         tap("discovery-interest-architecture", in: app)
         tap("discovery-search-cities", in: app)
         tap("discovery-city-Q1085", in: app)
@@ -316,17 +349,56 @@ final class NativePrototypeUITests: XCTestCase {
         app.terminate(); app.launch()
         tap("native-trip-prag", in: app)
         tap("native-tab-ideas", in: app)
+        showIdeaList(in: app)
         tap("native-discover", in: app)
+        tap("discovery-mode-search", in: app)
         XCTAssertTrue(app.staticTexts["discovery-existing-Q193369"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["discovery-restore-Q5949"].exists)
         capture("discovery-relaunch")
     }
 
+    func testTrendPlaceAndReadyTripFillTheTrip() {
+        let app = launch(discovery: true)
+        tap("native-trip-prag", in: app)
+        tap("native-tab-ideas", in: app)
+        showIdeaList(in: app)
+        XCTAssertTrue(app.buttons["native-discover"].waitForExistence(timeout: 8))
+        capture("trend-ideas-before")
+        tap("native-discover", in: app)
+        XCTAssertTrue(app.buttons["trend-theme-all"].waitForExistence(timeout: 8))
+        capture("trend-places")
+        tap("trend-theme-nightlife", in: app)
+        XCTAssertTrue(app.buttons["trend-add-prag-hemingway-bar"].waitForExistence(timeout: 5))
+        tap("trend-add-prag-hemingway-bar", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["trend-added-prag-hemingway-bar"].waitForExistence(timeout: 5))
+        capture("trend-nightlife")
+
+        tap("discovery-mode-trips", in: app)
+        XCTAssertTrue(app.buttons["trend-trip-prag-drei-tage"].waitForExistence(timeout: 5))
+        capture("trend-trips")
+        tap("trend-trip-prag-drei-tage", in: app)
+        XCTAssertTrue(app.buttons["trend-adopt-plan"].waitForExistence(timeout: 5))
+        capture("trend-trip-detail")
+        tap("trend-adopt-plan", in: app)
+        XCTAssertTrue(app.staticTexts["trend-adopted"].waitForExistence(timeout: 5))
+        capture("trend-trip-adopted")
+        tap("trend-undo", in: app)
+        XCTAssertTrue(app.buttons["trend-adopt-plan"].waitForExistence(timeout: 5))
+        tap("trend-adopt-plan", in: app)
+        XCTAssertTrue(app.staticTexts["trend-adopted"].waitForExistence(timeout: 5))
+        tap("trend-done", in: app)
+        XCTAssertTrue(app.buttons["native-tab-ideas"].waitForExistence(timeout: 5))
+        capture("trend-ideas-after")
+    }
+
     func testMemoriesHasSeparateCameraAndLibraryActions() {
         let app = launch()
         tap("native-trip-prag", in: app)
-        tapGroup("native-group-memories", in: app)
-        XCTAssertTrue(app.buttons["memories-camera"].waitForExistence(timeout: 5))
+        tap("native-tab-album", in: app)
+        let add = app.buttons["album-add-photos"]
+        XCTAssertTrue(add.waitForExistence(timeout: 8))
+        add.tap()
+        XCTAssertTrue(app.buttons["memories-camera"].waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(app.buttons["memories-library"].exists)
         capture("memories")
     }

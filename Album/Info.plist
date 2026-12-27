@@ -48,34 +48,39 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Album darf die Kamera verwenden, um eigene Reiseerinnerungen zu speichern.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Album legt Bilder, die du aus dem Teilen-Menü sicherst, in deiner Fotomediathek ab.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Album zeigt auf Wunsch deine Position auf der Karte. Im Online-Assistenten kannst du deinen Standort für Vorschläge in der Nähe mitsenden.</string>
+	<string>Dein Standort zeigt auf der Karte, wo du gerade bist und wie weit die nächsten Orte entfernt sind.</string>
 	<key>SupabaseAnonKey</key>
 	<string>$(SUPABASE_ANON_KEY)</string>
+	<key>AlbumStoreURL</key>
+	<string>$(ALBUM_STORE_URL)</string>
+	<key>AlbumWebURL</key>
+	<string>$(ALBUM_WEB_URL)</string>
 	<key>SupabaseURL</key>
 	<string>$(SUPABASE_URL)</string>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Fraunces-SemiBold.ttf</string>
-		<string>InstrumentSerif-Regular.ttf</string>
 		<string>Inter-Variable.ttf</string>
-		<string>Lora-Variable.ttf</string>
 		<string>Caveat-Variable.ttf</string>
 	</array>
 	<key>UIFileSharingEnabled</key>
 	<false/>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchPaper</string>
+	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 </dict>
 </plist>

@@ -20,56 +20,16 @@ struct AccountDeletionView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Stitch.Space.l) {
-                    switch phase {
-                    case .loading:
-                        ProgressView("Gruppenreisen werden geprüft …")
-                            .foregroundStyle(ReiseStil.sekundaer)
-                    case .review(let plan):
-                        review(plan)
-                    case .deleting:
-                        ProgressView("Konto wird gelöscht …")
-                            .foregroundStyle(ReiseStil.sekundaer)
-                    case .changed:
-                        Text("Die Gruppenreisen haben sich geändert. Prüfe die neue Liste, bevor du die Löschung noch einmal bestätigst.")
-                        reloadButton
-                    case .failed(let message, let submitted):
-                        Text(message)
-                            .accessibilityIdentifier("account-deletion-error")
-                        if submitted {
-                            Text("Album hat keine Bestätigung erhalten. Das Konto kann bereits gelöscht sein. Wenn deine Sitzung noch gültig ist, kannst du den Stand über die Vorschau prüfen.")
-                        }
-                        reloadButton
-                    case .deleted(let sessionCleared, let invitationsCleared):
-                        Label("Anonymes Konto gelöscht", systemImage: "checkmark.circle.fill")
-                            .font(.title2.bold())
-                            .accessibilityIdentifier("account-deletion-success")
-                        if !sessionCleared {
-                            Text("Die Sitzung auf diesem iPhone konnte nicht beendet werden.")
-                                .font(.body.bold())
-                        }
-                        if !invitationsCleared {
-                            Text("Einige lokale Reisekopien konnten nicht aktualisiert werden. Bisherige Einladungslinks können ungültig sein.")
-                                .font(.body.bold())
-                        }
-                        localNotice
-                        Button("Fertig") { dismiss() }.buttonStyle(StitchButton(primary: true))
-                    }
+            Group {
+                switch phase {
+                case .loading, .deleting:
+                    scrollContent
+                case .review, .changed, .failed, .deleted:
+                    scrollContent.festeAktion { bottomAction }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Stitch.Space.page)
-                .font(Stitch.Face.body)
-                .foregroundStyle(ReiseStil.tinte)
             }
             .background(ReiseStil.papier.ignoresSafeArea())
-            .navigationTitle("Konto löschen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }.disabled(deleting)
-                }
-            }
+            .blattKopf("Konto löschen", closeLabel: "Schließen", onClose: { if !deleting { dismiss() } })
         }
         .interactiveDismissDisabled(deleting)
         .task {
@@ -96,6 +56,78 @@ struct AccountDeletionView: View {
         }
     }
 
+    private var scrollContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Stitch.Space.l) {
+                switch phase {
+                case .loading:
+                    ProgressView("Gruppenreisen werden geprüft …")
+                        .schrift(.text)
+                        .foregroundStyle(ReiseStil.sekundaer)
+                case .review(let plan):
+                    review(plan)
+                case .deleting:
+                    ProgressView("Konto wird gelöscht …")
+                        .schrift(.text)
+                        .foregroundStyle(ReiseStil.sekundaer)
+                case .changed:
+                    Text("Die Gruppenreisen haben sich geändert. Prüfe die neue Liste, bevor du die Löschung noch einmal bestätigst.")
+                case .failed(let message, let submitted):
+                    Text(message)
+                        .accessibilityIdentifier("account-deletion-error")
+                    if submitted {
+                        Text("Album hat keine Bestätigung erhalten. Das Konto kann bereits gelöscht sein. Wenn deine Sitzung noch gültig ist, kannst du den Stand über die Vorschau prüfen.")
+                    }
+                case .deleted(let sessionCleared, let invitationsCleared):
+                    Label("Anonymes Konto gelöscht", systemImage: "checkmark.circle.fill")
+                        .schrift(.titel)
+                        .accessibilityIdentifier("account-deletion-success")
+                    if !sessionCleared {
+                        Text("Die Sitzung auf diesem iPhone konnte nicht beendet werden.")
+                            .schrift(.text.semibold)
+                    }
+                    if !invitationsCleared {
+                        Text("Einige lokale Reisekopien konnten nicht aktualisiert werden. Bisherige Einladungslinks können ungültig sein.")
+                            .schrift(.text.semibold)
+                    }
+                    localNotice
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Stitch.Space.page)
+            .schrift(.text)
+            .foregroundStyle(ReiseStil.tinte)
+        }
+    }
+
+    @ViewBuilder private var bottomAction: some View {
+        switch phase {
+        case .review(let plan):
+            let shape = RoundedRectangle(cornerRadius: Stitch.Size.button / 2, style: .continuous)
+            Button(role: .destructive) { confirmation = plan } label: {
+                Label(deleteLabel(for: plan), systemImage: "trash")
+                    .schrift(.text.semibold)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Stitch.Space.m)
+                    .padding(.vertical, Stitch.Space.s)
+                    .frame(maxWidth: .infinity, minHeight: Stitch.Size.button, alignment: .center)
+                    .foregroundStyle(Stitch.action)
+                    .background(Stitch.card, in: shape)
+                    .overlay(shape.strokeBorder(Stitch.action, lineWidth: 1.5))
+                    .contentShape(shape)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("account-deletion-review")
+        case .changed, .failed:
+            reloadButton
+        case .deleted:
+            Button("Fertig") { dismiss() }.buttonStyle(StitchButton(primary: true))
+        case .loading, .deleting:
+            EmptyView()
+        }
+    }
+
     @ViewBuilder private func review(_ plan: AccountDeletionPlan) -> some View {
         switch plan {
         case .preview(_, let owned, let joined):
@@ -104,31 +136,24 @@ struct AccountDeletionView: View {
             trips(owned, heading: "Für alle löschen", duplicates: duplicates)
             trips(joined, heading: "Nur verlassen", duplicates: duplicates)
         case .pending:
-            Text("Löschung noch offen").font(.title2.bold())
+            Text("Löschung noch offen").schrift(.titel)
             Text("Du hast die Löschung bereits bestätigt. Beim Fortsetzen werden deine eigenen Gruppenreisen für alle gelöscht. Andere Gruppenreisen verlässt du.")
         }
         Text("In Reisen, die du verlässt, können geteilte Beiträge für andere erhalten bleiben.")
             .foregroundStyle(ReiseStil.sekundaer)
         localNotice
-        Button(role: .destructive) { confirmation = plan } label: {
-            Label(deleteLabel(for: plan), systemImage: "trash")
-                .frame(maxWidth: .infinity, minHeight: 55)
-        }
-        .buttonStyle(.bordered)
-        .tint(ReiseStil.tinte)
-        .accessibilityIdentifier("account-deletion-review")
     }
 
     private func trips(_ items: [AccountDeletionTrip], heading: String, duplicates: Set<String>) -> some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            Text("\(heading) (\(items.count))").font(Stitch.Face.headline).accessibilityAddTraits(.isHeader)
+            Text("\(heading) (\(items.count))").schrift(.text.semibold).accessibilityAddTraits(.isHeader)
             if items.isEmpty { Text("Keine Reisen").foregroundStyle(ReiseStil.sekundaer) }
             ForEach(items) { item in
                 Divider()
                 VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                     Text(item.displayTitle)
                     if duplicates.contains(item.displayTitle.lowercased()) {
-                        Text(item.id.uuidString).font(.footnote.monospaced()).foregroundStyle(ReiseStil.sekundaer)
+                        Text(item.id.uuidString).schrift(.klein).monospaced().foregroundStyle(ReiseStil.sekundaer)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                     }

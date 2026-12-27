@@ -270,6 +270,19 @@ final class CollectionTests: XCTestCase {
         XCTAssertTrue(inbox.items().isEmpty)
     }
 
+    func testPostSharedBeforeInvitingStillArrivesInTheSharedTrip() throws {
+        let inbox = ShareInbox(root: root.appendingPathComponent("share-before-invite"))
+        let store = AlbumStore(root: root, shareInbox: inbox)
+        store.publishShareContext()
+        let localKey = try XCTUnwrap(inbox.loadContext()).tripKey
+        try inbox.save(ShareQueueItem(payload: "Vorher geteilt", url: nil, tripKey: localKey))
+        store.data.collaboration = CollaborationState(tripID: UUID(), inviteToken: nil)
+        store.publishShareContext()
+        store.drainShareQueue()
+        XCTAssertEqual(store.collectionPosts.first?.text, "Vorher geteilt")
+        XCTAssertTrue(inbox.items().isEmpty)
+    }
+
     func testAlbumSyncKeepsDirtyMutationMadeWhileUploadAwaits() async throws {
         let store = AlbumStore(root: root)
         store.collectionParticipantIDOverride = "participant-a"

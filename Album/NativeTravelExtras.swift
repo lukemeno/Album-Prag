@@ -6,11 +6,14 @@ import AVFoundation
 public struct NativeExpensesView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editorRoute: ExpenseEditorRoute?
     @State private var showingSettlement = false
     @State private var feedbackTick = 0
     @State private var expenseToDelete: TravelExpense?
     @State private var showingDeleteConfirmation = false
+    @State private var deleteError: String?
 
     /// Aus dem ✦-Fächer: gleich die Eingabe öffnen statt der Liste.
     private let startAdding: Bool
@@ -19,24 +22,29 @@ public struct NativeExpensesView: View {
 
     private var expenses: [TravelExpense] { TravelLedger.visibleExpenses(store.data.trip.expenses ?? []) }
     private var settlements: [TravelSettlement] { store.data.trip.settlements ?? [] }
+    private var confirmedSettlements: [TravelSettlement] {
+        settlements.filter { $0.amountCents != 0 }.sorted { $0.createdAt > $1.createdAt }
+    }
     private var balances: [String: Int] { TravelLedger.balances(expenses: expenses, settlements: settlements) }
     private var transfers: [TravelTransfer] { TravelLedger.transfers(expenses: expenses, settlements: settlements) }
     private var participants: [String] {
-        var names = [store.me]
-        names.append(contentsOf: store.data.trip.travelers ?? [])
-        names.append(contentsOf: expenses.flatMap { [$0.payer] + $0.participants })
-        var seen = Set<String>()
-        return names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && seen.insert($0).inserted }
-            .sorted { $0 == store.me ? true : $1 == store.me ? false : $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        TravelLedger.people(me: store.me, travelers: store.data.trip.travelers ?? [], expenses: expenses)
     }
 
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Stitch.Space.l) {
-                    balanceHeader
+                VStack(alignment: .leading, spacing: Stitch.Space.xl) {
+                    if let deleteError {
+                        Text(deleteError)
+                            .schrift(.klein)
+                            .foregroundStyle(Stitch.action)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("expenses-delete-error")
+                    }
+                    balanceCard
                     if !expenses.isEmpty { expenseList }
+                    if !confirmedSettlements.isEmpty { settlementList }
                 }
                 .padding(.horizontal, Stitch.Space.page)
                 .padding(.top, Stitch.Space.s)
@@ -46,27 +54,16 @@ public struct NativeExpensesView: View {
             }
             .scrollIndicators(.hidden)
             .background(PaperBackground())
-            .navigationTitle("Ausgaben")
-            .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 guard startAdding, !didStartAdding else { return }
                 didStartAdding = true
                 editorRoute = .add
             }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel("Ausgaben schließen")
-                }
-                if !expenses.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { editorRoute = .add } label: { Image(systemName: "plus") }
-                            .accessibilityLabel("Ausgabe hinzufügen")
-                            .accessibilityIdentifier("expenses-add")
-                    }
-                }
+            .blattKopf("Ausgaben", closeLabel: "Ausgaben schließen", onClose: { dismiss() })
+            .festeAktion {
+                Button("Ausgabe hinzufügen", systemImage: "plus") { editorRoute = .add }
+                    .buttonStyle(StitchButton(primary: true))
+                    .accessibilityIdentifier("expenses-add")
             }
             .sheet(item: $editorRoute) { route in
                 NativeExpenseEditor(expense: route.expense, participants: participants) { changedExpense in
@@ -83,7 +80,7 @@ public struct NativeExpensesView: View {
                 Text("„\(expense.title)“ wird aus der gemeinsamen Abrechnung entfernt.")
             }
             .sheet(isPresented: $showingSettlement) {
-                NativeSettlementView(transfers: transfers) { entries in
+                NativeSettlementView(transfers: transfers, me: store.me) { entries in
                     var trip = store.data.trip
                     trip.settlements = (trip.settlements ?? []) + entries
                     let saved = store.updateTrip(trip)
@@ -95,101 +92,228 @@ public struct NativeExpensesView: View {
         }
     }
 
-    private var balanceHeader: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-            ReiseKontext()
-            Text(expenses.isEmpty ? "Noch keine Ausgabe eingetragen" : "Eure Reisekosten")
-                .font(Stitch.Face.title(24)).tracking(-0.8).padding(.top, 12)
-                .foregroundStyle(Stitch.ink)
-                .accessibilityAddTraits(.isHeader)
+    private var balanceCard: some View {
+        let mine = balances[store.me, default: 0]
+        let own = transfers.filter { $0.from == store.me || $0.to == store.me }
+        // Bin ich quitt, zeigt die Karte, was unter den anderen noch offen ist.
+        let shown = own.isEmpty ? transfers : own
+        return VStack(alignment: .leading, spacing: Stitch.Space.m) {
             if expenses.isEmpty {
-                Text("Trag ein, wer bezahlt hat und wer sich beteiligt. Album berechnet, wer wem noch Geld schuldet.")
-                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Erste Ausgabe eintragen", systemImage: "plus") { editorRoute = .add }
-                    .buttonStyle(StitchButton(primary: true))
-                    .accessibilityIdentifier("expenses-add")
+                VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                    Text("Noch keine Ausgabe eingetragen")
+                        .schrift(.abschnitt).foregroundStyle(Stitch.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Trag ein, wer bezahlt hat und wer sich beteiligt. Album berechnet, wer wem noch Geld schuldet.")
+                        .schrift(.neben).foregroundStyle(Stitch.inkSoft)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            } else if mine == 0 {
+                Text(transfers.isEmpty ? "Alles ausgeglichen" : "Du bist quitt")
+                    .schrift(.titel).foregroundStyle(Stitch.ink)
+                    .accessibilityAddTraits(.isHeader)
             } else {
-                let mine = balances[store.me, default: 0]
-                Text(balanceText(mine))
-                    .font(.title3.weight(.semibold)).foregroundStyle(mine == 0 ? Stitch.ink : Stitch.action)
-                Text("Gesamt \(money(expenses.reduce(0) { $0 + $1.amountCents })) · \(expenses.count) \(expenses.count == 1 ? "Ausgabe" : "Ausgaben")")
-                    .font(.subheadline).foregroundStyle(Stitch.inkSoft)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(mine > 0 ? "Du bekommst" : "Du schuldest")
+                        .schrift(.neben).foregroundStyle(Stitch.inkSoft)
+                    Text(euro(abs(mine)))
+                        .font(saldoSchrift).tracking(-0.9).monospacedDigit().foregroundStyle(Stitch.ink)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .contentTransition(.numericText())
+                        .animation(reduceMotion ? nil : Stitch.Motion.panel, value: mine)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
             }
-            if !transfers.isEmpty {
-                Button("Ausgleichen") { showingSettlement = true }
-                    .buttonStyle(StitchButton(primary: true))
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("expenses-settle")
+            if !shown.isEmpty {
+                VStack(spacing: Stitch.Space.xs) {
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, transfer in
+                        transferRow(transfer, index: index)
+                    }
+                }
+                Button { showingSettlement = true } label: {
+                    Text("Ausgleichen").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LeiserKnopf())
+                .accessibilityIdentifier("expenses-settle")
             }
         }
-        .stitchCard(.pinned)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .stitchCard(.pinned, padding: Stitch.Space.page)
+    }
+
+    private func transferRow(_ transfer: TravelTransfer, index: Int) -> some View {
+        let other = transfer.from == store.me ? transfer.to : transfer.from
+        let text = transfer.from == store.me ? "an \(transfer.to)"
+            : transfer.to == store.me ? "von \(transfer.from)"
+            : "\(transfer.from) an \(transfer.to)"
+        let layout = type.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
+            : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+        return HStack(alignment: type.isAccessibilitySize ? .top : .center, spacing: Stitch.Space.s) {
+            Text(String(other.prefix(1)).uppercased())
+                .schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .foregroundStyle(Color(white: 0.09))
+                .frame(width: 28, height: 28)
+                .background(index.isMultiple(of: 2)
+                            ? Color(red: 0.91, green: 0.855, blue: 0.784)
+                            : Color(red: 0.827, green: 0.875, blue: 0.886), in: Circle())
+                .accessibilityHidden(true)
+            layout {
+                Text(text).schrift(.neben).foregroundStyle(Stitch.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(euro(transfer.amountCents))
+                    .schrift(.neben.semibold).monospacedDigit().foregroundStyle(Stitch.ink)
+                    .fixedSize()
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var expenseList: some View {
         VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            SectionTitle("Eingetragen")
-            ForEach(expenses) { expense in
-                HStack(spacing: Stitch.Space.s) {
-                    Image(systemName: "receipt")
-                        .font(.title3).foregroundStyle(Stitch.action)
-                        .frame(width: 44, height: 44)
-                        .background(Stitch.paper, in: Circle())
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                        Text(expense.title).font(.body.weight(.semibold)).foregroundStyle(Stitch.ink)
-                        Text("\(expense.payer) bezahlt · \(expense.participants.count) Beteiligte")
-                            .font(.footnote).foregroundStyle(Stitch.inkSoft)
-                    }
-                    Spacer(minLength: 0)
-                    Text(money(expense.amountCents))
-                        .font(.body.monospacedDigit().weight(.semibold)).foregroundStyle(Stitch.ink)
-                        .fixedSize()
-                    Menu {
-                        Button("Ausgabe bearbeiten", systemImage: "pencil") { editorRoute = .edit(expense) }
-                            .accessibilityLabel("Ausgabe \(expense.title) bearbeiten")
-                            .accessibilityIdentifier("expense-edit-\(expense.id)")
-                        Button("Ausgabe löschen", systemImage: "trash", role: .destructive) {
-                            expenseToDelete = expense
-                            showingDeleteConfirmation = true
-                        }
-                            .accessibilityLabel("Ausgabe \(expense.title) löschen")
-                                .accessibilityIdentifier("expense-delete-\(expense.id)")
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.title3)
-                            .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Aktionen für \(expense.title)")
-                    .accessibilityIdentifier("expense-actions-\(expense.id)")
-                }
-                .frame(minHeight: Stitch.Size.touch)
-                .stitchCard(padding: Stitch.Space.s)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("expense-row-\(expense.id)")
+            SectionTitle(title: "Eingetragen") {
+                Text("\(euro(expenses.reduce(0) { $0 + $1.amountCents })) zusammen")
+                    .schrift(.neben).monospacedDigit().foregroundStyle(Stitch.inkSoft)
             }
+            VStack(spacing: 0) {
+                ForEach(expenses) { expense in
+                    if expense.id != expenses.first?.id {
+                        Rectangle().fill(Stitch.line).frame(height: 1).accessibilityHidden(true)
+                    }
+                    expenseRow(expense)
+                }
+            }
+            .padding(.horizontal, Stitch.Space.m)
+            .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+            .stitchElevation(.pinned)
         }
     }
 
+    /// Was schon bezahlt ist. Ein Irrtum lässt sich hier zurücknehmen.
+    private var settlementList: some View {
+        VStack(alignment: .leading, spacing: Stitch.Space.s) {
+            SectionTitle("Ausgeglichen")
+            VStack(spacing: 0) {
+                ForEach(confirmedSettlements) { settlement in
+                    if settlement.id != confirmedSettlements.first?.id {
+                        Rectangle().fill(Stitch.line).frame(height: 1).accessibilityHidden(true)
+                    }
+                    settlementRow(settlement)
+                }
+            }
+            .padding(.horizontal, Stitch.Space.m)
+            .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+            .stitchElevation(.pinned)
+        }
+    }
+
+    private func settlementRow(_ settlement: TravelSettlement) -> some View {
+        let who = "\(settlement.from == store.me ? "Du" : settlement.from) an \(settlement.to == store.me ? "dich" : settlement.to)"
+        let layout = type >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
+            : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+        return layout {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(who).schrift(.text.semibold).foregroundStyle(Stitch.ink)
+                Text("\(euro(settlement.amountCents)), \(settlement.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                    .schrift(.klein).monospacedDigit().foregroundStyle(Stitch.inkSoft)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            Button {
+                if store.revokeSettlement(id: settlement.id) { feedbackTick += 1; deleteError = nil }
+                else { deleteError = "Der Ausgleich konnte nicht zurückgenommen werden." }
+            } label: {
+                Text("Zurücknehmen").schrift(.neben.semibold).foregroundStyle(Stitch.ink)
+                    .frame(minHeight: Stitch.Size.touch).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ausgleich \(who) zurücknehmen")
+            .accessibilityIdentifier("settlement-revoke")
+        }
+        .padding(.vertical, Stitch.Space.xs)
+    }
+
+    /// Die ganze Zeile öffnet Bearbeiten und Löschen.
+    private func expenseRow(_ expense: TravelExpense) -> some View {
+        let payer = expense.payer == store.me ? "Du" : expense.payer
+        let amount = euro(expense.amountCents)
+        let stacked = type >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
+            : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+        return Menu {
+            Button("Ausgabe bearbeiten", systemImage: "pencil") { editorRoute = .edit(expense) }
+                .accessibilityLabel("Ausgabe \(expense.title) bearbeiten")
+                .accessibilityIdentifier("expense-edit-\(expense.id)")
+            Button("Ausgabe löschen", systemImage: "trash", role: .destructive) {
+                expenseToDelete = expense
+                showingDeleteConfirmation = true
+            }
+            .accessibilityLabel("Ausgabe \(expense.title) löschen")
+            .accessibilityIdentifier("expense-delete-\(expense.id)")
+        } label: {
+            HStack(spacing: Stitch.Space.s) {
+                Image(systemName: "receipt")
+                    .font(.body).foregroundStyle(Stitch.ink)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(width: 40, height: 40)
+                    .background(Stitch.selection, in: Circle())
+                layout {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(expense.title).schrift(.text.semibold).foregroundStyle(Stitch.ink)
+                        Text("\(payer), für \(expense.participants.count)")
+                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(amount)
+                        .schrift(.text.semibold).monospacedDigit().foregroundStyle(Stitch.ink)
+                        .fixedSize()
+                }
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Stitch.inkSoft)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, Stitch.Space.s)
+            .frame(minHeight: Stitch.Size.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ZeilenDruck())
+        .accessibilityLabel("\(expense.title), \(payer == "Du" ? "du hast" : "\(payer) hat") bezahlt, für \(expense.participants.count), \(amount)")
+        .accessibilityHint("Bearbeiten oder löschen")
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("expense-row-\(expense.id)")
+    }
+
     private func delete(_ expense: TravelExpense) {
-        if store.deleteExpense(id: expense.id) { feedbackTick += 1 }
+        if store.deleteExpense(id: expense.id) {
+            deleteError = nil
+            feedbackTick += 1
+        } else {
+            deleteError = "Die Ausgabe konnte nicht gelöscht werden."
+        }
         expenseToDelete = nil
     }
 
-    private func balanceText(_ cents: Int) -> String {
-        if cents == 0 { return "Alles ausgeglichen" }
-        return cents > 0 ? "Du bekommst \(money(cents))" : "Du schuldest \(money(-cents))"
-    }
-
-    private func money(_ cents: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.numberStyle = .currency
-        formatter.currencyCode = "EUR"
-        return formatter.string(from: NSNumber(value: Double(cents) / 100)) ?? "\(cents) ct"
-    }
 }
+
+@MainActor private let euroFormatter: NumberFormatter = {
+    let formatter = NumberFormatter()
+    formatter.locale = Locale(identifier: "de_DE")
+    formatter.numberStyle = .currency
+    formatter.currencyCode = "EUR"
+    return formatter
+}()
+
+@MainActor private func euro(_ cents: Int) -> String {
+    euroFormatter.string(from: NSNumber(value: Double(cents) / 100)) ?? "\(cents) ct"
+}
+
+/// Der eine große Betrag: Saldo und Betragsfeld.
+private let saldoSchrift = Font.custom("Inter", size: 44, relativeTo: .largeTitle).weight(.bold)
 
 private enum ExpenseEditorRoute: Identifiable {
     case add
@@ -216,10 +340,32 @@ private struct NativeExpenseEditor: View {
     @State private var addedParticipants: [String] = []
     @State private var error: String?
     @State private var confirmDiscard = false
+    private let initialTitle: String
+    private let initialAmount: String
+    private let initialCurrency: TravelCurrency
+    private let initialRate: String
+    private let initialPayer: String
+    private let initialSelected: Set<String>
+    @FocusState private var amountFocused: Bool
+    @FocusState private var titleFocused: Bool
 
     private var hasChanges: Bool {
-        if initialExpense != nil { return false }
-        return !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !amount.isEmpty || !addedParticipants.isEmpty
+        if initialExpense == nil {
+            return !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || !amount.isEmpty
+                || !addedParticipants.isEmpty
+                || currency != initialCurrency
+                || rate != initialRate
+                || payer != initialPayer
+                || selected != initialSelected
+        }
+        return title != initialTitle
+            || amount != initialAmount
+            || currency != initialCurrency
+            || rate != initialRate
+            || payer != initialPayer
+            || selected != initialSelected
+            || !addedParticipants.isEmpty
     }
 
     init(expense: TravelExpense? = nil, participants: [String], onSave: @escaping (TravelExpense) -> Bool) {
@@ -230,12 +376,24 @@ private struct NativeExpenseEditor: View {
         }
         initialParticipants = names
         self.onSave = onSave
-        _title = State(initialValue: expense?.title ?? "")
-        _amount = State(initialValue: Self.amountText(expense?.originalMinor))
-        _currency = State(initialValue: expense?.currency ?? .eur)
-        _rate = State(initialValue: expense.map { String(format: "%.2f", Double($0.exchangeRateHundredths) / 100).replacingOccurrences(of: ".", with: ",") } ?? "25")
-        _payer = State(initialValue: expense?.payer ?? names.first ?? "Ich")
-        _selected = State(initialValue: Set(expense?.participants ?? names))
+        let startTitle = expense?.title ?? ""
+        let startAmount = Self.amountText(expense?.originalMinor)
+        let startCurrency = expense?.currency ?? .eur
+        let startRate = expense.map { String(format: "%.2f", Double($0.exchangeRateHundredths) / 100).replacingOccurrences(of: ".", with: ",") } ?? "25"
+        let startPayer = expense?.payer ?? names.first ?? "Ich"
+        let startSelected = Set(expense?.participants ?? names)
+        initialTitle = startTitle
+        initialAmount = startAmount
+        initialCurrency = startCurrency
+        initialRate = startRate
+        initialPayer = startPayer
+        initialSelected = startSelected
+        _title = State(initialValue: startTitle)
+        _amount = State(initialValue: startAmount)
+        _currency = State(initialValue: startCurrency)
+        _rate = State(initialValue: startRate)
+        _payer = State(initialValue: startPayer)
+        _selected = State(initialValue: startSelected)
     }
 
     private static func amountText(_ minor: Int?) -> String {
@@ -257,13 +415,14 @@ private struct NativeExpenseEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Ausgabe") {
-                    TextField("Titel", text: $title)
-                        .accessibilityIdentifier("expense-title")
+                Section("Betrag") {
                     let fields = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.s)) : AnyLayout(HStackLayout(spacing: Stitch.Space.m))
                     fields {
-                        TextField("Betrag", text: $amount)
+                        TextField("0,00", text: $amount, prompt: .platzhalter("0,00"))
+                            .font(saldoSchrift).tracking(-0.9).monospacedDigit()
                             .keyboardType(.decimalPad)
+                            .focused($amountFocused)
+                            .accessibilityLabel("Betrag")
                             .accessibilityIdentifier("expense-amount")
                         Picker("Währung", selection: $currency) {
                             ForEach(TravelCurrency.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -273,11 +432,16 @@ private struct NativeExpenseEditor: View {
                         .accessibilityLabel("Währung")
                     }
                     if currency == .czk {
-                        TextField("Manueller Kurs (CZK für 1 EUR)", text: $rate)
+                        TextField("Manueller Kurs (CZK für 1 EUR)", text: $rate, prompt: .platzhalter("Manueller Kurs (CZK für 1 EUR)"))
                             .keyboardType(.decimalPad)
                         Text("Manueller Kurs · \(rate.isEmpty ? "25" : rate) CZK = 1,00 EUR (Näherung)")
-                            .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     }
+                }
+                Section("Wofür") {
+                    TextField("Titel", text: $title, prompt: .platzhalter("Titel"))
+                        .focused($titleFocused)
+                        .accessibilityIdentifier("expense-title")
                 }
                 Section("Bezahlt von") {
                     Picker("Person", selection: $payer) {
@@ -291,7 +455,7 @@ private struct NativeExpenseEditor: View {
                         }))
                     }
                     HStack(spacing: Stitch.Space.xs) {
-                        TextField("Name", text: $newParticipant)
+                        TextField("Name", text: $newParticipant, prompt: .platzhalter("Name"))
                             .accessibilityIdentifier("expense-person-name")
                         Button("Person hinzufügen", systemImage: "plus.circle.fill") {
                             let name = newParticipant.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -309,25 +473,27 @@ private struct NativeExpenseEditor: View {
                         .accessibilityIdentifier("expense-add-person")
                     }
                 }
-                if let error { Text(error).font(.footnote).foregroundStyle(Stitch.action) }
+                if let error { Text(error).schrift(.klein).foregroundStyle(Stitch.action) }
             }
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(ReiseStil.papier.ignoresSafeArea())
-            .navigationTitle(initialExpense == nil ? "Neue Ausgabe" : "Ausgabe bearbeiten")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { if hasChanges { confirmDiscard = true } else { dismiss() } }
-                        .accessibilityIdentifier("expense-cancel")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern") { save() }
-                        .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || amount.isEmpty || selected.isEmpty)
-                        .accessibilityIdentifier("expense-save")
-                }
+            .blattKopf(initialExpense == nil ? "Neue Ausgabe" : "Ausgabe bearbeiten", closeLabel: "Abbrechen",
+                       closeIdentifier: "expense-cancel",
+                       onClose: { if hasChanges { confirmDiscard = true } else { dismiss() } })
+            .festeAktion {
+                Button("Ausgabe speichern") { save() }
+                    .buttonStyle(StitchButton(primary: true))
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || amount.isEmpty || selected.isEmpty)
+                    .accessibilityIdentifier("expense-save")
             }
             .discardGuard(hasChanges: hasChanges, isPresented: $confirmDiscard) { dismiss() }
+            .task {
+                guard initialExpense == nil else { return }
+                // Erst nach dem Aufgleiten des Blatts nimmt das Feld den Fokus an.
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled && !titleFocused { amountFocused = true }
+            }
         }
         .presentationDetents([.large])
     }
@@ -349,52 +515,67 @@ private struct NativeExpenseEditor: View {
 private struct NativeSettlementView: View {
     @Environment(\.dismiss) private var dismiss
     let transfers: [TravelTransfer]
+    let me: String
     let onConfirm: ([TravelSettlement]) -> Bool
+    /// Vorausgewählt ist, was mich betrifft. Bin ich quitt, sind es die offenen Beträge der anderen.
+    @State private var chosen: Set<String>
     @State private var error: String?
+
+    init(transfers: [TravelTransfer], me: String, onConfirm: @escaping ([TravelSettlement]) -> Bool) {
+        self.transfers = transfers
+        self.me = me
+        self.onConfirm = onConfirm
+        let own = transfers.filter { $0.from == me || $0.to == me }
+        _chosen = State(initialValue: Set((own.isEmpty ? transfers : own).map(\.id)))
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                    Text("Diese Ausgleiche werden nur im Album vermerkt.")
-                        .font(.subheadline).foregroundStyle(Stitch.inkSoft)
+                    Text(transfers.count == 1 ? "Der Ausgleich wird nur im Album vermerkt."
+                         : "Wähle, was schon bezahlt ist. Es wird nur im Album vermerkt.")
+                        .schrift(.neben).foregroundStyle(Stitch.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(transfers) { transfer in
-                        HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.s) {
-                            Text("\(transfer.from) → \(transfer.to)")
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(money(transfer.amountCents)).font(.body.monospacedDigit().weight(.semibold))
-                                .fixedSize()
+                        let isChosen = chosen.contains(transfer.id)
+                        Button {
+                            if isChosen { chosen.remove(transfer.id) } else { chosen.insert(transfer.id) }
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: Stitch.Space.s) {
+                                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(isChosen ? Stitch.ink : Stitch.inkSoft)
+                                    .accessibilityHidden(true)
+                                Text("\(transfer.from == me ? "Du" : transfer.from) an \(transfer.to == me ? "dich" : transfer.to)")
+                                    .schrift(.text)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(euro(transfer.amountCents)).schrift(.text.semibold).monospacedDigit()
+                                    .fixedSize()
+                            }
+                            .frame(minHeight: Stitch.Size.touch)
+                            .stitchCard(padding: Stitch.Space.s)
                         }
-                        .frame(minHeight: Stitch.Size.touch)
-                        .stitchCard(padding: Stitch.Space.s)
+                        .buttonStyle(KartenDruck())
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(isChosen ? .isSelected : [])
                     }
-                    if let error { Text(error).font(.footnote).foregroundStyle(Stitch.action) }
+                    if let error { Text(error).schrift(.klein).foregroundStyle(Stitch.action) }
                 }
                 .padding(Stitch.Space.page)
             }
             .background(PaperBackground())
-            .safeAreaInset(edge: .bottom) {
+            .blattKopf("Ausgleichen", closeLabel: "Abbrechen", onClose: { dismiss() })
+            .festeAktion {
                 Button("Als ausgeglichen markieren") {
-                    let entries = transfers.map { TravelSettlement(from: $0.from, to: $0.to, amountCents: $0.amountCents) }
+                    let entries = transfers.filter { chosen.contains($0.id) }.map { TravelSettlement(from: $0.from, to: $0.to, amountCents: $0.amountCents) }
                     if onConfirm(entries) { dismiss() } else { error = "Der Ausgleich konnte nicht gespeichert werden." }
                 }
                 .buttonStyle(StitchButton(primary: true))
-                .padding(Stitch.Space.page)
-                .background(.bar)
-            }
-            .navigationTitle("Ausgleichen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                .disabled(chosen.isEmpty)
+                .accessibilityIdentifier("settlement-confirm")
             }
         }
         .presentationDetents([.medium, .large])
-    }
-
-    private func money(_ cents: Int) -> String {
-        let formatter = NumberFormatter(); formatter.locale = Locale(identifier: "de_DE"); formatter.numberStyle = .currency; formatter.currencyCode = "EUR"
-        return formatter.string(from: NSNumber(value: Double(cents) / 100)) ?? "\(cents) ct"
     }
 }
 
@@ -405,10 +586,10 @@ public struct NativeMemoriesView: View {
     @State private var cameraPresented = false
     @State private var cameraUnavailable = false
     @State private var photoPickerPresented = false
-    @State private var photoItem: PhotosPickerItem?
+    @State private var photoItems: [PhotosPickerItem] = []
     @State private var photoLoadTask: Task<Void, Never>?
-    @State private var viewing: NativeMemoryPhoto?
-    @State private var viewingTripPhoto: TripMemoryPhoto?
+    @State private var remainingPhotos = 0
+    @State private var viewing: PhotoViewing?
     @State private var linkingPhoto: TripMemoryPhoto?
     @State private var error: String?
     @State private var didStartCamera = false
@@ -427,15 +608,20 @@ public struct NativeMemoriesView: View {
                 if photoPlaces.isEmpty && tripPhotos.isEmpty { emptyState } else { photoGrid }
             }
             .background(PaperBackground())
-            .navigationTitle("Fotos")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44) }
-                        .accessibilityLabel("Fotos schließen")
+            .safeAreaInset(edge: .top) {
+                if remainingPhotos > 0 {
+                    ProgressView(remainingPhotos == 1 ? "Noch 1 Foto" : "Noch \(remainingPhotos) Fotos")
+                        .progressViewStyle(.automatic)
+                        .schrift(.klein).foregroundStyle(Stitch.inkSoft)
+                        .padding(.vertical, Stitch.Space.xs)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("memories-importing")
                 }
+            }
+            .blattKopf("Fotos", closeLabel: "Fotos schließen", onClose: { dismiss() })
+            .toolbar {
                 if !photoPlaces.isEmpty || !tripPhotos.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button { photoPickerPresented = true } label: { Label("Foto aus Mediathek", systemImage: "photo.on.rectangle") }
                             .accessibilityIdentifier("memories-library")
                     }
@@ -461,27 +647,18 @@ public struct NativeMemoriesView: View {
                     photoToDelete = nil
                 },
                 preview: {
-                    if let photo = photoToDelete, let image = UIImage(contentsOfFile: store.tripMemoryURL(for: photo, thumbnail: true).path) {
-                        Image(uiImage: image).resizable().scaledToFill()
-                            .frame(height: 220).frame(maxWidth: .infinity).clipped()
+                    if let photo = photoToDelete {
+                        LokaleFotoflaeche(url: store.tripMemoryURL(for: photo, thumbnail: true)) { Stitch.card }
+                            .frame(height: 220).frame(maxWidth: .infinity)
                             .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                     }
                 })
-            .photosPicker(isPresented: $photoPickerPresented, selection: $photoItem, matching: .images)
-            .onChange(of: photoItem) { _, item in
-                guard let item else { return }
-                photoLoadTask?.cancel()
-                photoLoadTask = Task {
-                    do {
-                        let data = try await item.loadTransferable(type: Data.self)
-                        guard !Task.isCancelled else { return }
-                        await MainActor.run { if photoItem != nil { save(data: data) } }
-                    } catch {
-                        guard !Task.isCancelled else { return }
-                        await MainActor.run { self.error = "Das Foto konnte nicht geladen werden." }
-                    }
-                    await MainActor.run { photoItem = nil; photoLoadTask = nil }
-                }
+            .photosPicker(isPresented: $photoPickerPresented, selection: $photoItems,
+                          maxSelectionCount: 50, selectionBehavior: .ordered, matching: .images)
+            .onChange(of: photoItems) { _, items in
+                guard !items.isEmpty else { return }
+                photoItems = []
+                importPhotos(items)
             }
             .alert("Kamera nicht verfügbar", isPresented: $cameraUnavailable) {
                 Button("Schließen", role: .cancel) {}
@@ -491,12 +668,7 @@ public struct NativeMemoriesView: View {
             .alert("Foto konnte nicht gespeichert werden", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("Schließen", role: .cancel) { error = nil }
             } message: { Text(error ?? "") }
-            .fullScreenCover(item: $viewing) { photo in
-                NativeMemoryZoom(place: photo.place, asset: photo.asset, root: store.root)
-            }
-            .fullScreenCover(item: $viewingTripPhoto) { photo in
-                NativeTripMemoryZoom(photo: photo, imageURL: store.tripMemoryURL(for: photo))
-            }
+            .photoViewer($viewing, root: store.root)
             .sheet(item: $linkingPhoto) { photo in
                 NavigationStack {
                     List {
@@ -508,8 +680,7 @@ public struct NativeMemoriesView: View {
                         }
                     }
                     .scrollContentBackground(.hidden).background(PaperBackground())
-                    .navigationTitle("Ort verknüpfen").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { linkingPhoto = nil } } }
+                    .blattKopf("Ort verknüpfen", onClose: { linkingPhoto = nil })
                 }
                 .presentationDetents([.medium, .large])
             }
@@ -519,7 +690,6 @@ public struct NativeMemoriesView: View {
                 openCamera()
             }
             .task { await store.refreshAuthenticatedUserID() }
-            .onDisappear { photoLoadTask?.cancel(); photoLoadTask = nil }
         }
     }
 
@@ -535,9 +705,9 @@ public struct NativeMemoriesView: View {
             ReiseMotiv(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName)
                 .aspectRatio(2, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 24))
-            Text("Euer erstes Foto").font(Stitch.Face.title()).tracking(-1).foregroundStyle(Stitch.ink)
+            Text("Euer erstes Foto").schrift(.titel).foregroundStyle(Stitch.ink)
             Text("Füge ein Foto für eure Gruppe hinzu. Den Ort kannst du auch später zuordnen.")
-                .font(.subheadline).foregroundStyle(Stitch.inkSoft).fixedSize(horizontal: false, vertical: true)
+                .schrift(.neben).foregroundStyle(Stitch.inkSoft).fixedSize(horizontal: false, vertical: true)
             cameraButton
             Button("Aus Mediathek wählen", systemImage: "photo.on.rectangle") { photoPickerPresented = true }
                 .buttonStyle(StitchButton())
@@ -572,25 +742,21 @@ public struct NativeMemoriesView: View {
 
     private func tripMemoryCard(_ photo: TripMemoryPhoto) -> some View {
         let imageURL = store.tripMemoryURL(for: photo, thumbnail: true)
-        return Button { viewingTripPhoto = photo } label: {
+        return Button { viewing = store.viewing(photo, in: tripPhotos) } label: {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                Group {
-                    if let image = UIImage(contentsOfFile: imageURL.path) {
-                        Image(uiImage: image).resizable().scaledToFill()
-                    } else {
-                        ZStack { Stitch.paper; Image(systemName: "photo").foregroundStyle(Stitch.inkSoft) }
-                    }
+                LokaleFotoflaeche(url: imageURL) {
+                    ZStack { ReiseStil.auswahl; Image(systemName: "photo").foregroundStyle(Stitch.inkSoft) }
                 }
-                .frame(height: 150).frame(maxWidth: .infinity).clipped()
+                .frame(height: 150).frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                 Text(photo.placeID.flatMap { id in store.places.first(where: { $0.id == id })?.title } ?? "Ohne Ortszuordnung")
-                    .font(Stitch.Face.place(20, relativeTo: .title3)).foregroundStyle(Stitch.ink).lineLimit(2)
+                    .schrift(.ort).foregroundStyle(Stitch.ink).lineLimit(2)
                 Text(photo.authorName.isEmpty ? photo.createdAt.formatted(date: .abbreviated, time: .omitted) : "Von \(photo.authorName)")
-                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading).stitchCard(padding: Stitch.Space.s)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenDruck())
         .contextMenu {
             if canManage(photo) {
                 Button("Mit einem Ort verknüpfen", systemImage: "mappin.and.ellipse") { linkingPhoto = photo }
@@ -605,17 +771,17 @@ public struct NativeMemoriesView: View {
 
     private func memoryCard(_ place: Place) -> some View {
         Button {
-            if let asset = place.displayImage { viewing = NativeMemoryPhoto(place: place, asset: asset) }
+            viewing = place.viewing(place.displayImage)
         } label: {
             VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 AlbumPhoto(asset: place.displayImage, root: store.root, thumbnailWidth: 500)
                     .frame(height: 150).clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-                Text(place.title).font(Stitch.Face.place(20, relativeTo: .title3)).foregroundStyle(Stitch.ink).lineLimit(2)
-                Text(place.category).font(.footnote).foregroundStyle(Stitch.inkSoft)
+                Text(place.title).schrift(.ort).foregroundStyle(Stitch.ink).lineLimit(2)
+                Text(place.category).schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading).stitchCard(padding: Stitch.Space.s)
         }
-        .buttonStyle(.plain).accessibilityLabel("Foto von \(place.title), vergrößern")
+        .buttonStyle(KartenDruck()).accessibilityLabel("Foto von \(place.title), vergrößern")
     }
 
     private func openCamera() {
@@ -631,9 +797,31 @@ public struct NativeMemoriesView: View {
         }
     }
 
+    /// Eins nach dem anderen, damit große Bilder den Speicher nicht füllen. Ein kaputtes Bild hält die übrigen nicht auf.
+    private func importPhotos(_ items: [PhotosPickerItem]) {
+        // Läuft weiter, auch wenn das Blatt schon zu ist. Sonst fehlten Fotos, ohne dass es jemand merkt.
+        let earlier = photoLoadTask
+        remainingPhotos += items.count
+        photoLoadTask = Task { @MainActor in
+            await earlier?.value
+            var failed = 0
+            for item in items {
+                defer { remainingPhotos -= 1 }
+                guard let data = try? await item.loadTransferable(type: Data.self), store.addTripMemory(data: data) != nil else {
+                    failed += 1
+                    continue
+                }
+            }
+            guard failed > 0 else { return }
+            _ = store.takeError()
+            error = items.count == 1 ? "Das Foto konnte nicht geladen werden."
+                : "\(failed) von \(items.count) Fotos konnten nicht geladen werden. Die übrigen sind gespeichert."
+        }
+    }
+
     private func save(data: Data?) {
         guard let data, store.addTripMemory(data: data) != nil else {
-            error = "Das Foto konnte nicht gespeichert werden."
+            error = store.takeError() ?? "Das Foto konnte nicht gespeichert werden."
             return
         }
     }
@@ -649,58 +837,33 @@ public struct NativeMemoriesView: View {
         if !photo.authorID.isEmpty { return photo.authorID.caseInsensitiveCompare(store.authenticatedUserID ?? "") == .orderedSame }
         return store.data.dirty.contains("photo-" + photo.id)
     }
-
-    private struct NativeMemoryPhoto: Identifiable {
-        let id = UUID(); let place: Place; let asset: PlaceImageAsset
-    }
 }
 
-struct NativeTripMemoryZoom: View {
-    let photo: TripMemoryPhoto
-    let imageURL: URL?
-    @Environment(\.dismiss) private var dismiss
-    @State private var scale: CGFloat = 1
-    @State private var baseScale: CGFloat = 1
-
-    var body: some View {
-        ZStack {
-            Stitch.scrim.ignoresSafeArea()
-            if let imageURL, let image = UIImage(contentsOfFile: imageURL.path) {
-                Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .scaleEffect(scale)
-                    .gesture(MagnificationGesture().onChanged { value in scale = min(max(baseScale * value, 1), 4) }.onEnded { _ in baseScale = scale })
-                    .accessibilityLabel("Gemeinsames Reisefoto")
-            } else {
-                ProgressView().tint(.white)
-            }
-            VStack { HStack { Spacer(); Button("Schließen", systemImage: "xmark") { dismiss() }.buttonStyle(.bordered).tint(.white).frame(minWidth: 44, minHeight: 44) }; Spacer() }
-                .padding()
-        }
-        .statusBarHidden(true)
+extension AlbumStore {
+    /// Der eigene Stand der gemeinsamen Kasse in einem Satz.
+    var expenseSummary: String {
+        let expenses = TravelLedger.visibleExpenses(data.trip.expenses ?? [])
+        guard !expenses.isEmpty else { return "Kosten aufteilen" }
+        let own = TravelLedger.balances(expenses: expenses, settlements: data.trip.settlements ?? [])[me] ?? 0
+        if own > 0 { return "Du bekommst \(euro(own))" }
+        if own < 0 { return "Du schuldest \(euro(-own))" }
+        return "Alles ausgeglichen"
     }
-}
 
-private struct NativeMemoryZoom: View {
-    let place: Place
-    let asset: PlaceImageAsset
-    let root: URL
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var scale: CGFloat = 1
-    @State private var baseScale: CGFloat = 1
+    /// Was an Unterlagen schon da ist, sonst was hier hineingehört.
+    var documentSummary: String {
+        let flights = data.trip.flights?.count ?? 0, files = data.documents.count
+        var parts: [String] = []
+        if flights > 0 { parts.append(flights == 1 ? "1 Flug" : "\(flights) Flüge") }
+        if data.trip.hotelDetails != nil || !data.trip.hotel.isEmpty { parts.append("Hotel") }
+        if files > 0 { parts.append(files == 1 ? "1 PDF" : "\(files) PDFs") }
+        return parts.isEmpty ? "Flüge, Hotel und PDFs" : parts.joined(separator: ", ")
+    }
 
-    var body: some View {
-        ZStack {
-            Stitch.scrim.ignoresSafeArea()
-            AlbumPhoto(asset: asset, root: root, fitProgress: 1)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .scaleEffect(scale)
-                .gesture(reduceMotion ? nil : MagnificationGesture().onChanged { value in scale = min(max(baseScale * value, 1), 4) }.onEnded { _ in baseScale = scale })
-                .accessibilityLabel("Foto von \(place.title)")
-            VStack { HStack { Spacer(); Button("Schließen", systemImage: "xmark") { dismiss() }.buttonStyle(.bordered).tint(.white).frame(minWidth: 44, minHeight: 44) }; Spacer() }
-                .padding()
-        }
-        .statusBarHidden(true)
+    /// Eigene Reisefotos im Betrachter, geöffnet bei `photo`.
+    func viewing(_ photo: TripMemoryPhoto, in photos: [TripMemoryPhoto]) -> PhotoViewing {
+        PhotoViewing(photos: photos.map { ViewerPhoto(file: tripMemoryURL(for: $0), title: $0.caption.isEmpty ? "Eigenes Foto" : $0.caption) },
+                     start: photos.firstIndex { $0.id == photo.id } ?? 0)
     }
 }
 

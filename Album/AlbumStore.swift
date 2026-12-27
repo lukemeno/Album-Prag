@@ -3,6 +3,7 @@ import PDFKit
 import CoreLocation
 import MapKit
 import Observation
+import OSLog
 
 private struct OpeningHoursRequest: Sendable {
     let id: String
@@ -28,6 +29,7 @@ private struct PlaceResolutionSnapshot: Equatable {
 }
 
 @MainActor @Observable final class AlbumStore {
+    private static let logger = Logger(subsystem: "de.privatealbum.prague", category: "AlbumStore")
     var data: AlbumData
     var error: String?
     var syncStatus = "Auf diesem iPhone gespeichert"
@@ -52,6 +54,10 @@ private struct PlaceResolutionSnapshot: Equatable {
     private var shareContextActive: Bool
     private var pendingSync: Task<Void, Never>?
     private var syncRequestedWhileRunning = false
+    @ObservationIgnored private var pendingRetry: Task<Void, Never>?
+    @ObservationIgnored private var retryDelay: Duration?
+    /// Wartezeit nach dem ersten Fehlschlag; sie verdoppelt sich bis fünf Minuten. Tests setzen sie kürzer.
+    @ObservationIgnored var firstRetryDelay: Duration = .seconds(30)
     /// Test hooks keep the production services as the default while allowing paused, deterministic regressions.
     var openingHoursResolver: (@MainActor (Place) async -> String?)?
     var geocodeAddressResolver: (@MainActor (String) async -> CLLocationCoordinate2D?)?
@@ -116,9 +122,9 @@ private struct PlaceResolutionSnapshot: Equatable {
     }
 
     private static func region(covering coordinates: [CLLocationCoordinate2D]) -> MKCoordinateRegion? {
-        guard !coordinates.isEmpty else { return nil }
         let latitudes = coordinates.map(\.latitude)
-        let centerLatitude = (latitudes.min()! + latitudes.max()!) / 2
+        guard let minLatitude = latitudes.min(), let maxLatitude = latitudes.max() else { return nil }
+        let centerLatitude = (minLatitude + maxLatitude) / 2
         let radians = coordinates.map { $0.longitude * .pi / 180 }
         let x = radians.reduce(0) { $0 + cos($1) }
         let y = radians.reduce(0) { $0 + sin($1) }
@@ -284,6 +290,9 @@ private struct PlaceResolutionSnapshot: Equatable {
             ]
         }
         if ProcessInfo.processInfo.environment["ALBUM_DEMO_INBOX"] == "1" {
+            data.trip.startDate = data.trip.startDate ?? TripInfo.legacyPragueStart
+            data.trip.endDate = data.trip.endDate ?? TripInfo.legacyPragueEnd
+            data.trip.destination = data.trip.destination ?? "Prag"
             data.places = [
                 Place(id: "motion-inbox-bridge", title: "Karlsbrücke", category: "Sehenswert", author: "Mia",
                       image: .bundled(name: "imgPhotoCharlesBridge"), lat: 50.0865, lng: 14.4114),
@@ -292,6 +301,12 @@ private struct PlaceResolutionSnapshot: Equatable {
                 Place(id: "motion-inbox-petrin", title: "Petřín", category: "Aussicht", author: "Mia",
                       image: .bundled(name: "imgPhotoLetna"), lat: 50.0831, lng: 14.3951)
             ]
+            if ProcessInfo.processInfo.environment["ALBUM_DEMO_AGREE"] == "1" {
+                // Mia hat schon zugestimmt. Die Reise gilt als geteilt, wird aber nicht abgeglichen (siehe `sync`).
+                data.trip.travelers = ["Luke", "Mia"]
+                for index in data.places.indices { data.places[index].approvals = ["Mia"] }
+                data.collaboration = CollaborationState(tripID: UUID(), inviteToken: nil)
+            }
         }
         if ProcessInfo.processInfo.environment["ALBUM_DEMO_IMAGE_CHOICE"] == "1",
            !data.places.contains(where: { $0.id == "image-choice-cafe" }) {
@@ -407,7 +422,7 @@ private struct PlaceResolutionSnapshot: Equatable {
     func publishShareContext() {
         guard callbacksActive, shareContextActive, !loadFailed, persist() else { return }
         let key = data.collaboration.map { "trip:\($0.tripID.uuidString)" } ?? "local:\(data.albumID)"
-        try? shareInbox.saveContext(ShareContext(tripKey: key, albumID: data.albumID))
+        try? shareInbox.saveContext(ShareContext(tripKey: key, albumID: data.albumID, tripTitle: tripName))
     }
 
     func drainShareQueue() {
@@ -427,12 +442,14 @@ private struct PlaceResolutionSnapshot: Equatable {
         }
         for var item in queued where item.state != .cancelled {
             if item.lastErrorCode == "queue-decode-failed" {
+                Self.logger.error("Corrupted share queue item skipped: \(item.id, privacy: .public)")
                 shareQueueError = "Ein geteilter Beitrag ist beschädigt. Erneut versuchen oder verwerfen."
                 continue
             }
             // A single app-group inbox can contain items for another trip.
             // Leave those entries untouched until that trip becomes active.
-            guard item.tripKey == context.tripKey else { continue }
+            // Vor dem Einladen geteilte Beiträge tragen noch den Schlüssel der rein lokalen Reise.
+            guard item.tripKey == ownKey || item.tripKey == "local:\(data.albumID)" else { continue }
             do {
                 if let url = item.url {
                     _ = try addCollectionPost(text: "", url: url, caption: item.payload, deterministicID: item.id)
@@ -450,10 +467,36 @@ private struct PlaceResolutionSnapshot: Equatable {
         shareQueueRevision += 1
     }
 
+    @discardableResult func discardCorruptedShareQueueItems() -> Int {
+        let corrupted = shareInbox.items().filter { $0.lastErrorCode == "queue-decode-failed" }
+        var removed = 0
+        for item in corrupted {
+            do {
+                try shareInbox.remove(item)
+                removed += 1
+            } catch {
+                Self.logger.error("Failed to remove corrupted share queue item \(item.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                shareQueueError = "Der beschädigte Beitrag konnte nicht entfernt werden."
+            }
+        }
+        if removed > 0 {
+            drainShareQueue()
+        } else {
+            shareQueueRevision += 1
+        }
+        return removed
+    }
+
     var isShared: Bool { data.collaboration != nil }
     var inviteURL: URL? {
         guard data.collaboration?.requiresInvitation != true, let token = data.collaboration?.inviteToken else { return nil }
         return InvitationLink.make(token: token)
+    }
+
+    /// Holt die Meldung ab. Wer sie selbst zeigt, verhindert damit ein zweites Fenster.
+    func takeError() -> String? {
+        defer { error = nil }
+        return error
     }
 
     @discardableResult func persist() -> Bool {
@@ -472,6 +515,8 @@ private struct PlaceResolutionSnapshot: Equatable {
         lifecycleGeneration &+= 1
         pendingSync?.cancel()
         pendingSync = nil
+        pendingRetry?.cancel()
+        pendingRetry = nil
         photoResolutionCoordinator?.cancel()
     }
 
@@ -499,7 +544,18 @@ private struct PlaceResolutionSnapshot: Equatable {
             }
         }
         place.visited = true
-        return upsert(place)
+        guard upsert(place) else { return false }
+        VisitTimes.record(placeID, albumID: data.albumID, at: tripCalendar.currentDate)
+        return true
+    }
+
+    @discardableResult func unmarkVisited(placeID: String) -> Bool {
+        guard callbacksActive, !loadFailed,
+              var place = data.places.first(where: { $0.id == placeID && !$0.deleted }), place.visited else { return false }
+        place.visited = false
+        guard upsert(place) else { return false }
+        VisitTimes.clear(placeID, albumID: data.albumID)
+        return true
     }
 
     @discardableResult func upsert(_ input: Place, photoAutomation: PhotoAutomationIntent = .automatic) -> Bool {
@@ -510,6 +566,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         let existingPlace = data.places.first(where: { $0.id == place.id })
         let previousContext = existingPlace.map { tripRegionContext(for: $0) }
         let identityChanged = existingPlace.map { Self.photoIdentityChanged($0, place) } ?? true
+        if place.deleted { VisitTimes.clear(place.id, albumID: data.albumID) }
         var oldImageToRemove: UploadedPlaceImage?
         if let index = data.places.firstIndex(where: { $0.id == place.id }) {
             let existing = data.places[index]
@@ -557,6 +614,34 @@ private struct PlaceResolutionSnapshot: Equatable {
             data = previous
         }
         return saved
+    }
+
+    /// Schreibt mehrere Orte in einem Schritt: alle oder keiner. Zum Löschen bleibt `upsert`, weil es Bilder aufräumt.
+    @discardableResult func saveTogether(_ inputs: [Place]) -> Bool {
+        guard !loadFailed, !inputs.isEmpty, !inputs.contains(where: \.deleted) else { return false }
+        let previous = data
+        let commitDate = Date()
+        for input in inputs {
+            var place = input
+            place.updatedAt = commitDate
+            let index = data.places.firstIndex { $0.id == place.id }
+            let existing = index.map { data.places[$0] }
+            if place.franked != (existing?.franked ?? false) || place.plannedDate != existing?.plannedDate
+                || place.day != existing?.day || place.dayOrder != existing?.dayOrder {
+                place.planningUpdatedAt = commitDate
+            }
+            if let index { data.places[index] = place } else { data.places.append(place) }
+            data.dirty.insert(place.id)
+        }
+        guard persist() else {
+            data = previous
+            return false
+        }
+        scheduleSync()
+        for place in inputs where place.image == nil && !place.automaticPhotoSuppressed {
+            photoResolutionCoordinator?.enqueue(place: place, context: tripRegionContext(for: place))
+        }
+        return true
     }
 
     /// Resumes persisted automatic work after launch, foregrounding or sync.
@@ -677,15 +762,15 @@ private struct PlaceResolutionSnapshot: Equatable {
 
             if let matchIndex {
                 var place = data.places[matchIndex]
-                if place.deleted { place.deleted = false }
-                let wasHidden = place.deferred || place.passedBy.contains(me)
+                guard place.deleted || place.deferred || place.passedBy.contains(me) else { existingCount += 1; continue }
+                place.deleted = false
                 place.deferred = false
                 place.passedBy.removeAll { $0 == me }
                 place.updatedAt = Date()
                 data.places[matchIndex] = place
-                if wasHidden { restored += 1 } else { existingCount += 1 }
-                if !place.deleted { data.dirty.insert(place.id) }
-                if !place.deleted { photoQueuePlaces.append(place) }
+                restored += 1
+                data.dirty.insert(place.id)
+                photoQueuePlaces.append(place)
             } else {
                 let place = Place(
                     title: title,
@@ -725,6 +810,8 @@ private struct PlaceResolutionSnapshot: Equatable {
         lifecycleGeneration &+= 1
         pendingSync?.cancel()
         pendingSync = nil
+        pendingRetry?.cancel()
+        pendingRetry = nil
         photoResolutionCoordinator?.cancel()
         await syncService?.stopRealtime()
         syncService = nil
@@ -740,7 +827,12 @@ private struct PlaceResolutionSnapshot: Equatable {
         }
     }
 
-    func deferPlace(_ place: Place) { var p = place; p.deferred = true; upsert(p) }
+    func deferPlace(_ place: Place) {
+        // Die Ansicht kann eine ältere Kopie halten; Notizen und Stimmen von inzwischen bleiben.
+        guard var current = places.first(where: { $0.id == place.id }) else { return }
+        current.deferred = true
+        upsert(current)
+    }
     func restoreDeferred(_ place: Place) {
         guard deferred.contains(where: { $0.id == place.id }),
               var current = places.first(where: { $0.id == place.id }) else { return }
@@ -754,66 +846,127 @@ private struct PlaceResolutionSnapshot: Equatable {
 
     /// Setzt einen Ort ans Ende eines Reisetags (oder nimmt ihn aus der Tagesplanung).
     func assign(_ place: Place, toDate date: TripDay?) {
+        guard callbacksActive, !loadFailed else { return }
         if let date, !tripCalendar.contains(date) { return }
-        var p = place
+        var p: Place
+        if let existing = data.places.first(where: { $0.id == place.id }) {
+            guard !existing.deleted else { return }
+            p = existing
+        } else {
+            p = place
+        }
         p.plannedDate = date
         p.franked = true
         p.planningSchemaVersion = 2
         p.planningUpdatedAt = Date()
         p.day = nil
         p.dayOrder = date.map { day in
-            (franked.filter { $0.plannedDate == day && $0.id != place.id }.compactMap(\.dayOrder).max() ?? -1) + 1
+            (franked.filter { $0.plannedDate == day && $0.id != p.id }.compactMap(\.dayOrder).max() ?? -1) + 1
         }
         upsert(p)
     }
 
     /// Neue Reihenfolge eines Reisetags nach dem Verschieben in der Liste.
     func reorder(date: TripDay, ids: [String]) {
-        for (index, id) in ids.enumerated() {
-            guard var p = places.first(where: { $0.id == id }), p.plannedDate == date, p.dayOrder != index else { continue }
-            p.dayOrder = index; p.planningSchemaVersion = 2; upsert(p)
+        guard callbacksActive, !loadFailed, tripCalendar.contains(date) else { return }
+        let previous = data
+        let commitDate = Date()
+        var changed = false
+        var seen = Set<String>()
+        var order = 0
+        for id in ids {
+            guard seen.insert(id).inserted,
+                  let placeIndex = data.places.firstIndex(where: { $0.id == id && !$0.deleted }),
+                  data.places[placeIndex].franked,
+                  data.places[placeIndex].plannedDate == date else { continue }
+            let nextOrder = order
+            order += 1
+            guard data.places[placeIndex].dayOrder != nextOrder else { continue }
+            data.places[placeIndex].dayOrder = nextOrder
+            data.places[placeIndex].planningSchemaVersion = 2
+            data.places[placeIndex].planningUpdatedAt = commitDate
+            data.places[placeIndex].updatedAt = commitDate
+            data.dirty.insert(id)
+            changed = true
+        }
+        guard changed else { return }
+        if persist() {
+            scheduleSync()
+        } else {
+            data = previous
         }
     }
 
-    /// Optionale Startkoordinate aus dem tatsächlichen Reiseziel, ohne Prag-Fallback.
-    var hotelCoordinate: CLLocationCoordinate2D? { tripAnchorCoordinate }
+    /// Optionale Startkoordinate aus einer echten bestätigten Unterkunft, niemals als Schwerpunkt anderer Orte.
+    var hotelCoordinate: CLLocationCoordinate2D? { hotelCoordinate(for: nil) }
 
-    private func currentDayPlan(keepAssigned: Bool) -> DayPlanProposal {
-        var proposal = DayPlanGenerator.plan(places: franked, hotel: hotelCoordinate, flights: data.trip.flights ?? [],
-                                             calendar: tripCalendar, keepAssigned: keepAssigned)
+    private var plannedAccommodations: [Place] {
+        places.filter {
+            $0.franked && $0.category.localizedCaseInsensitiveCompare("Unterkunft") == .orderedSame && $0.coordinate != nil
+        }
+    }
+
+    private func hotelCoordinate(for date: TripDay?) -> CLLocationCoordinate2D? {
+        let accommodations = plannedAccommodations
+        if let date, let sameDay = accommodations.first(where: { $0.plannedDate == date }) {
+            return sameDay.coordinate
+        }
+        return accommodations.first?.coordinate
+    }
+
+    /// Beschlossene Orte und dazu die genannten Ideen.
+    private func plannable(including ideas: Set<String>) -> [Place] {
+        franked + places.filter { !$0.franked && !$0.deferred && ideas.contains($0.id) }
+    }
+
+    func currentDayPlan(keepAssigned: Bool, including ideas: Set<String>) -> DayPlanProposal {
+        let accommodations = plannedAccommodations
+        var hotelsByDay: [TripDay: CLLocationCoordinate2D] = [:]
+        for hotel in accommodations {
+            if let day = hotel.plannedDate, hotelsByDay[day] == nil { hotelsByDay[day] = hotel.coordinate }
+        }
+        var proposal = DayPlanGenerator.plan(places: plannable(including: ideas), hotel: accommodations.first?.coordinate,
+                                             flights: data.trip.flights ?? [], calendar: tripCalendar,
+                                             keepAssigned: keepAssigned, hotelsByDay: hotelsByDay)
         proposal.sourceAlbumID = data.albumID
+        proposal.included = ideas
         return proposal
     }
 
     /// Holt fehlende Öffnungszeiten (einmal pro Ort) und rechnet einen Tagesplan-Vorschlag.
-    func proposeDayPlan(keepAssigned: Bool) async -> DayPlanProposal {
-        let candidates = franked.filter { $0.openingHours == nil && $0.coordinate != nil && $0.category != "Unterkunft" }
+    func proposeDayPlan(keepAssigned: Bool, including ideas: Set<String> = []) async -> DayPlanProposal {
+        let generation = lifecycleGeneration
+        let candidates = plannable(including: ideas).filter { $0.openingHours == nil && $0.coordinate != nil && $0.category != "Unterkunft" }
         let resolver = openingHoursResolver
         var results: [OpeningHoursFetchResult] = []
 
         // Drei gleichzeitige Abfragen begrenzen die Netzlast; fehlende Ergebnisse bleiben offen.
         for batchStart in stride(from: 0, to: candidates.count, by: 3) {
-            guard !Task.isCancelled else {
-                return currentDayPlan(keepAssigned: keepAssigned)
+            guard isActive(generation), !Task.isCancelled else {
+                return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
             }
             let batch = Array(candidates[batchStart..<min(batchStart + 3, candidates.count)])
             let batchResults = await withTaskGroup(of: OpeningHoursFetchResult.self) { group in
                 for place in batch {
+                    guard let latitude = place.lat, let longitude = place.lng else { continue }
                     let request = OpeningHoursRequest(
                         id: place.id,
                         title: place.title,
                         address: place.address,
                         category: place.category,
-                        latitude: place.lat!,
-                        longitude: place.lng!
+                        latitude: latitude,
+                        longitude: longitude
                     )
+                    let automatedTestStore = isAutomatedTestStore
                     group.addTask { @MainActor in
                         guard !Task.isCancelled else { return OpeningHoursFetchResult(id: request.id, hours: nil) }
                         let requestPlace = Place(id: request.id, title: request.title, category: request.category,
                                                   address: request.address, lat: request.latitude, lng: request.longitude,
                                                   franked: true)
-                        let hours = if let resolver {
+                        let hours: String? = if let resolver {
                             await resolver(requestPlace)
+                        } else if automatedTestStore {
+                            nil
                         } else {
                             await OpeningHoursService.fetch(for: requestPlace)
                         }
@@ -822,7 +975,7 @@ private struct PlaceResolutionSnapshot: Equatable {
                 }
                 var collected: [OpeningHoursFetchResult] = []
                 while let result = await group.next() {
-                    if Task.isCancelled {
+                    if Task.isCancelled || !isActive(generation) {
                         group.cancelAll()
                     } else {
                         collected.append(result)
@@ -830,47 +983,76 @@ private struct PlaceResolutionSnapshot: Equatable {
                 }
                 return collected
             }
-            guard !Task.isCancelled else {
-                return currentDayPlan(keepAssigned: keepAssigned)
+            guard isActive(generation), !Task.isCancelled else {
+                return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
             }
             results.append(contentsOf: batchResults)
         }
 
-        guard !Task.isCancelled else {
-            return currentDayPlan(keepAssigned: keepAssigned)
+        guard isActive(generation), !loadFailed, !Task.isCancelled else {
+            return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
         }
 
+        let previous = data
+        let commitDate = Date()
+        var hoursChanged = false
         for result in results {
             guard let hours = result.hours,
                   let place = candidates.first(where: { $0.id == result.id }),
-                  var current = data.places.first(where: { $0.id == place.id }),
+                  let index = data.places.firstIndex(where: { $0.id == place.id }) else { continue }
+            let current = data.places[index]
+            guard !current.deleted,
                   current.title == place.title,
                   current.address == place.address,
                   current.lat == place.lat,
                   current.lng == place.lng,
                   current.category == place.category,
-                  current.openingHours == place.openingHours else { continue }
-            current.openingHours = hours
-            _ = upsert(current)
+                  current.openingHours == place.openingHours,
+                  current.openingHours != hours else { continue }
+            data.places[index].openingHours = hours
+            data.places[index].updatedAt = commitDate
+            data.dirty.insert(place.id)
+            hoursChanged = true
         }
-        return currentDayPlan(keepAssigned: keepAssigned)
+        if hoursChanged {
+            if persist() {
+                scheduleSync()
+            } else {
+                data = previous
+            }
+        }
+        return currentDayPlan(keepAssigned: keepAssigned, including: ideas)
     }
 
     /// Übernimmt den Vorschlag als einen atomaren Persistenzschritt.
     /// Ein Vorschlag gilt nur für das Album und den Reisezeitraum, aus dem er berechnet wurde.
     @discardableResult func apply(_ proposal: DayPlanProposal) -> Bool {
-        guard proposal.sourceAlbumID == nil || proposal.sourceAlbumID == data.albumID,
-              proposal.calendarSnapshot == tripCalendar.snapshot,
-              proposal.days.keys.allSatisfy({ tripCalendar.contains($0) }) else { return false }
+        guard callbacksActive, !loadFailed else { return false }
+        guard proposal.sourceAlbumID == nil || proposal.sourceAlbumID == data.albumID else {
+            error = "Der Vorschlag gehört zu einer anderen Reise."
+            return false
+        }
+        guard proposal.calendarSnapshot == tripCalendar.snapshot,
+              proposal.days.keys.allSatisfy({ tripCalendar.contains($0) }) else {
+            error = "Der Reisezeitraum hat sich geändert. Bitte prüfe den neuen Vorschlag."
+            return false
+        }
+        let stopIDs = proposal.days.values.flatMap { $0.map(\.id) }
+        guard Set(stopIDs).count == stopIDs.count else {
+            error = "Der Vorschlag enthält einen Ort mehrfach. Bitte neu berechnen."
+            return false
+        }
         let previous = data
         let commitDate = Date()
         var changed = false
         for (day, stops) in proposal.days {
             for (index, stop) in stops.enumerated() {
                 // Vorschläge dürfen keine veralteten, gelöschten oder nicht mehr beschlossenen Orte schreiben.
-                guard var place = franked.first(where: { $0.id == stop.id }) else { continue }
-                guard place.plannedDate != day || place.dayOrder != index else { continue }
+                guard var place = plannable(including: proposal.included).first(where: { $0.id == stop.id }) else { continue }
+                guard place.plannedDate != day || place.dayOrder != index || !place.franked
+                        || place.day != nil || place.planningSchemaVersion != 2 else { continue }
                 place.plannedDate = day
+                place.franked = true
                 place.planningSchemaVersion = 2
                 place.day = nil
                 place.dayOrder = index
@@ -898,9 +1080,9 @@ private struct PlaceResolutionSnapshot: Equatable {
     /// a server-side CAS for place rows yet.
     @discardableResult func applyAssistantDayAssignments(_ assignments: [AssistantActions.DayAssignment]) -> Bool {
         let ids = assignments.map(\.placeID)
-        guard Set(ids).count == ids.count,
+        guard callbacksActive, !loadFailed, Set(ids).count == ids.count,
               assignments.allSatisfy({ assignment in
-                  data.places.contains(where: { $0.id == assignment.placeID })
+                  data.places.contains(where: { $0.id == assignment.placeID && !$0.deleted })
                       && (assignment.date.map { tripCalendar.contains($0) } ?? true)
               }) else {
             return false
@@ -946,7 +1128,10 @@ private struct PlaceResolutionSnapshot: Equatable {
         let calendar = suppliedCalendar ?? tripCalendar
         let window = DayPlanGenerator.windows(flights: data.trip.flights ?? [], calendar: calendar)[date]
             ?? DayPlanGenerator.Window(start: 10 * 60, end: 22 * 60)
-        return DayPlanGenerator.timeline(plan(for: date), day: date, window: window, start: hotelCoordinate, calendar: calendar)
+        let ordered = plan(for: date)
+        return DayPlanGenerator.timeline(ordered, day: date, window: window,
+                                       start: hotelCoordinate(for: date) ?? ordered.first?.coordinate,
+                                       calendar: calendar)
     }
 
     @discardableResult func saveExpense(_ expense: TravelExpense) -> Bool {
@@ -979,11 +1164,75 @@ private struct PlaceResolutionSnapshot: Equatable {
         return updateTrip(trip)
     }
 
+    /// Verschiebt sich die ganze Reise, wandern die geplanten Tage mit. Schon Besuchtes bleibt, wann es war.
+    private func movePlan(by days: Int, within calendar: TripCalendar) {
+        let now = Date()
+        for index in data.places.indices {
+            let place = data.places[index]
+            guard !place.deleted, !place.visited, let day = place.plannedDate, calendar.contains(day),
+                  let moved = day.adding(days: days) else { continue }
+            data.places[index].plannedDate = moved
+            data.places[index].planningUpdatedAt = now
+            data.places[index].updatedAt = now
+            data.dirty.insert(place.id)
+        }
+    }
+
+    /// Speichert ein Formular mit Reisedaten. Was die anderen währenddessen geändert haben, bleibt erhalten;
+    /// eine geänderte Unterkunft wandert auch auf der Karte mit.
+    @discardableResult func saveTripEdits(_ edited: TripInfo, since baseline: TripInfo) -> Bool {
+        let hotelChanged = edited.hotel != baseline.hotel || edited.hotelDetails != baseline.hotelDetails
+        guard updateTrip(edited.applyingChanges(since: baseline, to: data.trip)) else { return false }
+        guard hotelChanged, let details = data.trip.hotelDetails, let id = placeHotel(details, bookingNumber: data.trip.bookingNumber,
+                                                                                     previousName: baseline.hotel) else { return true }
+        Task { await locateHotel(id) }
+        return true
+    }
+
+    /// Legt die Unterkunft als Ort an oder zieht den vorhandenen nach.
+    private func placeHotel(_ hotel: HotelDetails, bookingNumber: String?, previousName: String? = nil) -> String? {
+        guard let name = hotel.name, let address = hotel.address else { return nil }
+        let id = "hotel-" + (bookingNumber ?? name).lowercased().filter { $0.isLetter || $0.isNumber }
+        let known = places.first { $0.id == id }
+            ?? places.first { $0.id.hasPrefix("hotel-") && $0.title == previousName }
+        var place = known ?? Place(id: id, title: name, note: "", category: "Unterkunft", author: "Wir")
+        if place.address != address { place.lat = nil; place.lng = nil }
+        place.title = name; place.address = address; place.franked = true; place.deferred = false
+        let stayParts = [
+            hotel.checkIn.map { "Check-in \($0)" },
+            hotel.checkOut.map { "Check-out \($0)" }
+        ].compactMap { $0 }
+        if !stayParts.isEmpty {
+            place.note = stayParts.joined(separator: " · ")
+        }
+        return upsert(place) ? place.id : nil
+    }
+
+    private func locateHotel(_ id: String) async {
+        guard let place = places.first(where: { $0.id == id }), place.coordinate == nil,
+              let coordinate = await geocodeAddress(place.address),
+              var current = places.first(where: { $0.id == id }),
+              current.title == place.title, current.address == place.address, current.coordinate == nil else { return }
+        current.lat = coordinate.latitude; current.lng = coordinate.longitude
+        _ = upsert(current)
+    }
+
+    /// Nimmt einen irrtümlich bestätigten Ausgleich zurück. Der Eintrag bleibt mit null Euro stehen,
+    /// damit die Rücknahme auch auf den anderen iPhones gilt.
+    @discardableResult func revokeSettlement(id: String) -> Bool {
+        var trip = data.trip
+        guard let index = trip.settlements?.firstIndex(where: { $0.id == id && $0.amountCents != 0 }) else { return false }
+        trip.settlements?[index].amountCents = 0
+        trip.settlements?[index].updatedAt = Date()
+        return updateTrip(trip)
+    }
+
     @discardableResult func updateTrip(_ trip: TripInfo) -> Bool {
         guard tripDateValidationError(trip) == nil else { return false }
         let previous = data
         let previousContexts = Dictionary(uniqueKeysWithValues: places.map { ($0.id, tripRegionContext(for: $0)) })
         let oldDestination = data.trip.destination ?? tripName
+        if let days = trip.shift(from: data.trip) { movePlan(by: days, within: tripCalendar) }
         data.trip = trip; data.trip.updatedAt = Date(); data.trip.planningSchemaVersion = 2
         data.schemaVersion = 2; data.dirty.insert("trip")
         if persist() {
@@ -1004,7 +1253,6 @@ private struct PlaceResolutionSnapshot: Equatable {
 
     func discoveryAdoptionStatus(_ item: DiscoveryItem) -> DiscoveryAdoptionResult? {
         let placeID = "discovery-\(item.qid.lowercased())"
-        let canonical = "https://www.wikidata.org/wiki/\(item.qid)"
         let normalized = Self.normalizedDiscoveryTitle(item.name)
         guard let existing = data.places.first(where: { place in
             if place.id == placeID || Self.isDiscoverySource(place.sourceURL, qid: item.qid) { return true }
@@ -1016,7 +1264,7 @@ private struct PlaceResolutionSnapshot: Equatable {
             : .alreadyPresent(placeID: existing.id, planned: existing.plannedDate != nil || existing.day != nil)
     }
 
-    private static func normalizedDiscoveryTitle(_ value: String) -> String {
+    static func normalizedDiscoveryTitle(_ value: String) -> String {
         let folded = value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
         let scalars = folded.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? Character($0) : " " }
         return String(scalars).split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -1246,6 +1494,7 @@ private struct PlaceResolutionSnapshot: Equatable {
                     resolvedImage = true
                 }
             }
+            var newlySavedImage: UploadedPlaceImage?
             if !resolvedImage, needsImage, result?.isCurrent == true, found.isEmpty,
                       Self.isStaleAutomaticWikimedia(updated.image) {
                 // A current ranking response supersedes old automatic Wikimedia assets; failures do not.
@@ -1273,6 +1522,7 @@ private struct PlaceResolutionSnapshot: Equatable {
                 if let local {
                     updated = latestAfterSnapshot
                     var uploaded = try PlaceImageStorage.save(local.data, root: root)
+                    newlySavedImage = uploaded
                     uploaded.resolvedFor = ResolvedPlaceIdentity(title: updated.title, latitude: coordinate.latitude,
                                                                   longitude: coordinate.longitude, category: updated.category,
                                                                   address: updated.address)
@@ -1282,7 +1532,11 @@ private struct PlaceResolutionSnapshot: Equatable {
                     resolvedImage = true
                 }
             }
-            if updated != latest, !upsert(updated, photoAutomation: .automaticResult) { placeImageStatuses[id] = .failed(retryable: true); return }
+            if updated != latest, !upsert(updated, photoAutomation: .automaticResult) {
+                if let newlySavedImage { PlaceImageStorage.remove(newlySavedImage, root: root) }
+                placeImageStatuses[id] = .failed(retryable: true)
+                return
+            }
             if searchFailed, updated == latest {
                 placeImageStatuses[id] = .failed(retryable: true)
             } else {
@@ -1371,28 +1625,14 @@ private struct PlaceResolutionSnapshot: Equatable {
     }
 
     /// Übernimmt Gelesenes in die Reisedaten und legt das Hotel als Unterkunft auf die Karte.
-    func applyExtraction(_ extracted: ExtractedTrip) async {
-        guard updateTrip(extracted.applied(to: data.trip)) else { return }
-        guard let name = extracted.hotel.name, let address = extracted.hotel.address else { return }
-        let id = "hotel-" + (extracted.bookingNumber ?? name).lowercased().filter { $0.isLetter || $0.isNumber }
-        var place = places.first { $0.id == id } ?? Place(id: id, title: name, note: "", category: "Unterkunft", author: "Wir")
-        place.title = name; place.address = address; place.franked = true; place.deferred = false
-        if extracted.hotel.checkIn != nil || extracted.hotel.checkOut != nil {
-            place.note = ["Check-in \(extracted.hotel.checkIn ?? "–")", "Check-out \(extracted.hotel.checkOut ?? "–")"].joined(separator: " · ")
-        }
-        guard upsert(place) else { return }
-        if place.coordinate == nil, let coordinate = await geocodeAddress(address) {
-            guard var current = data.places.first(where: { $0.id == place.id }),
-                  current.title == place.title,
-                  current.address == place.address,
-                  current.coordinate == nil else {
-                await refreshPlaceImages(automatic: true)
-                return
-            }
-            current.lat = coordinate.latitude; current.lng = coordinate.longitude
-            _ = upsert(current)
-        }
-        await refreshPlaceImages(automatic: true)
+    @discardableResult func applyExtraction(_ extracted: ExtractedTrip) async -> Bool {
+        guard updateTrip(extracted.applied(to: data.trip)) else { return false }
+        guard extracted.hotel.name != nil, extracted.hotel.address != nil else { return true }
+        guard let id = placeHotel(extracted.hotel, bookingNumber: extracted.bookingNumber) else { return false }
+        await locateHotel(id)
+        // Bilder dürfen nachkommen; dafür muss niemand vor dem Blatt warten.
+        Task { await refreshPlaceImages(automatic: true) }
+        return true
     }
 
     private func geocodeAddress(_ address: String) async -> CLLocationCoordinate2D? {
@@ -1409,8 +1649,12 @@ private struct PlaceResolutionSnapshot: Equatable {
     func importPDF(_ url: URL, id: String = UUID().uuidString) throws {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let document = PDFDocument(url: url) else { throw CocoaError(.fileReadCorruptFile) }
-        guard !document.isLocked else { throw CocoaError(.fileReadNoPermission) }
+        guard let document = PDFDocument(url: url) else {
+            throw NSError(domain: "Album", code: 2, userInfo: [NSLocalizedDescriptionKey: "Diese Datei lässt sich nicht als PDF öffnen. Lade die Buchung noch einmal herunter und versuche es erneut."])
+        }
+        guard !document.isLocked else {
+            throw NSError(domain: "Album", code: 3, userInfo: [NSLocalizedDescriptionKey: "Dieses PDF ist mit einem Passwort geschützt. Speichere es ohne Passwort und füge es dann noch einmal hinzu."])
+        }
         let size = (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
         guard size <= 25_000_000 else { throw NSError(domain: "Album", code: 1, userInfo: [NSLocalizedDescriptionKey: "Bitte ein PDF unter 25 MB verwenden."]) }
         let name = id + ".pdf"
@@ -1430,26 +1674,66 @@ private struct PlaceResolutionSnapshot: Equatable {
         scheduleSync()
     }
 
+    /// Entfernt eine Unterlage mit ihrer Datei. In einer geteilten Reise geht die Löschung an alle.
+    @discardableResult func deleteDocument(id: String) -> Bool {
+        guard callbacksActive, !loadFailed, let document = data.documents.first(where: { $0.id == id }) else { return false }
+        let previous = data
+        data.documents.removeAll { $0.id == id }
+        data.dirty.remove("doc-" + id)
+        if isShared { data.dirty.insert("doc-delete:" + id) }
+        guard persist() else { data = previous; return false }
+        if TravelDocument.isSafeFilename(document.filename) {
+            try? FileManager.default.removeItem(at: root.appendingPathComponent(document.filename))
+        }
+        scheduleSync()
+        return true
+    }
+
     /// Refreshes the local view before a user-confirmed assistant mutation.
     /// A successful return means the current sync pass completed; it is still a
     /// best-effort freshness check because place writes have no server CAS yet.
     @discardableResult func refreshForAssistantApply() async -> Bool {
         guard !loadFailed else { return false }
         guard isShared else { return true }
+        return await syncNow()
+    }
+
+    /// Wahr, sobald kein Abgleich mehr läuft; falsch, wenn er nach der Frist noch läuft.
+    func waitForSync(upTo limit: Duration) async -> Bool {
+        let deadline = ContinuousClock.now + limit
+        while syncing {
+            guard ContinuousClock.now < deadline, (try? await Task.sleep(for: .milliseconds(50))) != nil else { return false }
+        }
+        return true
+    }
+
+    /// Für Knöpfe, die ein Ergebnis versprechen: Läuft schon ein Abgleich, wartet dieser hier und holt danach den
+    /// neuesten Stand, statt den laufenden als Fehlschlag zu melden.
+    @discardableResult func syncNow() async -> Bool {
+        while syncing {
+            guard await waitForSync(upTo: .seconds(30)) else { return false }
+        }
         return await sync()
     }
 
     @discardableResult func sync() async -> Bool {
         guard callbacksActive else { return false }
         guard isShared, !loadFailed else { return !loadFailed }
+        #if DEBUG
+        // Die nur im Test geteilte Reise gibt es auf dem Server nicht, sie bleibt auf dem Gerät.
+        if isAutomatedTestStore, ProcessInfo.processInfo.environment["ALBUM_DEMO_AGREE"] == "1" { return true }
+        #endif
         let generation = lifecycleGeneration
         if syncing {
             syncRequestedWhileRunning = true
             return false
         }
+        pendingRetry?.cancel()
+        pendingRetry = nil
         syncing = true; syncStatus = "Album wird abgeglichen …"
         let revision = invitationRevision
         var succeeded = false
+        var accessAlreadyLost = false
         defer {
             syncing = false
             if (succeeded || revision != invitationRevision) && syncRequestedWhileRunning {
@@ -1480,12 +1764,17 @@ private struct PlaceResolutionSnapshot: Equatable {
                 data.collaboration?.requiresInvitation = nil
                 guard persist() else { throw CocoaError(.fileWriteUnknown) }
             }
-            syncStatus = "Synchronisiert"
+            syncStatus = service.hasMissingFiles ? "Synchronisiert · Einzelne Dateien fehlen noch" : "Synchronisiert"
+            lastSyncAlert = nil
+            retryDelay = nil
             succeeded = true
+            registerMe()
+            await publishName(with: service)
         } catch {
             guard isActive(generation), revision == invitationRevision else { return false }
             switch error {
             case AlbumSyncError.membershipLost:
+                accessAlreadyLost = data.collaboration?.requiresInvitation == true
                 data.collaboration?.requiresInvitation = true
                 syncStatus = "Lokal gespeichert · Gültige Einladung erneut öffnen"
             case AlbumSyncError.syncConflict:
@@ -1497,9 +1786,84 @@ private struct PlaceResolutionSnapshot: Equatable {
                 if var metadata = data.collectionSync[id] { metadata.lastErrorCode = String(describing: error); data.collectionSync[id] = metadata }
             }
             _ = persist()
-            self.error = error.localizedDescription
+            // Dass der Zugang fehlt, steht ab dann in den Einstellungen und nicht bei jedem Start im Weg.
+            if !accessAlreadyLost { presentSyncError(error) }
+            scheduleRetry(after: error)
         }
         return succeeded
+    }
+
+    /// Vorgemerkte Änderungen sollen auch ohne neuen Anlass ankommen, aber einen gestörten Server nicht bedrängen.
+    private func scheduleRetry(after failure: Error) {
+        guard callbacksActive, !data.dirty.isEmpty, data.collaboration?.requiresInvitation != true else { return }
+        switch failure {
+        case AlbumSyncError.membershipLost, AlbumSyncError.protocolUpgradeRequired, AlbumSyncError.missingConfiguration: return
+        default: break
+        }
+        let delay = retryDelay ?? firstRetryDelay
+        retryDelay = min(delay * 2, .seconds(300))
+        pendingRetry = Task { [weak self] in
+            do { try await Task.sleep(for: delay) } catch { return }
+            // Ab hier gehört der Durchgang sich selbst und bricht sich beim Aufräumen nicht ab.
+            self?.pendingRetry = nil
+            await self?.sync()
+        }
+    }
+
+    @ObservationIgnored private var lastSyncAlert: String?
+
+    /// Kein Netz und kurze Serverfehler gehören unterwegs zum Alltag. Sie stehen im Abgleichstatus und lösen sich
+    /// beim nächsten Durchlauf; ein Hinweisfenster gibt es nur, wenn jemand etwas tun muss, und nur einmal je Anlass.
+    private func presentSyncError(_ failure: Error) {
+        Self.logger.error("Sync failed: \(failure.localizedDescription, privacy: .public)")
+        let message: String?
+        switch failure {
+        case AlbumSyncError.syncConflict: message = nil
+        case is AlbumSyncError, is CocoaError: message = failure.localizedDescription
+        default: message = (failure as NSError).domain == "Album" ? failure.localizedDescription : nil
+        }
+        guard let message, message != lastSyncAlert else { return }
+        lastSyncAlert = message
+        error = message
+    }
+
+    /// Erst nach einem gelungenen Abgleich, damit eine noch leere Kopie nie den Stand der Gruppe überschreibt.
+    private func registerMe() {
+        let previous = data
+        guard data.registerTraveler(me) else { return }
+        guard persist() else { data = previous; return }
+        // Der laufende Durchgang ist fertig; der nächste bringt den Namen zu den anderen.
+        scheduleSync()
+    }
+
+    @ObservationIgnored private var publishedName: (trip: UUID, name: String)?
+
+    /// Damit die Person, die die Reise erstellt hat, in der Mitgliederliste Namen statt Kennungen sieht.
+    /// Scheitert das, versucht es der nächste Abgleich erneut.
+    private func publishName(with service: AlbumSyncService) async {
+        let name = me
+        guard let id = data.collaboration?.tripID, name != "Ich",
+              publishedName?.trip != id || publishedName?.name != name else { return }
+        if (try? await service.publishName(name, tripID: id)) != nil { publishedName = (id, name) }
+    }
+
+    /// Nach einem Funkloch: abgleichen, sobald wieder Netz da ist, ohne dass jemand die App neu öffnet.
+    func connectionRestored() {
+        guard isShared, data.collaboration?.requiresInvitation != true else { return }
+        scheduleSync()
+    }
+
+    /// Ändert den eigenen Namen in dieser Reise mit; andere Reisen übernimmt `TripLibrary.renameMe`.
+    @discardableResult func renameMe(from old: String, to new: String) -> Bool {
+        guard callbacksActive, !loadFailed else { return false }
+        let previous = data
+        let renamed = data.renameParticipant(from: old, to: new)
+        // Wer erst nach dem Beitreten einen Namen angibt, kommt damit auch bei den anderen an.
+        let registered = isShared && data.registerTraveler(new)
+        guard renamed || registered else { return false }
+        guard persist() else { data = previous; return false }
+        scheduleSync()
+        return true
     }
 
     /// SupabaseSync merges remote rows directly so that its conflict resolver
@@ -1552,6 +1916,41 @@ private struct PlaceResolutionSnapshot: Equatable {
         guard persist() else { throw CocoaError(.fileWriteUnknown) }
     }
 
+    func tripGroup() async throws -> TripGroup? {
+        guard let id = data.collaboration?.tripID, !loadFailed else { throw AlbumSyncError.missingTrip }
+        #if DEBUG
+        if isAutomatedTestStore, ProcessInfo.processInfo.environment["ALBUM_DEMO_AGREE"] == "1" {
+            return TripGroup(members: [.init(id: UUID(), name: "Mia"), .init(id: UUID(), name: "")],
+                             blocked: [.init(id: UUID(), name: "Tom")])
+        }
+        #endif
+        let generation = lifecycleGeneration
+        let group = try await service().tripGroup(tripID: id)
+        guard isActive(generation), data.collaboration?.tripID == id else { throw CancellationError() }
+        return group
+    }
+
+    func removeMember(_ person: TripGroup.Person) async throws {
+        guard callbacksActive, !loadFailed, let id = data.collaboration?.tripID else { throw AlbumSyncError.missingTrip }
+        guard !renewingInvitation else { throw AlbumSyncError.invitationChanged }
+        renewingInvitation = true
+        defer { renewingInvitation = false }
+        let generation = lifecycleGeneration
+        let next = try await service().removeMember(tripID: id, userID: person.id)
+        guard isActive(generation), data.collaboration?.tripID == id else { throw CancellationError() }
+        // Der Server hat den bisherigen Link schon gesperrt, deshalb gilt der neue auch bei einem Schreibfehler.
+        data.collaboration = next
+        invitationRevision += 1
+        if !TravelLedger.isSamePerson(person.name, me) { data.forgetTraveler(person.name) }
+        guard persist() else { throw CocoaError(.fileWriteUnknown) }
+        scheduleSync()
+    }
+
+    func readmitMember(_ person: TripGroup.Person) async throws {
+        guard let id = data.collaboration?.tripID, !loadFailed else { throw AlbumSyncError.missingTrip }
+        try await service().readmitMember(tripID: id, userID: person.id)
+    }
+
     func createSharedTrip() async throws -> URL {
         guard !loadFailed else { throw CocoaError(.fileReadCorruptFile) }
         let generation = lifecycleGeneration
@@ -1560,6 +1959,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         data.dirty.formUnion(data.places.map(\.id))
         data.dirty.formUnion(data.documents.map { "doc-" + $0.id })
         data.dirty.insert("trip")
+        data.registerTraveler(me)
         guard persist() else { throw CocoaError(.fileWriteUnknown) }
         data.collaboration = try await service.createTrip(store: self)
         guard isActive(generation) else { throw CancellationError() }
@@ -1569,7 +1969,28 @@ private struct PlaceResolutionSnapshot: Equatable {
         if shareContextActive { service.startRealtime { [weak self] in await self?.sync() } }
         guard let url = inviteURL else { throw AlbumSyncError.invalidInvitation }
         syncStatus = "Album kann geteilt werden"
+        // Fotos, PDFs und alles, was beim Erstellen nicht mehr hinausging, folgen gleich.
+        if !data.dirty.isEmpty { scheduleSync() }
         return url
+    }
+
+    /// Der Zugang zur Gruppe ist weg, etwa nach dem Entfernen oder nach dem Löschen des Kontos. Die Kopie auf diesem
+    /// iPhone wird zu einer eigenen Reise, die sich bearbeiten und neu teilen lässt.
+    @discardableResult func continueAsOwnTrip() async -> Bool {
+        guard callbacksActive, !loadFailed, isShared, await waitForSync(upTo: .seconds(10)), callbacksActive else { return false }
+        let discovery = discoverySession
+        let previous = data
+        data.continueAsOwnTrip { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path) }
+        guard persist() else { data = previous; return false }
+        invitationRevision += 1
+        pendingSync?.cancel(); pendingSync = nil
+        pendingRetry?.cancel(); pendingRetry = nil
+        if error == AlbumSyncError.membershipLost.localizedDescription { error = nil }
+        syncStatus = "Auf diesem iPhone gespeichert"
+        discovery.switchToCurrentScope(copyLocal: true)
+        publishShareContext()
+        await syncService?.stopRealtime()
+        return true
     }
 
     /// Only adopt the grant verified by the staging store. The existing album owns its pending edits.
@@ -1607,6 +2028,7 @@ private struct PlaceResolutionSnapshot: Equatable {
         discovery.switchToCurrentScope(copyLocal: false)
         if shareContextActive { service.startRealtime { [weak self] in await self?.sync() } }
         syncStatus = "Album verbunden"
+        registerMe()
     }
 
     private func service() throws -> AlbumSyncService {

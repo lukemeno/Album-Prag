@@ -3,12 +3,13 @@ import SwiftUI
 struct TageslichtDock: View {
     @Binding var selection: NativeTripSection
     var ideasCount: Int
-    @Environment(\.tageslichtPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .caption2) private var tabWidth: CGFloat = 56
+    /// Zählt hoch, wenn eine Idee dazukommt: Das Symbol hüpft und zeigt, wo sie gelandet ist.
+    @State private var arrivals = 0
 
     var body: some View {
         Group {
@@ -21,10 +22,8 @@ struct TageslichtDock: View {
                 }
             }
         }
-        .frame(maxWidth: 294)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: 288)
+        .onChange(of: ideasCount) { old, new in if new > old { arrivals += 1 } }
     }
 
     private var compactTabs: some View {
@@ -42,7 +41,7 @@ struct TageslichtDock: View {
                             .frame(height: 24)
                         if labels { Text(tab.rawValue).font(.caption2.weight(.semibold)) }
                     }
-                    .frame(minWidth: labels ? tabWidth : TageslichtMetrics.hit, maxWidth: .infinity, minHeight: 54)
+                    .frame(minWidth: labels ? tabWidth : TageslichtMetrics.hit, maxWidth: .infinity, minHeight: 56)
                     .foregroundStyle(selected ? ReiseStil.tinte : ReiseStil.sekundaer)
                     .contentShape(Rectangle())
                 }
@@ -70,12 +69,12 @@ struct TageslichtDock: View {
             }
             .allowsHitTesting(false)
         }
-        .padding(5)
+        .padding(Stitch.Space.xxs)
         .background {
             Capsule().fill(.regularMaterial)
-                .overlay(Capsule().fill(palette.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
-                .overlay(Capsule().strokeBorder(contrast == .increased ? palette.outline : palette.ink.opacity(0.09)))
-                .shadow(color: .black.opacity(0.09), radius: 12, y: 4)
+                .overlay(Capsule().fill(Stitch.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
+                .overlay(Capsule().strokeBorder(contrast == .increased ? ReiseStil.tinte : ReiseStil.tinte.opacity(0.09)))
+                .stitchElevation(.floating)
         }
         .sensoryFeedback(.selection, trigger: selection)
     }
@@ -86,18 +85,25 @@ struct TageslichtDock: View {
                 Image(systemName: tab.icon)
                     .resizable()
                     .scaledToFit()
+                    .symbolEffect(.bounce, options: .speed(1.2), value: arrivals)
+                    .symbolEffectsRemoved(reduceMotion)
                     .frame(maxWidth: 22, maxHeight: 20)
                 Text(ideasCount > 99 ? "99+" : String(ideasCount))
-                    .font(.system(size: 10, weight: .bold).monospacedDigit())
+                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .lineLimit(1)
+                    .contentTransition(reduceMotion ? .identity : .numericText(value: Double(ideasCount)))
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: ideasCount)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(ReiseStil.papier)
-                    .padding(.horizontal, 3)
-                    .frame(minWidth: 16, minHeight: 16)
+                    .padding(.horizontal, Stitch.Space.xxs)
+                    .frame(minWidth: 18, minHeight: 18)
                     .background(ReiseStil.tinte, in: Capsule())
                     .background(ReiseStil.papier, in: Capsule().inset(by: -1))
                     .fixedSize()
-                    .padding(.bottom, 4)
+                    .padding(.bottom, Stitch.Space.xxs)
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 2)
         } else {
             Image(systemName: tab.icon)
         }

@@ -1,117 +1,82 @@
 import SwiftUI
 
-/// Als Schaltfläche bedienbar, alternativ bis zur Markierung ziehen und loslassen.
-struct VisitedTrack: View {
-    let visited: Bool
-    let onComplete: () -> Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.tageslichtPalette) private var palette
-    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.32, dampingFraction: 0.8)))
-    private var fraction: CGFloat = 0
-    @State private var confirmations = 0
+/// Wann ein Ort abgehakt wurde. Bleibt auf diesem iPhone; geteilt wird nur, dass er besucht ist.
+enum VisitTimes {
+    private static let key = "album.visitTimes"
 
-    private let knob: CGFloat = 50
-    private let inset: CGFloat = 5
-    private let threshold: CGFloat = 0.8
-    private var armed: Bool { fraction >= threshold }
+    private static func scopedKey(placeID: String, albumID: String) -> String {
+        "\(albumID)|\(placeID)"
+    }
 
+    static func date(for placeID: String) -> Date? {
+        (UserDefaults.standard.dictionary(forKey: key)?[placeID] as? Double).map(Date.init(timeIntervalSince1970:))
+    }
+
+    static func set(_ date: Date?, for placeID: String) {
+        var times = UserDefaults.standard.dictionary(forKey: key) ?? [:]
+        times[placeID] = date?.timeIntervalSince1970
+        UserDefaults.standard.set(times, forKey: key)
+    }
+
+    static func date(for placeID: String, albumID: String) -> Date? {
+        let dict = UserDefaults.standard.dictionary(forKey: key)
+        if let scoped = dict?[scopedKey(placeID: placeID, albumID: albumID)] as? Double {
+            return Date(timeIntervalSince1970: scoped)
+        }
+        // Fallback auf ältere, nicht nach Reise getrennte Einträge.
+        return (dict?[placeID] as? Double).map(Date.init(timeIntervalSince1970:))
+    }
+
+    static func record(_ placeID: String, albumID: String, at date: Date = .now) {
+        var times = UserDefaults.standard.dictionary(forKey: key) ?? [:]
+        times[scopedKey(placeID: placeID, albumID: albumID)] = date.timeIntervalSince1970
+        UserDefaults.standard.set(times, forKey: key)
+    }
+
+    static func clear(_ placeID: String, albumID: String) {
+        var times = UserDefaults.standard.dictionary(forKey: key) ?? [:]
+        times.removeValue(forKey: scopedKey(placeID: placeID, albumID: albumID))
+        UserDefaults.standard.set(times, forKey: key)
+    }
+}
+
+/// „Besucht“ auf Mint; ein Tippen hakt den Ort ab.
+struct BesuchtKnopf: View {
+    let action: () -> Void
     var body: some View {
-        Button(action: complete) {
-            title
-                .foregroundStyle(palette.ink)
-                .background(palette.page)
-                .overlay {
-                    GeometryReader { geo in
-                        let progress: CGFloat = visited ? 1 : fraction
-                        let offset = travel(geo.size.width) * progress
-                        title
-                            .foregroundStyle(palette.actionText)
-                            .background(palette.accent)
-                            .mask(alignment: .leading) {
-                                Capsule().frame(width: offset + knob + inset * 2)
-                            }
-                        Circle()
-                            .fill(visited ? palette.actionText : palette.accent)
-                            .frame(width: knob, height: knob)
-                            .overlay {
-                                Image(systemName: visited ? "checkmark" : "chevron.right.2")
-                                    .font(.body.bold())
-                                    .foregroundStyle(visited ? palette.accent : palette.actionText)
-                            }
-                            .frame(maxHeight: .infinity)
-                            .offset(x: inset + offset)
-                    }
-                    .accessibilityHidden(true)
-                }
-                .clipShape(Capsule())
-                .overlay(Capsule().strokeBorder(palette.outline, lineWidth: 1))
-                .contentShape(Capsule())
+        Button(action: action) {
+            Label("Besucht", systemImage: "checkmark")
+                .schrift(.text.semibold)
+                .foregroundStyle(Stitch.Stamp.ink)
+                .padding(.horizontal, Stitch.Space.m)
+                .frame(maxWidth: .infinity, minHeight: Stitch.Size.button)
+                .background(Stitch.Stamp.mint, in: RoundedRectangle(cornerRadius: Stitch.Size.button / 2, style: .continuous))
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .disabled(visited)
-        .accessibilityLabel(visited ? "Besucht" : "Als besucht markieren")
+        .buttonStyle(KartenDruck())
+        .accessibilityLabel("Als besucht markieren")
         .accessibilityIdentifier("Besucht-Spur")
-        .overlay {
-            if !visited {
-                GeometryReader { geo in
-                    Color.clear
-                        .contentShape(Capsule())
-                        .simultaneousGesture(slide(width: geo.size.width).exclusively(before: TapGesture().onEnded { complete() }))
-                }
-                .accessibilityHidden(true)
-            }
-        }
-        .sensoryFeedback(.selection, trigger: armed) { _, isArmed in isArmed }
-        .sensoryFeedback(.success, trigger: confirmations)
-        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.8), value: visited)
-        .transaction { if reduceMotion { $0.disablesAnimations = true } }
-    }
-
-    private var title: some View {
-        Text(visited ? "Besucht" : armed ? "Loslassen" : "Als besucht markieren")
-            .font(.subheadline.weight(.semibold))
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, knob + inset * 2)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: knob + inset * 2)
-    }
-
-    private func travel(_ width: CGFloat) -> CGFloat { max(1, width - knob - 2 * inset) }
-
-    private func slide(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 12)
-            .updating($fraction) { value, progress, _ in
-                let dx = value.translation.width
-                progress = dx > abs(value.translation.height) ? min(1, dx / travel(width)) : 0
-            }
-            .onEnded { value in
-                guard value.translation.width > abs(value.translation.height),
-                      value.translation.width >= threshold * travel(width) else { return }
-                complete()
-            }
-    }
-
-    private func complete() {
-        guard !visited, onComplete() else { return }
-        confirmations += 1
     }
 }
 
 struct VisitedStamp: View {
-    @Environment(\.tageslichtPalette) private var palette
+    @ScaledMetric(relativeTo: .footnote) private var labelSize: CGFloat = 12
+    @ScaledMetric(relativeTo: .title2) private var iconSize: CGFloat = 24
 
     var body: some View {
         VStack(spacing: 3) {
-            Image(systemName: "checkmark").font(.system(size: 24, weight: .bold))
-            Text("BESUCHT").font(.system(size: 10, weight: .heavy)).tracking(1)
+            Image(systemName: "checkmark").font(.system(size: min(iconSize, 30), weight: .bold))
+            Text("Besucht")
+                .font(.system(size: min(labelSize, 16), weight: .bold))
+                .minimumScaleFactor(0.8)
+                .lineLimit(1)
         }
-            .foregroundStyle(palette.actionText)
-            .frame(width: 92, height: 92)
-            .background(palette.accent, in: Circle())
-            .overlay(Circle().strokeBorder(palette.actionText, lineWidth: 2))
-            .overlay(Circle().inset(by: 7).stroke(palette.actionText, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
-            .rotationEffect(.degrees(-14))
+            .foregroundStyle(Stitch.Stamp.ink)
+            .frame(width: 96, height: 96)
+            .background(Stitch.Stamp.mint, in: Circle())
+            .background(Circle().inset(by: -4).fill(ReiseStil.papier))
+            .overlay(Circle().inset(by: 7).stroke(Stitch.Stamp.ink, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+            .rotationEffect(.degrees(-9))
             .accessibilityHidden(true)
             .allowsHitTesting(false)
     }

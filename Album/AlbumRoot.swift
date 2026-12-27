@@ -172,7 +172,7 @@ private struct QANativeShareSheet: UIViewControllerRepresentable {
 
 /// Einmal beim ersten Start: Wie heißt du? Der Name steht an den eigenen Ideen.
 struct NamePrompt: View {
-    @Environment(AlbumStore.self) private var store
+    @Environment(TripLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @FocusState private var focused: Bool
@@ -181,28 +181,29 @@ struct NamePrompt: View {
             VStack(alignment: .leading, spacing: Stitch.Space.l) {
                 ReiseKontext()
                 VStack(alignment: .leading, spacing: Stitch.Space.xs) {
-                    Text("Wie heißt du?").font(ReiseStil.titel).tracking(-1.5)
+                    Text("Wie heißt du?").schrift(.seitentitel)
                         .foregroundStyle(Stitch.ink)
                         .accessibilityAddTraits(.isHeader)
                     Text("Mit diesem Namen sehen die anderen deine Ideen und Stimmen.")
-                        .font(Stitch.Face.body).foregroundStyle(Stitch.inkSoft)
+                        .schrift(.text).foregroundStyle(Stitch.inkSoft)
                 }
-                StitchTextField(placeholder: "Vorname", text: $name, focused: $focused, onSubmit: save)
-                    .textContentType(.givenName)
+                VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                    Text("Dein Name").schrift(.neben.semibold).foregroundStyle(Stitch.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    StitchTextField(placeholder: "Vorname", text: $name, focused: $focused, onSubmit: save)
+                        .textContentType(.givenName)
+                        .accessibilityLabel("Dein Name")
+                }
             }
             .padding(Stitch.Space.page).padding(.top, Stitch.Space.m)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         // Speichern bleibt über der Tastatur sichtbar, auch bei großer Schrift.
-        .safeAreaInset(edge: .bottom) {
-            Button("Los geht’s", action: save).buttonStyle(StitchButton(primary: true))
+        .festeAktion {
+            Button("Los geht’s", action: save)
+                .buttonStyle(StitchButton(primary: true))
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .padding(.horizontal, Stitch.Space.page)
-                .padding(.top, Stitch.Space.s)
-                .padding(.bottom, Stitch.Space.m)
-                .frame(maxWidth: .infinity)
-                .background(Stitch.paper)
         }
         .background(PaperBackground())
         .interactiveDismissDisabled()
@@ -217,7 +218,7 @@ struct NamePrompt: View {
     private func save() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        store.myName = trimmed
+        library.renameMe(to: trimmed)
         dismiss()
     }
 }
@@ -236,32 +237,37 @@ struct StitchTextField: View {
     @State private var follow: Task<Void, Never>?
     var body: some View {
         TextField(placeholder, text: $text)
-            .font(.body).submitLabel(.done)
+            .schrift(.text).submitLabel(.done)
             .focused(focused).onSubmit(onSubmit)
             .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
             // Unsichtbarer Text in gleicher Schrift misst die Breite; das Feld selbst bleibt unberührt.
             .background(alignment: .leading) {
-                Text(text).font(.body).fixedSize().hidden()
+                Text(text).schrift(.text).fixedSize().hidden()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { moveCarriage(to: $0) }
             }
-            .padding(.bottom, Stitch.Space.s)
+            .padding(.horizontal, Stitch.Space.m)
+            .padding(.vertical, Stitch.Space.s)
+            .frame(minHeight: Stitch.Size.button)
+            .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous)
+                    .strokeBorder(focused.wrappedValue ? Stitch.ink.opacity(0.4) : Stitch.line,
+                                  lineWidth: focused.wrappedValue ? 1.5 : 1)
+            )
             .overlay(alignment: .bottomLeading) {
-                GeometryReader { box in
-                    let x = min(reduceMotion ? textWidth : carriage, box.size.width)
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(focused.wrappedValue ? Stitch.ink.opacity(0.35) : Stitch.line).frame(height: 1)
-                        if !reduceMotion && focused.wrappedValue {
-                            Capsule().fill(Stitch.action).frame(width: 14, height: 5)
-                                .offset(x: max(0, x - 2))
-                        }
+                if !reduceMotion && focused.wrappedValue {
+                    GeometryReader { box in
+                        let inset = Stitch.Space.m
+                        let maxX = max(0, box.size.width - inset * 2 - 14)
+                        let x = min(carriage, maxX)
+                        Capsule().fill(Stitch.action).frame(width: 14, height: 3)
+                            .offset(x: inset + x, y: -1.5)
                     }
-                    .frame(height: 5)
+                    .frame(height: 3)
                     .allowsHitTesting(false).accessibilityHidden(true)
                 }
-                .frame(height: 5)
             }
-            .stitchCard()
-            .contentShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
             .onTapGesture { focused.wrappedValue = true }
     }
 
@@ -293,8 +299,8 @@ struct ClipboardNote: View {
             Image(systemName: "link").font(.body.weight(.semibold)).foregroundStyle(Stitch.action)
                 .frame(width: 36, height: 36).background(Stitch.paper, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
-                Text("Link kopiert").font(.subheadline.weight(.semibold)).foregroundStyle(Stitch.ink)
-                Text("Als Idee einwerfen?").font(.footnote).foregroundStyle(Stitch.inkSoft)
+                Text("Link kopiert").schrift(.neben.semibold).foregroundStyle(Stitch.ink)
+                Text("Als Idee einwerfen?").schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             Spacer(minLength: Stitch.Space.xs)
             PasteButton(payloadType: URL.self) { urls in

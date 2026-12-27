@@ -8,6 +8,9 @@ settings:
     SWIFT_VERSION: '5.0'
     DEVELOPMENT_TEAM: X7K385PZ68
     CODE_SIGN_STYLE: Automatic
+    # Leer bis Luke eine Web-Adresse und die App-Store-Seite hat, siehe web/README.md.
+    ALBUM_WEB_URL: ""
+    ALBUM_STORE_URL: ""
     SUPABASE_URL: "https://akzrlkbylglwrlbaacjo.supabase.co"
     SUPABASE_ANON_KEY: "sb_publishable_yQgk23feVRz0OYzaIlff2g_zD999Wjh"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
@@ -17,7 +20,7 @@ targets:
     platform: iOS
     sources:
       - path: Album
-        excludes: ["**/.omc/**"]
+        excludes: ["**/.omc/**", "**/Fraunces*", "**/InstrumentSerif*", "**/Lora*", "**/IBMPlex*", "**/OFL-Fraunces.txt", "**/OFL-InstrumentSerif.txt", "**/OFL-Lora.txt"]
       - path: Shared
     entitlements:
       path: Album/Album.entitlements
@@ -29,23 +32,29 @@ targets:
         TARGETED_DEVICE_FAMILY: '1'
         PRODUCT_BUNDLE_IDENTIFIER: de.privatealbum.prague
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: '1.0'
+        CURRENT_PROJECT_VERSION: '1'
     info:
       path: Album/Info.plist
       properties:
         CFBundleDisplayName: Album
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de]
-        UILaunchScreen: {}
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchPaper
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        UIAppFonts: [Fraunces-SemiBold.ttf, InstrumentSerif-Regular.ttf, Inter-Variable.ttf, Lora-Variable.ttf, Caveat-Variable.ttf]
-        NSLocationWhenInUseUsageDescription: Album zeigt auf Wunsch deine Position auf der Karte. Im Online-Assistenten kannst du deinen Standort für Vorschläge in der Nähe mitsenden.
+        UIAppFonts: [Inter-Variable.ttf, Caveat-Variable.ttf]
+        NSLocationWhenInUseUsageDescription: "Dein Standort zeigt auf der Karte, wo du gerade bist und wie weit die nächsten Orte entfernt sind."
         NSCameraUsageDescription: Album darf die Kamera verwenden, um eigene Reiseerinnerungen zu speichern.
+        NSPhotoLibraryAddUsageDescription: Album legt Bilder, die du aus dem Teilen-Menü sicherst, in deiner Fotomediathek ab.
         UIFileSharingEnabled: false
         LSSupportsOpeningDocumentsInPlace: true
+        AlbumWebURL: $(ALBUM_WEB_URL)
+        AlbumStoreURL: $(ALBUM_STORE_URL)
         SupabaseURL: $(SUPABASE_URL)
         SupabaseAnonKey: $(SUPABASE_ANON_KEY)
         CFBundleURLTypes:
@@ -72,10 +81,14 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: de.privatealbum.prague.share
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
+        MARKETING_VERSION: '1.0'
+        CURRENT_PROJECT_VERSION: '1'
     info:
       path: ShareExtension/Info.plist
       properties:
         CFBundleDisplayName: Album
+        CFBundleDevelopmentRegion: de
+        CFBundleLocalizations: [de]
         CFBundlePackageType: XPC!
         CFBundleShortVersionString: "1.0"
         CFBundleVersion: "1"

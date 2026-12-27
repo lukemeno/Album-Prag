@@ -55,6 +55,21 @@ extension AlbumUITests {
         try auditAccessibility(app, screen: "Karte")
     }
 
+    /// In der Dämmerung wechselt der Himmel stufenlos, Flächen und Schrift aber nur zwischen Hell und Dunkel.
+    /// Beides gemischt machte das Kartenblatt morgens und abends grau und unlesbar.
+    func testMapStaysReadableAtDawnAndDusk() throws {
+        for time in ["07:05", "18:40"] {
+            let app = launchAccessibilityStore(startTab: "Karte", extra: [
+                "ALBUM_DEMO_MOTION": "1", "ALBUM_TODAY": "2026-10-05", "ALBUM_TAGESLICHT_TIME": time
+            ])
+            XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["Liste ausklappen"].waitForExistence(timeout: 5))
+            attachAccessibilityScreen(app, name: "Karte um \(time)")
+            try auditAccessibility(app, screen: "Karte um \(time)")
+            app.terminate()
+        }
+    }
+
     func testAccessibilityAuditSelectedMapScreen() throws {
         let environment = ProcessInfo.processInfo.environment
         guard let store = environment["ALBUM_PLAN_STORE"], store.hasPrefix("slot-") else {
@@ -66,6 +81,7 @@ extension AlbumUITests {
         app.launchEnvironment["ALBUM_START_TAB"] = "Karte"
         app.launch()
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 15))
+        app.showAllMapDays()
         let clusterQuery = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'map-cluster-'"))
         XCTAssertTrue(clusterQuery.firstMatch.waitForExistence(timeout: 10))
         let firstCluster = clusterQuery.firstMatch
@@ -86,8 +102,13 @@ extension AlbumUITests {
         }
         XCTAssertTrue(pin.waitForExistence(timeout: 5), "Ein Cluster-Mitglied muss als einzelner Pin erreichbar sein")
         pin.tap()
-        XCTAssertTrue(app.buttons["Liste schließen"].waitForExistence(timeout: 8))
+        let drawerHandle = app.buttons.matching(NSPredicate(format: "label IN %@", ["Liste ausklappen", "Liste einklappen"])).firstMatch
+        XCTAssertTrue(drawerHandle.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["place-row-\(expectedPlaceID)"].waitForExistence(timeout: 8), "Pin und Kartenzeile müssen dieselbe Place-ID verwenden")
+        for cluster in clusterQuery.allElementsBoundByIndex where cluster.exists {
+            XCTAssertFalse(cluster.frame.insetBy(dx: 4, dy: 4).intersects(pin.frame.insetBy(dx: 4, dy: 4)),
+                           "Eine Gruppe darf nicht hinter der gewählten Marke hervorschauen")
+        }
         attachAccessibilityScreen(app, name: "Karte mit ausgewähltem Ort")
         try auditAccessibility(app, screen: "Karte mit ausgewähltem Ort")
     }

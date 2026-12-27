@@ -130,7 +130,11 @@ function providerRequestBody(request: AssistantRequest, model: string): Record<s
   return body;
 }
 
-async function callProvider(request: AssistantRequest, requestSignal: AbortSignal): Promise<{ reply: ReturnType<typeof sanitizeAssistantReply>; raw: unknown }> {
+async function callProvider(
+  request: AssistantRequest,
+  requestSignal: AbortSignal,
+  onPaidResponse?: () => void,
+): Promise<{ reply: ReturnType<typeof sanitizeAssistantReply>; raw: unknown }> {
   const key = Deno.env.get("OPENAI_API_KEY");
   if (!key) throw new AssistantError("Der Assistent ist nicht eingerichtet.", "provider_unavailable", 503);
   const model = assistantModel();
@@ -155,11 +159,12 @@ async function callProvider(request: AssistantRequest, requestSignal: AbortSigna
           // Provider error bodies are intentionally not surfaced or logged.
         }
         if (providerCode === "credit_balance_exhausted" || providerCode === "insufficient_quota") {
-          throw new AssistantError("Der Assistent ist derzeit wegen des Anbieterbudgets nicht verfügbar.", "billing_required", 503);
+          throw new AssistantError("Die Reisehilfe ist vorübergehend nicht verfügbar.", "billing_required", 503);
         }
       }
       throw new AssistantError("Der Assistent konnte die Anfrage nicht beantworten.", "provider_error", 502);
     }
+    onPaidResponse?.();
     const raw = await response.json();
     const text = extractResponseText(raw);
     if (text.length === 0 || text.length > 50_000) throw new AssistantError("Ungültige Assistentenantwort.", "provider_invalid", 502);
@@ -192,6 +197,7 @@ Deno.serve(async (request) => {
   let admin: any;
   let requestData: AssistantRequest | null = null;
   let reserved = false;
+  let providerSucceeded = false;
   let requestId: string | null = null;
   try {
     const auth = await clients(request);
@@ -223,23 +229,46 @@ Deno.serve(async (request) => {
     if (reservationData.ok !== true) throw quotaError(String(reservationData.code || "quota_error"));
     reserved = true;
 
-    const provider = await callProvider(requestData, request.signal);
+    const provider = await callProvider(requestData, request.signal, () => {
+      providerSucceeded = true;
+    });
     const cost = providerCostUsd(provider.raw, prices);
-    if (cost === null) throw new AssistantError("Ungültige Nutzungsdaten des Anbieters.", "provider_invalid", 502);
+    if (cost === null) {
+      console.error(JSON.stringify({ event: "assistant_cost_missing", request_id: requestData.request_id }));
+      throw new AssistantError("Ungültige Nutzungsdaten des Anbieters.", "provider_invalid", 502);
+    }
     const reconciled = await admin.rpc("assistant_reconcile_usage", {
       p_request_id: requestData.request_id,
       p_succeeded: true,
       p_actual_usd: cost,
     });
-    if (reconciled.error) throw new AssistantError("Nutzungsstatus nicht verfügbar.", "quota_error", 503);
+    if (reconciled.error) {
+      console.error(JSON.stringify({ event: "assistant_reconcile_failed", request_id: requestData.request_id, code: reconciled.error.code }));
+      throw new AssistantError("Nutzungsstatus nicht verfügbar.", "quota_error", 503);
+    }
     reserved = false;
     const usage = await admin.rpc("assistant_usage_status", { p_user_id: auth.user.id });
     if (usage.error) throw new AssistantError("Nutzungsstatus nicht verfügbar.", "quota_error", 503);
     provider.reply.usage = quotaValues(usage.data);
     return new Response(JSON.stringify(provider.reply), { headers: jsonHeaders });
   } catch (error) {
-    if (reserved && admin && requestId) {
-      await admin.rpc("assistant_reconcile_usage", { p_request_id: requestId, p_succeeded: false, p_actual_usd: null });
+    if (reserved && !providerSucceeded && admin && requestId) {
+      try {
+        const rollback = await admin.rpc("assistant_reconcile_usage", {
+          p_request_id: requestId,
+          p_succeeded: false,
+          p_actual_usd: null,
+        });
+        if (rollback?.error) {
+          console.error(JSON.stringify({ event: "assistant_reconcile_rollback_failed", request_id: requestId, code: rollback.error.code }));
+        }
+      } catch (reconcileError) {
+        console.error(JSON.stringify({
+          event: "assistant_reconcile_rollback_exception",
+          request_id: requestId,
+          message: reconcileError instanceof Error ? reconcileError.message : String(reconcileError),
+        }));
+      }
     }
     return errorResponse(error);
   }

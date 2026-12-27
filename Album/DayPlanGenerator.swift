@@ -18,6 +18,8 @@ struct DayPlanProposal: Equatable {
     var leftOver: [Place]
     var calendarSnapshot: TripCalendar.Snapshot
     var sourceAlbumID: String? = nil
+    /// Ideen, die erst mit der Übernahme fest auf einen Tag kommen.
+    var included: Set<String> = []
 }
 
 /// Verteilt beschlossene Orte auf die gültigen Reisetage. Reine Rechnung ohne Netz.
@@ -30,6 +32,9 @@ enum DayPlanGenerator {
     }
 
     static let newAreaCost: Double = 1_500
+    static let nightlife = "Nachtleben"
+    /// Bars und Clubs beginnen im Plan nie vor 21 Uhr.
+    static let nightlifeStart = 21 * 60
     /// Gehen: 75 m pro Minute, Straßen sind etwa 30 % länger als die Luftlinie.
     static func walkingMinutes(_ meters: Double) -> Int { Int((meters * 1.3 / 75).rounded()) }
 
@@ -39,6 +44,7 @@ enum DayPlanGenerator {
         case "Sehenswert": 60
         case "Aussicht": 30
         case "Shopping": 45
+        case nightlife: 120
         default: 45
         }
     }
@@ -49,12 +55,18 @@ enum DayPlanGenerator {
         var result = Dictionary(uniqueKeysWithValues: calendar.days.map { ($0, Window(start: 10 * 60, end: 22 * 60)) })
         guard let first = calendar.days.first, let last = calendar.days.last else { return result }
 
-        if let outbound = flights.first(where: { $0.direction == .outbound && flightDay($0) == first }),
-           let arrival = minute(outbound.arrival) {
+        let outboundArrivals = flights.compactMap { flight -> Int? in
+            guard flight.direction == .outbound, flightDay(flight) == first else { return nil }
+            return minute(flight.arrival)
+        }
+        if let arrival = outboundArrivals.max() {
             result[first]?.start = min(22 * 60, arrival + 90)
         }
-        if let inbound = flights.first(where: { $0.direction == .inbound && flightDay($0) == last }),
-           let departure = minute(inbound.departure) {
+        let inboundDepartures = flights.compactMap { flight -> Int? in
+            guard flight.direction == .inbound, flightDay(flight) == last else { return nil }
+            return minute(flight.departure)
+        }
+        if let departure = inboundDepartures.min() {
             result[last]?.end = max(0, departure - 120 - 45)
         }
         return result
@@ -80,8 +92,10 @@ enum DayPlanGenerator {
     /// - Parameters:
     ///   - hotel: optionaler echter Startpunkt; ohne Hotel beginnt jede Runde am ersten Ort.
     ///   - calendar: einziger Ursprung der gültigen Planungstage.
-    ///   - keepAssigned: konkrete Datumszuordnungen bleiben erhalten.
-    static func plan(places: [Place], hotel: CLLocationCoordinate2D?, flights: [FlightLeg] = [], calendar: TripCalendar, keepAssigned: Bool = true) -> DayPlanProposal {
+    ///   - keepAssigned: behält zugewiesene Tage und die manuelle Reihenfolge bei.
+    ///   - hotelsByDay: Unterkunft am jeweiligen Tag, sonst gilt das allgemeine Hotel.
+    static func plan(places: [Place], hotel: CLLocationCoordinate2D?, flights: [FlightLeg] = [], calendar: TripCalendar,
+                     keepAssigned: Bool = true, hotelsByDay: [TripDay: CLLocationCoordinate2D] = [:]) -> DayPlanProposal {
         let days = calendar.days
         guard !days.isEmpty else { return DayPlanProposal(days: [:], leftOver: places.filter { $0.coordinate != nil && $0.category != "Unterkunft" }, calendarSnapshot: calendar.snapshot) }
         let windows = windows(flights: flights, calendar: calendar)
@@ -103,7 +117,9 @@ enum DayPlanGenerator {
             }
         }
 
-        func startPoint(for bucket: [Place]) -> CLLocationCoordinate2D? { hotel ?? bucket.compactMap(\.coordinate).first }
+        func orderedBucket(_ bucket: [Place]) -> [Place] {
+            bucket.sorted { ($0.dayOrder ?? .max, $0.title, $0.id) < ($1.dayOrder ?? .max, $1.title, $1.id) }
+        }
         func openDays(_ place: Place) -> [TripDay] {
             guard let hours = place.openingHours.flatMap(OpeningHours.init) else { return days }
             return days.filter { day in
@@ -123,7 +139,8 @@ enum DayPlanGenerator {
             let options = openDays(place).compactMap { day -> (day: TripDay, cost: Double)? in
                 guard let coordinate = place.coordinate else { return nil }
                 let bucket = buckets[day, default: []]
-                let origin = startPoint(for: bucket) ?? coordinate
+                let hotel = hotelsByDay[day] ?? hotel
+                let origin = hotel ?? orderedBucket(bucket).first?.coordinate ?? coordinate
                 let window = windows[day] ?? Window(start: 10 * 60, end: 22 * 60)
                 let load = estimatedMinutes(bucket, start: origin)
                 let extra = visitMinutes(place) + walkingMinutes(nearest(coordinate, in: bucket, start: hotel))
@@ -139,16 +156,32 @@ enum DayPlanGenerator {
                 let fullness = Double(load) / Double(max(window.minutes, 1))
                 return (day, area + mealCost + fullness * 800)
             }
-            if let best = options.min(by: { $0.cost < $1.cost }) { buckets[best.day, default: []].append(place) }
+            if let best = options.min(by: { $0.cost < $1.cost }) {
+                buckets[best.day, default: []].append(place)
+            }
             else { leftOver.append(place) }
         }
 
         var result: [TripDay: [PlanStop]] = [:]
         for day in days {
-            let bucket = buckets[day, default: []]
-            let start = startPoint(for: bucket)
-            let route = start.map { route(bucket, from: $0) } ?? []
-            result[day] = timeline(route, day: day, window: windows[day] ?? Window(start: 10 * 60, end: 22 * 60), start: hotel ?? route.first?.coordinate, calendar: calendar)
+            let ordered = orderedBucket(buckets[day, default: []])
+            let hotel = hotelsByDay[day] ?? hotel
+            let start = hotel ?? ordered.first?.coordinate
+            let plannedOrder: [Place]
+            let fixed = ordered.filter { $0.plannedDate == day }
+            if keepAssigned, fixed.contains(where: { $0.dayOrder != nil || $0.visited }),
+               let last = fixed.last?.coordinate {
+                let additions = ordered.filter { $0.plannedDate == nil }
+                plannedOrder = fixed + Self.route(additions, from: last)
+            } else if let start {
+                let visited = keepAssigned ? ordered.filter(\.visited) : []
+                let unvisited = keepAssigned ? ordered.filter { !$0.visited } : ordered
+                let routeStart = visited.last?.coordinate ?? start
+                plannedOrder = visited + Self.route(unvisited, from: routeStart)
+            } else {
+                plannedOrder = []
+            }
+            result[day] = timeline(plannedOrder, day: day, window: windows[day] ?? Window(start: 10 * 60, end: 22 * 60), start: hotel ?? plannedOrder.first?.coordinate, calendar: calendar)
         }
         return DayPlanProposal(days: result, leftOver: leftOver, calendarSnapshot: calendar.snapshot)
     }
@@ -161,10 +194,11 @@ enum DayPlanGenerator {
             var walk: Int?
             if let coordinate = place.coordinate, let current = position {
                 let minutes = walkingMinutes(distance(current, coordinate))
-                clock += minutes
+                clock = min(24 * 60, clock + minutes)
                 if index > 0 { walk = minutes }
             }
             position = place.coordinate
+            if place.category == nightlife { clock = max(clock, nightlifeStart) }
             let hours = place.openingHours.flatMap(OpeningHours.init)
             var note: String?
             if let hours {
@@ -173,17 +207,18 @@ enum DayPlanGenerator {
                         note = "an diesem Tag geschlossen"
                     } else if !hours.isOpen(weekday: weekday, at: clock) {
                         if let opens = hours.ranges(weekday: weekday).map(\.lowerBound).filter({ $0 > clock }).min(), opens - clock <= 90 {
-                            clock = opens
+                            clock = min(24 * 60, opens)
                         } else {
                             note = "offen \(hours.summary(weekday: weekday))"
                         }
                     }
                 }
             }
+            let arrival = min(24 * 60, clock)
             let duration = visitMinutes(place)
-            defer { clock += duration }
-            return PlanStop(place: place, slot: slot(clock), note: note,
-                            arrivalMinute: clock, durationMinutes: duration, walkingMinutes: walk)
+            defer { clock = min(24 * 60, arrival + duration) }
+            return PlanStop(place: place, slot: slot(arrival), note: note,
+                            arrivalMinute: arrival, durationMinutes: duration, walkingMinutes: walk)
         }
     }
 
@@ -201,7 +236,7 @@ enum DayPlanGenerator {
             order.append(next)
             position = coordinate
         }
-        guard order.count > 2 else { return separateMeals(order) }
+        guard order.count > 2 else { return nightlifeLast(separateMeals(order)) }
         var improved = true
         while improved {
             improved = false
@@ -213,7 +248,12 @@ enum DayPlanGenerator {
                 }
             }
         }
-        return separateMeals(order)
+        return nightlifeLast(separateMeals(order))
+    }
+
+    /// Bars und Clubs stehen am Ende des Tages, sonst bleibt die Reihenfolge gleich.
+    static func nightlifeLast(_ places: [Place]) -> [Place] {
+        places.filter { $0.category != nightlife } + places.filter { $0.category == nightlife }
     }
 
     static func separateMeals(_ places: [Place]) -> [Place] {

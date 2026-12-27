@@ -75,8 +75,8 @@ struct TodaySunArc: View {
         let shape = RoundedRectangle(cornerRadius: TageslichtMetrics.radius, style: .continuous)
         VStack(spacing: 0) {
             readout(at: current, focus: focus, palette: palette)
-                .padding(.horizontal, 18)
-                .padding(.top, 12)
+                .padding(.horizontal, Stitch.Space.m)
+                .padding(.top, Stitch.Space.s)
             GeometryReader { proxy in
                 let scale = SunArcScale(width: proxy.size.width)
                 track(scale: scale, current: current, daylight: daylight, palette: palette)
@@ -101,9 +101,9 @@ struct TodaySunArc: View {
             timeControls(palette: palette)
             if appearance != .automatic {
                 Text("Darstellung fest: \(appearance.title)")
-                    .font(.footnote.weight(.medium))
+                    .schrift(.klein)
                     .foregroundStyle(palette.secondaryInk)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, Stitch.Space.s)
             }
         }
         .foregroundStyle(palette.ink)
@@ -111,7 +111,7 @@ struct TodaySunArc: View {
             shape.fill(.regularMaterial)
                 .overlay(shape.fill(palette.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
                 .overlay(shape.strokeBorder(contrast == .increased ? palette.outline : Color.white.opacity(0.35), lineWidth: 1))
-                .shadow(color: Color.black.opacity(0.12), radius: 15, y: 8)
+                .stitchElevation(.floating)
         }
         .sensoryFeedback(.selection, trigger: drag.snap) { _, snap in snap != nil }
         .onChange(of: drag) { old, new in
@@ -147,7 +147,7 @@ struct TodaySunArc: View {
         let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         return layout {
             Text(SunArcScale.label(time))
-                .font(.largeTitle.weight(.semibold))
+                .schrift(.seitentitel)
                 .monospacedDigit()
                 .minimumScaleFactor(0.75)
                 .lineLimit(1)
@@ -155,13 +155,13 @@ struct TodaySunArc: View {
             if !type.isAccessibilitySize { Spacer(minLength: 4) }
             VStack(alignment: type.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                 if let focus {
-                    Text(focus.place.title).font(.subheadline.weight(.semibold))
+                    Text(focus.place.title).schrift(.neben.semibold)
                         .lineLimit(type.isAccessibilitySize ? nil : 2)
                 } else if !stops.isEmpty {
-                    Text("Tagesende").font(.subheadline.weight(.semibold))
+                    Text("Tagesende").schrift(.neben.semibold)
                 }
                 Text(isPreview || drag.minute != nil ? "Vorschau" : "Ortszeit")
-                    .font(.footnote.weight(.medium))
+                    .schrift(.klein)
                     .foregroundStyle(palette.secondaryInk)
             }
         }
@@ -177,11 +177,11 @@ struct TodaySunArc: View {
                     Image(systemName: "clock").accessibilityHidden(true)
                     Text("Zeit wählen").fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.subheadline.weight(.semibold))
+                .schrift(.neben.semibold)
                 .foregroundStyle(palette.ink)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 14))
+                .background(palette.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.small))
                 .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit)
                 .contentShape(Rectangle())
             }
@@ -198,9 +198,9 @@ struct TodaySunArc: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(palette.ink)
-        .font(.footnote.weight(.semibold))
+        .schrift(.klein.semibold)
         .monospacedDigit()
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Stitch.Space.m)
     }
 
     private func track(scale: SunArcScale, current: Int, daylight: Bool, palette: TageslichtPalette) -> some View {
@@ -221,7 +221,7 @@ struct TodaySunArc: View {
                     .equatable()
                     .frame(width: 24, height: 24)
                     .overlay(Circle().strokeBorder(hot ? palette.selection : palette.card, lineWidth: 2))
-                    .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+                    .stitchElevation(.object)
                     .scaleEffect(hot ? 1.3 : 1)
                     .position(cluster.point)
             }
@@ -280,7 +280,7 @@ private struct SunArcPhoto: View, Equatable {
         }
         .clipShape(Circle())
         .background {
-            if grouped { Circle().fill(.background).offset(x: 4, y: -3).shadow(radius: 2) }
+            if grouped { Circle().fill(.background).offset(x: 4, y: -3).stitchElevation(.pinned) }
         }
     }
 }
@@ -307,45 +307,60 @@ private struct SunArcTimePicker: View {
                     Picker("Stunde", selection: $hour) {
                         ForEach(6...23, id: \.self) { Text(String(format: "%02d", $0)) }
                     }
-                    Text(":").font(.title2.bold())
+                    Text(":").schrift(.titel)
                     Picker("Minute", selection: $minute) {
                         ForEach(0..<(hour == 23 ? 1 : 60), id: \.self) { Text(String(format: "%02d", $0)) }
                     }
                 }
                 .pickerStyle(.wheel)
                 .onChange(of: hour) { if hour == 23 { minute = 0 } }
+                .listRowBackground(Stitch.card)
                 if stops.contains(where: { $0.arrivalMinute != nil }) {
-                    Section("Geplante Stopps") {
+                    Section {
                         ForEach(stops) { stop in
                             if let arrival = stop.arrivalMinute, TodaySelection.dayMinutes.contains(arrival) {
                                 Button {
                                     choose(arrival)
                                     dismiss()
                                 } label: {
-                                    HStack {
-                                        Text(SunArcScale.label(arrival)).monospacedDigit()
+                                    HStack(spacing: Stitch.Space.s) {
+                                        Text(SunArcScale.label(arrival))
+                                            .schrift(.neben.semibold)
+                                            .monospacedDigit()
+                                            .foregroundStyle(Stitch.ink)
                                         Text(stop.place.title)
+                                            .schrift(.text)
+                                            .foregroundStyle(Stitch.ink)
                                     }
-                                    .frame(minHeight: TageslichtMetrics.hit)
+                                    .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit, alignment: .leading)
+                                    .contentShape(Rectangle())
                                 }
+                                .buttonStyle(.plain)
+                                .listRowBackground(Stitch.card)
                             } else if stop.arrivalMinute != nil {
                                 Text("\(stop.place.title) · Außerhalb des Reisetags")
-                                    .foregroundStyle(.secondary)
+                                    .schrift(.neben)
+                                    .foregroundStyle(Stitch.inkSoft)
+                                    .listRowBackground(Stitch.card)
                             }
                         }
+                    } header: {
+                        Text("Geplante Stopps")
+                            .schrift(.klein.semibold)
+                            .foregroundStyle(Stitch.inkSoft)
+                            .textCase(nil)
                     }
                 }
             }
-            .navigationTitle("Zeit wählen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") {
-                        choose(SunArcScale.clamp(hour * 60 + minute))
-                        dismiss()
-                    }
+            .scrollContentBackground(.hidden)
+            .background(PaperBackground())
+            .blattKopf("Zeit wählen", closeLabel: "Abbrechen", onClose: { dismiss() })
+            .festeAktion {
+                Button("Übernehmen") {
+                    choose(SunArcScale.clamp(hour * 60 + minute))
+                    dismiss()
                 }
+                .buttonStyle(StitchButton(primary: true))
             }
         }
     }

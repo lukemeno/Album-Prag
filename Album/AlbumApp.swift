@@ -11,11 +11,15 @@ import UIKit
     init() {
         // Ortsfotos bleiben zwischengespeichert, damit Karte und Liste auch mit schwachem Netz in Prag Bilder zeigen.
         URLCache.shared = URLCache(memoryCapacity: 20_000_000, diskCapacity: 100_000_000)
+        AlbumSchrift.applyNavigationTitles()
     }
     @State private var library: TripLibrary = AlbumApp.makeLibrary()
     #if DEBUG
     @State private var examples: Beispielreisen?
     @State private var openedExamplesOnLaunch = false
+    /// „Eigene Reise erstellen“ wartet, bis die Beispiele zu sind; zwei Blätter gleichzeitig gehen nicht.
+    @State private var createAfterExamples = false
+    @State private var createRequest = false
 
     private func showExamples() {
         do { examples = try Beispielreisen.make() }
@@ -23,10 +27,16 @@ import UIKit
     }
     #endif
     @State private var invitation: InvitationRequest?
+    @State private var sharedPlaces: SharedPlacesRequest?
     @Environment(\.scenePhase) private var scenePhase
     /// Automatisierte und isolierte UI-Tests dürfen weder echte Daten synchronisieren noch Bilder nachladen.
+    #if DEBUG
     private let isUnitTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     private let isIsolatedStoreTest = ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil
+    #else
+    private let isUnitTestHost = false
+    private let isIsolatedStoreTest = false
+    #endif
     var body: some Scene {
         WindowGroup {
             AlbumExperienceRoot().modifier(TripDaylightHost()).environment(library)
@@ -39,12 +49,19 @@ import UIKit
                         showExamples()
                     }
                 }
-                .fullScreenCover(item: $examples) { preview in
+                .environment(\.createRequest, $createRequest)
+                .fullScreenCover(item: $examples, onDismiss: {
+                    guard createAfterExamples else { return }
+                    createAfterExamples = false
+                    if library.activeStore != nil { _ = library.showLibrary() }
+                    createRequest = true
+                }) { preview in
                     AlbumExperienceRoot()
                         .modifier(TripDaylightHost())
                         .environment(preview.library)
                         .environment(\.isExampleTrip, true)
                         .environment(\.openExamples, { examples = nil })
+                        .environment(\.createOwnTrip, { createAfterExamples = true; examples = nil })
                         .onDisappear { preview.close() }
                 }
                 .transformEnvironment(\._accessibilityReduceMotion) { value in
@@ -54,6 +71,9 @@ import UIKit
                     }
                 }
                 #endif
+                .modifier(ConnectionWatcher {
+                    if !isUnitTestHost && !isIsolatedStoreTest { library.activeStore?.connectionRestored() }
+                })
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         ensureActiveTrip()
@@ -84,36 +104,46 @@ import UIKit
                     if url.isFileURL && url.pathExtension.lowercased() == "pdf" {
                         if library.activeStore == nil { library.restoreLastOpenedTrip() }
                         do {
-                            guard let store = library.activeStore else { library.error = "Öffne zuerst eine Reise."; return }
+                            guard let store = library.activeStore else { library.error = "Lege zuerst eine Reise an. Danach kannst du das PDF hinzufügen."; return }
                             let id = UUID().uuidString
                             try store.importPDF(url, id: id)
                             if let doc = store.data.documents.first(where: { $0.id == id }) {
                                 let extracted = store.extraction(from: doc)
-                                if !extracted.isEmpty { store.pendingExtraction = extracted }
+                                // Auch ein leeres Ergebnis zeigen, sonst wirkt das Öffnen folgenlos.
+                                store.pendingExtraction = extracted
                             }
                         } catch { library.error = error.localizedDescription }
                     } else if InvitationLink.token(from: url) != nil {
                         startInvitation(url)
+                    } else if TripShareLink.isShareLink(url) {
+                        openSharedPlaces(url)
                     }
                 }
                 // „Einladung öffnen“ in der Übersicht nimmt denselben Weg wie ein angetippter Link.
                 .environment(\.openInvitation) { url in
+                    if TripShareLink.isShareLink(url) { openSharedPlaces(url); return true }
                     guard InvitationLink.token(from: url) != nil else { return false }
                     startInvitation(url)
                     return true
                 }
                 .fullScreenCover(item: $invitation) { request in
                     InvitationMoment(request: request,
-                                     onDone: { invitation = nil },
+                                     onDone: { invitation = nil; library.isShowingInvitation = false },
                                      summaryProvider: invitationSummary)
                 }
+                .sheet(item: $sharedPlaces) { request in
+                    SharedPlacesImportView(request: request, library: library) { sharedPlaces = nil }
+                }
                 .task {
+                    // Neuere Liste angesagter Orte, höchstens einmal pro Woche. In Tests liefert live() nichts.
+                    Task { await TrendCatalogUpdater.live()?.refreshIfDue() }
                     ensureActiveTrip()
                     guard let store = library.activeStore else { return }
                     configureQA(store)
 #if DEBUG
                     if invitation == nil, let mode = ProcessInfo.processInfo.environment["ALBUM_DEMO_INVITE"] {
-                        invitation = .demo(mode, sender: ProcessInfo.processInfo.environment["ALBUM_DEMO_SENDER"])
+                        invitation = .demo(mode, sender: ProcessInfo.processInfo.environment["ALBUM_DEMO_SENDER"],
+                                           destination: ProcessInfo.processInfo.environment["ALBUM_DEMO_DESTINATION"])
                     }
 #endif
                     if nativeShareQA {
@@ -123,22 +153,36 @@ import UIKit
                     store.resumeAutomaticPhotoResolution()
                     if !isUnitTestHost && !isIsolatedStoreTest { await store.sync(); await store.refreshPlaceImages(automatic: true) }
                 }
-                .alert("Album", isPresented: Binding(get: { presentedError != nil }, set: { if !$0 { clearPresentedError() } })) {
-                    Button("OK") { clearPresentedError() }
-                } message: { Text(presentedError ?? "") }
+                .onChange(of: presentedError, initial: true) { _, message in
+                    if message != nil { VordersteAnsicht.showMessage { takePresentedError() } }
+                }
         }
     }
 
     private func startInvitation(_ url: URL) {
         guard !library.isManagingAccount else { return }
-        invitation = InvitationRequest(sender: nil) {
-            do {
-                _ = try await library.joinInvitation(url)
-                return nil
-            } catch {
-                return "Das hat nicht geklappt. \(error.localizedDescription)"
+        let greeting = InvitationLink.greeting(from: url)
+        VordersteAnsicht.closeSheets {
+            library.isShowingInvitation = true
+            invitation = InvitationRequest(sender: greeting.sender, destination: greeting.destination) {
+                do {
+                    library.joinedInvitationID = try await library.joinInvitation(url)
+                    return nil
+                } catch {
+                    return "Das hat nicht geklappt. \(error.localizedDescription)"
+                }
             }
         }
+    }
+
+    /// Ein Orte-Link übernimmt nie von selbst, er öffnet nur die Liste zum Bestätigen.
+    private func openSharedPlaces(_ url: URL) {
+        guard !library.isManagingAccount, invitation == nil else { return }
+        guard let places = TripShareLink.places(from: url) else {
+            library.error = "Dieser Link mit Orten ist unvollständig oder ungültig."
+            return
+        }
+        VordersteAnsicht.closeSheets { sharedPlaces = SharedPlacesRequest(places: places) }
     }
 
     private func ensureActiveTrip() {
@@ -147,7 +191,7 @@ import UIKit
         let environment = ProcessInfo.processInfo.environment
         if environment["ALBUM_TEST_STORE"] != nil, environment["ALBUM_LIBRARY_QA"] != "1" {
             if !library.restoreLastOpenedTrip(),
-               let id = library.createBlankTrip(title: "QA-Reise", destination: "Prag") {
+               let id = library.createBlankTrip(title: environment["ALBUM_DEMO_TITLE"] ?? "QA-Reise", destination: "Prag") {
                 library.open(id)
             }
             return
@@ -159,7 +203,7 @@ import UIKit
            library.shareInbox.items().contains(where: { $0.tripKey == context.tripKey && $0.state == .pending }) {
             library.open(entry.id)
         } else {
-            try? library.shareInbox.clearContext()
+            library.dropStaleShareContext()
         }
     }
 
@@ -194,15 +238,13 @@ import UIKit
         library.error ?? library.activeStore?.error
     }
 
-    private func clearPresentedError() {
-        library.error = nil
-        library.activeStore?.error = nil
-    }
+    private func takePresentedError() -> String? { library.takeError() ?? library.activeStore?.takeError() }
 
     private func invitationSummary() -> String {
         guard let store = library.activeStore else { return "Reise bereit" }
         let places = store.places.count
         let days = Set(store.places.compactMap(\.plannedDate)).count
+        if !store.inbox.isEmpty { return store.inbox.count == 1 ? "1 Idee wartet auf deine Stimme" : "\(store.inbox.count) Ideen warten auf deine Stimme" }
         if places == 0 { return "Reise bereit" }
         return "\(places) \(places == 1 ? "Ort" : "Orte")" + (days > 0 ? " · \(days) \(days == 1 ? "Tag" : "Tage")" : "")
     }
@@ -270,6 +312,8 @@ import UIKit
                 if !FileManager.default.fileExists(atPath: fixtureURL.path), let bytes = UIImage(systemName: "photo")?.pngData() { try bytes.write(to: fixtureURL, options: .atomic) }
                 return PlaceImageSearchResult(image: PlaceImage(imageURL: fixtureURL, sourceURL: URL(string: "https://commons.wikimedia.org/")!, credit: "Lokale Testaufnahme", provider: .wikimedia, licenseName: "CC0", licenseURL: nil, providerPlaceID: "qa-local", confidence: .verified, caption: place.title), candidates: [], selectionVersion: PlaceImageService.ranking)
             }
+            // Im echten Betrieb startet das nach dem Abgleich, den es im Testspeicher nicht gibt.
+            Task { await store.refreshPlaceImages(automatic: true) }
         }
         if environment["ALBUM_AUTO_PHOTO_QA"] == "1" {
             store.placeResolutionResolver = { place, _ in
@@ -317,6 +361,45 @@ import UIKit
     #else
     private func configureQA(_ store: AlbumStore) {}
     #endif
+}
+
+/// SwiftUI zeigt an der Wurzel nichts, solange irgendwo ein Blatt offen ist. Meldungen und angetippte Links
+/// brauchen aber immer eine sichtbare Antwort.
+@MainActor private enum VordersteAnsicht {
+    private static var root: UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let windows = (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.windows ?? []
+        return (windows.first(where: \.isKeyWindow) ?? windows.first)?.rootViewController
+    }
+
+    private static var stack: [UIViewController] {
+        var result: [UIViewController] = [], next = root?.presentedViewController
+        while let controller = next { result.append(controller); next = controller.presentedViewController }
+        return result
+    }
+
+    /// Zeigt die Meldung über allem, was gerade offen ist. `take` holt sie erst im letzten Moment ab,
+    /// damit eine Ansicht sie vorher selbst zeigen kann.
+    static func showMessage(_ take: @escaping () -> String?) {
+        Task {
+            // Ein Blatt, das gerade kommt oder geht, darf die Meldung nicht mitnehmen.
+            for _ in 0..<40 where root == nil || stack.contains(where: { $0.isBeingPresented || $0.isBeingDismissed || $0 is UIAlertController }) {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard let top = stack.last ?? root, let message = take() else { return }
+            let alert = UIAlertController(title: "Album", message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            top.present(alert, animated: true)
+        }
+    }
+
+    /// Macht den Platz für einen angetippten Link frei. Ein Formular mit ungespeicherten Eingaben bleibt offen,
+    /// der Link folgt dann, sobald es zu ist.
+    static func closeSheets(then show: @escaping () -> Void) {
+        guard let root, let first = root.presentedViewController, !stack.contains(where: \.isModalInPresentation),
+              !(first is UIAlertController) else { show(); return }
+        root.dismiss(animated: true) { Task { show() } }
+    }
 }
 
 #if DEBUG

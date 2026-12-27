@@ -4,6 +4,56 @@ import XCTest
 
 @MainActor
 final class TwoClientOfflineTests: XCTestCase {
+    // Ein Name aus einem früheren Test würde sich sonst als Mitreisender eintragen.
+    override func setUp() {
+        super.setUp()
+        UserDefaults.standard.removeObject(forKey: "album.myName")
+    }
+
+    func testEveryoneOnASharedTripAppearsAsCompanion() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let server = OfflineTripServer()
+        server.online = true
+        server.trip.title = "Porto"
+        var stores: [AlbumStore] = []
+        for name in ["Lena", "Marek"] {
+            let folder = root.appendingPathComponent(name)
+            let store = AlbumStore(root: folder, shareInbox: ShareInbox(root: folder.appendingPathComponent("inbox")),
+                                   publishesShareContext: false, localName: name)
+            store.syncService = OfflineTripClient(server)
+            store.data.collaboration = CollaborationState(tripID: server.id, inviteToken: nil)
+            store.data.trip = server.trip
+            store.data.dirty = []
+            stores.append(store)
+        }
+        for store in stores + stores + stores {
+            let synced = await store.sync()
+            XCTAssertTrue(synced, store.error ?? "")
+        }
+        XCTAssertEqual(server.trip.title, "Porto")
+        XCTAssertEqual(Set(server.trip.travelers ?? []), ["Lena", "Marek"])
+        XCTAssertEqual(ReiseInitialen.companions(stores[0].data.trip.travelers ?? [], me: "Lena"), ["Marek"])
+        XCTAssertEqual(ReiseInitialen.companions(stores[1].data.trip.travelers ?? [], me: "Marek"), ["Lena"])
+        XCTAssertTrue(stores.allSatisfy { $0.data.dirty.isEmpty })
+        for store in stores { await store.shutdown() }
+    }
+
+    func testRegisteringKeepsBookingNamesAndConcurrentTripEdits() {
+        var data = AlbumData()
+        data.trip.travelers = ["Mia Muster", "Tom Beispiel"]
+        XCTAssertFalse(data.registerTraveler("Mia"), "Dieselbe Person steht schon aus der Buchung da")
+        XCTAssertFalse(data.registerTraveler("Ich"))
+        XCTAssertEqual(ReiseInitialen.companions(data.trip.travelers ?? [], me: "Mia"), ["Tom Beispiel"])
+        data.trip.updatedAt = Date(timeIntervalSince1970: 100)
+        XCTAssertTrue(data.registerTraveler("Ada"))
+        var edited = data.trip
+        edited.title = "Neuer Titel"
+        edited.travelers = nil
+        edited.updatedAt = Date(timeIntervalSince1970: 101)
+        XCTAssertEqual(AlbumMerge.trip(local: data.trip, remote: edited).title, "Neuer Titel")
+    }
+
     func testOfflineRestartAndRepeatedSyncPreserveBothLedgersAndOneIdea() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -31,6 +81,7 @@ final class TwoClientOfflineTests: XCTestCase {
                                                           payer: name, participants: ["A", "B"])))
             let synced = await store.sync()
             XCTAssertFalse(synced)
+            XCTAssertNil(store.error, "Kein Netz ist unterwegs normal und öffnet kein Hinweisfenster")
             await store.shutdown()
         }
         XCTAssertEqual(server.writes, 0)
@@ -59,6 +110,50 @@ final class TwoClientOfflineTests: XCTestCase {
             let expenses = try XCTUnwrap(store.data.trip.expenses).sorted { $0.id < $1.id }
             XCTAssertEqual(expenses.map(\.id), ["A", "B"])
             XCTAssertEqual(expenses.map(\.amountCents), [300, 500])
+            await store.shutdown()
+        }
+    }
+
+    /// Eine Person ändert die Unterkunft, die andere gleichzeitig ohne Netz die Notizen, dazu verschiedene Felder desselben Orts.
+    func testEditsToDifferentFieldsOnTwoPhonesBothSurvive() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let server = OfflineTripServer()
+        server.online = true
+        func open(_ name: String) -> AlbumStore {
+            let folder = root.appendingPathComponent(name)
+            let store = AlbumStore(root: folder, shareInbox: ShareInbox(root: folder.appendingPathComponent("inbox")),
+                                   publishesShareContext: false, localName: name)
+            store.syncService = OfflineTripClient(server)
+            store.data.collaboration = CollaborationState(tripID: server.id, inviteToken: nil)
+            store.data.trip = server.trip
+            store.data.places = []
+            store.data.dirty = []
+            return store
+        }
+        let a = open("Ada"), b = open("Ben")
+        XCTAssertTrue(a.upsert(Place(id: "museum", title: "Museum", planningSchemaVersion: 2), photoAutomation: .suppress))
+        for store in [a, b, a, b, a] { _ = await store.sync() }
+        XCTAssertEqual(b.places.map(\.id), ["museum"])
+
+        func edit(_ store: AlbumStore, _ change: (inout TripInfo, inout Place) -> Void) throws {
+            var trip = store.data.trip
+            var place = try XCTUnwrap(store.places.first)
+            change(&trip, &place)
+            XCTAssertTrue(store.updateTrip(trip))
+            XCTAssertTrue(store.upsert(place, photoAutomation: .suppress))
+        }
+        try edit(b) { trip, place in trip.notes = "Pässe einpacken"; place.note = "Montags zu" }
+        try edit(a) { trip, place in trip.hotel = "Hotel am Fluss"; place.address = "Hauptstraße 1" }
+        for store in [a, b, a, b] {
+            let synced = await store.sync()
+            XCTAssertTrue(synced, store.error ?? "")
+        }
+        for store in [a, b] {
+            XCTAssertEqual(store.data.trip.hotel, "Hotel am Fluss")
+            XCTAssertEqual(store.data.trip.notes, "Pässe einpacken")
+            XCTAssertEqual(store.places.first?.address, "Hauptstraße 1")
+            XCTAssertEqual(store.places.first?.note, "Montags zu")
             await store.shutdown()
         }
     }

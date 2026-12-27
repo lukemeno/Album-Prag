@@ -26,6 +26,8 @@ enum Stitch {
         static let mint = rgb(205, 235, 217)
         /// Unterkunft
         static let lilac = rgb(227, 213, 242)
+        /// Nachtleben
+        static let apricot = rgb(250, 215, 190)
         /// Zettel
         static let note = rgb(251, 231, 161)
         /// Schrift und Symbole auf Markenfarben: feste Tinte, in beiden Modi dunkel.
@@ -46,24 +48,22 @@ enum Stitch {
 
     // MARK: Schrift
 
+    /// Schriften für Stellen, die nur ein `Font` annehmen. Neue Ansichten nutzen `.schrift(_:)`, damit die Laufweite mitkommt.
     enum Face {
-        private static func scaled(_ size: CGFloat, _ weight: Font.Weight, _ style: Font.TextStyle) -> Font {
-            .custom("Inter", size: size, relativeTo: style).weight(weight)
+        /// Zeit auf der Bordkarte: behält ihre eigene Größe.
+        static func display(_ size: CGFloat = 34, relativeTo style: Font.TextStyle = .largeTitle) -> Font {
+            .custom("Inter", size: size, relativeTo: style).weight(.bold)
         }
-
-        /// Hero-Titel, 34 bold.
-        static func display(_ size: CGFloat = 34, relativeTo style: Font.TextStyle = .largeTitle) -> Font { scaled(size, .bold, style) }
-        /// Seitentitel, 28 bold.
-        static func title(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font { scaled(size, .bold, style) }
-        /// Abschnittstitel, 20 semibold.
-        static let section = scaled(21, .bold, .title3)
-        static let headline = scaled(17, .semibold, .headline)
-        static let body = scaled(17, .regular, .body)
-        static let subheadline = scaled(15, .regular, .subheadline)
-        static let footnote = scaled(13, .regular, .footnote)
-        static let caption = scaled(12, .medium, .caption)
-        /// Ortsname auf Marke und Karte.
+        /// `title` und `place` nutzen nur noch die ausgemusterten Ansichten.
+        static func title(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font { display(size, relativeTo: style) }
         static func place(_ size: CGFloat = 22, relativeTo style: Font.TextStyle = .title2) -> Font { TageslichtMetrics.title(size, relativeTo: style) }
+        static let section = AlbumSchrift.abschnitt.font
+        static let headline = AlbumSchrift.text.semibold.font
+        static let body = AlbumSchrift.text.font
+        static let subheadline = AlbumSchrift.neben.font
+        static let footnote = AlbumSchrift.klein.font
+        static let caption = AlbumSchrift.klein.font
+        /// Schriftzug „Album“, das Zeichen der App.
         static func wordmark(_ size: CGFloat = 28, relativeTo style: Font.TextStyle = .title) -> Font { TageslichtMetrics.title(size, relativeTo: style) }
         /// Handschriftlicher Zettel, Caveat 24. Solange die Schrift fehlt (Datei nicht im Bundle), fällt sie auf SF kursiv zurück.
         static var note: Font {
@@ -94,6 +94,8 @@ enum Stitch {
         static let photo: CGFloat = 4
         static let small: CGFloat = 16
         static let card: CGFloat = 24
+        /// Große Bildflächen.
+        static let stage: CGFloat = 28
         static let floating: CGFloat = 32
         /// Alte Namen der Aufrufer; zeigen auf `photo` und `small`.
         static let stamp: CGFloat = photo
@@ -126,6 +128,79 @@ enum Stitch {
 
     /// Schattenfarbe: Tinte, in beiden Modi gleich.
     static let shadow = rgb(28, 26, 23)
+}
+
+// MARK: Textstile
+
+/// Acht Textstile. Jeder trägt Schrift, Größe und Laufweite; alle wachsen mit der Systemschrift.
+/// Times New Roman (`ort`, `ortGross`) nur für Orte, Reiseziele und die Titel leerer Zustände.
+struct AlbumSchrift {
+    private let family: String
+    private let size: CGFloat
+    private var weight: Font.Weight
+    let tracking: CGFloat
+    private let relativeTo: Font.TextStyle
+
+    private init(_ family: String, _ size: CGFloat, _ weight: Font.Weight, _ tracking: CGFloat, _ relativeTo: Font.TextStyle) {
+        self.family = family; self.size = size; self.weight = weight; self.tracking = tracking; self.relativeTo = relativeTo
+    }
+
+    static let seitentitel = AlbumSchrift("Inter", 34, .bold, -0.7, .largeTitle)
+    static let titel = AlbumSchrift("Inter", 26, .bold, -0.5, .title)
+    static let abschnitt = AlbumSchrift("Inter", 20, .semibold, 0, .title3)
+    static let text = AlbumSchrift("Inter", 17, .regular, 0, .body)
+    static let neben = AlbumSchrift("Inter", 15, .regular, 0, .subheadline)
+    static let klein = AlbumSchrift("Inter", 13, .regular, 0, .footnote)
+    static let ortGross = AlbumSchrift("TimesNewRomanPSMT", 40, .regular, -0.8, .largeTitle)
+    static let ort = AlbumSchrift("TimesNewRomanPSMT", 24, .regular, 0, .title2)
+
+    /// Für Zeilentitel und Knöpfe.
+    var semibold: AlbumSchrift {
+        var copy = self; copy.weight = .semibold; return copy
+    }
+
+    /// Eine Stufe kräftiger, für die iOS-Einstellung „Fetter Text“: eigene Schriften folgen ihr nicht von selbst.
+    fileprivate var fuerFettenText: AlbumSchrift {
+        var copy = self
+        copy.weight = weight == .regular ? .semibold : weight == .semibold ? .bold : .heavy
+        return copy
+    }
+
+    var font: Font {
+        let base = Font.custom(family, size: size, relativeTo: relativeTo)
+        return weight == .regular ? base : base.weight(weight)
+    }
+
+    /// Dieselbe Schrift für UIKit (Titel der Navigationsleiste).
+    fileprivate func uiFont(maximum: CGFloat) -> UIFont {
+        let uiWeight: UIFont.Weight = weight == .bold ? .bold : .semibold
+        let descriptor = UIFontDescriptor(fontAttributes: [.family: family, .traits: [UIFontDescriptor.TraitKey.weight: uiWeight]])
+        let style: UIFont.TextStyle = relativeTo == .largeTitle ? .largeTitle : .headline
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size), maximumPointSize: maximum)
+    }
+
+    /// Systemtitel der Navigationsleiste in `titel` (wie `PlaceSheetHeader`) und `text`; Farben und Hintergrund bleiben vom System.
+    static func applyNavigationTitles() {
+        let bar = UINavigationBar.appearance()
+        bar.largeTitleTextAttributes = [.font: titel.uiFont(maximum: 40), .kern: titel.tracking]
+        bar.titleTextAttributes = [.font: text.semibold.uiFont(maximum: 22)]
+    }
+}
+
+extension View {
+    func schrift(_ stil: AlbumSchrift) -> some View {
+        modifier(SchriftModifier(stil: stil))
+    }
+}
+
+private struct SchriftModifier: ViewModifier {
+    let stil: AlbumSchrift
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    func body(content: Content) -> some View {
+        let wirksam = legibilityWeight == .bold ? stil.fuerFettenText : stil
+        content.font(wirksam.font).tracking(wirksam.tracking)
+    }
 }
 
 // MARK: Flächen
@@ -261,6 +336,7 @@ extension Place {
         case "Aussicht": Stitch.Stamp.butter
         case "Unterkunft": Stitch.Stamp.lilac
         case "Shopping": Stitch.Stamp.mint
+        case DayPlanGenerator.nightlife: Stitch.Stamp.apricot
         default: Stitch.paper
         }
     }
@@ -272,6 +348,7 @@ extension Place {
         case "Aussicht": "binoculars"
         case "Unterkunft": "bed.double"
         case "Shopping": "bag"
+        case DayPlanGenerator.nightlife: "moon.stars"
         default: "sparkle"
         }
     }
@@ -286,20 +363,22 @@ struct StitchButton: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Stitch.Size.button / 2, style: .continuous)
+        let foreground = enabled ? (primary ? Stitch.paper : Stitch.ink) : ReiseStil.sekundaer
+        let background = enabled ? (primary ? Stitch.ink : Stitch.card) : ReiseStil.auswahl
         return configuration.label
-            .font(.custom("Inter", size: 16, relativeTo: .body).weight(.semibold))
+            .schrift(.text.semibold)
             .labelStyle(.titleAndIcon)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Stitch.Space.m)
             .padding(.vertical, Stitch.Space.s)
             .frame(maxWidth: .infinity, minHeight: Stitch.Size.button, alignment: .center)
-            .foregroundStyle(primary ? Stitch.paper : Stitch.ink)
-            .background(primary ? Stitch.ink : Stitch.card, in: shape)
-            .overlay(shape.strokeBorder(Stitch.line, lineWidth: primary ? 0 : 1))
+            .foregroundStyle(foreground)
+            .background(background, in: shape)
+            .overlay(shape.strokeBorder(Stitch.line, lineWidth: enabled && !primary ? 1 : 0))
             .contentShape(shape)
-            .opacity(enabled ? (configuration.isPressed ? 0.82 : 1) : 0.45)
-            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.98 : 1)
+            .opacity(enabled && configuration.isPressed ? 0.82 : 1)
+            .scaleEffect(!reduceMotion && enabled && configuration.isPressed ? 0.98 : 1)
             .animation(reduceMotion ? nil : Stitch.Motion.press, value: configuration.isPressed)
     }
 }
@@ -324,7 +403,7 @@ struct TextActionButton: ButtonStyle {
     var tint = Stitch.action
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Stitch.Face.subheadline.weight(.semibold)).foregroundStyle(tint)
+            .schrift(.neben.semibold).foregroundStyle(tint)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch, alignment: .center)
@@ -345,7 +424,7 @@ struct SectionTitle<Trailing: View>: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 0))
         return layout {
-            Text(title).font(Stitch.Face.section).foregroundStyle(Stitch.ink)
+            Text(title).schrift(.abschnitt).foregroundStyle(Stitch.ink)
                 .accessibilityAddTraits(.isHeader)
             if !stacked { Spacer(minLength: Stitch.Space.s) }
             trailing

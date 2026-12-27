@@ -11,7 +11,9 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        let title = UILabel(); title.text = "In Album sammeln"; title.font = .preferredFont(forTextStyle: .title2)
+        let title = UILabel(); title.numberOfLines = 0; title.font = .preferredFont(forTextStyle: .title2)
+        let trip = ShareInbox().loadContext()?.tripTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        title.text = trip.isEmpty ? "In Album sammeln" : "Für „\(trip)“ sammeln"
         sourceLabel = UILabel(); sourceLabel.textColor = .secondaryLabel; sourceLabel.numberOfLines = 3; sourceLabel.font = .preferredFont(forTextStyle: .subheadline)
         noteField = UITextView(); noteField.font = .preferredFont(forTextStyle: .body); noteField.layer.borderWidth = 0.5; noteField.layer.cornerRadius = 8; noteField.accessibilityLabel = "Optionale Nachricht"
         errorLabel = UILabel(); errorLabel.textColor = .systemRed; errorLabel.numberOfLines = 0; errorLabel.font = .preferredFont(forTextStyle: .footnote)

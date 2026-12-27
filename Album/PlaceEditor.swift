@@ -47,8 +47,9 @@ struct PlaceEditor: View {
     @State private var automaticPhotoSuppressed = false
     /// Schon gespeichert? Dann gibt es Zurücklegen und Löschen.
     private var exists: Bool { store.places.contains { $0.id == place.id } }
-    private var editorTitle: String { exists ? "Bearbeiten" : "Neue Idee" }
-    let categories = ["Idee", "Sehenswert", "Essen & Trinken", "Aussicht", "Unterkunft", "Shopping"]
+    private var isEditingPlace: Bool { exists && place.franked }
+    private var editorTitle: String { isEditingPlace ? "Ort bearbeiten" : exists ? "Bearbeiten" : "Neue Idee" }
+    let categories = ["Idee", "Sehenswert", "Essen & Trinken", "Aussicht", "Unterkunft", "Shopping", DayPlanGenerator.nightlife]
     /// Auch eine unbekannte oder leere Kategorie bleibt auswählbar und lesbar, statt die Anzeige zu leeren.
     private var categoryOptions: [String] {
         categories.contains(place.category) ? categories : [place.category] + categories
@@ -94,6 +95,7 @@ struct PlaceEditor: View {
                                     message: "Er verschwindet auch auf dem anderen iPhone.",
                                     onDelete: {
                     place.deleted = true
+                    adoptCurrentState()
                     guard store.upsert(place) else { return }
                     endEditor(preservePendingPhoto: false)
                     dismiss()
@@ -103,18 +105,9 @@ struct PlaceEditor: View {
                         .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
                 })
                 .discardGuard(hasChanges: hasChanges, isPresented: $confirmDiscard) { discard() }
-                .navigationTitle(dynamicTypeSize.isAccessibilitySize ? "" : editorTitle)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if !dynamicTypeSize.isAccessibilitySize {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(action: cancel) { Image(systemName: "xmark") }
-                                .buttonStyle(HeaderIconButton())
-                                .accessibilityLabel("Abbrechen")
-                                .accessibilityIdentifier("PlaceEditor-Cancel")
-                        }
-                    }
-                }
+                .blattKopf(dynamicTypeSize.isAccessibilitySize ? "" : editorTitle, closeLabel: "Abbrechen",
+                           closeIdentifier: "PlaceEditor-Cancel", showsClose: !dynamicTypeSize.isAccessibilitySize,
+                           onClose: cancel)
                 .toolbarBackground(Stitch.paper, for: .navigationBar)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: Stitch.Space.s) {
@@ -132,6 +125,7 @@ struct PlaceEditor: View {
                     }
                     .padding(.horizontal, Stitch.Space.page).padding(.vertical, Stitch.Space.xs)
                     .background { PaperBackground() }
+                    .overlay(alignment: .top) { WeicherRand().offset(y: -24) }
                 }
                 .onAppear {
                     editorFinished = false
@@ -173,7 +167,7 @@ struct PlaceEditor: View {
     private var editorFormContent: some View {
         if dynamicTypeSize.isAccessibilitySize {
             Text(editorTitle)
-                .font(Stitch.Face.title(30, relativeTo: .largeTitle))
+                .schrift(.seitentitel)
                 .foregroundStyle(Stitch.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -193,10 +187,14 @@ struct PlaceEditor: View {
     }
 
     private var ideaSection: some View {
-        editorCard {
-            LabeledFieldBox(label: "Name der Idee") {
-                TextField("Zum Beispiel Café Savoy", text: $place.title)
-                    .accessibilityLabel("Name der Idee")
+        let nameLabel = isEditingPlace ? "Name des Ortes" : "Name der Idee"
+        let linkLabel = isEditingPlace ? "Link zum Ort" : "Link zur Idee"
+        let noteLabel = isEditingPlace ? "Notiz" : "Was gefällt dir daran?"
+        let notePlaceholder = isEditingPlace ? "Kurze Notiz zum Ort" : "Was möchtet ihr dort erleben?"
+        return editorCard {
+            LabeledFieldBox(label: nameLabel) {
+                TextField("Café Savoy", text: $place.title, prompt: .platzhalter(dynamicTypeSize.isAccessibilitySize ? "Name" : "Zum Beispiel Café Savoy"))
+                    .accessibilityLabel(nameLabel)
                     .accessibilityIdentifier("PlaceEditor-Title")
                     .onChange(of: place.title) { _, title in
                         if suppressTitleSuggestionFor == title {
@@ -211,16 +209,16 @@ struct PlaceEditor: View {
                 VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
                     if suggestingIdeas {
                         Label("Orte werden gesucht …", systemImage: "magnifyingglass")
-                            .font(.caption).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     } else if !ideaSuggestions.isEmpty {
                         Text("Meinst du diesen Ort?")
-                            .font(.caption.weight(.semibold)).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.klein.semibold).foregroundStyle(Stitch.inkSoft)
                         ForEach(Array(ideaSuggestions.enumerated()), id: \.offset) { _, item in
                             ideaSuggestionRow(item)
                         }
                     } else {
                         Text(searchingEverywhere ? "Keine passenden Orte gefunden." : "Kein Treffer im Reiseziel gefunden.")
-                            .font(.caption).foregroundStyle(Stitch.inkSoft)
+                            .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     }
                     if !searchingEverywhere, store.tripRegionContext(for: place).name != nil {
                         Button("Auch andere Städte durchsuchen") { searchIdeaSuggestions(for: place.title, everywhere: true) }
@@ -230,29 +228,40 @@ struct PlaceEditor: View {
                 }
                 .padding(.horizontal, Stitch.Space.xxs)
             }
-            LabeledFieldBox(label: "Link zur Idee") {
-                TextField("https://…", text: $place.sourceURL)
-                    .accessibilityLabel("Link zur Idee, zum Beispiel von TikTok oder Instagram")
+            LabeledFieldBox(label: linkLabel) {
+                TextField("https://…", text: $place.sourceURL, prompt: .platzhalter("https://…"))
+                    .accessibilityLabel("\(linkLabel), zum Beispiel von TikTok oder Instagram")
                     .accessibilityIdentifier("PlaceEditor-Source")
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             }
             if !place.sourceURL.isEmpty && LinkValidation.url(place.sourceURL) == nil {
                 Text("Das ist noch kein gültiger Link, zum Beispiel www.prague.eu.")
-                    .font(.footnote).foregroundStyle(Stitch.action)
+                    .schrift(.klein).foregroundStyle(Stitch.action)
             }
             if enriching {
                 Label { Text("Vorschau wird geladen …") } icon: { ProgressView() }
-                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             LabeledFieldBox(label: "Kategorie") {
-                Picker("Kategorie", selection: $place.category) { ForEach(categoryOptions, id: \.self) { Text(categoryTitle($0)) } }
-                    .pickerStyle(.menu).labelsHidden().tint(Stitch.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Eigenes Label: der Picker im Menüstil rückt sonst weiter ein als die Felder darüber.
+                Menu {
+                    Picker("Kategorie", selection: $place.category) { ForEach(categoryOptions, id: \.self) { Text(categoryTitle($0)) } }
+                } label: {
+                    HStack {
+                        Text(categoryTitle(place.category))
+                        Spacer()
+                        Image(systemName: "chevron.up.chevron.down").font(.footnote).accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Stitch.ink)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Kategorie")
+                .accessibilityValue(categoryTitle(place.category))
             }
-            LabeledFieldBox(label: "Was gefällt dir daran?") {
-                TextField("Was möchtet ihr dort erleben?", text: $place.note, axis: .vertical)
+            LabeledFieldBox(label: noteLabel) {
+                TextField(notePlaceholder, text: $place.note, prompt: .platzhalter(notePlaceholder), axis: .vertical)
                     .lineLimit(1...6)
-                    .accessibilityLabel("Was gefällt dir daran?")
+                    .accessibilityLabel(noteLabel)
             }
         }
     }
@@ -280,9 +289,9 @@ struct PlaceEditor: View {
             beginImageSearch(force: false)
         } label: {
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                Text(item.name ?? "Ort").font(.body.weight(.medium)).foregroundStyle(Stitch.ink)
+                Text(item.name ?? "Ort").schrift(.text).foregroundStyle(Stitch.ink)
                 if let detail = item.placemark.title, !detail.isEmpty {
-                    Text(detail).font(.caption).foregroundStyle(Stitch.inkSoft)
+                    Text(detail).schrift(.klein).foregroundStyle(Stitch.inkSoft)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -328,10 +337,12 @@ struct PlaceEditor: View {
     @MainActor
     private func loadIdeaSuggestions(_ term: String, context: TripRegionContext, everywhere: Bool, generation: Int) async {
         guard !term.isEmpty, !editorFinished, ideaSuggestionGeneration == generation else { return }
+        #if DEBUG
         if ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil, ProcessInfo.processInfo.environment["ALBUM_LIVE_SEARCH_QA"] != "1" {
             suggestingIdeas = false
             return
         }
+        #endif
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = if !everywhere, let destination = context.name, !destination.isEmpty {
             "\(term), \(destination)"
@@ -369,9 +380,9 @@ struct PlaceEditor: View {
     @ViewBuilder
     private var locationSearchAndImageControls: some View {
         locationSearchField
-        if let searchError { Text(searchError).font(.footnote).foregroundStyle(Stitch.action) }
+        if let searchError { Text(searchError).schrift(.klein).foregroundStyle(Stitch.action) }
         if !results.isEmpty {
-            Text("Treffer").font(Stitch.Face.section).foregroundStyle(Stitch.ink).padding(.top, Stitch.Space.xxs)
+            Text("Treffer").schrift(.abschnitt).foregroundStyle(Stitch.ink).padding(.top, Stitch.Space.xxs)
             ForEach(Array(results.enumerated()), id: \.offset) { _, item in locationResultRow(item) }
         }
         if place.coordinate != nil { selectedLocationControls }
@@ -380,7 +391,7 @@ struct PlaceEditor: View {
     private var locationSearchField: some View {
         VStack(spacing: Stitch.Space.xs) {
             LabeledFieldBox(label: "Ort oder Adresse") {
-                TextField("Name, Straße oder Stadt", text: queryBinding)
+                TextField("Name, Straße oder Stadt", text: queryBinding, prompt: .platzhalter(dynamicTypeSize.isAccessibilitySize ? "Suche" : "Name, Straße oder Stadt"))
                     .accessibilityLabel("Ort oder Adresse suchen")
                     .submitLabel(.search).onSubmit { search() }
             }
@@ -402,9 +413,9 @@ struct PlaceEditor: View {
                 .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(place.title).font(Stitch.Face.place(24, relativeTo: .title2)).foregroundStyle(Stitch.ink).lineLimit(2)
+                Text(place.title).schrift(.ort).foregroundStyle(Stitch.ink).lineLimit(2)
                 Label(place.address.isEmpty ? "Ort gefunden" : place.address, systemImage: "checkmark.circle.fill")
-                    .font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             Spacer(minLength: 0)
         }
@@ -435,7 +446,7 @@ struct PlaceEditor: View {
         if let credit = place.image?.credit {
             let license: String? = if case .external(let image) = place.image { image.licenseName } else { nil }
             Text("Foto: \(credit)\(license.map { " · \($0)" } ?? "")")
-                .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                .schrift(.klein).foregroundStyle(Stitch.inkSoft)
         }
         Button("Bild entfernen", role: .destructive) {
             place.image = nil
@@ -447,13 +458,13 @@ struct PlaceEditor: View {
 
     private var planningSection: some View {
         editorCard {
-            Text("Planung").font(Stitch.Face.section).foregroundStyle(Stitch.ink)
+            Text("Planung").schrift(.abschnitt).foregroundStyle(Stitch.ink)
             Toggle("Schon besucht", isOn: $place.visited).tint(Stitch.ink)
                 .frame(minHeight: Stitch.Size.touch)
             let calendar = store.tripCalendar
             if place.plannedDate == nil, let legacyDay = place.day {
                 Text("Alter Reisetag \(legacyDay) ließ sich keinem Datum zuordnen. Bitte neu wählen.")
-                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
             }
             LabeledFieldBox(label: "Tag") {
                 Picker("Tag", selection: plannedDateBinding) {
@@ -487,13 +498,14 @@ struct PlaceEditor: View {
                 Button("Zurück zu den Ideen") {
                     place.franked = false; place.deferred = false
                     place.plannedDate = nil; place.day = nil; place.dayOrder = nil
+                    adoptCurrentState()
                     guard store.upsert(place) else { return }
                     endEditor(preservePendingPhoto: true)
                     dismiss()
                 }
                 .buttonStyle(StitchButton())
                 Text("Zurück zu den Ideen nimmt den Ort aus dem Plan; eure bisherigen Stimmen bleiben erhalten.")
-                    .font(.footnote).foregroundStyle(Stitch.inkSoft)
+                    .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Button("Ort löschen", role: .destructive) { confirmDelete = true }
@@ -524,8 +536,8 @@ struct PlaceEditor: View {
         } label: {
             HStack(spacing: Stitch.Space.s) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name ?? "Ort").font(Stitch.Face.headline).foregroundStyle(selected ? Stitch.Stamp.ink : Stitch.ink)
-                    Text(item.placemark.title ?? "").font(Stitch.Face.footnote).foregroundStyle(selected ? Stitch.Stamp.inkSoft : Stitch.inkSoft)
+                    Text(item.name ?? "Ort").schrift(.text.semibold).foregroundStyle(selected ? Stitch.Stamp.ink : Stitch.ink)
+                    Text(item.placemark.title ?? "").schrift(.klein).foregroundStyle(selected ? Stitch.Stamp.inkSoft : Stitch.inkSoft)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(selected ? Stitch.Stamp.ink : Stitch.ink)
@@ -538,10 +550,20 @@ struct PlaceEditor: View {
         .buttonStyle(.plain)
     }
 
+    /// Während das Formular offen war, kann der Abgleich Stimmen oder Fotos gebracht haben. Die dürfen beim Speichern nicht verschwinden.
+    private func adoptCurrentState() {
+        guard let baseline, let current = store.places.first(where: { $0.id == place.id }) else { return }
+        place = place.applyingChanges(since: baseline, to: current)
+        self.baseline = current
+    }
+
     private func save() {
         // Eingefügten Text oder Link ohne Schema zur sauberen https-Adresse machen.
         if let link = LinkValidation.url(place.sourceURL) { place.sourceURL = link.absoluteString }
+        adoptCurrentState()
         let isNew = !store.places.contains { $0.id == place.id }
+        // Gelöschte zählen mit: Den Einwurf gibt es je Reise nur einmal.
+        let isFirst = store.data.places.isEmpty
         guard store.upsert(place, photoAutomation: automaticPhotoSuppressed ? .suppress : .automatic) else { return }
         if place.coordinate == nil {
             Task { await store.refreshPlaceImage(id: place.id, automatic: true) }
@@ -550,8 +572,9 @@ struct PlaceEditor: View {
         endEditor(preservePendingPhoto: true)
         onSaved?(place)
         if isNew { savedNewID = place.id }
-        // Neue Ideen werden sichtbar eingeworfen; gespeichert ist schon vorher.
-        if isNew { withAnimation(.easeOut(duration: 0.2)) { posting = true } } else { dismiss() }
+        // Die erste Idee einer Reise wird sichtbar eingeworfen; gespeichert ist schon vorher.
+        // Danach genügt die kurze Bestätigung „Idee hinzugefügt“.
+        if isFirst { withAnimation(.easeOut(duration: 0.2)) { posting = true } } else { dismiss() }
     }
 
     func search() {
@@ -564,6 +587,7 @@ struct PlaceEditor: View {
         searching = true; searchError = nil
         searchTask = Task { @MainActor in
             defer { if !editorFinished, searchGeneration == generation { searching = false } }
+            #if DEBUG
             if ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil, ProcessInfo.processInfo.environment["ALBUM_LIVE_SEARCH_QA"] != "1" {
                 guard !Task.isCancelled, !editorFinished, searchGeneration == generation,
                       self.query == currentQuery, place.sourceURL == currentSourceURL,
@@ -572,6 +596,7 @@ struct PlaceEditor: View {
                 searchError = "Kein Treffer. Bitte Name oder Adresse ergänzen."
                 return
             }
+            #endif
             let request = MKLocalSearch.Request()
             let trimmedQuery = currentQuery.trimmingCharacters(in: .whitespacesAndNewlines)
             request.naturalLanguageQuery = context.region == nil
@@ -1297,9 +1322,9 @@ private struct PlaceImagePicker: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.m) {
                     Text("Prüfe, ob das Foto wirklich \(choices.place.title) zeigt.")
-                        .font(Stitch.Face.subheadline).foregroundStyle(Stitch.inkSoft)
+                        .schrift(.neben).foregroundStyle(Stitch.inkSoft)
                     if choices.images.isEmpty {
-                        Text("Kein Ortsfoto gefunden").font(Stitch.Face.headline).foregroundStyle(Stitch.ink)
+                        Text("Kein Ortsfoto gefunden").schrift(.text.semibold).foregroundStyle(Stitch.ink)
                     }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: Stitch.Space.s, alignment: .top),
                                         GridItem(.flexible(), spacing: Stitch.Space.s, alignment: .top)],
@@ -1316,33 +1341,26 @@ private struct PlaceImagePicker: View {
                                 .accessibilityLabel(image.caption ?? "Ortsfoto")
                                 .accessibilityIdentifier("place-image-choice-\(index)")
                                 if image.confidence != .verified {
-                                    Text("Ortszuordnung bitte prüfen").font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+                                    Text("Ortszuordnung bitte prüfen").schrift(.klein).foregroundStyle(Stitch.inkSoft)
                                 }
-                                Text(image.credit).font(.caption2).foregroundStyle(Stitch.inkSoft).lineLimit(2)
+                                Text(image.credit).schrift(.klein).foregroundStyle(Stitch.inkSoft).lineLimit(2)
                                 ViewThatFits(in: .horizontal) {
                                     HStack(spacing: Stitch.Space.xs) { imageLinks(image) }
                                     VStack(alignment: .leading, spacing: 0) { imageLinks(image) }
                                 }
-                                .font(.caption2).frame(minHeight: Stitch.Size.touch, alignment: .leading)
+                                .schrift(.klein).frame(minHeight: Stitch.Size.touch, alignment: .leading)
                             }
                         }
                     }
                     Text("Fotoquelle und Lizenz bleiben am Bild erhalten.")
-                        .font(Stitch.Face.footnote).foregroundStyle(Stitch.inkSoft)
+                        .schrift(.klein).foregroundStyle(Stitch.inkSoft)
                     Button(action: streetView) { Label("Apple-Karten-Vorschau", systemImage: "binoculars") }
                         .buttonStyle(StitchButton())
                 }
                 .padding(Stitch.Space.page)
             }
             .background(PaperBackground())
-            .navigationTitle("Bild wählen").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
-                        .buttonStyle(HeaderIconButton())
-                        .accessibilityLabel("Abbrechen")
-                }
-            }
+            .blattKopf("Bild wählen", closeLabel: "Abbrechen", onClose: { dismiss() })
         }
     }
 }

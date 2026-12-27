@@ -73,157 +73,62 @@ struct MapDayRoute: Identifiable {
     }
 }
 
-struct MapDayCarousel: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var type
-    let routes: [MapDayRoute]
-    let selectedDay: TripDay?
-    let selectedID: String?
-    let calendar: TripCalendar
-    let root: URL
-    let onPickDay: (TripDay) -> Void
-    let onShow: (Place) -> Void
-    let onDetails: (Place) -> Void
-    let onRainPlan: (() -> Void)?
+/// Die gepunktete Strecke auf Karte und Tagesplan. Eigene Marken statt `MapPolyline`: MapKit streckt
+/// gezeichnete Linien je nach Zoomstufe, die Punkte werden dann doppelt so groß und unscharf.
+struct RouteDots: MapContent {
+    let lines: [MapDayRoute.Line]
+    /// Ausschnitt und Breite der Karte; ohne beides ist der Punktabstand noch unbekannt.
+    let region: MKCoordinateRegion?
+    let width: CGFloat
+    var opacity = 1.0
 
-    private var route: MapDayRoute? { routes.first { $0.day == selectedDay } }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Stitch.Space.s) {
-            let layout = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs)) : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
-            layout {
-                Menu {
-                    ForEach(routes) { entry in
-                        Button {
-                            onPickDay(entry.day)
-                        } label: {
-                            if entry.day == selectedDay {
-                                Label(calendar.dayTitle(entry.day), systemImage: "checkmark")
-                            } else { Text(calendar.dayTitle(entry.day)) }
-                        }
-                        .accessibilityIdentifier("map-day-\(entry.day.rawValue)")
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(selectedDay.map(calendar.shortDate) ?? "Tagesroute")
-                        if !routes.isEmpty { Image(systemName: "chevron.down").font(.caption.bold()) }
-                    }
-                    .font(.custom("Inter", size: 17, relativeTo: .headline).weight(.semibold))
-                    .foregroundStyle(ReiseStil.tinte)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .disabled(routes.isEmpty)
-                .accessibilityLabel(selectedDay.map { "Tag wechseln, aktuell \(calendar.dayTitle($0))" } ?? "Tag wechseln")
-                .accessibilityIdentifier("map-day-menu")
-                if type < .xxLarge { Spacer(minLength: 0) }
-                if let onRainPlan {
-                    Button(action: onRainPlan) {
-                        Label("Regenplan", systemImage: "cloud.rain")
-                            .font(.custom("Inter", size: 15, relativeTo: .subheadline).weight(.semibold))
-                            .foregroundStyle(ReiseStil.link)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Regenplan öffnen")
-                    .accessibilityIdentifier("map-rain-plan")
-                }
-            }
-            .padding(.horizontal, Stitch.Space.page)
-
-            if let route, !route.places.isEmpty {
-                let next = route.places.first { !$0.visited }?.id
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal) {
-                        LazyHStack(spacing: 10) {
-                            ForEach(route.places) { place in
-                                card(place, isNext: place.id == next).id(place.id)
-                            }
-                        }
-                        .scrollTargetLayout()
-                    }
-                    .safeAreaPadding(.horizontal, 20)
-                    .scrollTargetBehavior(.viewAligned)
-                    .scrollIndicators(.hidden)
-                    .accessibilityIdentifier("map-day-carousel")
-                    .onChange(of: selectedID, initial: true) { previous, id in
-                        guard let target = id ?? route.places.first?.id else { return }
-                        withAnimation(reduceMotion || previous == id ? nil : .snappy) {
-                            proxy.scrollTo(target, anchor: .center)
-                        }
-                    }
-                    .id(route.day)
-                }
-                if let meters = route.distance, let minutes = route.estimatedMinutes {
-                    let km = (meters * 1.3 / 1000).formatted(.number.precision(.fractionLength(1)))
-                    Text("Geschätzt · \(km) km · \(max(1, minutes)) Min. zu Fuß")
-                        .font(.custom("Inter", size: 13, relativeTo: .footnote).weight(.medium))
-                        .foregroundStyle(ReiseStil.sekundaer)
-                        .padding(.horizontal, Stitch.Space.page)
-                        .accessibilityIdentifier("map-day-estimate")
-                }
-            } else {
-                Text("Für diesen Tag ist noch nichts geplant.")
-                    .font(.custom("Inter", size: 16, relativeTo: .body))
-                    .foregroundStyle(ReiseStil.sekundaer)
-                    .padding(.horizontal, Stitch.Space.page)
-            }
-        }
-        .padding(.bottom, 12)
+    private struct Dot: Identifiable {
+        let id: String
+        let coordinate: CLLocationCoordinate2D
     }
 
-    private func card(_ place: Place, isNext: Bool) -> some View {
-        let selected = place.id == selectedID
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        return HStack(spacing: 4) {
-            Button { onShow(place) } label: {
-                HStack(spacing: 12) {
-                    if !type.isAccessibilitySize {
-                        ReiseOrtsbild(place: place, root: root, width: 150)
-                            .frame(width: 64, height: 64)
-                            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                            .accessibilityHidden(true)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        if isNext && !place.visited {
-                            Text("Als Nächstes")
-                                .font(.custom("Inter", size: 12, relativeTo: .caption).weight(.bold))
-                                .foregroundStyle(ReiseStil.link)
-                        }
-                        Text(place.title)
-                            .font(.custom("TimesNewRomanPSMT", size: 21, relativeTo: .title3))
-                            .foregroundStyle(ReiseStil.tinte)
-                        Text(place.coordinate == nil ? "Ohne Kartenposition" : place.category)
-                            .font(.custom("Inter", size: 13, relativeTo: .caption))
-                            .foregroundStyle(ReiseStil.sekundaer)
-                    }
-                    .lineLimit(type.isAccessibilitySize ? nil : 2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 68)
-                .contentShape(Rectangle())
+    var body: some MapContent {
+        ForEach(dots) { dot in
+            Annotation("", coordinate: dot.coordinate, anchor: .center) {
+                Circle().fill(ReiseStil.link.opacity(opacity))
+                    .frame(width: 6, height: 6)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
-            .accessibilityLabel(place.title)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityIdentifier("map-card-\(place.id)")
-            .accessibilityHint(place.coordinate == nil ? "Öffnet die Ortsdetails" : "Zeigt den Ort auf der Karte")
-            Button { onDetails(place) } label: {
-                Image(systemName: "chevron.right")
-                    .font(.body.bold())
-                    .foregroundStyle(ReiseStil.link)
-                    .frame(width: 44, height: 52)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel("Details zu \(place.title)")
-            .accessibilityIdentifier("map-card-details-\(place.id)")
+            .annotationTitles(.hidden)
         }
-        .buttonStyle(.plain)
-        .padding(10)
-        .frame(width: type.isAccessibilitySize ? 300 : 268)
-        .background(isNext ? ReiseStil.auswahl : ReiseStil.papier, in: shape)
-        .overlay(shape.strokeBorder(selected ? ReiseStil.link : ReiseStil.auswahl, lineWidth: selected ? 2 : 1))
-        .contentShape(shape)
+    }
+
+    /// Ein Punkt alle 12 pt, nur im Ausschnitt und seinem Rand. Um die Halte bleibt Platz,
+    /// sonst lägen die Punkte auf den Marken.
+    private var dots: [Dot] {
+        guard let region, width > 0, region.span.longitudeDelta > 0 else { return [] }
+        let pitch = region.span.longitudeDelta / width * 12
+        let stretch = 1 / max(0.2, cos(region.center.latitude * .pi / 180))
+        var result: [Dot] = []
+        let stops = lines.flatMap(\.coordinates)
+        for line in lines {
+            var carry = 0.0
+            var index = 0
+            for (from, to) in zip(line.coordinates, line.coordinates.dropFirst()) {
+                let dLat = to.latitude - from.latitude, dLon = to.longitude - from.longitude
+                let length = hypot(dLon, dLat * stretch)
+                var at = carry
+                while at <= length && length > 0 {
+                    let coordinate = CLLocationCoordinate2D(latitude: from.latitude + dLat * at / length,
+                                                            longitude: from.longitude + dLon * at / length)
+                    if abs(coordinate.latitude - region.center.latitude) <= region.span.latitudeDelta,
+                       abs(coordinate.longitude - region.center.longitude) <= region.span.longitudeDelta,
+                       !stops.contains(where: { hypot($0.longitude - coordinate.longitude,
+                                                      ($0.latitude - coordinate.latitude) * stretch) < pitch * 1.6 }) {
+                        result.append(Dot(id: "\(line.id)-\(index)", coordinate: coordinate))
+                    }
+                    index += 1
+                    at += pitch
+                }
+                carry = at - length
+            }
+        }
+        return result
     }
 }
