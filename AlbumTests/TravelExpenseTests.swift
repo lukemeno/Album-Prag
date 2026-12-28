@@ -69,6 +69,20 @@ final class TravelExpenseTests: XCTestCase {
         XCTAssertNil(GermanMoneyParser.parseMinorUnits("9999999,99"))
     }
 
+    func testGermanMoneyParserAcceptsCZKAndEURCurrencyTokens() throws {
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("500 Kč"), 50_000)
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("500\u{00A0}Kč"), 50_000)
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("500 CZK"), 50_000)
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("1.250,50 czk"), 125_050)
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("24,50 €"), 2_450)
+        XCTAssertEqual(GermanMoneyParser.parseMinorUnits("24,50 EUR"), 2_450)
+
+        let expense = try TravelExpense.make(title: "Bier", amountText: "500 Kč", currency: .czk,
+                                             exchangeRateText: "25", payer: "Alice", participants: ["Alice"])
+        XCTAssertEqual(expense.originalMinor, 50_000)
+        XCTAssertEqual(expense.amountCents, 2_000)
+    }
+
     func testRemainderAllocationAndSettlementReachZero() throws {
         let expense = try TravelExpense.make(title: "Abendessen", amountText: "10", currency: .eur,
                                               exchangeRateText: nil, payer: "Alice",

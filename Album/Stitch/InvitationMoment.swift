@@ -29,7 +29,7 @@ struct InvitationMoment: View {
     var summaryProvider: () -> String = { "Reise bereit" }
     @State private var busy = false
     @State private var showingDetails = false
-    private let sharingSummary = "Ihr teilt Reisedaten über Supabase."
+    private let sharingSummary = "Du teilst Reisedaten über Supabase."
 
     var body: some View {
         SlotScene(labels: SlotLabels(flap: "Album", cardLabel: ticketLabel, cardHint: "Nach oben ziehen zum Einlösen",
@@ -64,7 +64,8 @@ struct InvitationMoment: View {
                     .schrift(.neben.semibold)
                     .multilineTextAlignment(.leading)
                     .foregroundStyle(ReiseStil.tinte)
-                    .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch, maxHeight: Stitch.Size.button)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minWidth: Stitch.Size.touch, minHeight: Stitch.Size.touch, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -76,11 +77,13 @@ struct InvitationMoment: View {
                 Button(action: onDone) { Image(systemName: "xmark") }
                     .buttonStyle(HeaderIconButton())
                     .accessibilityLabel("Schließen")
+                    .accessibilityHidden(busy)
             }
             .padding(.horizontal, Stitch.Space.page)
-            .padding(.top, Stitch.Space.xs)
+            .padding(.top, Stitch.Space.m)
             .disabled(busy)
             .opacity(busy ? 0 : 1)
+            .accessibilityHidden(busy)
         }
         .sheet(isPresented: $showingDetails) {
             GeteilteDatenBlatt(intro: "Beim Einlösen trittst du der Reise bei. Alle mit einem gültigen Link können ebenfalls beitreten.",
@@ -89,7 +92,7 @@ struct InvitationMoment: View {
     }
 
     private var ticketLabel: String {
-        ["Einladung für eure Reise", request.sender.map { "von \($0)" }].compactMap { $0 }.joined(separator: ", ")
+        ["Einladung für deine Reise", request.sender.map { "von \($0)" }].compactMap { $0 }.joined(separator: ", ")
     }
 
     private var receipt: some View {
@@ -99,7 +102,7 @@ struct InvitationMoment: View {
         }
         .padding(.horizontal, Stitch.Space.l)
         .padding(.top, Stitch.Space.xl).padding(.bottom, Stitch.Space.m)
-        .frame(width: 228)
+        .frame(minWidth: 200, maxWidth: 280)
         .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
         .overlay(alignment: .topTrailing) { Postmark(bottom: "Album", size: 48).offset(x: 12, y: -16) }
         .accessibilityElement(children: .combine)
@@ -117,14 +120,21 @@ struct InvitationTicket: View {
                 Postmark(bottom: "Reise", size: 48)
             }
             .accessibilityHidden(true)
-            Text("Eure Reise").schrift(.seitentitel).foregroundStyle(ReiseStil.tinte)
+            Text("Deine Reise").schrift(.seitentitel).foregroundStyle(ReiseStil.tinte)
             PerforationLine()
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                Text(sender.map { "\($0) lädt dich ein" } ?? "Einladung").schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+                Text(sender.map { "\($0) lädt dich ein" } ?? "Einladung")
+                    .schrift(.neben)
+                    .foregroundStyle(ReiseStil.sekundaer)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(Stitch.Space.m)
-        .frame(width: 240, alignment: .leading)
+        .frame(minWidth: 200, maxWidth: 280, alignment: .leading)
         .background(ReiseStil.auswahl, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous)
+                .strokeBorder(Stitch.line.opacity(0.7), lineWidth: 1)
+        }
     }
 }

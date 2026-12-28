@@ -47,7 +47,8 @@ struct PlaceEditor: View {
     @State private var automaticPhotoSuppressed = false
     /// Schon gespeichert? Dann gibt es Zurücklegen und Löschen.
     private var exists: Bool { store.places.contains { $0.id == place.id } }
-    private var editorTitle: String { exists ? "Bearbeiten" : "Neue Idee" }
+    private var isEditingPlace: Bool { exists && place.franked }
+    private var editorTitle: String { isEditingPlace ? "Ort bearbeiten" : exists ? "Bearbeiten" : "Neue Idee" }
     let categories = ["Idee", "Sehenswert", "Essen & Trinken", "Aussicht", "Unterkunft", "Shopping"]
     /// Auch eine unbekannte oder leere Kategorie bleibt auswählbar und lesbar, statt die Anzeige zu leeren.
     private var categoryOptions: [String] {
@@ -185,10 +186,14 @@ struct PlaceEditor: View {
     }
 
     private var ideaSection: some View {
-        editorCard {
-            LabeledFieldBox(label: "Name der Idee") {
+        let nameLabel = isEditingPlace ? "Name des Ortes" : "Name der Idee"
+        let linkLabel = isEditingPlace ? "Link zum Ort" : "Link zur Idee"
+        let noteLabel = isEditingPlace ? "Notiz" : "Was gefällt dir daran?"
+        let notePlaceholder = isEditingPlace ? "Kurze Notiz zum Ort" : "Was möchtet ihr dort erleben?"
+        return editorCard {
+            LabeledFieldBox(label: nameLabel) {
                 TextField("Zum Beispiel Café Savoy", text: $place.title)
-                    .accessibilityLabel("Name der Idee")
+                    .accessibilityLabel(nameLabel)
                     .accessibilityIdentifier("PlaceEditor-Title")
                     .onChange(of: place.title) { _, title in
                         if suppressTitleSuggestionFor == title {
@@ -222,9 +227,9 @@ struct PlaceEditor: View {
                 }
                 .padding(.horizontal, Stitch.Space.xxs)
             }
-            LabeledFieldBox(label: "Link zur Idee") {
+            LabeledFieldBox(label: linkLabel) {
                 TextField("https://…", text: $place.sourceURL)
-                    .accessibilityLabel("Link zur Idee, zum Beispiel von TikTok oder Instagram")
+                    .accessibilityLabel("\(linkLabel), zum Beispiel von TikTok oder Instagram")
                     .accessibilityIdentifier("PlaceEditor-Source")
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             }
@@ -252,10 +257,10 @@ struct PlaceEditor: View {
                 .accessibilityLabel("Kategorie")
                 .accessibilityValue(categoryTitle(place.category))
             }
-            LabeledFieldBox(label: "Was gefällt dir daran?") {
-                TextField("Was möchtet ihr dort erleben?", text: $place.note, axis: .vertical)
+            LabeledFieldBox(label: noteLabel) {
+                TextField(notePlaceholder, text: $place.note, axis: .vertical)
                     .lineLimit(1...6)
-                    .accessibilityLabel("Was gefällt dir daran?")
+                    .accessibilityLabel(noteLabel)
             }
         }
     }
@@ -331,10 +336,12 @@ struct PlaceEditor: View {
     @MainActor
     private func loadIdeaSuggestions(_ term: String, context: TripRegionContext, everywhere: Bool, generation: Int) async {
         guard !term.isEmpty, !editorFinished, ideaSuggestionGeneration == generation else { return }
+        #if DEBUG
         if ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil, ProcessInfo.processInfo.environment["ALBUM_LIVE_SEARCH_QA"] != "1" {
             suggestingIdeas = false
             return
         }
+        #endif
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = if !everywhere, let destination = context.name, !destination.isEmpty {
             "\(term), \(destination)"
@@ -570,6 +577,7 @@ struct PlaceEditor: View {
         searching = true; searchError = nil
         searchTask = Task { @MainActor in
             defer { if !editorFinished, searchGeneration == generation { searching = false } }
+            #if DEBUG
             if ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil, ProcessInfo.processInfo.environment["ALBUM_LIVE_SEARCH_QA"] != "1" {
                 guard !Task.isCancelled, !editorFinished, searchGeneration == generation,
                       self.query == currentQuery, place.sourceURL == currentSourceURL,
@@ -578,6 +586,7 @@ struct PlaceEditor: View {
                 searchError = "Kein Treffer. Bitte Name oder Adresse ergänzen."
                 return
             }
+            #endif
             let request = MKLocalSearch.Request()
             let trimmedQuery = currentQuery.trimmingCharacters(in: .whitespacesAndNewlines)
             request.naturalLanguageQuery = context.region == nil

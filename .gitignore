@@ -12,3 +12,11 @@ Design/rive/*/build/
 
 # Local OpenAI backend credential
 .env.local
+
+# Local secrets, signing artifacts, and archives
+.env
+.env.*
+*.p12
+*.mobileprovision
+*.xcarchive
+Config.xcconfig

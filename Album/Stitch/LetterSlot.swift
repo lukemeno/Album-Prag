@@ -64,7 +64,7 @@ struct SlotScene<Card: View, Receipt: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if heightClass == .compact || type.isAccessibilitySize || failure != nil {
+            if heightClass == .compact || type.isAccessibilitySize {
                 ScrollView {
                     VStack(spacing: Stitch.Space.l) {
                         if receiptOut {
@@ -78,6 +78,7 @@ struct SlotScene<Card: View, Receipt: View>: View {
                         if let failure {
                             Label(failure, systemImage: "exclamationmark.circle")
                                 .schrift(.klein).foregroundStyle(Stitch.action)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("Einlass-Fehler")
                         }
                     }
@@ -89,6 +90,15 @@ struct SlotScene<Card: View, Receipt: View>: View {
                 .background(PaperBackground().ignoresSafeArea())
             } else {
                 slot
+                if let failure {
+                    Label(failure, systemImage: "exclamationmark.circle")
+                        .schrift(.klein).foregroundStyle(Stitch.action)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Stitch.Space.page)
+                        .padding(.top, Stitch.Space.xs)
+                        .accessibilityIdentifier("Einlass-Fehler")
+                }
             }
             actionBar
         }
@@ -167,7 +177,7 @@ struct SlotScene<Card: View, Receipt: View>: View {
         }
         .buttonStyle(StitchButton(primary: true))
         .disabled(stage == .swallowing || (stage == .done && autoFinish != nil))
-        .animation(.easeInOut(duration: 0.28), value: stage)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: stage)
         .accessibilityIdentifier(labels.buttonID)
         .padding(.horizontal, Stitch.Space.page)
         .padding(.vertical, Stitch.Space.s)
@@ -309,13 +319,16 @@ struct LetterSlotDrop: View {
                         ReiseMotiv(destination: store.data.trip.destination?.nilIfEmpty ?? store.tripName)
                     }
                 }
-                .frame(width: 220, height: 190)
+                .frame(maxWidth: 260)
+                .frame(height: 190)
                 .accessibilityHidden(true)
                 Text(place.title.isEmpty ? "Neue Idee" : place.title).schrift(.ort)
-                    .foregroundStyle(Stitch.ink).lineLimit(2)
-                    .frame(width: 220, alignment: .leading)
+                    .foregroundStyle(Stitch.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 260, alignment: .leading)
                     .padding(.horizontal, Stitch.Space.xxs).padding(.bottom, Stitch.Space.xxs)
             }
+            .frame(minWidth: 180, maxWidth: 260, alignment: .leading)
             .background(Stitch.card)
         }
     }
@@ -331,14 +344,14 @@ struct LetterSlotDrop: View {
         }
         .padding(.horizontal, Stitch.Space.l)
         .padding(.top, Stitch.Space.xl).padding(.bottom, Stitch.Space.m)
-        .frame(width: 228)
+        .frame(minWidth: 200, maxWidth: 280)
         .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.thumb, style: .continuous))
         .overlay(alignment: .topTrailing) { Postmark(bottom: "IDEEN", size: 48).offset(x: 14, y: -18) }
         .stitchElevation(.pinned)
         .accessibilityElement(children: .combine)
     }
 
-    /// Der Album hat keine Mitgliederliste; die andere Person kennen wir nur, wenn genau ein
+    /// Das Album hat keine Mitgliederliste; die andere Person kennen wir nur, wenn genau ein
     /// weiterer Name auf Ideen oder Stimmen vorkommt.
     private var partner: String? {
         let names = Set(store.places.flatMap { [$0.author] + $0.approvals + $0.passedBy }

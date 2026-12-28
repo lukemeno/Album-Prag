@@ -38,7 +38,12 @@ final class BetaChecklistUITests: XCTestCase {
     private func openIdeas(_ app: XCUIApplication) {
         tap("native-tab-ideas", in: app)
         showIdeaList(app)
-        XCTAssertTrue(app.buttons["native-new-place"].waitForExistence(timeout: 10), app.debugDescription)
+        let listTab = app.buttons["native-ideas-list"]
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: listTab)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 10), .completed,
+                       "Ideenliste wurde nicht ausgewählt\n\(app.debugDescription)")
+        let firstIdea = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "native-idea-")).firstMatch
+        XCTAssertTrue(firstIdea.waitForExistence(timeout: 10), "Keine Idee in der Liste sichtbar\n\(app.debugDescription)")
     }
 
     private func hittable(_ element: XCUIElement, timeout: TimeInterval = 6) -> Bool {
@@ -173,10 +178,13 @@ final class BetaChecklistUITests: XCTestCase {
     func test4_ListKeepsPositionAfterEditorAndTabSwitch() {
         let app = launch()
         openIdeas(app)
+        let initialRow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "native-idea-")).firstMatch
+        XCTAssertTrue(initialRow.waitForExistence(timeout: 5), app.debugDescription)
+        let initialMinY = initialRow.frame.minY
         for _ in 0..<3 { app.swipeUp() }
-        // Voraussetzung: wirklich gescrollt (Kopfzeile außerhalb).
-        XCTAssertFalse(app.buttons["trip-back-library"].isHittable,
-                       "Test-Voraussetzung: Liste ist nicht gescrollt")
+        // Voraussetzung: wirklich gescrollt (erste Zeile nach oben verschoben).
+        let scrolled = !initialRow.exists || !initialRow.isHittable || initialRow.frame.minY < initialMinY - 20
+        XCTAssertTrue(scrolled, "Test-Voraussetzung: Liste ist nicht gescrollt (minY \(initialRow.frame.minY) vs \(initialMinY))")
 
         let screen = app.windows.firstMatch.frame
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "native-idea-"))
@@ -201,7 +209,7 @@ final class BetaChecklistUITests: XCTestCase {
         app.openMapFromDay()
         XCTAssertTrue(app.mapScreen.waitForExistence(timeout: 8))
         // Die Karte hat keine Leiste: erst zurück, dann zum Ideen-Tab.
-        app.buttons["trip-back-library"].tap()
+        tap("trip-back-library", in: app)
         tap("native-tab-ideas", in: app)
         XCTAssertTrue(app.buttons["native-ideas-list"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["native-ideas-list"].isSelected, "Die Liste bleibt beim Tabwechsel ausgewählt")
@@ -224,8 +232,12 @@ final class BetaChecklistUITests: XCTestCase {
         // Erst weiterprüfen, wenn Editor und Einwurf-Animation wirklich weg sind.
         let editorGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["PlaceEditor-Save"])
         XCTAssertEqual(XCTWaiter.wait(for: [editorGone], timeout: 20), .completed, "Editor schließt nach Speichern nicht\n\(app.debugDescription)")
-        XCTAssertTrue(app.buttons["native-new-place"].waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(app.buttons["native-ideas-list"].isSelected, "Speichern führt zur Ideenliste zurück")
+        let listTab = app.buttons["native-ideas-list"]
+        XCTAssertTrue(listTab.waitForExistence(timeout: 10), app.debugDescription)
+        let listSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: listTab)
+        XCTAssertEqual(XCTWaiter.wait(for: [listSelected], timeout: 5), .completed, "Speichern führt zur Ideenliste zurück")
+        let anyIdea = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "native-idea-")).firstMatch
+        XCTAssertTrue(anyIdea.waitForExistence(timeout: 10), "Ideenliste zeigt nach dem Speichern keinen Eintrag\n\(app.debugDescription)")
 
         let row = ideaRow(titled: "Beta Neu Test", in: app)
         capture("new-idea")

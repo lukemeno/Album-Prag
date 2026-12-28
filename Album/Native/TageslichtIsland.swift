@@ -119,12 +119,15 @@ struct TageslichtIsland: View {
     }
 
     private func capsule<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(spacing: 0, content: content)
+        let shape = RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous)
+        return VStack(spacing: 0, content: content)
             .schrift(.klein.semibold)
-            .foregroundStyle(.white)
+            .foregroundStyle(ReiseStil.papier)
             .buttonStyle(.plain)
-            .background(.black, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .padding(.horizontal, 14)
+            .background(ReiseStil.tinte, in: shape)
+            .overlay(shape.strokeBorder(ReiseStil.papier.opacity(0.14), lineWidth: 1))
+            .stitchElevation(.floating)
+            .padding(.horizontal, Stitch.Space.m)
     }
 
     @ViewBuilder private var stopPill: some View {
@@ -135,8 +138,10 @@ struct TageslichtIsland: View {
         if let message {
             Button { dismiss(message) } label: {
                 Label(message.text, systemImage: sync?.id == message.id ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill")
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 8)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Stitch.Space.m)
+                    .padding(.vertical, Stitch.Space.xs)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -162,8 +167,10 @@ struct TageslichtIsland: View {
 
     private var syncingLabel: some View {
         Label("Abgleich", systemImage: "arrow.triangle.2.circlepath")
-            .padding(.horizontal, 18)
-            .padding(.vertical, 8)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Stitch.Space.m)
+            .padding(.vertical, Stitch.Space.xs)
             .frame(minHeight: 44)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("tageslicht-syncing")
@@ -171,8 +178,8 @@ struct TageslichtIsland: View {
 
     private func nextStop(_ stop: TageslichtStopSummary) -> some View {
         Button { expanded.toggle() } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                HStack(spacing: Stitch.Space.xs) {
                     Image(systemName: stop.preview ? "clock" : "location.fill")
                     Text(stop.time).layoutPriority(1)
                     if !expanded && !type.isAccessibilitySize {
@@ -185,11 +192,11 @@ struct TageslichtIsland: View {
                 }
                 if expanded {
                     Text(stop.detail)
-                    ProgressView(value: stop.progress).tint(.white)
+                    ProgressView(value: stop.progress).tint(ReiseStil.papier)
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, expanded ? 14 : 6)
+            .padding(.horizontal, Stitch.Space.m)
+            .padding(.vertical, expanded ? Stitch.Space.s : Stitch.Space.xs)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }

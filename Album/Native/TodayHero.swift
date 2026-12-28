@@ -77,7 +77,7 @@ struct TodayDayPicker<Activity: View>: View {
 struct TodayDayStrip: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 48
+    @ScaledMetric(relativeTo: .title3) private var diameter: CGFloat = 34
     let selected: TripDay
     let calendar: TripCalendar
     let days: [TripDay]
@@ -85,24 +85,41 @@ struct TodayDayStrip: View {
     /// Reise und Tag sind gleichzeitig im TabView, deshalb je eigene Kennungen.
     var identifierPrefix = "today-day"
 
+    // Bei langen Reisen bleibt neben dem gewählten Tag auf beiden Seiten
+    // Platz für gleich viele vollständige Tage.
+    private func columnWidth(in availableWidth: CGFloat) -> CGFloat {
+        let minimum = max(Stitch.Size.touch, diameter + Stitch.Space.xs)
+        guard availableWidth.isFinite, availableWidth > 0 else { return minimum }
+        let capacity = max(1, Int(min(7, availableWidth / minimum)))
+        let columns = days.count <= capacity ? max(1, days.count) : (capacity.isMultiple(of: 2) ? capacity - 1 : capacity)
+        return max(minimum, availableWidth / CGFloat(columns))
+    }
+
     var body: some View {
         let counts = Dictionary(grouping: store.franked.compactMap(\.plannedDate), by: { $0 }).mapValues(\.count)
         ScrollViewReader { reader in
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 0) {
                     ForEach(days) { day in
-                        tile(day, count: counts[day] ?? 0).id(day)
+                        tile(day, count: counts[day] ?? 0)
+                            .containerRelativeFrame(.horizontal) { length, _ in columnWidth(in: length) }
+                            .id(day)
                     }
                 }
-                .padding(Stitch.Space.xxs)
+                .scrollTargetLayout()
             }
-            .defaultScrollAnchor(.center)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .onChange(of: selected, initial: true) { _, day in
                 reader.scrollTo(day, anchor: .center)
             }
+            .onChange(of: diameter) { _, _ in
+                reader.scrollTo(selected, anchor: .center)
+            }
         }
+        .padding(.vertical, Stitch.Space.xs)
+        .padding(.horizontal, Stitch.Space.xxs)
         .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
         .accessibilityLabel("Reisetage")
     }
 
@@ -114,19 +131,19 @@ struct TodayDayStrip: View {
                 selection.select(day == calendar.todayInTrip ? nil : day)
             }
         } label: {
-            VStack(spacing: 1) {
+            VStack(spacing: 2) {
                 Text(calendar.weekday(day)).schrift(.klein.semibold)
-                    .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.sekundaer)
+                    .foregroundStyle(selected ? ReiseStil.tinte : ReiseStil.sekundaer)
                 Text("\(day.dayOfMonth)").schrift(.abschnitt).monospacedDigit()
-                Circle().frame(width: 4, height: 4).opacity(count == 0 ? 0 : 1)
+                    .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.tinte)
+                    .frame(width: diameter, height: diameter)
+                    .background(selected ? ReiseStil.tinte : .clear, in: Circle())
+                Circle()
+                    .fill(ReiseStil.link)
+                    .frame(width: 5, height: 5)
+                    .opacity(count == 0 ? 0 : 1)
             }
-            .foregroundStyle(selected ? ReiseStil.papier : ReiseStil.tinte)
-            .padding(.vertical, Stitch.Space.xxs)
-            .frame(minWidth: max(44, width))
-            .containerRelativeFrame(.horizontal) { length, _ in
-                max(width, (length - 8) / CGFloat(min(days.count, 7)))
-            }
-            .background(selected ? ReiseStil.tinte : .clear, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -136,10 +153,15 @@ struct TodayDayStrip: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var todayScrollTo: ((AnyHashable, UnitPoint) -> Void)? = nil
+}
+
 /// Keep gesture updates below the view that computes the itinerary.
 struct TodayCanvas<Header: View, Content: View, Action: View>: View {
     @Environment(TageslichtIslandState.self) private var island
     @Environment(\.tageslichtPalette) private var real
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TageslichtAppearance.key) private var appearance: TageslichtAppearance = .automatic
     let plan: TodayPresentation?
     let selection: TodaySelection
@@ -158,19 +180,26 @@ struct TodayCanvas<Header: View, Content: View, Action: View>: View {
         let live = minute == nil && plan?.isToday == true
         let light = palette(for: minute)
         let settled = palette(for: selection.settledMinute)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                header.environment(\.tageslichtPalette, light)
-                content(plan?.focus(previewMinute: minute), live)
-                    .padding(.horizontal, TageslichtMetrics.page)
-                    .padding(.bottom, Stitch.Space.l)
-                    .environment(\.tageslichtPalette, settled)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    header.environment(\.tageslichtPalette, light)
+                    content(plan?.focus(previewMinute: minute), live)
+                        .padding(.horizontal, TageslichtMetrics.page)
+                        .padding(.bottom, Stitch.Space.l)
+                        .environment(\.tageslichtPalette, settled)
+                        .environment(\.todayScrollTo) { id, anchor in
+                            withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
+                                proxy.scrollTo(id, anchor: anchor)
+                            }
+                        }
+                }
+                .id(NachOben.anfang)
             }
-            .id(NachOben.anfang)
+            .modifier(NachOben())
+            .scrollIndicators(.hidden)
+            .tabAktion { action(plan?.focus(previewMinute: minute)) }
         }
-        .modifier(NachOben())
-        .scrollIndicators(.hidden)
-        .tabAktion { action(plan?.focus(previewMinute: minute)) }
         .background(ReiseStil.papier.ignoresSafeArea())
         .environment(\.colorScheme, settled.scheme(previous: nil))
         .onChange(of: TageslichtStopSummary(plan: plan, previewMinute: minute), initial: true) { _, summary in

@@ -37,6 +37,7 @@ struct TripMapView: View {
     @State private var detent = DrawerDetent.half
     @State private var coveredHeight: CGFloat = 0
     @State private var coveredWidth: CGFloat = 0
+    @State private var controlsHeight: CGFloat = 112
     @State private var hasAutoFittedCamera = false
     @State private var projectedPins: [MapPinProjection] = []
     @State private var projectedFingerprint: [String] = []
@@ -115,20 +116,25 @@ struct TripMapView: View {
                 mapStage
                     // Kartenlogo und Rechtslink bleiben über dem Blatt, die Knöpfe oben verdecken keinen Halt.
                     .safeAreaPadding(.bottom, bottom)
-                    .safeAreaPadding(.top, isLandscape ? 0 : 112)
+                    .safeAreaPadding(.top, isLandscape ? 0 : controlsHeight)
                     .safeAreaPadding(.leading, side)
                     .ignoresSafeArea()
                     .accessibilityHidden(detent == .full && !isLandscape)
                 if detent != .full || isLandscape {
                     controls
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            if abs(controlsHeight - height) > 1 { controlsHeight = height }
+                        }
                         .padding(.leading, side)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    MapUserLocationButton(scope: mapScope)
-                        .buttonBorderShape(.circle)
-                        .tint(ReiseStil.tinte)
-                        .padding(.trailing, Stitch.Space.page)
-                        .padding(.bottom, bottom + Stitch.Space.m)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    if hasAutoFittedCamera {
+                        MapUserLocationButton(scope: mapScope)
+                            .buttonBorderShape(.circle)
+                            .tint(ReiseStil.tinte)
+                            .padding(.trailing, Stitch.Space.page)
+                            .padding(.bottom, bottom + Stitch.Space.m)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    }
                 }
                 PlacesDrawer(detent: $detent, filter: $filter, query: query, day: selectedDay, selectedID: $selectedID,
                              selectionRequest: $selectionRequest, coveredHeight: $coveredHeight, coveredWidth: $coveredWidth,
@@ -246,7 +252,7 @@ struct TripMapView: View {
                 .focused($searchFocused)
                 .submitLabel(.search)
                 .accessibilityLabel("Orte durchsuchen")
-                .accessibilityIdentifier("map-search")
+                .accessibilityIdentifier("map-search-field")
             Menu {
                 Picker("Filter", selection: $filter) {
                     ForEach(MapFilter.allCases) { item in
@@ -557,8 +563,12 @@ struct TripMapView: View {
         guard metersPerMapPoint.isFinite, metersPerMapPoint > 0 else { return nil }
 
         let minimumExtent = 500 / metersPerMapPoint
-        let width = max(maxX - minX, minimumExtent) * 1.25
-        let height = max(maxY - minY, minimumExtent) * 1.25
+        let rawWidth = max(maxX - minX, minimumExtent)
+        let rawHeight = max(maxY - minY, minimumExtent)
+        // Schmale Ausschnitte brauchen mehr seitlichen Rand, damit die Namenspillen der Pins nicht abgeschnitten werden.
+        let horizontalPadding: Double = rawWidth < rawHeight * 1.2 || valid.count <= 4 ? 1.55 : 1.35
+        let width = rawWidth * horizontalPadding
+        let height = rawHeight * 1.25
         guard width.isFinite, width > 0, height.isFinite, height > 0 else { return nil }
 
         let centerX = (minX + maxX) / 2
@@ -847,6 +857,7 @@ struct PlaceDetail: View {
     @Environment(\.tripClock) private var clock
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .footnote) private var visitedStampReserve: CGFloat = 112
     var placeID: String
     @State private var editing = false
     @State private var choosingDay = false
@@ -864,43 +875,48 @@ struct PlaceDetail: View {
     var body: some View {
         NavigationStack {
             if let place {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                        hero(place)
+                ZStack(alignment: .topTrailing) {
+                    ScrollView {
                         VStack(alignment: .leading, spacing: Stitch.Space.m) {
-                            titleBlock(place)
-                            if !place.note.isEmpty {
-                                Text(place.note).schrift(.text).foregroundStyle(Stitch.ink)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            if !place.address.isEmpty || place.coordinate != nil { mapCard(place) }
-                            tiles(place)
-                            photosSection(place)
-                            if let url = LinkValidation.url(place.sourceURL) {
-                                Link(destination: url) {
-                                    Label("Bei \(place.sourceLabel) ansehen", systemImage: "globe")
+                            hero(place)
+                            VStack(alignment: .leading, spacing: Stitch.Space.m) {
+                                titleBlock(place)
+                                if !place.note.isEmpty {
+                                    Text(place.note).schrift(.text).foregroundStyle(Stitch.ink)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
-                                .buttonStyle(StitchButton())
+                                if !place.address.isEmpty || place.coordinate != nil { mapCard(place) }
+                                tiles(place)
+                                photosSection(place)
+                                if let url = LinkValidation.url(place.sourceURL) {
+                                    Link(destination: url) {
+                                        Label("Bei \(place.sourceLabel) ansehen", systemImage: "globe")
+                                    }
+                                    .buttonStyle(StitchButton())
+                                }
+                                // Wikimedia verlangt die Nennung jeder Urheberin; leise ganz unten.
+                                if hasCredits(place) { credits(place) }
                             }
-                            Button("Ort bearbeiten") { editing = true }
-                                .buttonStyle(StitchButton())
-                                .accessibilityLabel("Bearbeiten")
-                            // Wikimedia verlangt die Nennung jeder Urheberin; leise ganz unten.
-                            if hasCredits(place) { credits(place) }
+                            .padding(.horizontal, Stitch.Space.page)
                         }
-                        .padding(.horizontal, Stitch.Space.page)
+                        .padding(.bottom, Stitch.Space.l)
                     }
-                    .padding(.bottom, Stitch.Space.l)
-                }
-                .accessibilityIdentifier("place-detail-scroll")
-                .scrollIndicators(.hidden)
-                .ignoresSafeArea(edges: .top)
-                .overlay(alignment: .topTrailing) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
-                        .buttonStyle(HeaderIconButton())
-                        .accessibilityLabel("Schließen")
-                        .padding(.trailing, Stitch.Space.page)
-                        .padding(.top, Stitch.Space.m)
+                    .accessibilityIdentifier("place-detail-scroll")
+                    .scrollIndicators(.hidden)
+                    .ignoresSafeArea(edges: .top)
+
+                    HStack(spacing: Stitch.Space.xs) {
+                        Button { editing = true } label: { Image(systemName: "pencil") }
+                            .buttonStyle(HeaderIconButton())
+                            .accessibilityLabel("Bearbeiten")
+                            .accessibilityHint("Öffnet die Angaben zum Ort")
+                            .accessibilityIdentifier("place-detail-edit")
+                        Button { dismiss() } label: { Image(systemName: "xmark") }
+                            .buttonStyle(HeaderIconButton())
+                            .accessibilityLabel("Schließen")
+                    }
+                    .padding(.trailing, Stitch.Space.page)
+                    .padding(.top, Stitch.Space.xs)
                 }
                 .festeAktion { actions(place) }
                 .background(PaperBackground())
@@ -953,8 +969,9 @@ struct PlaceDetail: View {
             Text(place.title).schrift(.ortGross).foregroundStyle(Stitch.ink)
                 .ohneWortbruch(place.title)
                 .fixedSize(horizontal: false, vertical: true)
-                // Der Stempel ragt rechts in die erste Zeile.
-                .padding(.trailing, place.visited ? 112 : 0)
+                // Der Stempel ragt rechts in die erste Zeile; bei Barrierefreiheitsschrift steht der Titel darunter über die volle Breite.
+                .padding(.trailing, place.visited && !type.isAccessibilitySize ? min(visitedStampReserve, 140) : 0)
+                .padding(.top, place.visited && type.isAccessibilitySize ? Stitch.Space.xl + Stitch.Space.xs : 0)
                 .accessibilityAddTraits(.isHeader)
             Text(when(place)).schrift(.neben).foregroundStyle(Stitch.inkSoft).monospacedDigit()
             if let from = authorLine(place) { Text(from).schrift(.klein).foregroundStyle(Stitch.inkSoft) }
@@ -1133,7 +1150,7 @@ struct PlaceDetail: View {
 
     /// „Um 10:12 besucht“, an einem anderen Tag mit Wochentag. Ohne gemerkte Zeit nur „Besucht“.
     private func visitedLine(_ place: Place) -> String {
-        guard let date = VisitTimes.date(for: place.id) else { return "Besucht" }
+        guard let date = VisitTimes.date(for: place.id, albumID: store.data.albumID) else { return "Besucht" }
         let time = SunArcScale.label(calendar.minute(of: date))
         let day = calendar.day(from: date)
         return day == calendar.today ? "Um \(time) besucht" : "\(calendar.weekday(day, style: .wide)) um \(time) besucht"

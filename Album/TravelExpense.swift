@@ -41,9 +41,7 @@ struct TravelExpense: Codable, Identifiable, Equatable {
     }
 
     var amount: Decimal { Decimal(amountCents) / 100 }
-    var originalAmount: Decimal {
-        currency == .eur ? Decimal(originalMinor) / 100 : Decimal(originalMinor) / 100
-    }
+    var originalAmount: Decimal { Decimal(originalMinor) / 100 }
     var currencyAmountText: String {
         let value = Decimal(originalMinor) / 100
         return value.formatted(.number.precision(.fractionLength(2))) + " " + currency.rawValue
@@ -144,7 +142,7 @@ enum GermanMoneyParser {
     /// Entfernt Währungszeichen/-codes und jede Art von Leerraum (auch geschützte Leerzeichen).
     private static func normalized(_ input: String) -> String {
         var text = input
-        for token in ["€", "EUR", "eur", "Eur"] { text = text.replacingOccurrences(of: token, with: "") }
+        for token in ["€", "EUR", "eur", "Eur", "CZK", "czk", "Czk", "Kč", "kč"] { text = text.replacingOccurrences(of: token, with: "") }
         return String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) && $0.value != 0x00A0 && $0.value != 0x202F }.map(Character.init))
     }
 

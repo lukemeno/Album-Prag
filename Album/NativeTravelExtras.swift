@@ -12,6 +12,7 @@ public struct NativeExpensesView: View {
     @State private var feedbackTick = 0
     @State private var expenseToDelete: TravelExpense?
     @State private var showingDeleteConfirmation = false
+    @State private var deleteError: String?
 
     /// Aus dem ✦-Fächer: gleich die Eingabe öffnen statt der Liste.
     private let startAdding: Bool
@@ -36,6 +37,13 @@ public struct NativeExpensesView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.xl) {
+                    if let deleteError {
+                        Text(deleteError)
+                            .schrift(.klein)
+                            .foregroundStyle(Stitch.action)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("expenses-delete-error")
+                    }
                     balanceCard
                     if !expenses.isEmpty { expenseList }
                 }
@@ -137,7 +145,10 @@ public struct NativeExpensesView: View {
         let text = transfer.from == store.me ? "an \(transfer.to)"
             : transfer.to == store.me ? "von \(transfer.from)"
             : "\(transfer.from) an \(transfer.to)"
-        return HStack(spacing: Stitch.Space.s) {
+        let layout = type.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Stitch.Space.xxs))
+            : AnyLayout(HStackLayout(spacing: Stitch.Space.s))
+        return HStack(alignment: type.isAccessibilitySize ? .top : .center, spacing: Stitch.Space.s) {
             Text(String(other.prefix(1)).uppercased())
                 .schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .foregroundStyle(Color(white: 0.09))
@@ -146,11 +157,13 @@ public struct NativeExpensesView: View {
                             ? Color(red: 0.91, green: 0.855, blue: 0.784)
                             : Color(red: 0.827, green: 0.875, blue: 0.886), in: Circle())
                 .accessibilityHidden(true)
-            Text(text).schrift(.neben).foregroundStyle(Stitch.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(euro(transfer.amountCents))
-                .schrift(.neben.semibold).monospacedDigit().foregroundStyle(Stitch.ink)
-                .fixedSize()
+            layout {
+                Text(text).schrift(.neben).foregroundStyle(Stitch.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(euro(transfer.amountCents))
+                    .schrift(.neben.semibold).monospacedDigit().foregroundStyle(Stitch.ink)
+                    .fixedSize()
+            }
         }
         .accessibilityElement(children: .combine)
     }
@@ -212,6 +225,11 @@ public struct NativeExpensesView: View {
                         .schrift(.text.semibold).monospacedDigit().foregroundStyle(Stitch.ink)
                         .fixedSize()
                 }
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Stitch.inkSoft)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
             }
             .padding(.vertical, Stitch.Space.s)
             .frame(minHeight: Stitch.Size.touch)
@@ -220,24 +238,32 @@ public struct NativeExpensesView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(expense.title), \(payer == "Du" ? "du hast" : "\(payer) hat") bezahlt, für \(expense.participants.count), \(amount)")
         .accessibilityHint("Bearbeiten oder löschen")
-        .accessibilityIdentifier("expense-actions-\(expense.id)")
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("expense-row-\(expense.id)")
     }
 
     private func delete(_ expense: TravelExpense) {
-        if store.deleteExpense(id: expense.id) { feedbackTick += 1 }
+        if store.deleteExpense(id: expense.id) {
+            deleteError = nil
+            feedbackTick += 1
+        } else {
+            deleteError = "Die Ausgabe konnte nicht gelöscht werden."
+        }
         expenseToDelete = nil
     }
 
 }
 
-private func euro(_ cents: Int) -> String {
+@MainActor private let euroFormatter: NumberFormatter = {
     let formatter = NumberFormatter()
     formatter.locale = Locale(identifier: "de_DE")
     formatter.numberStyle = .currency
     formatter.currencyCode = "EUR"
-    return formatter.string(from: NSNumber(value: Double(cents) / 100)) ?? "\(cents) ct"
+    return formatter
+}()
+
+@MainActor private func euro(_ cents: Int) -> String {
+    euroFormatter.string(from: NSNumber(value: Double(cents) / 100)) ?? "\(cents) ct"
 }
 
 /// Der eine große Betrag: Saldo und Betragsfeld.
@@ -268,12 +294,32 @@ private struct NativeExpenseEditor: View {
     @State private var addedParticipants: [String] = []
     @State private var error: String?
     @State private var confirmDiscard = false
+    private let initialTitle: String
+    private let initialAmount: String
+    private let initialCurrency: TravelCurrency
+    private let initialRate: String
+    private let initialPayer: String
+    private let initialSelected: Set<String>
     @FocusState private var amountFocused: Bool
     @FocusState private var titleFocused: Bool
 
     private var hasChanges: Bool {
-        if initialExpense != nil { return false }
-        return !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !amount.isEmpty || !addedParticipants.isEmpty
+        if initialExpense == nil {
+            return !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || !amount.isEmpty
+                || !addedParticipants.isEmpty
+                || currency != initialCurrency
+                || rate != initialRate
+                || payer != initialPayer
+                || selected != initialSelected
+        }
+        return title != initialTitle
+            || amount != initialAmount
+            || currency != initialCurrency
+            || rate != initialRate
+            || payer != initialPayer
+            || selected != initialSelected
+            || !addedParticipants.isEmpty
     }
 
     init(expense: TravelExpense? = nil, participants: [String], onSave: @escaping (TravelExpense) -> Bool) {
@@ -284,12 +330,24 @@ private struct NativeExpenseEditor: View {
         }
         initialParticipants = names
         self.onSave = onSave
-        _title = State(initialValue: expense?.title ?? "")
-        _amount = State(initialValue: Self.amountText(expense?.originalMinor))
-        _currency = State(initialValue: expense?.currency ?? .eur)
-        _rate = State(initialValue: expense.map { String(format: "%.2f", Double($0.exchangeRateHundredths) / 100).replacingOccurrences(of: ".", with: ",") } ?? "25")
-        _payer = State(initialValue: expense?.payer ?? names.first ?? "Ich")
-        _selected = State(initialValue: Set(expense?.participants ?? names))
+        let startTitle = expense?.title ?? ""
+        let startAmount = Self.amountText(expense?.originalMinor)
+        let startCurrency = expense?.currency ?? .eur
+        let startRate = expense.map { String(format: "%.2f", Double($0.exchangeRateHundredths) / 100).replacingOccurrences(of: ".", with: ",") } ?? "25"
+        let startPayer = expense?.payer ?? names.first ?? "Ich"
+        let startSelected = Set(expense?.participants ?? names)
+        initialTitle = startTitle
+        initialAmount = startAmount
+        initialCurrency = startCurrency
+        initialRate = startRate
+        initialPayer = startPayer
+        initialSelected = startSelected
+        _title = State(initialValue: startTitle)
+        _amount = State(initialValue: startAmount)
+        _currency = State(initialValue: startCurrency)
+        _rate = State(initialValue: startRate)
+        _payer = State(initialValue: startPayer)
+        _selected = State(initialValue: startSelected)
     }
 
     private static func amountText(_ minor: Int?) -> String {
@@ -378,7 +436,7 @@ private struct NativeExpenseEditor: View {
                        closeIdentifier: "expense-cancel",
                        onClose: { if hasChanges { confirmDiscard = true } else { dismiss() } })
             .festeAktion {
-                Button("Speichern") { save() }
+                Button("Ausgabe speichern") { save() }
                     .buttonStyle(StitchButton(primary: true))
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || amount.isEmpty || selected.isEmpty)
                     .accessibilityIdentifier("expense-save")

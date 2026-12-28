@@ -12,6 +12,7 @@ struct AlbumPhoto: View {
     /// Blendet den Beschnitt während eines gemeinsamen Übergangs stufenlos in das vollständige Foto über.
     var fitProgress: CGFloat = 0
     var showsPlaceholder = true
+    var darkPlaceholder = false
     @State private var preview: UIImage?
     @State private var unavailablePreview: UIImage?
     @State private var unavailablePreviewKey: String?
@@ -63,11 +64,11 @@ struct AlbumPhoto: View {
                 }
             }
             .schrift(.klein.semibold)
-            .foregroundStyle(.white)
+            .foregroundStyle(Stitch.onAction)
             .multilineTextAlignment(.center)
             .padding(.horizontal, Stitch.Space.s)
             .padding(.vertical, Stitch.Space.xs)
-            .background(.black.opacity(0.68), in: Capsule())
+            .background(Stitch.scrim.opacity(0.72), in: Capsule())
             .padding(Stitch.Space.s)
         }
         .task(id: key) {
@@ -114,8 +115,9 @@ struct AlbumPhoto: View {
     @ViewBuilder var empty: some View {
         if showsPlaceholder {
             ZStack {
-                Stitch.paper
-                Image(systemName: "photo").font(.title2).foregroundStyle(Stitch.inkSoft.opacity(0.7))
+                darkPlaceholder ? Stitch.scrim : Stitch.paper
+                Image(systemName: "photo").font(.title2)
+                    .foregroundStyle((darkPlaceholder ? Stitch.onAction : Stitch.inkSoft).opacity(0.7))
                     .accessibilityHidden(true)
             }
         }
@@ -123,6 +125,7 @@ struct AlbumPhoto: View {
 }
 
 struct PhotoCard: View {
+    @Environment(\.dynamicTypeSize) private var type
     var asset: PlaceImageAsset?
     var root: URL? = nil
     var title: String
@@ -143,16 +146,16 @@ struct PhotoCard: View {
     private var caption: some View {
         ZStack(alignment: .bottomLeading) {
             LinearGradient(stops: [
-                .init(color: .clear, location: 0),
-                .init(color: .black.opacity(0.06), location: 0.48),
-                .init(color: .black.opacity(0.58), location: 0.68),
-                .init(color: .black.opacity(0.84), location: 1)
-            ], startPoint: .center, endPoint: .bottom)
+                .init(color: type.isAccessibilitySize ? Stitch.scrim.opacity(0.55) : .clear, location: 0),
+                .init(color: Stitch.scrim.opacity(type.isAccessibilitySize ? 0.6 : 0.06), location: 0.48),
+                .init(color: Stitch.scrim.opacity(type.isAccessibilitySize ? 0.72 : 0.58), location: 0.68),
+                .init(color: Stitch.scrim.opacity(0.86), location: 1)
+            ], startPoint: type.isAccessibilitySize ? .top : .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
-                Text(title).schrift(.ortGross)
+                Text(title).schrift(.ortGross).ohneWortbruch(title)
                 Text(subtitle).schrift(.neben)
                 if !detail.isEmpty { Text(detail).schrift(.klein) }
-            }.foregroundStyle(.white).padding(Stitch.Space.m)
+            }.foregroundStyle(Stitch.onAction).padding(Stitch.Space.m)
         }
     }
 }

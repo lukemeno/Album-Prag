@@ -387,11 +387,11 @@ struct PlacesDrawer: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let day { dayCard(day) } else { allDays }
-                    if detent == .full && !isLandscape {
-                        Button { move(to: .half) } label: { Label("Karte wieder anzeigen", systemImage: "map") }
+                    if !calendar.days.isEmpty && (!planned.isEmpty || !DayPlanPreview.agreedIdeas(in: store).isEmpty) {
+                        Button("Tage planen", systemImage: "wand.and.stars") { proposing = true }
                             .buttonStyle(StitchButton())
                             .padding(.top, Stitch.Space.l)
-                            .accessibilityIdentifier("map-show-map")
+                            .accessibilityHint("Zeigt einen Vorschlag für alle Reisetage")
                     }
                 }
                 .padding(.horizontal, Stitch.Space.page)
@@ -401,6 +401,17 @@ struct PlacesDrawer: View {
             .accessibilityIdentifier("map-places-list")
             // Das Blatt schneidet die Liste unten ab, deshalb läuft sie dort aus.
             .overlay(alignment: .bottom) { WeicherRand(color: palette.page, height: 32).ignoresSafeArea(edges: .bottom) }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if detent == .full && !isLandscape {
+                    Button { move(to: .half) } label: { Label("Karte wieder anzeigen", systemImage: "map") }
+                        .buttonStyle(StitchButton())
+                        .padding(.horizontal, Stitch.Space.page)
+                        .padding(.top, Stitch.Space.xs)
+                        .padding(.bottom, Stitch.Space.s)
+                        .background(palette.page)
+                        .accessibilityIdentifier("map-show-map")
+                }
+            }
             .onChange(of: selectionRequest) { _, _ in
                 updateListPosition(using: proxy)
             }
@@ -463,12 +474,6 @@ struct PlacesDrawer: View {
                              onShow: { onShow(stop.place) }, onDetails: { onDetails(stop.place) })
                         .padding(.top, Stitch.Space.s)
                 }
-            }
-            if !planned.isEmpty {
-                Button("Tage planen", systemImage: "wand.and.stars") { proposing = true }
-                    .buttonStyle(StitchButton())
-                    .padding(.top, Stitch.Space.l)
-                    .accessibilityHint("Schlägt für jeden Tag eine Runde vor")
             }
         }
     }

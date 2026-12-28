@@ -138,6 +138,8 @@ final class FullJourneyUITests: XCTestCase {
         notes.tap()
         notes.typeText(" Journey")
         app.buttons["Abbrechen"].tap()
+        let discard = app.buttons["Verwerfen"]
+        if discard.waitForExistence(timeout: 3) { discard.tap() }
         XCTAssertTrue(app.navigationBars["Unterlagen"].waitForExistence(timeout: 5))
         app.buttons["Bearbeiten"].tap()
         XCTAssertTrue(app.navigationBars["Reisedaten"].waitForExistence(timeout: 5))
@@ -218,9 +220,10 @@ final class FullJourneyUITests: XCTestCase {
         attachAX(app, name: "Besucht aktivieren-nach-Tap")
         app.buttons["PlaceEditor-Save"].tap()
         XCTAssertTrue(app.buttons["Bearbeiten"].waitForExistence(timeout: 5))
-        let visitedTrack = app.descendants(matching: .any).matching(identifier: "Besucht-Spur").firstMatch
-        XCTAssertTrue(visitedTrack.waitForExistence(timeout: 5))
-        XCTAssertEqual(visitedTrack.label, "Besucht")
+        let visitedUndo = app.buttons["besucht-rueckgaengig"]
+        XCTAssertTrue(visitedUndo.waitForExistence(timeout: 5))
+        let visitedText = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[cd] 'besucht'")).firstMatch
+        XCTAssertTrue(visitedText.waitForExistence(timeout: 5))
 
         // Persisted visited state must survive a relaunch before undo is attempted.
         app.buttons["Schließen"].tap()
@@ -239,9 +242,10 @@ final class FullJourneyUITests: XCTestCase {
         XCTAssertTrue(relaunchedQAPlaceDetails.isHittable, "Dieselbe Detailaktion muss nach dem Rückscrollen sichtbar sein")
         relaunchedQAPlaceDetails.tap()
         XCTAssertTrue(app.buttons["Bearbeiten"].waitForExistence(timeout: 5))
-        let persistedTrack = app.descendants(matching: .any).matching(identifier: "Besucht-Spur").firstMatch
-        XCTAssertTrue(persistedTrack.waitForExistence(timeout: 5))
-        XCTAssertEqual(persistedTrack.label, "Besucht", "Besucht bleibt nach Relaunch erhalten")
+        let persistedUndo = app.buttons["besucht-rueckgaengig"]
+        XCTAssertTrue(persistedUndo.waitForExistence(timeout: 5), "Besucht bleibt nach Relaunch erhalten")
+        let persistedText = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[cd] 'besucht'")).firstMatch
+        XCTAssertTrue(persistedText.waitForExistence(timeout: 5), "Besucht-Text bleibt nach Relaunch erhalten")
 
         // Explicit undo: inspect the current detail, open editor again, turn it off, save.
         openPlaceEditor(app)
@@ -359,8 +363,9 @@ final class FullJourneyUITests: XCTestCase {
         app.buttons["Schließen"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Reiseerinnerungen").firstMatch.exists)
 
-        app.buttons["Fertig"].tap()
+        app.buttons["native-tab-plan"].tap()
         XCTAssertTrue(app.buttons["native-tab-plan"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["native-tab-plan"].isSelected)
     }
 
     func testLargeTypeMapAndEditorJourney() throws {
@@ -475,30 +480,29 @@ final class FullJourneyUITests: XCTestCase {
             (.portrait, "Portrait zurück")
         ] {
             rotate(app, orientation)
-            let compactMenu = app.buttons["Listenaktionen"]
-            XCTAssertTrue(compactMenu.waitForExistence(timeout: 5), "Das kompakte Menü bestätigt die Bedienungshilfen-Schriftgröße in \(name)")
-            XCTAssertTrue(compactMenu.isHittable, "Listenaktionen muss in \(name) hittable sein")
-            XCTAssertGreaterThanOrEqual(compactMenu.frame.width, 44, "Listenaktionen muss in \(name) mindestens 44pt breit sein")
-            XCTAssertGreaterThanOrEqual(compactMenu.frame.height, 44, "Listenaktionen muss in \(name) mindestens 44pt hoch sein")
-            let compactClose = app.buttons["Liste schließen"]
-            XCTAssertTrue(compactClose.isHittable, "Liste schließen muss in \(name) hittable sein")
-            XCTAssertGreaterThanOrEqual(compactClose.frame.width, 44, "Liste schließen muss in \(name) mindestens 44pt breit sein")
-            XCTAssertGreaterThanOrEqual(compactClose.frame.height, 44, "Liste schließen muss in \(name) mindestens 44pt hoch sein")
+            let collapseButton = app.buttons["Liste einklappen"]
+            XCTAssertTrue(collapseButton.waitForExistence(timeout: 5), "Liste einklappen muss in \(name) erreichbar sein")
+            XCTAssertTrue(collapseButton.isHittable, "Liste einklappen muss in \(name) hittable sein")
+            XCTAssertGreaterThanOrEqual(collapseButton.frame.width, 44, "Liste einklappen muss in \(name) mindestens 44pt breit sein")
+            XCTAssertGreaterThanOrEqual(collapseButton.frame.height, 44, "Liste einklappen muss in \(name) mindestens 44pt hoch sein")
+            let organize = app.buttons["Ordnen"]
+            XCTAssertTrue(organize.waitForExistence(timeout: 5), "Ordnen muss in \(name) erreichbar sein")
+            XCTAssertTrue(organize.isHittable, "Ordnen muss in \(name) hittable sein")
+            XCTAssertGreaterThanOrEqual(organize.frame.width, 44, "Ordnen muss in \(name) mindestens 44pt breit sein")
+            XCTAssertGreaterThanOrEqual(organize.frame.height, 44, "Ordnen muss in \(name) mindestens 44pt hoch sein")
             XCTAssertGreaterThanOrEqual(placesList.frame.height, 100, "Die Large-Type-Liste muss in \(name) sichtbar nutzbare Höhe haben")
             revealQADetails(name + "-vor-Menue")
             XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 8), "Die QA-Detailaktion muss in \(name) im gemeinsamen Listen-ScrollView existieren")
             XCTAssertTrue(qaPlaceDetails.isHittable, "Die QA-Detailaktion muss in \(name) vor dem Menü sichtbar sein")
-            compactMenu.tap()
-            for label in ["Tage planen", "Ordnen"] {
-                let action = app.buttons[label]
-                XCTAssertTrue(action.waitForExistence(timeout: 5), "\(label) muss im Menü vorhanden sein")
-                XCTAssertTrue(action.isHittable, "\(label) muss im Menü hittable sein")
-            }
             // Den Bearbeitungsmodus im selben Blatt öffnen und wieder schließen.
-            app.buttons["Ordnen"].tap()
+            organize.tap()
             XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
             app.buttons["Fertig"].tap()
             XCTAssertGreaterThanOrEqual(placesList.frame.height, 100, "Die Large-Type-Liste muss in \(name) sichtbar nutzbare Höhe haben")
+            let planDays = app.buttons["Tage planen"]
+            for _ in 0..<10 where !(planDays.exists && planDays.isHittable) { placesList.swipeUp() }
+            XCTAssertTrue(planDays.waitForExistence(timeout: 5), "Tage planen muss in \(name) erreichbar sein")
+            XCTAssertTrue(planDays.isHittable, "Tage planen muss in \(name) hittable sein")
             revealQADetails(name + "-nach-Menue")
             XCTAssertTrue(qaPlaceDetails.waitForExistence(timeout: 8), "Die QA-Detailaktion muss in \(name) im gemeinsamen Listen-ScrollView existieren")
             XCTAssertTrue(qaPlaceDetails.isHittable, "Die QA-Detailaktion muss in \(name) nach begrenztem Rückscrollen sichtbar sein")

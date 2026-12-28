@@ -29,8 +29,13 @@ import UIKit
     @State private var invitation: InvitationRequest?
     @Environment(\.scenePhase) private var scenePhase
     /// Automatisierte und isolierte UI-Tests dürfen weder echte Daten synchronisieren noch Bilder nachladen.
+    #if DEBUG
     private let isUnitTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     private let isIsolatedStoreTest = ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"] != nil
+    #else
+    private let isUnitTestHost = false
+    private let isIsolatedStoreTest = false
+    #endif
     var body: some Scene {
         WindowGroup {
             AlbumExperienceRoot().modifier(TripDaylightHost()).environment(library)

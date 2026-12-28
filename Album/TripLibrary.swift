@@ -122,7 +122,7 @@ struct LegacyMigrationReceipt: Codable, Equatable {
         if root == nil, let slot = ProcessInfo.processInfo.environment["ALBUM_TEST_STORE"], !slot.isEmpty {
             let safe = String(slot.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" })
             let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            self.root = (root ?? support.appendingPathComponent("AlbumUITestLibraries", isDirectory: true))
+            self.root = support.appendingPathComponent("AlbumUITestLibraries", isDirectory: true)
                 .appendingPathComponent(safe, isDirectory: true)
             self.legacyRoot = legacyRoot ?? support.appendingPathComponent("AlbumUITests", isDirectory: true)
                 .appendingPathComponent(safe, isDirectory: true)
@@ -462,8 +462,8 @@ struct LegacyMigrationReceipt: Codable, Equatable {
               let index = entries.firstIndex(where: { $0.id == id }) else { return }
         let trip = store.data.trip
         var entry = entries[index]
-        entry.title = trip.title?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-            ? trip.title! : (trip.destination ?? entry.title)
+        let trimmedTitle = trip.title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        entry.title = (trimmedTitle?.isEmpty == false ? trimmedTitle : nil) ?? trip.destination ?? entry.title
         entry.destination = trip.destination
         entry.startDate = trip.startDate; entry.endDate = trip.endDate
         entry.remoteTripID = store.data.collaboration?.tripID
@@ -514,8 +514,9 @@ struct LegacyMigrationReceipt: Codable, Equatable {
                 }
                 return existing.id
             }
-            destination = tripURL(id)
-            try fileManager.moveItem(at: staging, to: destination!)
+            let destinationURL = tripURL(id)
+            destination = destinationURL
+            try fileManager.moveItem(at: staging, to: destinationURL)
             let entry = makeEntry(id: id, origin: .migrated, data: stagedStore.data)
             entries.append(entry)
             guard persistIndex() else { throw CocoaError(.fileWriteUnknown) }
@@ -700,7 +701,12 @@ struct LegacyMigrationReceipt: Codable, Equatable {
 
     private func createTrip(origin: TripLibraryOrigin, title: String, destination: String?,
                             startDate: TripDay?, endDate: TripDay?, includeExamples: Bool) -> UUID? {
-        guard (startDate == nil) == (endDate == nil), startDate == nil || endDate! >= startDate! else {
+        if let startDate, let endDate {
+            guard endDate >= startDate else {
+                error = "Bitte wähle einen gültigen Reisezeitraum."
+                return nil
+            }
+        } else if startDate != nil || endDate != nil {
             error = "Bitte wähle einen gültigen Reisezeitraum."
             return nil
         }
@@ -714,7 +720,7 @@ struct LegacyMigrationReceipt: Codable, Equatable {
             try writeBlankAlbum(to: staging, title: title, destination: destination,
                                 startDate: startDate, endDate: endDate, includeExamples: includeExamples)
             try fileManager.moveItem(at: staging, to: target)
-            let data = loadAlbum(at: target)!
+            guard let data = loadAlbum(at: target) else { throw CocoaError(.fileReadCorruptFile) }
             entries.append(makeEntry(id: id, origin: origin, data: data))
             guard persistIndex() else { throw CocoaError(.fileWriteUnknown) }
             return id
@@ -779,10 +785,12 @@ struct LegacyMigrationReceipt: Codable, Equatable {
     }
 
     private func makeEntry(id: UUID, origin: TripLibraryOrigin, data: AlbumData) -> TripLibraryEntry {
-        TripLibraryEntry(id: id, albumID: data.albumID, origin: origin,
-                         title: data.trip.title?.isEmpty == false ? data.trip.title! : (data.trip.destination ?? "Neue Reise"),
-                         destination: data.trip.destination, startDate: data.trip.startDate, endDate: data.trip.endDate,
-                         remoteTripID: data.collaboration?.tripID, travelers: data.trip.travelers ?? [])
+        let trimmedTitle = data.trip.title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = (trimmedTitle?.isEmpty == false ? trimmedTitle : nil) ?? data.trip.destination ?? "Neue Reise"
+        return TripLibraryEntry(id: id, albumID: data.albumID, origin: origin,
+                                title: title,
+                                destination: data.trip.destination, startDate: data.trip.startDate, endDate: data.trip.endDate,
+                                remoteTripID: data.collaboration?.tripID, travelers: data.trip.travelers ?? [])
     }
 
     private func ensureEntry(id: UUID, origin: TripLibraryOrigin, data: AlbumData) {

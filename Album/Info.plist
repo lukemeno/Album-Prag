@@ -48,12 +48,14 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Album darf die Kamera verwenden, um eigene Reiseerinnerungen zu speichern.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Album zeigt auf Wunsch deine Position auf der Karte. Im Online-Assistenten kannst du deinen Standort für Vorschläge in der Nähe mitsenden.</string>
+	<string>Dein Standort zeigt auf der Karte, wo du gerade bist und wie weit die nächsten Orte entfernt sind.</string>
 	<key>SupabaseAnonKey</key>
 	<string>$(SUPABASE_ANON_KEY)</string>
 	<key>SupabaseURL</key>

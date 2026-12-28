@@ -826,3 +826,21 @@ Mac entsperrt. Root hat Stadtsuche Prag/Q1085, 13 reale Katalogorte, sichtbar ge
 **Offen:** 18 schon vor Paket B rote Tests (Accessibility-Audits, Foto-Picker, offene Ideen auf Karte, u. a.). Tests, die nur mit Extra-Umgebungsvariablen laufen, suchen noch entfernte Elemente. Nichts gepusht.
 
 **Nächster Schritt:** Lukes Rückmeldung zu den Screenshots, dann Push auf den Branch, wenn er es möchte.
+
+## 26.12.2026: Tagesleiste und Tagesplanung (Codex)
+
+Die neue Tagesleiste in `Album/Native/TodayHero.swift` markiert das Datum mit einem Kreis und rastet bei ganzen Tagen ein. Parser und Diff geprüft. Die bisherigen AX3-Aufnahmen zeigten links einen angeschnittenen Tag.
+
+In `Album/Native/StudioTag.swift` ist der Planvorschlag auch bei einem Ort erreichbar. `Album/AssistantView.swift` und `Album/Native/AlbumExperienceRoot.swift` öffnen die Planung per Taste oder Text auch in Beispielreisen. `Album/DayPlanPreview.swift` zeigt den lokalen Vorschlag sofort für alle Reisetage. Fehlende Öffnungszeiten werden im Hintergrund geprüft. Der kostenpflichtige Onlinechat bleibt deaktiviert.
+
+Sichtprüfung in `.qa-results/planung-26/` abgeschlossen. Reise und Tag zeigen bei Standardschrift und AX3 alle vier Prager Reisetage vollständig. Planvorschlag und Route bleiben über der Tabbar sichtbar. Bei AX3 ist für die Stoppliste Scrollen nötig. Lange Reisen waren in diesen Aufnahmen nicht enthalten.
+
+Abschlussprüfung mit 445 Unit-Tests, davon 8 übersprungen und 0 fehlgeschlagen. Alle 10 unterschiedlichen UI-Tests bestanden, darunter beide direkten Tipp-Tests. Die App wurde auf dem iPhone ohne Deinstallation aktualisiert. Der Start wurde bestätigt.
+
+## 26.12.2026 · Designabgleich (Codex)
+
+Die sechs Bildbögen in `.qa-results/design-26/before/` dokumentieren den Ausgangsstand. Der Abgleich mit `DESIGN.md` umfasst die gemeinsamen Bedienelemente, Reise und Unterlagen, Tag und Planvorschau, Ideen, Karte und Album. In `StudioTag.swift`, `TodayWalletView.swift` und `DayPlanPreview.swift` sind die ersten Anpassungen an großen Schriftgrößen, Abständen und Tagesgruppen lokal geprüft.
+
+Der Designabgleich vereinheitlicht Seitenränder auf 20 pt, Innenabstände auf 16 pt, kleine Ortsbilder auf 48 pt und den Wallet-Radius auf 26 pt. Das Schnellmenü sitzt direkt am Plus. Bei großer Schrift wechseln Kopfzeilen und Aktionen in mehrzeilige Anordnungen. Die Reisehilfe unterscheidet „Tagesplan ansehen“ und „Tage planen“. Alle 49 unterschiedlichen UI-Tests bestanden, darunter 36 Katalogtests. Beide Nachprüfungen zum Ordnen und zum Wischen bei großer Schrift waren erfolgreich. Von 445 Unit-Tests wurden 8 übersprungen, keiner schlug fehl. Die App wurde auf dem iPhone 15 Pro ohne Deinstallation aktualisiert. Der neue Prozess läuft.
+
+Die 49 Screenshots liegen in `.qa-results/design-26/screens/`, die aktualisierten Bildbögen in `.qa-results/design-26/after/`. Aufnahme 32 zeigt den Tagesplan nach bewusstem Hochscrollen. Für den ungescrollten Titel sind beide Aufnahmen 26 maßgeblich.

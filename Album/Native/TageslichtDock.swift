@@ -3,7 +3,6 @@ import SwiftUI
 struct TageslichtDock: View {
     @Binding var selection: NativeTripSection
     var ideasCount: Int
-    @Environment(\.tageslichtPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorSchemeContrast) private var contrast
@@ -33,14 +32,25 @@ struct TageslichtDock: View {
             ForEach([NativeTripSection.plan, .ideas, .day, .album]) { tab in
                 let selected = selection == tab
                 Button { selection = tab } label: {
-                    VStack(spacing: 3) {
-                        icon(for: tab)
+                    VStack(spacing: Stitch.Space.xxs) {
+                        Image(systemName: tab.icon)
                             .font(.system(size: 20, weight: selected ? .bold : .medium))
                             .frame(height: 24)
+                            .overlay {
+                                if tab == .ideas && (1...9).contains(ideasCount) {
+                                    countBadge.offset(x: 16, y: -11)
+                                }
+                            }
+                            .offset(x: labels && tab == .ideas && ideasCount >= 10 ? -Stitch.Space.xs : 0)
                         if labels { Text(tab.rawValue).font(.caption2.weight(.semibold)) }
                     }
                     .frame(minWidth: labels ? tabWidth : TageslichtMetrics.hit, maxWidth: .infinity, minHeight: 56)
                     .foregroundStyle(selected ? ReiseStil.tinte : ReiseStil.sekundaer)
+                    .overlay(alignment: .topTrailing) {
+                        if tab == .ideas && ideasCount >= 10 {
+                            countBadge.offset(y: -Stitch.Space.xxs)
+                        }
+                    }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -70,34 +80,26 @@ struct TageslichtDock: View {
         .padding(Stitch.Space.xxs)
         .background {
             Capsule().fill(.regularMaterial)
-                .overlay(Capsule().fill(palette.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
-                .overlay(Capsule().strokeBorder(contrast == .increased ? palette.outline : palette.ink.opacity(0.09)))
+                .overlay(Capsule().fill(Stitch.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
+                .overlay(Capsule().strokeBorder(contrast == .increased ? ReiseStil.tinte : ReiseStil.tinte.opacity(0.09)))
                 .stitchElevation(.floating)
         }
         .sensoryFeedback(.selection, trigger: selection)
     }
 
-    @ViewBuilder private func icon(for tab: NativeTripSection) -> some View {
-        if tab == .ideas && ideasCount > 0 {
-            HStack(spacing: 2) {
-                Image(systemName: tab.icon)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: 22, maxHeight: 20)
-                Text(ideasCount > 99 ? "99+" : String(ideasCount))
-                    .font(.system(size: 10, weight: .bold).monospacedDigit())
-                    .foregroundStyle(ReiseStil.papier)
-                    .padding(.horizontal, 3)
-                    .frame(minWidth: 16, minHeight: 16)
-                    .background(ReiseStil.tinte, in: Capsule())
-                    .background(ReiseStil.papier, in: Capsule().inset(by: -1))
-                    .fixedSize()
-                    .padding(.bottom, 4)
-            }
-            .padding(.horizontal, 6)
-        } else {
-            Image(systemName: tab.icon)
-        }
+    private var countBadge: some View {
+        Text(ideasCount > 99 ? "99+" : String(ideasCount))
+            .font(.caption2.weight(.bold).monospacedDigit())
+            .dynamicTypeSize(.large ... .xxLarge)
+            .lineLimit(1)
+            .foregroundStyle(ReiseStil.papier)
+            .padding(.horizontal, Stitch.Space.xxs)
+            .frame(minWidth: 18, minHeight: 18)
+            .background(ReiseStil.tinte, in: Capsule())
+            .background(ReiseStil.papier, in: Capsule().inset(by: -1))
+            .fixedSize()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

@@ -187,22 +187,23 @@ struct NamePrompt: View {
                     Text("Mit diesem Namen sehen die anderen deine Ideen und Stimmen.")
                         .schrift(.text).foregroundStyle(Stitch.inkSoft)
                 }
-                StitchTextField(placeholder: "Vorname", text: $name, focused: $focused, onSubmit: save)
-                    .textContentType(.givenName)
+                VStack(alignment: .leading, spacing: Stitch.Space.xs) {
+                    Text("Dein Name").schrift(.neben.semibold).foregroundStyle(Stitch.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    StitchTextField(placeholder: "Vorname", text: $name, focused: $focused, onSubmit: save)
+                        .textContentType(.givenName)
+                        .accessibilityLabel("Dein Name")
+                }
             }
             .padding(Stitch.Space.page).padding(.top, Stitch.Space.m)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         // Speichern bleibt über der Tastatur sichtbar, auch bei großer Schrift.
-        .safeAreaInset(edge: .bottom) {
-            Button("Los geht’s", action: save).buttonStyle(StitchButton(primary: true))
+        .festeAktion {
+            Button("Los geht’s", action: save)
+                .buttonStyle(StitchButton(primary: true))
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .padding(.horizontal, Stitch.Space.page)
-                .padding(.top, Stitch.Space.s)
-                .padding(.bottom, Stitch.Space.m)
-                .frame(maxWidth: .infinity)
-                .background(Stitch.paper)
         }
         .background(PaperBackground())
         .interactiveDismissDisabled()
@@ -244,24 +245,29 @@ struct StitchTextField: View {
                 Text(text).schrift(.text).fixedSize().hidden()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { moveCarriage(to: $0) }
             }
-            .padding(.bottom, Stitch.Space.s)
+            .padding(.horizontal, Stitch.Space.m)
+            .padding(.vertical, Stitch.Space.s)
+            .frame(minHeight: Stitch.Size.button)
+            .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous)
+                    .strokeBorder(focused.wrappedValue ? Stitch.ink.opacity(0.4) : Stitch.line,
+                                  lineWidth: focused.wrappedValue ? 1.5 : 1)
+            )
             .overlay(alignment: .bottomLeading) {
-                GeometryReader { box in
-                    let x = min(reduceMotion ? textWidth : carriage, box.size.width)
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(focused.wrappedValue ? Stitch.ink.opacity(0.35) : Stitch.line).frame(height: 1)
-                        if !reduceMotion && focused.wrappedValue {
-                            Capsule().fill(Stitch.action).frame(width: 14, height: 5)
-                                .offset(x: max(0, x - 2))
-                        }
+                if !reduceMotion && focused.wrappedValue {
+                    GeometryReader { box in
+                        let inset = Stitch.Space.m
+                        let maxX = max(0, box.size.width - inset * 2 - 14)
+                        let x = min(carriage, maxX)
+                        Capsule().fill(Stitch.action).frame(width: 14, height: 3)
+                            .offset(x: inset + x, y: -1.5)
                     }
-                    .frame(height: 5)
+                    .frame(height: 3)
                     .allowsHitTesting(false).accessibilityHidden(true)
                 }
-                .frame(height: 5)
             }
-            .stitchCard()
-            .contentShape(RoundedRectangle(cornerRadius: Stitch.Radius.card, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous))
             .onTapGesture { focused.wrappedValue = true }
     }
 

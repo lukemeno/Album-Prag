@@ -84,7 +84,7 @@ enum Stitch {
         static let l: CGFloat = 24
         static let xl: CGFloat = 32
         static let xxl: CGFloat = 48
-        static let page: CGFloat = TageslichtMetrics.page
+        static let page: CGFloat = 20
     }
 
     /// Eckenradien, immer mit kontinuierlicher Kurve. Marken haben fast keine Ecke.
@@ -92,6 +92,7 @@ enum Stitch {
         static let photo: CGFloat = 4
         static let small: CGFloat = 16
         static let card: CGFloat = 24
+        static let wallet: CGFloat = 26
         /// Große Bildflächen.
         static let stage: CGFloat = 28
         static let floating: CGFloat = 32
@@ -359,6 +360,8 @@ struct StitchButton: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Stitch.Size.button / 2, style: .continuous)
+        let foreground = enabled ? (primary ? Stitch.paper : Stitch.ink) : ReiseStil.sekundaer
+        let background = enabled ? (primary ? Stitch.ink : Stitch.card) : ReiseStil.auswahl
         return configuration.label
             .schrift(.text.semibold)
             .labelStyle(.titleAndIcon)
@@ -367,12 +370,12 @@ struct StitchButton: ButtonStyle {
             .padding(.horizontal, Stitch.Space.m)
             .padding(.vertical, Stitch.Space.s)
             .frame(maxWidth: .infinity, minHeight: Stitch.Size.button, alignment: .center)
-            .foregroundStyle(primary ? Stitch.paper : Stitch.ink)
-            .background(primary ? Stitch.ink : Stitch.card, in: shape)
-            .overlay(shape.strokeBorder(Stitch.line, lineWidth: primary ? 0 : 1))
+            .foregroundStyle(foreground)
+            .background(background, in: shape)
+            .overlay(shape.strokeBorder(Stitch.line, lineWidth: enabled && !primary ? 1 : 0))
             .contentShape(shape)
-            .opacity(enabled ? (configuration.isPressed ? 0.82 : 1) : 0.45)
-            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.98 : 1)
+            .opacity(enabled && configuration.isPressed ? 0.82 : 1)
+            .scaleEffect(!reduceMotion && enabled && configuration.isPressed ? 0.98 : 1)
             .animation(reduceMotion ? nil : Stitch.Motion.press, value: configuration.isPressed)
     }
 }
@@ -386,6 +389,7 @@ struct HeaderIconButton: ButtonStyle {
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: Stitch.Size.touch, height: Stitch.Size.touch)
             .background(Stitch.card, in: Circle())
+            .contentShape(Rectangle())
             .stitchElevation(.pinned)
             .scaleEffect(!reduceMotion && configuration.isPressed ? 0.94 : 1)
             .animation(reduceMotion ? nil : Stitch.Motion.press, value: configuration.isPressed)

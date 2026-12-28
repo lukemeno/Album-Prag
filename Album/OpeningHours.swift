@@ -100,7 +100,8 @@ enum OpeningHoursService {
     static func fetch(for place: Place) async -> String? {
         guard let coordinate = place.coordinate else { return "" }
         let query = "[out:json][timeout:15];nwr(around:80,\(coordinate.latitude),\(coordinate.longitude))[\"opening_hours\"][\"name\"];out tags;"
-        var request = URLRequest(url: URL(string: "https://overpass-api.de/api/interpreter")!, timeoutInterval: 20)
+        guard let endpoint = URL(string: "https://overpass-api.de/api/interpreter") else { return nil }
+        var request = URLRequest(url: endpoint, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.httpBody = "data=\(query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")".data(using: .utf8)
         request.setValue("Album-Prague/1.0 (private travel app)", forHTTPHeaderField: "User-Agent")

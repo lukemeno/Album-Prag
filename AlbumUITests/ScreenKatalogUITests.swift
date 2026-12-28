@@ -110,9 +110,13 @@ final class ScreenKatalogUITests: XCTestCase {
     /// Bei großer Schrift liegt ein Ziel oft unter dem Rand.
     private func scrollTap(_ query: XCUIElementQuery, _ what: String) {
         // Im Raster entstehen Karten erst beim Hinscrollen.
-        for _ in 0..<8 where !query.firstMatch.waitForExistence(timeout: 2) { app.swipeUp() }
-        XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 20), "Fehlt: \(what)")
-        for _ in 0..<8 where hittable(query, timeout: 1) == nil { app.swipeUp() }
+        for _ in 0..<8 {
+            if let target = hittable(query, timeout: 2) {
+                target.tap()
+                return
+            }
+            app.swipeUp()
+        }
         tap(query, what)
     }
 
@@ -202,6 +206,12 @@ final class ScreenKatalogUITests: XCTestCase {
         tap("native-fab")
         expect(app.buttons["native-fan-idea"], "Schnellmenü")
         shot("07-schnellmenue")
+        let plus = app.buttons["native-fab"].frame
+        let idea = app.buttons["native-fan-idea"].frame
+        let gap = plus.minY - idea.maxY
+        XCTAssertGreaterThanOrEqual(gap, -1, "Neue Idee darf das Plus nicht verdecken")
+        XCTAssertLessThanOrEqual(gap, 24, "Neue Idee muss direkt über dem Plus sitzen")
+        XCTAssertEqual(idea.maxX, plus.maxX, accuracy: 8, "Schnellmenü und Plus schließen rechts bündig ab")
     }
 
     func test07_Schnellmenue() { schnellmenue(.normal) }
@@ -277,7 +287,7 @@ final class ScreenKatalogUITests: XCTestCase {
         launch(.beispiele)
         openPrague()
         tap("Reisegruppe und Einladungen")
-        expect(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Beispiel'")).firstMatch, "Hinweis")
+        expect(app.buttons["example-create-trip"], "Eigene Reise zum Teilen erstellen")
         shot("14-hinweis-beispielreise")
     }
 
@@ -355,9 +365,26 @@ final class ScreenKatalogUITests: XCTestCase {
             expect(app.buttons["besucht-rueckgaengig"], "Besucht")
             shot("29-ort-besucht")
         }
-        // Der Knopf liegt ganz unten; ohne Wischen läge er unter den festen Aktionen.
-        app.swipeUp(); app.swipeUp()
-        scrollTap(button("Bearbeiten"), "Ort bearbeiten")
+        let editQuery = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bearbeiten", "Ort bearbeiten"]))
+        if !editQuery.firstMatch.exists || hittable(editQuery, timeout: 1) == nil {
+            for _ in 0..<6 {
+                if hittable(editQuery, timeout: 1) != nil { break }
+                app.swipeUp()
+            }
+        }
+        guard let editButton = hittable(editQuery, timeout: 10) else {
+            shot("fehler-Ort bearbeiten")
+            return XCTFail("Fehlt: Ort bearbeiten\n\(app.debugDescription)")
+        }
+        // Nicht unter der festen unteren Aktionsleiste tippen.
+        let bottomObstruction = [app.buttons["Besucht-Spur"].firstMatch, app.buttons["besucht-rueckgaengig"].firstMatch]
+            .filter { $0.exists && $0.isHittable }
+            .map { $0.frame.minY }
+            .min()
+        if let limit = bottomObstruction, editButton.frame.maxY > limit - 8 {
+            app.swipeUp()
+        }
+        tap(editQuery, "Ort bearbeiten")
         expect(app.textFields["PlaceEditor-Title"], "Ort bearbeiten")
         shot("31-ort-bearbeiten")
     }
@@ -442,7 +469,10 @@ final class ScreenKatalogUITests: XCTestCase {
 
     private func waitUntil(_ what: String, _ condition: () -> Bool) {
         let end = Date().addingTimeInterval(15)
-        while Date() < end { if condition() { return } }
+        while Date() < end {
+            if condition() { return }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
         shot("fehler-" + what)
         XCTFail("Nicht erreicht: \(what)\n\(app.debugDescription)")
     }

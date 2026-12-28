@@ -3,6 +3,7 @@ import SwiftUI
 /// Der Halt, um den es gerade geht: großes Bild, Name, Zeit. Tippen öffnet den Ort.
 struct TodayFocusCard: View {
     @Environment(AlbumStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var type
     let plan: TodayPresentation
     let stop: PlanStop
     let live: Bool
@@ -16,7 +17,7 @@ struct TodayFocusCard: View {
 
     var body: some View {
         Button { open(stop.place) } label: {
-            VStack(alignment: .leading, spacing: Stitch.Space.xxs) {
+            VStack(alignment: .leading, spacing: type.isAccessibilitySize ? Stitch.Space.xs : Stitch.Space.xxs) {
                 Text(status).schrift(.klein.semibold)
                 Text(stop.place.title)
                     .schrift(.ortGross)
@@ -27,15 +28,25 @@ struct TodayFocusCard: View {
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(.white)
-            .padding(Stitch.Space.page)
+            .padding(.horizontal, Stitch.Space.page)
+            .padding(.vertical, type.isAccessibilitySize ? Stitch.Space.l : Stitch.Space.page)
             .frame(maxWidth: .infinity, minHeight: 204, alignment: .bottomLeading)
             .background {
                 ZStack {
                     ReiseOrtsbild(place: stop.place, root: store.root, width: 900)
-                    LinearGradient(stops: [.init(color: .clear, location: 0),
-                                           .init(color: .black.opacity(0.5), location: 0.5),
-                                           .init(color: .black.opacity(0.8), location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
+                    if type.isAccessibilitySize {
+                        Color.black.opacity(0.45)
+                    }
+                    LinearGradient(
+                        stops: type.isAccessibilitySize
+                            ? [.init(color: .black.opacity(0.2), location: 0),
+                               .init(color: .black.opacity(0.65), location: 0.4),
+                               .init(color: .black.opacity(0.88), location: 1)]
+                            : [.init(color: .clear, location: 0),
+                               .init(color: .black.opacity(0.5), location: 0.5),
+                               .init(color: .black.opacity(0.8), location: 1)],
+                        startPoint: .top, endPoint: .bottom
+                    )
                 }
                 .accessibilityHidden(true)
             }
@@ -67,14 +78,17 @@ struct HaltKreis: View {
     var visited = false
     var next = false
     var size: CGFloat = 30
+    @ScaledMetric(relativeTo: .footnote) private var scaledDiameter: CGFloat = 30
 
     var body: some View {
+        let factor = min(1.35, max(1, scaledDiameter / 30))
+        let diameter = size * factor
         Group {
             if visited { Image(systemName: "checkmark") } else { Text("\(number)") }
         }
-        .font(.system(size: size * 0.46, weight: .bold))
+        .font(.system(size: size * 0.46 * factor, weight: .bold))
         .foregroundStyle(visited ? Stitch.Stamp.ink : next ? ReiseStil.papier : ReiseStil.tinte)
-        .frame(width: size, height: size)
+        .frame(width: diameter, height: diameter)
         .background(visited ? Stitch.Stamp.mint : next ? ReiseStil.link : ReiseStil.auswahl, in: Circle())
         .accessibilityLabel(visited ? "Besucht" : "Halt \(number)")
     }

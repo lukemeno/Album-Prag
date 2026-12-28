@@ -111,17 +111,25 @@ struct IdeaDecision {
 @available(iOS 18.0, *)
 private struct PosterPan: UIGestureRecognizerRepresentable {
     let canReadMore: Bool
+    var isAccessibilitySize = false
     let changed: (CGSize, CGSize) -> Void
     let ended: (CGSize, CGSize) -> Void
     let cancel: () -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var canReadMore = true
+        var isAccessibilitySize = false
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            if let window = pan.view?.window, window.bounds.width > 56 {
+                let x = pan.location(in: window).x - pan.translation(in: window).x
+                if x < 28 || x > window.bounds.width - 28 { return false }
+            }
             let v = pan.velocity(in: nil)
-            return abs(v.x) > abs(v.y) * 1.5 || (!canReadMore && -v.y > abs(v.x) * 1.5)
+            let horizontal = abs(v.x) > abs(v.y) * (isAccessibilitySize ? 2.2 : 1.8) && abs(v.x) > 35
+            let upward = !canReadMore && -v.y > abs(v.x) * 1.8 && -v.y > 30
+            return horizontal || upward
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
@@ -137,12 +145,14 @@ private struct PosterPan: UIGestureRecognizerRepresentable {
         let pan = UIPanGestureRecognizer()
         pan.maximumNumberOfTouches = 1
         context.coordinator.canReadMore = canReadMore
+        context.coordinator.isAccessibilitySize = isAccessibilitySize
         pan.delegate = context.coordinator
         return pan
     }
 
     func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
         context.coordinator.canReadMore = canReadMore
+        context.coordinator.isAccessibilitySize = isAccessibilitySize
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
@@ -211,7 +221,7 @@ struct TageslichtIdeaDeck: View {
                         let shift = CGFloat(depth) - progress
                         IdeaPoster(place: place, position: seen + depth + 1, total: total, height: height, store: store)
                             .frame(height: height, alignment: .top)
-                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .circular))
+                            .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
                             .scaleEffect(1 - shift * 0.04)
                             .offset(y: 12 * shift)
                             .brightness(-0.12 * shift)
@@ -254,9 +264,11 @@ struct TageslichtIdeaDeck: View {
                     .padding(.top, Stitch.Space.s)
                 }
                 .schrift(.klein)
-                .frame(minHeight: 52)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(minHeight: 44)
                 .foregroundStyle(ReiseStil.sekundaer)
                 .padding(.horizontal, 4)
+                .padding(.top, Stitch.Space.xs)
                 .accessibilityHidden(true)
             }
         }
@@ -329,7 +341,8 @@ struct TageslichtIdeaDeck: View {
                                               height: drag.delta.height + entry.height))
         if canReadMore || type.isAccessibilitySize || height < 375 {
             if #available(iOS 18.0, *) {
-                card.gesture(PosterPan(canReadMore: canReadMore, changed: { updateDrag(place, $0, $1) },
+                card.gesture(PosterPan(canReadMore: canReadMore, isAccessibilitySize: type.isAccessibilitySize,
+                                       changed: { updateDrag(place, $0, $1) },
                                        ended: { endDrag(place, $0, $1) }, cancel: resetDrag))
             } else {
                 card.simultaneousGesture(throwGesture(place, minimumDistance: 24))
@@ -361,8 +374,20 @@ struct TageslichtIdeaDeck: View {
         // Bei überlangen Karten muss der Scrollbereich den vertikalen Zug zuerst erkennen.
         DragGesture(minimumDistance: minimumDistance, coordinateSpace: .global)
             .updating($trackingDrag) { _, tracking, _ in tracking = true }
-            .onChanged { updateDrag(place, $0.translation, $0.predictedEndTranslation) }
-            .onEnded { endDrag(place, $0.translation, $0.predictedEndTranslation) }
+            .onChanged { value in
+                let screenWidth = UIApplication.shared.connectedScenes
+                    .compactMap { ($0 as? UIWindowScene)?.keyWindow?.bounds.width }
+                    .first ?? 0
+                if drag.id == nil, screenWidth > 56,
+                   (value.startLocation.x < 28 || value.startLocation.x > screenWidth - 28) {
+                    return
+                }
+                updateDrag(place, value.translation, value.predictedEndTranslation)
+            }
+            .onEnded { value in
+                guard drag.id == place.id else { return }
+                endDrag(place, value.translation, value.predictedEndTranslation)
+            }
     }
 
     private func updateDrag(_ place: Place, _ delta: CGSize, _ predicted: CGSize) {
@@ -456,16 +481,20 @@ struct IdeaPoster: View {
     private var note: String? { place.note.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
 
     private var votes: (text: String, approvals: Int, members: Int) {
+        let meKey = store.me.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let companions = ReiseInitialen.companions(store.data.trip.travelers ?? [], me: store.me)
+        let count = companions.count + 1
         let declined = Set(place.passedBy.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
             .subtracting(["wir", ""])
         var seen = declined.union(["wir", ""])
         let names = place.approvals.compactMap { person -> String? in
             let name = person.trimmingCharacters(in: .whitespacesAndNewlines)
-            return seen.insert(name.lowercased()).inserted ? name : nil
+            let key = name.lowercased()
+            if key == "ich" || key == "du" {
+                return seen.insert(meKey).inserted ? name : nil
+            }
+            return seen.insert(key).inserted ? name : nil
         }
-        let members = (store.data.trip.travelers ?? []) + [store.me, place.author]
-        for member in members { seen.insert(member.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) }
-        let count = seen.subtracting(["wir", ""]).count
         let text: String
         switch names.count {
         case 0: text = declined.isEmpty ? "Noch keine Stimmen" : "\(declined.count) dagegen"
@@ -545,17 +574,17 @@ struct IdeaPoster: View {
             .frame(minHeight: 44)
             .padding(.horizontal, 15)
             .padding(.top, 10)
-            Spacer(minLength: height < 300 ? 12 : type.isAccessibilitySize ? 48 : 105)
+            Spacer(minLength: height < 300 ? 12 : type.isAccessibilitySize ? 72 : 105)
             caption
                 .background {
                     if type.isAccessibilitySize || height < 455 {
                         let ink = Color(red: 0.05, green: 0.05, blue: 0.14)
                         VStack(spacing: 0) {
-                            LinearGradient(colors: [.clear, ink.opacity(0.74)], startPoint: .top, endPoint: .bottom)
-                                .frame(height: 60)
-                            LinearGradient(colors: [ink.opacity(0.74), .clear], startPoint: .top, endPoint: .bottom)
+                            LinearGradient(colors: [.clear, ink.opacity(0.68)], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 44)
+                            LinearGradient(colors: [ink.opacity(0.68), ink.opacity(0.86)], startPoint: .top, endPoint: .bottom)
                         }
-                        .padding(.top, -60)
+                        .padding(.top, -44)
                     }
                 }
         }
@@ -573,13 +602,13 @@ struct IdeaPoster: View {
                 .overlay {
                     let navy = Color(red: 0.051, green: 0.055, blue: 0.14)
                     LinearGradient(stops: [
-                        .init(color: .clear, location: type.isAccessibilitySize ? 0.16 : 0.38),
-                        .init(color: navy.opacity(type.isAccessibilitySize ? 0.9 : 0.64), location: type.isAccessibilitySize ? 0.42 : 0.61),
-                        .init(color: navy, location: 1)
+                        .init(color: .clear, location: type.isAccessibilitySize ? 0.28 : 0.38),
+                        .init(color: navy.opacity(type.isAccessibilitySize ? 0.72 : 0.64), location: type.isAccessibilitySize ? 0.56 : 0.61),
+                        .init(color: navy.opacity(0.96), location: 1)
                     ], startPoint: .top, endPoint: .bottom)
                 }
         }
-        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .circular))
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
         .contentShape(Rectangle())
     }
 }

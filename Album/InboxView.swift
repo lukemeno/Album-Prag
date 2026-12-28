@@ -731,7 +731,8 @@ struct PhotoViewer: View {
                         Image(systemName: "xmark").font(.body.bold())
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .frame(width: 44, height: 44)
-                            .background(.white.opacity(0.16), in: Circle())
+                            .background(.black.opacity(0.55), in: Circle())
+                            .overlay(Circle().strokeBorder(.white.opacity(0.15), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.white)
@@ -780,7 +781,7 @@ struct PhotoViewer: View {
 
     @ViewBuilder private func picture(_ photo: ViewerPhoto, fit: CGFloat) -> some View {
         switch photo.picture {
-        case .asset(let asset): AlbumPhoto(asset: asset, root: root, fitProgress: fit)
+        case .asset(let asset): AlbumPhoto(asset: asset, root: root, fitProgress: fit, darkPlaceholder: true)
         case .file(let url): ViewerFile(url: url)
         }
     }
@@ -834,7 +835,7 @@ struct PhotoViewer: View {
 
     @ViewBuilder private func thumbnail(_ photo: ViewerPhoto) -> some View {
         switch photo.picture {
-        case .asset(let asset): AlbumPhoto(asset: asset, root: root, thumbnailWidth: 250)
+        case .asset(let asset): AlbumPhoto(asset: asset, root: root, thumbnailWidth: 250, darkPlaceholder: true)
         case .file(let url): ViewerFile(url: url, fills: true)
         }
     }

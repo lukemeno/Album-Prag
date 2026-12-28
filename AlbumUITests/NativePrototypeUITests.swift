@@ -47,10 +47,26 @@ final class NativePrototypeUITests: XCTestCase {
     private func tapGroup(_ id: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         tap("native-tab-plan", in: app, file: file, line: line)
         let row = reveal(id, in: app, file: file, line: line)
-        // Die feste Hauptaktion liegt über der Liste; die Zeile muss ganz darüber stehen.
-        let primary = app.buttons["trip-add-idea"]
-        if primary.exists, row.frame.maxY > primary.frame.minY { app.swipeUp() }
+        // Die feste Hauptaktion und die Tab-Leiste liegen über der Liste; die Zeile muss frei darüber stehen.
+        let obstructionIDs = ["trip-add-idea", "native-next-route", "after-trip-recap", "native-tab-plan"]
+        var tries = 0
+        while tries < 6 {
+            let lowestSafeY = obstructionIDs
+                .map { app.buttons[$0] }
+                .filter { $0.exists && $0.isHittable }
+                .map { $0.frame.minY }
+                .min()
+            if row.isHittable, let limit = lowestSafeY, row.frame.maxY <= limit - 8 { break }
+            if row.isHittable, lowestSafeY == nil { break }
+            app.swipeUp()
+            tries += 1
+        }
         tap(id, in: app, file: file, line: line)
+        let leftTrip = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == false"), object: app.buttons["native-tab-plan"])
+        XCTAssertEqual(XCTWaiter.wait(for: [leftTrip], timeout: 6), .completed,
+                       "Zielansicht für \(id) hat sich nicht geöffnet", file: file, line: line)
+        XCTAssertFalse(app.buttons["PlaceEditor-Cancel"].exists,
+                       "Tippen auf \(id) hat versehentlich den Ortseditor geöffnet", file: file, line: line)
     }
 
     /// Ideen starten im Stapel; die Zeilenliste erscheint erst nach Tipp auf „Liste“.
@@ -147,7 +163,9 @@ final class NativePrototypeUITests: XCTestCase {
         tap("native-trip-prag", in: app)
         tap("native-fab", in: app)
         capture("fan")
-        XCTAssertTrue(app.buttons["native-fan-doc"].isHittable, "Unterlagen bleiben im Aktionsmenü erreichbar")
+        let fanDoc = app.buttons["native-fan-doc"]
+        XCTAssertTrue(fanDoc.waitForExistence(timeout: 4), "Unterlagen bleiben im Aktionsmenü erreichbar")
+        XCTAssertTrue(fanDoc.isHittable, "Unterlagen bleiben im Aktionsmenü erreichbar")
         tap("native-fan-exp", in: app)
         XCTAssertTrue(app.textFields["expense-title"].waitForExistence(timeout: 5), app.debugDescription)
         app.buttons["Abbrechen"].tap()
@@ -161,9 +179,20 @@ final class NativePrototypeUITests: XCTestCase {
         tap("native-trip-prag", in: app)
         let fab = app.buttons["native-fab"]
         XCTAssertTrue(fab.waitForExistence(timeout: 5))
+        // Zielposition dynamisch aus dem geöffneten Schnellmenü messen statt feste Pixelwerte zu raten.
+        fab.tap()
+        let expenseRow = app.buttons["native-fan-exp"]
+        XCTAssertTrue(expenseRow.waitForExistence(timeout: 4), app.debugDescription)
+        Thread.sleep(forTimeInterval: 0.45)
+        let fabFrame = fab.frame
+        let expFrame = expenseRow.frame
+        let offset = CGVector(dx: expFrame.midX - fabFrame.midX, dy: expFrame.midY - fabFrame.midY)
+        fab.tap()
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: expenseRow)
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 4), .completed)
+
         let center = fab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        // Spalte über dem Plus: „Ausgabe“ ist die dritte Zeile von unten.
-        center.press(forDuration: 0.45, thenDragTo: center.withOffset(CGVector(dx: -90, dy: -196)))
+        center.press(forDuration: 0.45, thenDragTo: center.withOffset(offset))
         XCTAssertTrue(app.textFields["expense-title"].waitForExistence(timeout: 8))
         capture("fan-drag-expense")
     }
@@ -206,7 +235,7 @@ final class NativePrototypeUITests: XCTestCase {
         tap("native-tab-ideas", in: app)
         showIdeaList(in: app)
         tap("Mehr für Letná Park", in: app)
-        tap("Für mich", in: app)
+        tap("Dafür", in: app)
         XCTAssertTrue(app.buttons["native-idea-example-letna"].exists)
         tap("native-tab-plan", in: app)
         XCTAssertFalse(app.staticTexts["Letná Park"].exists)
@@ -301,6 +330,7 @@ final class NativePrototypeUITests: XCTestCase {
         let app = launch(discovery: true)
         tap("native-trip-prag", in: app)
         tap("native-tab-ideas", in: app)
+        showIdeaList(in: app)
         tap("native-discover", in: app)
         tap("discovery-interest-architecture", in: app)
         tap("discovery-search-cities", in: app)
@@ -319,6 +349,7 @@ final class NativePrototypeUITests: XCTestCase {
         app.terminate(); app.launch()
         tap("native-trip-prag", in: app)
         tap("native-tab-ideas", in: app)
+        showIdeaList(in: app)
         tap("native-discover", in: app)
         XCTAssertTrue(app.staticTexts["discovery-existing-Q193369"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["discovery-restore-Q5949"].exists)

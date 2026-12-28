@@ -73,10 +73,12 @@ struct AccountDeletionService {
     var currentAccountID: UUID? { client.auth.currentSession?.user.id }
 
     static func configured() throws -> Self {
+        #if DEBUG
         let env = ProcessInfo.processInfo.environment
         guard env["ALBUM_TEST_STORE"] == nil, env["XCTestConfigurationFilePath"] == nil else {
             throw AccountDeletionError.noAccount
         }
+        #endif
         return Self(client: try SupabaseConfiguration.client())
     }
 

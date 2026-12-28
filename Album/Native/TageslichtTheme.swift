@@ -1,10 +1,10 @@
 import SwiftUI
 
 enum TageslichtMetrics {
-    static let page: CGFloat = 20
-    static let inset: CGFloat = 16
+    static let page = Stitch.Space.page
+    static let inset = Stitch.Space.m
     static let radius: CGFloat = 30
-    static let hit: CGFloat = 44
+    static let hit = Stitch.Size.touch
     /// Der runde Plus-Knopf neben der Leiste.
     static let plus: CGFloat = 56
     /// Luft über und unter der Leiste.

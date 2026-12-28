@@ -19,7 +19,11 @@ struct GeteilteDatenBlatt: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Stitch.Space.l) {
-                    Text(intro).accessibilityIdentifier(introID ?? "")
+                    if let introID {
+                        Text(intro).accessibilityIdentifier(introID)
+                    } else {
+                        Text(intro)
+                    }
                     VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                         Text("Was die Gruppe sieht")
                             .schrift(.text.semibold)
@@ -72,9 +76,11 @@ struct AlbumSettings: View {
                     }
                     VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                         Text("Dein Name").schrift(.neben.semibold).foregroundStyle(ReiseStil.tinte)
+                            .accessibilityAddTraits(.isHeader)
                         StitchTextField(placeholder: "Vorname", text: Binding(get: { store.myName }, set: { store.myName = $0 }),
                                         focused: $nameFocused) { nameFocused = false }
                             .textContentType(.givenName)
+                            .accessibilityLabel("Dein Name")
                     }
 
                     VStack(alignment: .leading, spacing: Stitch.Space.s) {
@@ -87,11 +93,20 @@ struct AlbumSettings: View {
                             fact("nosign", "Du kannst ihn jederzeit durch einen neuen ersetzen.")
                         }
                         Button { showingDetails = true } label: {
-                            Label("Mehr zu geteilten Daten", systemImage: "chevron.right")
+                            HStack(spacing: Stitch.Space.xs) {
+                                Text("Mehr zu geteilten Daten")
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: Stitch.Size.touch, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(TextActionButton(tint: ReiseStil.link))
+                        .schrift(.neben.semibold)
+                        .foregroundStyle(ReiseStil.link)
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("sharing-more")
-                        .padding(.leading, Stitch.Space.xl)
                     }
                     Label(store.syncStatus, systemImage: store.isShared ? "arrow.triangle.2.circlepath" : "iphone")
                         .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
@@ -144,10 +159,19 @@ struct AlbumSettings: View {
             }
         }
         .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.28), radius: 4, y: 1)
         .fixedSize(horizontal: false, vertical: true)
         .padding(Stitch.Space.page)
         .frame(maxWidth: .infinity, minHeight: 216, alignment: .bottomLeading)
-        .background { ReiseMotiv(destination: destination) }
+        .background {
+            ReiseMotiv(destination: destination)
+                .overlay {
+                    LinearGradient(stops: [
+                        .init(color: .clear, location: 0.3),
+                        .init(color: .black.opacity(0.45), location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                }
+        }
         .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
         .accessibilityElement(children: .combine)
     }
@@ -194,7 +218,7 @@ struct AlbumSettings: View {
             TimelineView(.explicit([Date.now, invitation.expiresAt])) { context in
                 if let url = store.inviteURL, let token = InvitationLink.token(from: url),
                    invitation.matches(token, now: context.date) {
-                    ShareLink(item: url, subject: Text(store.tripName), message: Text("Komm in unser \(store.tripName)-Album")) {
+                    ShareLink(item: url, subject: Text(store.tripName), message: Text("Komm in unser Album „\(store.tripName)“")) {
                         Label("Einladung senden", systemImage: "paperplane")
                     }
                     .buttonStyle(StitchButton(primary: true))
@@ -202,10 +226,14 @@ struct AlbumSettings: View {
                         .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
                 } else {
                     Text("Auf diesem iPhone ist kein gültiger Einladungslink verfügbar.")
-                        .foregroundStyle(ReiseStil.tinte)
+                        .schrift(.neben).foregroundStyle(ReiseStil.tinte)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                     if invitation.role == .member {
                         Text("Bitte die Person, die die Reise erstellt hat, um einen aktuellen Link.")
-                            .foregroundStyle(ReiseStil.sekundaer)
+                            .schrift(.klein).foregroundStyle(ReiseStil.sekundaer)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

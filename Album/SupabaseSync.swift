@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import OSLog
 import PDFKit
 import Supabase
 import UIKit
@@ -19,7 +20,7 @@ enum AlbumSyncError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingConfiguration:
-            return "Supabase ist noch nicht eingerichtet. Bitte SUPABASE_URL und SUPABASE_ANON_KEY in Config.xcconfig eintragen."
+            return "Der Abgleich ist in dieser Version nicht eingerichtet."
         case .invalidInvitation:
             return "Dieser Einladungslink ist ungültig oder abgelaufen. Bitte lass dir eine neue Einladung schicken."
         case .invitationOffline:
@@ -653,6 +654,12 @@ private struct LocalFileState: Equatable {
     let data: Data?
 }
 
+private struct CachedPhotoFingerprint: Equatable {
+    let size: Int64
+    let modified: Date?
+    let expectedSHA256: String
+}
+
 /// Zuletzt gelesene Server-Revisionen je Reise; Grundlage für das CAS von `sync_trip_v2`.
 private struct V2RevisionCache: Codable {
     var tripUpdatedAt: String?
@@ -661,6 +668,8 @@ private struct V2RevisionCache: Codable {
 }
 
 @MainActor final class SupabaseSync: AlbumSyncService {
+    private static let logger = Logger(subsystem: "de.privatealbum.prague", category: "SupabaseSync")
+    private static let maxRealtimeReconnectAttempts = 5
     private let client: SupabaseClient
     private let collectionTransport: any CollectionSyncTransport
     private let writeTransport: any SupabaseSyncWriteTransport
@@ -672,6 +681,7 @@ private struct V2RevisionCache: Codable {
     private(set) var isRealtimeReady = false
     private var activeTripID: UUID?
     private var revisionCaches: [UUID: V2RevisionCache] = [:]
+    private var validatedPhotoCache: [URL: CachedPhotoFingerprint] = [:]
 
     static func configured(bundle: Bundle = .main) throws -> SupabaseSync {
         SupabaseSync(client: try SupabaseConfiguration.client(bundle: bundle))
@@ -850,9 +860,33 @@ private struct V2RevisionCache: Codable {
             self.isRealtimeReady = true
         }
         realtimeTask = Task { [weak self] in
-            do { try await transport.subscribe(tripID: tripID, onChange: guardedChange) } catch { }
-            await self?.realtimeFinished(tripID: tripID, attemptID: attemptID)
+            var attempt = 0
+            while !Task.isCancelled {
+                do {
+                    try await transport.subscribe(tripID: tripID, onChange: guardedChange)
+                    break
+                } catch is CancellationError {
+                    break
+                } catch {
+                    Self.logger.error("Realtime subscribe failed for trip \(tripID.uuidString, privacy: .public) (attempt \(attempt + 1)): \(error.localizedDescription, privacy: .public)")
+                    attempt += 1
+                    guard attempt <= Self.maxRealtimeReconnectAttempts else { break }
+                    let delay = min(30.0, pow(2.0, Double(attempt)))
+                    do {
+                        try await Task.sleep(for: .seconds(delay))
+                    } catch {
+                        break
+                    }
+                    guard !Task.isCancelled,
+                          self?.shouldReconnectRealtime(tripID: tripID, attemptID: attemptID) == true else { break }
+                }
+            }
+            self?.realtimeFinished(tripID: tripID, attemptID: attemptID)
         }
+    }
+
+    private func shouldReconnectRealtime(tripID: UUID, attemptID: UUID) -> Bool {
+        activeTripID == tripID && realtimeTripID == tripID && realtimeAttemptID == attemptID
     }
 
     func stopRealtime() async {
@@ -1192,8 +1226,8 @@ private struct V2RevisionCache: Codable {
                 throw NSError(domain: "Album", code: 403, userInfo: [NSLocalizedDescriptionKey: "Nur die Person, die dieses Foto hinzugefügt hat, kann es ändern."])
             }
             let expectedPath = "\(tripID.uuidString.lowercased())/\(actorID.uuidString.lowercased())/\(id).jpg"
-            snapshot.storagePath = expectedPath
             if !snapshot.deleted {
+                snapshot.storagePath = expectedPath
                 if store.data.tripMemorySync[id]?.serverVersion == nil {
                     let originalURL = TripMemoryStorage.localURL(for: snapshot, thumbnail: false, root: store.root)
                     let thumbnailURL = TripMemoryStorage.localURL(for: snapshot, thumbnail: true, root: store.root)
@@ -1208,7 +1242,9 @@ private struct V2RevisionCache: Codable {
                     try await uploadTripPhoto(original, path: expectedPath, digest: snapshot.sha256)
                     try await uploadTripPhoto(thumbnail, path: thumbPath, digest: snapshot.thumbnailSHA256)
                 }
-            } else if snapshot.storagePath == nil && !snapshot.authorID.isEmpty {
+            } else if store.data.tripMemorySync[id]?.serverVersion != nil || snapshot.storagePath != nil {
+                snapshot.storagePath = snapshot.storagePath ?? expectedPath
+            } else {
                 // A photo created and deleted offline is represented by a metadata-only tombstone.
                 snapshot.storagePath = nil
             }
@@ -1221,8 +1257,11 @@ private struct V2RevisionCache: Codable {
             let encoder = JSONEncoder()
             let payload = String(decoding: try encoder.encode(snapshot), as: UTF8.self)
             let currentVersion = store.data.tripMemorySync[id]?.serverVersion
-            let params = CommitTripFeatureParameters(tripID: tripID, id: UUID(uuidString: id) ?? UUID(), payload: payload,
-                ownerID: actorID, deleted: snapshot.deleted, mutationToken: UUID(uuidString: token) ?? UUID(),
+            guard let photoUUID = UUID(uuidString: id), let mutationUUID = UUID(uuidString: token) else {
+                throw NSError(domain: "Album", code: 400, userInfo: [NSLocalizedDescriptionKey: "Ungültige Foto-ID beim Abgleich."])
+            }
+            let params = CommitTripFeatureParameters(tripID: tripID, id: photoUUID, payload: payload,
+                ownerID: actorID, deleted: snapshot.deleted, mutationToken: mutationUUID,
                 expectedVersion: currentVersion, storagePath: snapshot.storagePath)
             let row: TripFeatureRow = try await client.rpc("commit_trip_feature", params: params).execute().value
             if snapshot.deleted, let path = snapshot.storagePath {
@@ -1276,9 +1315,11 @@ private struct V2RevisionCache: Codable {
             let thumbPath = prefix + photo.thumbnailFilename
             let originalURL = TripMemoryStorage.localURL(for: photo, thumbnail: false, root: store.root)
             let thumbURL = TripMemoryStorage.localURL(for: photo, thumbnail: true, root: store.root)
-            let cachedOriginal = try? Data(contentsOf: originalURL), cachedThumb = try? Data(contentsOf: thumbURL)
-            let cacheIsValid = cachedOriginal.map { isJPEG($0) && TripMemoryStorage.digest($0).caseInsensitiveCompare(photo.sha256) == .orderedSame } == true
-                && cachedThumb.map { isJPEG($0) && TripMemoryStorage.digest($0).caseInsensitiveCompare(photo.thumbnailSHA256) == .orderedSame } == true
+            let originalValid = await isCachedJPEGValid(at: originalURL, expectedSHA256: photo.sha256)
+            let thumbValid = originalValid ? await isCachedJPEGValid(at: thumbURL, expectedSHA256: photo.thumbnailSHA256) : false
+            guard store.callbacksActive else { throw CancellationError() }
+            guard !store.data.dirty.contains("photo-" + photo.id) else { return }
+            let cacheIsValid = originalValid && thumbValid
             if !cacheIsValid {
                 let originalState = localFileState(at: originalURL), thumbState = localFileState(at: thumbURL)
                 let originalBytes = try await storageDownloadTransport.download(bucket: "trip-album", path: originalPath)
@@ -1361,7 +1402,12 @@ private struct V2RevisionCache: Codable {
         let dirty = store.data.dirty.contains(row.id)
         let shouldApplyRemote = local == nil || dirty || row.updatedAt > (local?.updatedAt ?? .distantPast)
         let mayRepairCache = !dirty && (local == nil || row.updatedAt >= (local?.updatedAt ?? .distantPast))
-        let merged = shouldApplyRemote ? AlbumMerge.place(local: local, remote: row.payload) : (local ?? row.payload)
+        var remote = row.payload
+        if row.deleted {
+            remote.deleted = true
+            if row.updatedAt > remote.updatedAt { remote.updatedAt = row.updatedAt }
+        }
+        let merged = shouldApplyRemote ? AlbumMerge.place(local: local, remote: remote) : (local ?? remote)
         let destination = downloadDestination(for: merged, root: store.root)
         let fileState = localFileState(at: destination)
         let downloaded = try await downloadImageIfNeeded(merged, tripID: tripID, into: store.root, allowRemoteOverwrite: mayRepairCache)
@@ -1435,7 +1481,49 @@ private struct V2RevisionCache: Codable {
         return LocalFileState(exists: exists, data: try? Data(contentsOf: url))
     }
 
+    private func isCachedJPEGValid(at url: URL, expectedSHA256: String) async -> Bool {
+        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
+              let size = values.fileSize else {
+            validatedPhotoCache.removeValue(forKey: url)
+            return false
+        }
+        let fingerprint = CachedPhotoFingerprint(size: Int64(size), modified: values.contentModificationDate, expectedSHA256: expectedSHA256.lowercased())
+        if validatedPhotoCache[url] == fingerprint { return true }
+        let expected = expectedSHA256
+        let result = await Task.detached(priority: .utility) {
+            Self.validateCachedJPEG(at: url, expectedSHA256: expected)
+        }.value
+        guard let result, result.valid else {
+            validatedPhotoCache.removeValue(forKey: url)
+            return false
+        }
+        validatedPhotoCache[url] = CachedPhotoFingerprint(size: result.size, modified: result.modified, expectedSHA256: expectedSHA256.lowercased())
+        return true
+    }
+
+    private nonisolated static func validateCachedJPEG(at url: URL, expectedSHA256: String) -> (valid: Bool, size: Int64, modified: Date?)? {
+        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
+              let size = values.fileSize else { return nil }
+        let modified = values.contentModificationDate
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        var header = Data()
+        do {
+            while let chunk = try handle.read(upToCount: 65_536), !chunk.isEmpty {
+                if header.count < 3 { header.append(chunk.prefix(3 - header.count)) }
+                hasher.update(data: chunk)
+            }
+        } catch {
+            return nil
+        }
+        let isJPEG = header.count >= 3 && header[0] == 0xff && header[1] == 0xd8 && header[2] == 0xff
+        let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        return (isJPEG && digest.caseInsensitiveCompare(expectedSHA256) == .orderedSame, Int64(size), modified)
+    }
+
     private func commit(_ file: DownloadedFile) throws {
+        validatedPhotoCache.removeValue(forKey: file.destination)
         try FileManager.default.createDirectory(at: file.destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         try file.data.write(to: file.destination, options: .atomic)
     }

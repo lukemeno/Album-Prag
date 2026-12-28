@@ -40,10 +40,9 @@ begin
     raise exception using errcode = '22023', message = 'invalid rating reservation';
   end if;
 
-  insert into public.place_rating_usage_requests (request_id, user_id, month_start)
-  values (p_request_id, p_user_id, current_month)
-  on conflict (request_id) do nothing;
-  if not found then
+  perform pg_advisory_xact_lock(hashtextextended('place-rating-user:' || p_user_id::text, 0));
+
+  if exists (select 1 from public.place_rating_usage_requests where request_id = p_request_id) then
     return jsonb_build_object('ok', false, 'code', 'duplicate_request');
   end if;
 
@@ -55,15 +54,23 @@ begin
   where month_start = current_month
   for update;
 
+  if usage_row.call_count >= 1000 then
+    return jsonb_build_object('ok', false, 'code', 'monthly_limit');
+  end if;
+
   select count(*)::integer into hourly_count
   from public.place_rating_usage_requests
   where user_id = p_user_id and created_at >= now() - interval '1 hour';
 
-  if usage_row.call_count >= 1000 then
-    return jsonb_build_object('ok', false, 'code', 'monthly_limit');
-  end if;
-  if hourly_count > 10 then
+  if hourly_count >= 10 then
     return jsonb_build_object('ok', false, 'code', 'rate_limit');
+  end if;
+
+  insert into public.place_rating_usage_requests (request_id, user_id, month_start)
+  values (p_request_id, p_user_id, current_month)
+  on conflict (request_id) do nothing;
+  if not found then
+    return jsonb_build_object('ok', false, 'code', 'duplicate_request');
   end if;
 
   update public.place_rating_usage_monthly

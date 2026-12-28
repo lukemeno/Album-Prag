@@ -156,6 +156,7 @@ struct StudioPeople: View {
 
 struct ReiseInitialen: View {
     let names: [String]
+    @Environment(\.colorScheme) private var colorScheme
 
     static func companions(_ travelers: [String], me: String) -> [String] {
         var seen = Set(["wir", "ich", "du", me.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()])
@@ -172,15 +173,17 @@ struct ReiseInitialen: View {
                      ? Color(red: 0.91, green: 0.855, blue: 0.784)
                      : Color(red: 0.827, green: 0.875, blue: 0.886))
             }
-            mark("Du", color: Color(red: 0.09, green: 0.09, blue: 0.12))
+            mark("Du", color: isMeColor, isMe: true)
         }
         .accessibilityHidden(true)
     }
 
-    private func mark(_ text: String, color: Color) -> some View {
-        Text(text).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .foregroundStyle(text == "Du" ? .white : Color(white: 0.09))
-            .frame(width: 32, height: 32)
+    private var isMeColor: Color { ReiseStil.tinte }
+
+    private func mark(_ text: String, color: Color, isMe: Bool = false) -> some View {
+        Text(text).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .foregroundStyle(isMe ? ReiseStil.papier : Color(white: 0.09))
+            .frame(minWidth: 32, minHeight: 32)
             .background(color, in: Circle())
             .overlay(Circle().stroke(ReiseStil.papier, lineWidth: 2))
     }
@@ -237,10 +240,10 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
                 let compact = heightClass == .compact && !type.isAccessibilitySize
                 let split = compact && Header.self != EmptyView.self && geo.size.width >= 560
                 ScrollView {
-                    let layout = split ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 12))
+                    let layout = split ? AnyLayout(HStackLayout(spacing: Stitch.Space.m)) : AnyLayout(VStackLayout(spacing: Stitch.Space.s))
                     layout {
                         if split {
-                            VStack(spacing: 8) { header; details }
+                            VStack(spacing: Stitch.Space.xs) { header; details }
                                 .frame(width: geo.size.width * 0.41)
                         } else {
                             header
@@ -271,7 +274,7 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
         let ink = StudioArtwork.night
         return VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: compact ? 10 : type.isAccessibilitySize ? 54 : 84)
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: Stitch.Space.xs) {
                 Text(title)
                     .schrift(compact ? .ort : .ortGross)
                     .accessibilityAddTraits(.isHeader)
@@ -280,16 +283,16 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
                     .lineSpacing(compact ? 1 : 3)
                     .foregroundStyle(.white.opacity(0.94))
                 if let link {
-                    Rectangle().fill(.white.opacity(0.32)).frame(height: 1).padding(.top, 5)
+                    Rectangle().fill(.white.opacity(0.32)).frame(height: 1).padding(.top, Stitch.Space.xxs)
                     Button(action: link.action) {
-                        HStack(spacing: 10) {
+                        HStack(spacing: Stitch.Space.s) {
                             Image(systemName: link.symbol)
                             Text(link.title).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
                         }
                         .schrift(.text.semibold)
-                        .frame(minHeight: 44)
+                        .frame(minHeight: Stitch.Size.touch)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -298,8 +301,8 @@ struct TripIntro<Header: View, Details: View, Actions: View>: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.bottom, link == nil ? 22 : 12)
+            .padding(.horizontal, Stitch.Space.page)
+            .padding(.bottom, link == nil ? Stitch.Space.l : Stitch.Space.s)
             .foregroundStyle(.white)
             .background {
                 LinearGradient(colors: [ink.opacity(0), ink.opacity(0.73), ink],

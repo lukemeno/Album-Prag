@@ -98,6 +98,7 @@ enum TripMemoryStorage {
         if let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
            let raw = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
             let formatter = DateFormatter()
+            formatter.calendar = Calendar(identifier: .gregorian)
             formatter.locale = Locale(identifier: "en_US_POSIX")
             if let offset = exif[kCGImagePropertyExifOffsetTimeOriginal] as? String {
                 formatter.dateFormat = "yyyy:MM:dd HH:mm:ssxxx"

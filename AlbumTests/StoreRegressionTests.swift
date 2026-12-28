@@ -1,7 +1,9 @@
 import XCTest
 import PDFKit
 import CoreLocation
+import ImageIO
 import UIKit
+import UniformTypeIdentifiers
 @testable import Album
 
 @MainActor
@@ -406,6 +408,264 @@ final class StoreRegressionTests: XCTestCase {
         let reloaded = makeStore(at: root)
         XCTAssertTrue(reloaded.tripMemories.isEmpty)
         XCTAssertTrue(reloaded.data.tripMemories.contains { $0.id == photo.id && $0.deleted })
+    }
+
+    func testTripMemoryCaptureMetadataParsesEXIFAndGPS() throws {
+        let northEast = try jpegWithMetadata(
+            dateTimeOriginal: "2026:10:04 14:30:00",
+            offsetTimeOriginal: "+02:00",
+            latitude: 50.0875, latitudeRef: "N",
+            longitude: 14.4213, longitudeRef: "E"
+        )
+        let parsedNE = TripMemoryStorage.captureMetadata(northEast)
+        let expectedDate = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-04T12:30:00Z"))
+        XCTAssertEqual(parsedNE.date, expectedDate)
+        XCTAssertEqual(try XCTUnwrap(parsedNE.latitude), 50.0875, accuracy: 0.0001)
+        XCTAssertEqual(try XCTUnwrap(parsedNE.longitude), 14.4213, accuracy: 0.0001)
+
+        let southWest = try jpegWithMetadata(
+            dateTimeOriginal: nil,
+            offsetTimeOriginal: nil,
+            latitude: 33.8688, latitudeRef: "S",
+            longitude: 151.2093, longitudeRef: "W"
+        )
+        let parsedSW = TripMemoryStorage.captureMetadata(southWest)
+        XCTAssertNil(parsedSW.date)
+        XCTAssertEqual(try XCTUnwrap(parsedSW.latitude), -33.8688, accuracy: 0.0001)
+        XCTAssertEqual(try XCTUnwrap(parsedSW.longitude), -151.2093, accuracy: 0.0001)
+
+        let empty = TripMemoryStorage.captureMetadata(Data())
+        XCTAssertNil(empty.date)
+        XCTAssertNil(empty.latitude)
+        XCTAssertNil(empty.longitude)
+    }
+
+    func testDayPlanGeneratorClampsLateEveningClockAndStaysStableAcrossDays() throws {
+        var trip = TripInfo()
+        let day1 = try XCTUnwrap(TripDay(rawValue: "2027-05-01"))
+        let day2 = try XCTUnwrap(TripDay(rawValue: "2027-05-02"))
+        let day3 = try XCTUnwrap(TripDay(rawValue: "2027-05-03"))
+        trip.startDate = day1
+        trip.endDate = day3
+        trip.timeZoneIdentifier = "Europe/Berlin"
+        let calendar = TripCalendar(trip: trip)
+        let hotel = CLLocationCoordinate2D(latitude: 50.0898, longitude: 14.4318)
+
+        let lateStops = (0..<5).map { index in
+            Place(id: "late-\(index)", title: "Lokal \(index)", category: "Essen & Trinken",
+                  lat: 50.08 + Double(index) * 0.005, lng: 14.42, franked: true, plannedDate: day1,
+                  planningSchemaVersion: 2, dayOrder: index)
+        }
+        let timeline = DayPlanGenerator.timeline(
+            lateStops, day: day1, window: .init(start: 22 * 60, end: 23 * 60 + 30), start: hotel, calendar: calendar
+        )
+        XCTAssertEqual(timeline.map(\.id), lateStops.map(\.id))
+        let arrivals = try timeline.map { try XCTUnwrap($0.arrivalMinute) }
+        XCTAssertTrue(arrivals.allSatisfy { (0...(24 * 60)).contains($0) },
+                      "Uhrzeiten dürfen 24:00 (1440 Minuten) nicht überschreiten: \(arrivals)")
+        XCTAssertTrue(zip(arrivals, arrivals.dropFirst()).allSatisfy { $0 <= $1 })
+        XCTAssertTrue(timeline.allSatisfy { !$0.slot.isEmpty && ($0.durationMinutes ?? 0) > 0 })
+
+        let multiDayPlaces = (0..<15).map { index in
+            let day = [day1, day2, day3][index % 3]
+            return Place(id: "multi-\(index)", title: "Ort \(index)", category: "Sehenswert",
+                         lat: 50.08 + Double(index) * 0.001, lng: 14.42, franked: true,
+                         plannedDate: day, planningSchemaVersion: 2, dayOrder: index / 3)
+        }
+        let firstPlan = DayPlanGenerator.plan(places: multiDayPlaces, hotel: hotel, calendar: calendar, keepAssigned: true)
+        let secondPlan = DayPlanGenerator.plan(places: multiDayPlaces, hotel: hotel, calendar: calendar, keepAssigned: true)
+        XCTAssertEqual(firstPlan, secondPlan)
+        let allIDs = firstPlan.days.values.flatMap { $0.map(\.id) }
+        XCTAssertEqual(allIDs.count, multiDayPlaces.count)
+        XCTAssertEqual(Set(allIDs).count, multiDayPlaces.count)
+    }
+
+    func testTripLibraryTrimsWhitespaceOnlyTitleAndFallsBackSafely() throws {
+        let library = TripLibrary(root: makeRoot(), legacyRoot: makeRoot(), shareInbox: ShareInbox(root: makeRoot()))
+        let fallbackID = try XCTUnwrap(library.createBlankTrip(title: "   \t\n  "))
+        XCTAssertEqual(library.entries.first(where: { $0.id == fallbackID })?.title, "Neue Reise")
+
+        let destinationID = try XCTUnwrap(library.createBlankTrip(title: "   \t\n  ", destination: "Wien"))
+        XCTAssertEqual(library.entries.first(where: { $0.id == destinationID })?.title, "Wien")
+
+        let id = try XCTUnwrap(library.createBlankTrip(title: "Prag"))
+        XCTAssertTrue(library.open(id))
+        let store = try XCTUnwrap(library.activeStore)
+        var changed = store.data.trip
+        changed.title = "   \n  "
+        changed.destination = nil
+        XCTAssertTrue(store.updateTrip(changed))
+        library.refreshActiveEntry()
+        XCTAssertEqual(library.entries.first(where: { $0.id == id })?.title, "Prag")
+    }
+
+    func testPlaceDeletionRollsBackImageRemovalOnPersistenceFailureAndHandlesMissingFile() throws {
+        let root = makeRoot()
+        let store = makeStore(at: root)
+        let image = UploadedPlaceImage(id: "del-img", storagePath: "trip-1/del-place/del-img.jpg", pixelWidth: 1, pixelHeight: 1)
+        let images = root.appendingPathComponent("images", isDirectory: true)
+        try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
+        let fileURL = PlaceImageStorage.localURL(for: image, root: root)
+        try Data("jpeg".utf8).write(to: fileURL)
+
+        let original = Place(id: "del-place", title: "Ort mit Bild", image: .uploaded(image))
+        store.data.places = [original]
+        XCTAssertTrue(store.persist())
+        try makePersistenceBlocker(for: root)
+
+        var deleted = original
+        deleted.deleted = true
+        XCTAssertFalse(store.upsert(deleted))
+        XCTAssertEqual(store.data.places.first, original)
+        XCTAssertFalse(store.data.dirty.contains("image-delete:trip-1/del-place/del-img.jpg"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fileURL.path))
+
+        try FileManager.default.removeItem(at: root.appendingPathComponent("album.json"))
+        XCTAssertTrue(store.upsert(deleted))
+        XCTAssertTrue(store.data.dirty.contains("image-delete:trip-1/del-place/del-img.jpg"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
+
+        // Erneutes Entfernen einer bereits gelöschten Datei bleibt ein sicherer No-Op.
+        PlaceImageStorage.remove(image, root: root)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
+    }
+
+    func testApplySkipsUnfrankedIdeaDeferredAfterProposalAndAllowsReplanningAfterRestore() async throws {
+        let root = makeRoot()
+        let store = AlbumStore(root: root, shareInbox: ShareInbox(root: makeRoot()),
+                               publishesShareContext: false, localName: "Luke")
+        store.data.trip = TripInfo.legacyPrague()
+        store.data.trip.planningSchemaVersion = 2
+        store.data.schemaVersion = 2
+        store.openingHoursResolver = { _ in nil }
+
+        let confirmed = Place(id: "confirmed", title: "Altstädter Ring", category: "Sehenswert",
+                              lat: 50.0870, lng: 14.4200, franked: true)
+        let idea = Place(id: "deferred-after-proposal", title: "Café Slavia", category: "Essen & Trinken",
+                         lat: 50.0875, lng: 14.4213, franked: false, deferred: false, approvals: ["Luke"])
+        store.data.places = [confirmed, idea]
+        XCTAssertTrue(store.persist())
+
+        let initialIncluding = Set(DayPlanPreview.agreedIdeas(in: store).map(\.id))
+        XCTAssertEqual(initialIncluding, [idea.id])
+        let proposal = await store.proposeDayPlan(keepAssigned: true, including: initialIncluding)
+        let proposedIDs = Set(proposal.days.values.flatMap { $0.map(\.id) })
+        XCTAssertEqual(proposedIDs, [confirmed.id, idea.id])
+
+        store.deferPlace(idea)
+        XCTAssertTrue(store.deferred.contains(where: { $0.id == idea.id }))
+        store.data.dirty = []
+        XCTAssertTrue(store.persist())
+
+        XCTAssertTrue(store.apply(proposal))
+        let savedConfirmed = try XCTUnwrap(store.data.places.first(where: { $0.id == confirmed.id }))
+        XCTAssertNotNil(savedConfirmed.plannedDate)
+        XCTAssertNotNil(savedConfirmed.dayOrder)
+        XCTAssertTrue(store.data.dirty.contains(confirmed.id))
+
+        let savedDeferred = try XCTUnwrap(store.data.places.first(where: { $0.id == idea.id }))
+        XCTAssertFalse(savedDeferred.franked)
+        XCTAssertTrue(savedDeferred.deferred)
+        XCTAssertNil(savedDeferred.plannedDate)
+        XCTAssertNil(savedDeferred.dayOrder)
+        XCTAssertFalse(store.data.dirty.contains(idea.id))
+
+        let reopenedAfterSkip = AlbumStore(root: root, shareInbox: ShareInbox(root: makeRoot()),
+                                           publishesShareContext: false, localName: "Luke")
+        XCTAssertNil(reopenedAfterSkip.data.places.first(where: { $0.id == idea.id })?.plannedDate)
+        XCTAssertEqual(reopenedAfterSkip.data.places.first(where: { $0.id == idea.id })?.deferred, true)
+
+        store.restoreDeferred(savedDeferred)
+        XCTAssertFalse(store.deferred.contains(where: { $0.id == idea.id }))
+        let restoredIncluding = Set(DayPlanPreview.agreedIdeas(in: store).map(\.id))
+        XCTAssertEqual(restoredIncluding, [idea.id])
+
+        let nextProposal = await store.proposeDayPlan(keepAssigned: true, including: restoredIncluding)
+        XCTAssertTrue(store.apply(nextProposal))
+        let replanned = try XCTUnwrap(store.data.places.first(where: { $0.id == idea.id }))
+        XCTAssertTrue(replanned.franked)
+        XCTAssertFalse(replanned.deferred)
+        XCTAssertNotNil(replanned.plannedDate)
+        XCTAssertEqual(replanned.approvals, ["Luke"])
+    }
+
+    func testDeferredFilterAndRestoreRespectFrankedAndPassedByContract() throws {
+        let root = makeRoot()
+        let store = AlbumStore(root: root, shareInbox: ShareInbox(root: makeRoot()),
+                               publishesShareContext: false, localName: "Luke")
+        store.data.trip = TripInfo.legacyPrague()
+        let unfrankedDeferred = Place(id: "unfranked-deferred", title: "Idee zurückgestellt",
+                                      category: "Sehenswert", lat: 50.0870, lng: 14.4200,
+                                      franked: false, deferred: true, approvals: ["Luke"])
+        let frankedDeferred = Place(id: "franked-deferred", title: "Bestätigt und markiert",
+                                    category: "Sehenswert", lat: 50.0872, lng: 14.4205,
+                                    franked: true, deferred: true, approvals: ["Luke"])
+        let frankedPassedByMe = Place(id: "franked-passed-by-me", title: "Bestätigt mit Pass",
+                                      category: "Aussicht", lat: 50.0874, lng: 14.4210,
+                                      franked: true, deferred: false, approvals: ["Mia"], passedBy: ["Luke", "Mia"])
+        let unfrankedOtherPass = Place(id: "unfranked-other-pass", title: "Fremdes Veto",
+                                       category: "Essen & Trinken", lat: 50.0876, lng: 14.4215,
+                                       franked: false, deferred: true, approvals: ["Luke"], passedBy: ["Mia"])
+        store.data.places = [unfrankedDeferred, frankedDeferred, frankedPassedByMe, unfrankedOtherPass]
+        XCTAssertTrue(store.persist())
+
+        XCTAssertEqual(Set(store.deferred.map(\.id)), [
+            unfrankedDeferred.id,
+            frankedPassedByMe.id,
+            unfrankedOtherPass.id
+        ])
+        XCTAssertTrue(DayPlanPreview.agreedIdeas(in: store).isEmpty)
+
+        store.restoreDeferred()
+
+        let reopened = AlbumStore(root: root, shareInbox: ShareInbox(root: makeRoot()),
+                                  publishesShareContext: false, localName: "Luke")
+        let restoredIdea = try XCTUnwrap(reopened.data.places.first(where: { $0.id == unfrankedDeferred.id }))
+        XCTAssertFalse(restoredIdea.deferred)
+        XCTAssertTrue(restoredIdea.passedBy.isEmpty)
+        XCTAssertEqual(restoredIdea.approvals, ["Luke"])
+
+        let untouchedFranked = try XCTUnwrap(reopened.data.places.first(where: { $0.id == frankedDeferred.id }))
+        XCTAssertTrue(untouchedFranked.franked)
+        XCTAssertTrue(untouchedFranked.deferred)
+
+        let clearedOwnPass = try XCTUnwrap(reopened.data.places.first(where: { $0.id == frankedPassedByMe.id }))
+        XCTAssertTrue(clearedOwnPass.franked)
+        XCTAssertEqual(clearedOwnPass.passedBy, ["Mia"])
+
+        let keptOtherPass = try XCTUnwrap(reopened.data.places.first(where: { $0.id == unfrankedOtherPass.id }))
+        XCTAssertFalse(keptOtherPass.deferred)
+        XCTAssertEqual(keptOtherPass.passedBy, ["Mia"])
+        XCTAssertEqual(keptOtherPass.approvals, ["Luke"])
+        XCTAssertFalse(reopened.deferred.contains(where: { $0.id == unfrankedOtherPass.id }))
+        XCTAssertEqual(Set(DayPlanPreview.agreedIdeas(in: reopened).map(\.id)), [unfrankedDeferred.id])
+    }
+
+    private func jpegWithMetadata(dateTimeOriginal: String?, offsetTimeOriginal: String?,
+                                  latitude: Double, latitudeRef: String,
+                                  longitude: Double, longitudeRef: String) throws -> Data {
+        let image = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { context in
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        }.cgImage)
+        let output = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil))
+        var properties: [CFString: Any] = [
+            kCGImagePropertyGPSDictionary: [
+                kCGImagePropertyGPSLatitude: latitude,
+                kCGImagePropertyGPSLatitudeRef: latitudeRef,
+                kCGImagePropertyGPSLongitude: longitude,
+                kCGImagePropertyGPSLongitudeRef: longitudeRef
+            ]
+        ]
+        if let dateTimeOriginal {
+            var exif: [CFString: Any] = [kCGImagePropertyExifDateTimeOriginal: dateTimeOriginal]
+            if let offsetTimeOriginal { exif[kCGImagePropertyExifOffsetTimeOriginal] = offsetTimeOriginal }
+            properties[kCGImagePropertyExifDictionary] = exif
+        }
+        CGImageDestinationAddImage(destination, image, properties as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return output as Data
     }
 
     private func tinyJPEG() -> Data {

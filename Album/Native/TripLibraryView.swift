@@ -71,7 +71,17 @@ struct TripLibraryView: View {
                             Text("Reisen").schrift(.seitentitel).foregroundStyle(ReiseStil.tinte)
                                 .accessibilityAddTraits(.isHeader)
                             Spacer(minLength: 0)
-                            if isExampleTrip { ReiseInitialen(names: []) } else { profileButton }
+                            if isExampleTrip {
+                                Text("Du")
+                                    .schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                                    .foregroundStyle(ReiseStil.sekundaer)
+                                    .frame(width: 32, height: 32)
+                                    .background(ReiseStil.auswahl, in: Circle())
+                                    .overlay(Circle().strokeBorder(Stitch.line, lineWidth: 1))
+                                    .accessibilityHidden(true)
+                            } else {
+                                profileButton
+                            }
                         }
                         if library.entries.isEmpty {
                             Text("Noch keine Reise").schrift(.neben).foregroundStyle(ReiseStil.sekundaer)
@@ -231,7 +241,7 @@ struct TripLibraryView: View {
                 .padding(Stitch.Space.page)
         }
         .background { ReiseMotiv(destination: destination) }
-        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .circular))
+        .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .continuous))
     }
 
     /// Vergangene Reisen sind „Erlebt“, die nächste datierte steht groß oben, der Rest ist „Geplant“.
@@ -469,6 +479,7 @@ struct TripCreateView: View {
     private let initialIncludesDates: Bool
     private let initialStart: Date
     private let initialEnd: Date
+    private let tripTimeZone: TimeZone
     /// Beim Anlegen reicht das Ziel; ein eigener Name ist erst beim Bearbeiten nötig.
     private let editing: Bool
 
@@ -477,6 +488,7 @@ struct TripCreateView: View {
         self.heading = heading
         self.onSave = onSave
         let calendar = initial.map { TripCalendar(trip: $0) }
+        tripTimeZone = calendar?.timeZone ?? Calendar.current.timeZone
         let start = initial?.startDate.flatMap { calendar?.date(for: $0) }
         let end = initial?.endDate.flatMap { calendar?.date(for: $0) }
         initialTitle = initial?.title ?? ""
@@ -497,7 +509,7 @@ struct TripCreateView: View {
 
     private var hasChanges: Bool {
         title != initialTitle || destination != initialDestination || includeDates != initialIncludesDates
-            || (includeDates && (startDate != initialStart || endDate != initialEnd))
+            || (includeDates && (tripDay(startDate) != tripDay(initialStart) || tripDay(endDate) != tripDay(initialEnd)))
     }
 
     private var preview: some View {
@@ -563,7 +575,7 @@ struct TripCreateView: View {
             .blattKopf(heading, closeLabel: "Abbrechen", closeIdentifier: "trip-create-cancel",
                        onClose: { if hasChanges { confirmDiscard = true } else { dismiss() } })
             .festeAktion {
-                Button(editing ? "Speichern" : "Reise erstellen") {
+                Button(editing ? "Änderungen speichern" : "Reise erstellen") {
                     let cleanDestination = destination.trimmingCharacters(in: .whitespacesAndNewlines)
                     // Beim Anlegen wird das Ziel zum Namen; umbenennen geht über „Reise bearbeiten“.
                     let cleanTitle = editing ? title.trimmingCharacters(in: .whitespacesAndNewlines) : Self.city(cleanDestination)
@@ -649,6 +661,8 @@ struct TripCreateView: View {
                             }
                         DatePicker("Bis", selection: $endDate, in: startDate..., displayedComponents: .date)
                     }
+                    .environment(\.timeZone, tripTimeZone)
+                    .environment(\.calendar, pickerCalendar)
                     .schrift(.text).foregroundStyle(Stitch.ink)
                     .frame(minHeight: Stitch.Size.touch)
                     .padding(.bottom, Stitch.Space.xs)
@@ -702,11 +716,19 @@ struct TripCreateView: View {
             .overlay(RoundedRectangle(cornerRadius: Stitch.Radius.small, style: .continuous).strokeBorder(Stitch.line, lineWidth: 1))
     }
 
+    private var pickerCalendar: Calendar {
+        var calendar = Calendar.current
+        calendar.timeZone = tripTimeZone
+        return calendar
+    }
+
     private func tripDay(_ date: Date) -> TripDay? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = tripTimeZone
         let formatter = DateFormatter()
-        formatter.calendar = Calendar.current
+        formatter.calendar = calendar
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = Calendar.current.timeZone
+        formatter.timeZone = tripTimeZone
         formatter.dateFormat = "yyyy-MM-dd"
         return TripDay(rawValue: formatter.string(from: date))
     }
@@ -719,8 +741,12 @@ private final class DestinationSearch: NSObject, MKLocalSearchCompleterDelegate 
     @ObservationIgnored private let completer = MKLocalSearchCompleter()
     /// Wie bei `TripDestinationLookup`: in UI-Tests nur mit echter Suche, wenn ausdrücklich gewünscht.
     @ObservationIgnored private let enabled: Bool = {
+        #if DEBUG
         let environment = ProcessInfo.processInfo.environment
         return environment["ALBUM_TEST_STORE"] == nil || environment["ALBUM_LIVE_SEARCH_QA"] == "1"
+        #else
+        return true
+        #endif
     }()
 
     override init() {
@@ -737,16 +763,17 @@ private final class DestinationSearch: NSObject, MKLocalSearchCompleterDelegate 
     }
 
     nonisolated func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
-        MainActor.assumeIsolated {
+        let raw = completer.results.map { result in
+            result.subtitle.isEmpty || result.title.contains(",") ? result.title : "\(result.title), \(result.subtitle)"
+        }
+        Task { @MainActor in
             var seen = Set<String>()
-            suggestions = Array(self.completer.results.map { result in
-                result.subtitle.isEmpty || result.title.contains(",") ? result.title : "\(result.title), \(result.subtitle)"
-            }.filter { seen.insert($0).inserted }.prefix(4))
+            suggestions = Array(raw.filter { seen.insert($0).inserted }.prefix(4))
         }
     }
 
     nonisolated func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: any Error) {
-        MainActor.assumeIsolated { suggestions = [] }
+        Task { @MainActor in suggestions = [] }
     }
 }
 

@@ -202,89 +202,97 @@ struct NativeTripExperience: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            TabView(selection: $section) {
-                NativeTripView(sheet: $sheet, onAssistant: onAssistant, onNativeShare: onNativeShare,
-                               onHome: onHome, selection: todaySelection, openDay: { section = .day }, openAlbum: { section = .album },
-                               openIdeas: { ideasMode = store.inbox.isEmpty ? .list : .stack; section = .ideas })
-                    .safeAreaPadding(.bottom, ueberLeiste(.plan))
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                TabView(selection: $section) {
+                    NativeTripView(sheet: $sheet, onAssistant: onAssistant, onNativeShare: onNativeShare,
+                                   onHome: onHome, selection: todaySelection, openDay: { section = .day }, openAlbum: { section = .album },
+                                   openIdeas: { ideasMode = store.inbox.isEmpty ? .list : .stack; section = .ideas },
+                                   openMap: { section = .map })
+                        .safeAreaPadding(.bottom, ueberLeiste(.plan))
+                        .toolbar(.hidden, for: .tabBar)
+                        .environment(\.meldeFesteHoehe) { if $0 > 0 { pinnedHeights[.plan] = $0 } }
+                        .environment(\.nachOben, tabTaps[.plan] ?? 0)
+                    .tag(NativeTripSection.plan)
+                    NativeIdeasView(onHome: onHome, sheet: $sheet, mode: $ideasMode,
+                                    requestedIdeaID: $requestedIdeaID)
+                        .safeAreaPadding(.bottom, ueberLeiste(.ideas))
+                        .toolbar(.hidden, for: .tabBar)
+                        .environment(\.meldeFesteHoehe) { if $0 > 0 { pinnedHeights[.ideas] = $0 } }
+                        .environment(\.nachOben, tabTaps[.ideas] ?? 0)
+                    .tag(NativeTripSection.ideas)
+                    StudioTag(sheet: $sheet, selection: todaySelection, onHome: onHome,
+                              openMap: { section = .map })
+                        .safeAreaPadding(.bottom, ueberLeiste(.day))
+                        .toolbar(.hidden, for: .tabBar)
+                        .environment(\.meldeFesteHoehe) { if $0 > 0 { pinnedHeights[.day] = $0 } }
+                        .environment(\.nachOben, tabTaps[.day] ?? 0)
+                    .tag(NativeTripSection.day)
+                    TripMapView(onBack: { section = mapOrigin }, backLabel: "Zurück zu \(mapOrigin.rawValue)",
+                                requestedDay: section == .map ? currentDay : nil,
+                                openIdea: { id in
+                                    requestedIdeaID = id
+                                    ideasMode = .stack
+                                    section = .ideas
+                                })
+                        .toolbar(.hidden, for: .tabBar)
+                    .tag(NativeTripSection.map)
+                    TripMemoriesView(embedded: true, onBack: onHome, onPhotos: { sheet = .memories }, openMap: { section = .map })
+                    .safeAreaPadding(.bottom, ueberLeiste(.album))
                     .toolbar(.hidden, for: .tabBar)
-                    .environment(\.meldeFesteHoehe) { pinnedHeights[.plan] = $0 }
-                    .environment(\.nachOben, tabTaps[.plan] ?? 0)
-                .tag(NativeTripSection.plan)
-                NativeIdeasView(onHome: onHome, sheet: $sheet, mode: $ideasMode,
-                                requestedIdeaID: $requestedIdeaID)
-                    .safeAreaPadding(.bottom, ueberLeiste(.ideas))
-                    .toolbar(.hidden, for: .tabBar)
-                    .environment(\.meldeFesteHoehe) { pinnedHeights[.ideas] = $0 }
-                    .environment(\.nachOben, tabTaps[.ideas] ?? 0)
-                .tag(NativeTripSection.ideas)
-                StudioTag(sheet: $sheet, selection: todaySelection, onHome: onHome,
-                          openMap: { section = .map })
-                    .safeAreaPadding(.bottom, ueberLeiste(.day))
-                    .toolbar(.hidden, for: .tabBar)
-                    .environment(\.meldeFesteHoehe) { pinnedHeights[.day] = $0 }
-                    .environment(\.nachOben, tabTaps[.day] ?? 0)
-                .tag(NativeTripSection.day)
-                TripMapView(onBack: { section = mapOrigin }, backLabel: "Zurück zu \(mapOrigin.rawValue)",
-                            requestedDay: section == .map ? currentDay : nil,
-                            openIdea: { id in
-                                requestedIdeaID = id
-                                ideasMode = .stack
-                                section = .ideas
-                            })
-                    .toolbar(.hidden, for: .tabBar)
-                .tag(NativeTripSection.map)
-                TripMemoriesView(embedded: true, onBack: onHome, onPhotos: { sheet = .memories }, openMap: { section = .map })
-                .safeAreaPadding(.bottom, ueberLeiste(.album))
-                .toolbar(.hidden, for: .tabBar)
-                .environment(\.meldeFesteHoehe) { pinnedHeights[.album] = $0 }
-                    .environment(\.nachOben, tabTaps[.album] ?? 0)
-                .tag(NativeTripSection.album)
-            }
-            .accessibilityHidden(fanOpen)
-            .background(Stitch.paper.ignoresSafeArea())
-            // Weicher Übergang zur Leiste. Eine feste Hauptaktion bringt ihren eigenen Verlauf mit.
-            .overlay(alignment: .bottom) {
-                if section != .map && (pinnedHeights[section] ?? 0) == 0 { WeicherRand(height: dockFade) }
-            }
-            // Meldungen liegen über dem Dock: weder der Titel noch die Seite bewegt sich.
-            .overlay(alignment: .bottom) {
-                TageslichtIsland(state: island, suppressed: noticesSuppressed, showPreview: false,
-                                 showStop: false, allowFixture: true)
-                    // Nicht auf die festen Knöpfe des Tabs legen.
-                    .padding(.bottom, pinnedHeights[section].flatMap { $0 > 0 ? $0 + Stitch.Space.m : nil } ?? Stitch.Space.xxs)
-                    .accessibilityHidden(fanOpen)
-            }
-            // Die Karte läuft unter der Statusleiste durch, alle anderen Tabs enden an ihr.
-            .clipShape(Rectangle().inset(by: section == .map ? -200 : 0))
-            // Nach dem Zuschneiden: die Abdunklung reicht auch unter die Statusleiste.
-            .overlay {
-                ZStack {
-                    if fanOpen {
-                        Rectangle().fill(.ultraThinMaterial).overlay(Stitch.paper.opacity(opaque ? 1 : 0.5))
-                            .ignoresSafeArea()
-                            .contentShape(Rectangle())
-                            .onTapGesture { fanOpen = false }
-                            .accessibilityHidden(true)
-                            .transition(.opacity)
+                    .environment(\.meldeFesteHoehe) { if $0 > 0 { pinnedHeights[.album] = $0 } }
+                        .environment(\.nachOben, tabTaps[.album] ?? 0)
+                    .tag(NativeTripSection.album)
+                }
+                .accessibilityHidden(fanOpen)
+                .background(Stitch.paper.ignoresSafeArea())
+                // Weicher Übergang zur Leiste. Eine feste Hauptaktion bringt ihren eigenen Verlauf mit.
+                .overlay(alignment: .bottom) {
+                    if section != .map && (pinnedHeights[section] ?? 0) == 0 { WeicherRand(height: dockFade) }
+                }
+                // Meldungen liegen über dem Dock: weder der Titel noch die Seite bewegt sich.
+                .overlay(alignment: .bottom) {
+                    TageslichtIsland(state: island, suppressed: noticesSuppressed, showPreview: false,
+                                     showStop: false, allowFixture: true)
+                        // Nicht auf die festen Knöpfe des Tabs legen.
+                        .padding(.bottom, max(pinnedHeights[section] ?? 0, section == .map ? 0 : 72) + Stitch.Space.m)
+                        .accessibilityHidden(fanOpen)
+                }
+                // Die Karte läuft in alle sicheren Bereiche durch, alle anderen Tabs enden an ihnen.
+                .clipShape(EdgeClipShape(insets: section == .map ? geo.safeAreaInsets : EdgeInsets()))
+                // Die Karte ist eine eigene Ebene mit Zurück-Knopf und Blatt, ohne Leiste und ohne Plus.
+                if section != .map {
+                    HStack(spacing: 0) {
+                        TageslichtDock(selection: Binding(get: { section }, set: { target in
+                            if target == section { tabTaps[target, default: 0] += 1 } else { section = target }
+                        }), ideasCount: store.inbox.count)
+                        .accessibilityHidden(fanOpen)
+                        Spacer(minLength: Stitch.Space.m)
+                        Color.clear.frame(width: TageslichtMetrics.plus, height: TageslichtMetrics.plus)
                     }
+                    .padding(.horizontal, Stitch.Space.page)
+                    .padding(.vertical, TageslichtMetrics.dockAbstand)
+                    .background(ReiseStil.papier.ignoresSafeArea(edges: .bottom))
                 }
-                .animation(reduceMotion ? nil : Stitch.Motion.press, value: fanOpen)
             }
-            // Die Karte ist eine eigene Ebene mit Zurück-Knopf und Blatt, ohne Leiste und ohne Plus.
-            if section != .map {
-                HStack(spacing: 0) {
-                    TageslichtDock(selection: Binding(get: { section }, set: { target in
-                        if target == section { tabTaps[target, default: 0] += 1 } else { section = target }
-                    }), ideasCount: store.inbox.count)
-                    .accessibilityHidden(fanOpen)
-                    Spacer(minLength: Stitch.Space.m)
-                    plus.frame(width: TageslichtMetrics.plus, height: TageslichtMetrics.plus)
+            // Eine durchgehende Abdunklung ohne Nahtkante über Dock und Inhalt; nur das Plus bleibt darüber.
+            .overlay {
+                if fanOpen && section != .map {
+                    Rectangle().fill(.ultraThinMaterial).overlay(Stitch.paper.opacity(opaque ? 1 : 0.62))
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { fanOpen = false }
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
                 }
-                .padding(.horizontal, Stitch.Space.page)
-                .padding(.vertical, TageslichtMetrics.dockAbstand)
-                .background(ReiseStil.papier.ignoresSafeArea(edges: .bottom))
+            }
+            .animation(reduceMotion ? nil : Stitch.Motion.press, value: fanOpen)
+            .overlay(alignment: .bottomTrailing) {
+                if section != .map {
+                    plus.frame(width: TageslichtMetrics.plus, height: TageslichtMetrics.plus)
+                        .padding(.trailing, Stitch.Space.page)
+                        .padding(.bottom, TageslichtMetrics.dockAbstand)
+                }
             }
         }
         .onAppear {
@@ -318,6 +326,7 @@ struct NativeTripView: View {
     let openDay: () -> Void
     let openAlbum: () -> Void
     let openIdeas: () -> Void
+    let openMap: () -> Void
     @Environment(\.tripClock) private var clock
 
     private var calendar: TripCalendar { clock?.calendar ?? store.tripCalendar }
@@ -349,7 +358,7 @@ struct NativeTripView: View {
         }
         .tripRemoval(request: $removalRequest)
         .fullScreenCover(item: $story) { snapshot in
-            TripRecapStory(snapshot: snapshot, root: store.root, openMap: {})
+            TripRecapStory(snapshot: snapshot, root: store.root, openMap: openMap)
         }
         .onChange(of: calendar.today) { selection.select(nil) }
         .onChange(of: calendar.snapshot.timeZoneIdentifier) { selection.select(nil) }
@@ -459,7 +468,7 @@ struct NativeTripView: View {
                     memoryCover(places: places, photos: photos)
                     VStack(spacing: 0) {
                         if !photos.isEmpty {
-                            quietRow("Fotos dieser Tage hinzufügen", dates, "camera", "native-group-memories") { sheet = .memories }
+                            quietRow("Fotos hinzufügen", dates, "camera", "native-group-memories") { sheet = .memories }
                             rule
                         } else if !snapshot.slides.isEmpty {
                             quietRow("Rückblick ansehen", "Eure Orte der Reise", "play", "after-trip-recap") { story = snapshot }
@@ -467,7 +476,7 @@ struct NativeTripView: View {
                         }
                         quietRow("Tage ansehen", days == 1 ? "1 Tag" : "\(days) Tage", "list.bullet", "native-open-dayplan", action: openDay)
                         rule
-                        quietRow("Ausgaben", "Wer wem was schuldet", "eurosign", "native-group-expenses") { sheet = .expenses }
+                        quietRow("Ausgaben", "Kosten aufteilen", "eurosign", "native-group-expenses") { sheet = .expenses }
                         rule
                         quietRow("Unterlagen", "Flüge, Hotel und PDFs", "doc.text", "native-group-documents") { sheet = .documents }
                     }
@@ -484,7 +493,7 @@ struct NativeTripView: View {
         .scrollIndicators(.hidden)
         .tabAktion {
             if photos.isEmpty {
-                Button("Fotos dieser Tage hinzufügen", systemImage: "camera") { sheet = .memories }
+                Button("Fotos hinzufügen", systemImage: "camera") { sheet = .memories }
                     .buttonStyle(StitchButton(primary: true))
                     .accessibilityIdentifier("native-group-memories")
             } else if !snapshot.slides.isEmpty {
@@ -591,7 +600,7 @@ struct NativeTripView: View {
                         .accessibilityIdentifier("native-group-expenses")
                     Button("Fotos", systemImage: "photo.stack") { sheet = .memories }
                         .accessibilityIdentifier("native-group-memories")
-                    Button(AssistantService.isLocal ? "Lokale Reisehilfe" : "Reise-Assistent", systemImage: "sparkles") { onAssistant(nil) }
+                    Button("Reisehilfe", systemImage: "sparkles") { onAssistant(nil) }
                         .accessibilityIdentifier("assistant-launch")
                 }
             }
@@ -739,7 +748,7 @@ struct NativeTripView: View {
             ActionRow(title: "Fotos", subtitle: "Kamera und Mediathek", symbol: "photo.stack", mat: Stitch.Stamp.rose) { sheet = .memories }
                 .accessibilityIdentifier("native-group-memories")
             rule
-            ActionRow(title: AssistantService.isLocal ? "Lokale Reisehilfe" : "Reise-Assistent",
+            ActionRow(title: "Reisehilfe",
                       subtitle: AssistantService.isLocal ? "Deine Pläne und Orte" : "Fragen zur Reise", symbol: "sparkles", mat: Stitch.Stamp.lilac) { onAssistant(nil) }
                 .accessibilityIdentifier("assistant-launch")
         }
@@ -821,5 +830,18 @@ extension AlbumStore {
     var tripName: String {
         let title = data.trip.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return title.isEmpty ? (data.trip.destination?.nilIfEmpty ?? "Deine Reise") : title
+    }
+}
+
+private struct EdgeClipShape: Shape {
+    let insets: EdgeInsets
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(
+            x: rect.minX - insets.leading,
+            y: rect.minY - insets.top,
+            width: rect.width + insets.leading + insets.trailing,
+            height: rect.height + insets.top + insets.bottom
+        ))
     }
 }
