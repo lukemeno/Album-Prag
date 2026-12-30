@@ -201,7 +201,6 @@ struct TripMemoriesView: View {
                     }
                 }
                 .frame(maxWidth: 680)
-                .padding(.bottom, embedded ? Stitch.Space.xs : 0)
             }
         }
     }
