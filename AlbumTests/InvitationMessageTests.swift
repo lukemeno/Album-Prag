@@ -27,6 +27,17 @@ final class InvitationMessageTests: XCTestCase {
         XCTAssertEqual(InvitationLink.greeting(from: link, base: web), greeting)
     }
 
+    /// GitHub Pages legt die Seiten in einen Ordner mit dem Namen des Repos.
+    func testWebAddressMayContainAFolder() throws {
+        let folder = try XCTUnwrap(AlbumWeb.base(from: "https://konto.example/Album-Prag"))
+        let link = try XCTUnwrap(InvitationLink.share(token: token, greeting: greeting, base: folder))
+        XCTAssertEqual(link.absoluteString.components(separatedBy: "#").first, "https://konto.example/Album-Prag/join")
+        XCTAssertEqual(InvitationLink.token(from: link, base: folder), token)
+        XCTAssertEqual(AlbumWeb.page("hilfe", fragment: "melden", base: folder)?.absoluteString, "https://konto.example/Album-Prag/hilfe#melden")
+        let outside = try XCTUnwrap(URL(string: "https://konto.example/join#\(token)"))
+        XCTAssertNil(InvitationLink.token(from: outside, base: folder))
+    }
+
     func testForeignOrBrokenWebLinksAreNoInvitation() throws {
         for text in ["https://boese.example/join#\(token)", "http://album.example/join#\(token)",
                      "https://album.example/orte#\(token)", "https://album.example/join?x=1#\(token)",
