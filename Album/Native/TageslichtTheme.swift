@@ -213,7 +213,6 @@ private struct TageslichtTheme: ViewModifier {
 
 struct TageslichtAppearanceMenu: View {
     @AppStorage(TageslichtAppearance.key) private var appearance: TageslichtAppearance = .automatic
-    @Environment(\.tageslichtPalette) private var palette
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -228,11 +227,11 @@ struct TageslichtAppearanceMenu: View {
         } label: {
             Image(systemName: appearance.symbol)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(palette.ink)
+                .foregroundStyle(ReiseStil.tinte)
                 .frame(minWidth: TageslichtMetrics.hit, minHeight: TageslichtMetrics.hit)
                 .background {
                     Circle().fill(.regularMaterial)
-                        .overlay(Circle().fill(palette.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
+                        .overlay(Circle().fill(Stitch.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
                 }
         }
         .accessibilityLabel("Darstellung")

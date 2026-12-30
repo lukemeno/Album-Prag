@@ -68,6 +68,32 @@ final class TageslichtUITests: XCTestCase {
         XCTAssertTrue(app.buttons["native-ideas-list"].waitForExistence(timeout: 8))
     }
 
+    /// Kurz nach Sonnenuntergang wechseln Fläche und Schrift gemeinsam, nichts bleibt dazwischen grau.
+    func testTripStaysReadableAtDusk() {
+        app.launchEnvironment["ALBUM_TAGESLICHT_TIME"] = "18:40"
+        app.launch()
+        XCTAssertTrue(app.buttons["trip-time-preview"].waitForExistence(timeout: 20))
+        tap("trip-time-preview")
+        XCTAssertTrue(arc.waitForExistence(timeout: 5))
+        capture("Reise in der Dämmerung")
+    }
+
+    /// Die Hauptaktion sitzt auf jedem Tab auf derselben Höhe.
+    func testMainActionKeepsItsHeightAcrossTabs() {
+        app.launch()
+        let route = app.buttons["native-next-route"]
+        XCTAssertTrue(route.waitForExistence(timeout: 20))
+        let bottom = route.frame.maxY
+        tap("native-tab-day")
+        let day = app.buttons["studio-day-route"]
+        XCTAssertTrue(day.waitForExistence(timeout: 8))
+        XCTAssertEqual(day.frame.maxY, bottom, accuracy: 1)
+        tap("native-tab-album")
+        let album = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["recap-open", "album-primary-add-photos", "album-empty-add-photos"])).firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 8))
+        XCTAssertEqual(album.frame.maxY, bottom, accuracy: 1)
+    }
+
     /// Seitlich wischen blättert durch die Tage, die Leiste oben geht mit.
     func testSwipingTheTimelineChangesTheDay() {
         app.launch()

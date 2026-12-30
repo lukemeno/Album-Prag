@@ -93,44 +93,50 @@ struct TripMemoriesView: View {
 
     private var calendar: TripCalendar { clock?.calendar ?? store.tripCalendar }
 
-    var body: some View {
+    @ViewBuilder var body: some View {
         let recap = AlbumRecap(places: store.franked, photos: store.data.tripMemories, calendar: calendar)
         let isEmpty = recap.days.isEmpty && recap.otherPhotos.isEmpty
         let hasRecapData = !isEmpty
         let showDone = !embedded && dynamicTypeSize.isAccessibilitySize
-        return NavigationStack {
-            Group {
-                if isEmpty {
-                    emptyState(showDone: showDone)
-                } else if embedded {
-                    album(recap).tabAktion { actions(recap, showStory: hasRecapData, showDone: showDone) }
-                } else {
-                    album(recap).festeAktion { actions(recap, showStory: hasRecapData, showDone: showDone) }
-                }
-            }
-            .scrollIndicators(.hidden)
-            .background(ReiseStil.papier.ignoresSafeArea())
-            .blattKopf(embedded || dynamicTypeSize.isAccessibilitySize ? "" : "Album", closeLabel: "Fertig",
-                       showsClose: !embedded && !dynamicTypeSize.isAccessibilitySize, onClose: { dismiss() })
-            .toolbar(embedded ? .hidden : .visible, for: .navigationBar)
-            .sheet(item: $selectedPlace) { PlaceDetail(placeID: $0.id) }
-            .photoViewer($viewing, root: store.root)
-            .photosPicker(isPresented: $pickingPhoto, selection: $pickedPhoto, matching: .images)
-            .task(id: pickedPhoto) { await addPickedPhoto() }
-            .alert("Foto konnte nicht gespeichert werden", isPresented: $photoFailed) {
-                Button("Schließen", role: .cancel) {}
-            } message: {
-                Text("Wähle das Foto bitte noch einmal aus.")
-            }
-            .fullScreenCover(item: $story, onDismiss: {
-                island?.storyPresented = false
-                if returnToMap { returnToMap = false; openMap() }
-            }) { snapshot in
-                TripRecapStory(snapshot: snapshot, root: store.root) { returnToMap = true }
+        let page = Group {
+            if isEmpty {
+                emptyState(showDone: showDone)
+            } else if embedded {
+                album(recap).tabAktion { actions(recap, showStory: hasRecapData, showDone: showDone) }
+            } else {
+                album(recap).festeAktion { actions(recap, showStory: hasRecapData, showDone: showDone) }
             }
         }
-        .presentationDragIndicator(.visible)
-        .accessibilityIdentifier("Reiseerinnerungen")
+        .scrollIndicators(.hidden)
+        .background(ReiseStil.papier.ignoresSafeArea())
+        .sheet(item: $selectedPlace) { PlaceDetail(placeID: $0.id) }
+        .photoViewer($viewing, root: store.root)
+        .photosPicker(isPresented: $pickingPhoto, selection: $pickedPhoto, matching: .images)
+        .task(id: pickedPhoto) { await addPickedPhoto() }
+        .alert("Foto konnte nicht gespeichert werden", isPresented: $photoFailed) {
+            Button("Schließen", role: .cancel) {}
+        } message: {
+            Text("Wähle das Foto bitte noch einmal aus.")
+        }
+        .fullScreenCover(item: $story, onDismiss: {
+            island?.storyPresented = false
+            if returnToMap { returnToMap = false; openMap() }
+        }) { snapshot in
+            TripRecapStory(snapshot: snapshot, root: store.root) { returnToMap = true }
+        }
+        // Im Tab ohne eigene Navigation, sonst geht der Abstand zur Leiste verloren und der Knopf sitzt tiefer als nebenan.
+        if embedded {
+            page
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("Reiseerinnerungen")
+        } else {
+            NavigationStack {
+                page.blattKopf(dynamicTypeSize.isAccessibilitySize ? "" : "Album", closeLabel: "Fertig",
+                               showsClose: !dynamicTypeSize.isAccessibilitySize, onClose: { dismiss() })
+            }
+            .presentationDragIndicator(.visible)
+            .accessibilityIdentifier("Reiseerinnerungen")
+        }
     }
 
     @ViewBuilder private var header: some View {
@@ -195,7 +201,6 @@ struct TripMemoriesView: View {
                     }
                 }
                 .frame(maxWidth: 680)
-                .padding(.bottom, embedded ? Stitch.Space.xs : 0)
             }
         }
     }

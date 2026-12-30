@@ -74,7 +74,7 @@ struct TodaySunArc: View {
         let focus = stops.first { $0.id == focusID }
         let shape = RoundedRectangle(cornerRadius: TageslichtMetrics.radius, style: .continuous)
         VStack(spacing: 0) {
-            readout(at: current, focus: focus, palette: palette)
+            readout(at: current, focus: focus)
                 .padding(.horizontal, Stitch.Space.m)
                 .padding(.top, Stitch.Space.s)
             GeometryReader { proxy in
@@ -98,19 +98,20 @@ struct TodaySunArc: View {
                 @unknown default: break
                 }
             }
-            timeControls(palette: palette)
+            timeControls
             if appearance != .automatic {
                 Text("Darstellung fest: \(appearance.title)")
                     .schrift(.klein)
-                    .foregroundStyle(palette.secondaryInk)
+                    .foregroundStyle(ReiseStil.sekundaer)
                     .padding(.bottom, Stitch.Space.s)
             }
         }
-        .foregroundStyle(palette.ink)
+        .foregroundStyle(ReiseStil.tinte)
+        // Fläche und Schrift sind nur hell oder dunkel. Gleiten sie mit der Sonne, wird die Karte abends grau.
         .background {
             shape.fill(.regularMaterial)
-                .overlay(shape.fill(palette.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
-                .overlay(shape.strokeBorder(contrast == .increased ? palette.outline : Color.white.opacity(0.35), lineWidth: 1))
+                .overlay(shape.fill(Stitch.card.opacity(opaque || contrast == .increased ? 1 : TageslichtPalette.glassOpacity)))
+                .overlay(shape.strokeBorder(contrast == .increased ? ReiseStil.sekundaer : Color.white.opacity(0.35), lineWidth: 1))
                 .stitchElevation(.floating)
         }
         .sensoryFeedback(.selection, trigger: drag.snap) { _, snap in snap != nil }
@@ -143,7 +144,7 @@ struct TodaySunArc: View {
         }
     }
 
-    private func readout(at time: Int, focus: PlanStop?, palette: TageslichtPalette) -> some View {
+    private func readout(at time: Int, focus: PlanStop?) -> some View {
         let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         return layout {
             Text(SunArcScale.label(time))
@@ -162,26 +163,26 @@ struct TodaySunArc: View {
                 }
                 Text(isPreview || drag.minute != nil ? "Vorschau" : "Ortszeit")
                     .schrift(.klein)
-                    .foregroundStyle(palette.secondaryInk)
+                    .foregroundStyle(ReiseStil.sekundaer)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func timeControls(palette: TageslichtPalette) -> some View {
+    private var timeControls: some View {
         let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout())
         return layout {
-            if !type.isAccessibilitySize { Text("06:00").foregroundStyle(palette.secondaryInk) }
+            if !type.isAccessibilitySize { Text("06:00").foregroundStyle(ReiseStil.sekundaer) }
             Button { choosingTime = true } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "clock").accessibilityHidden(true)
                     Text("Zeit wählen").fixedSize(horizontal: false, vertical: true)
                 }
                 .schrift(.neben.semibold)
-                .foregroundStyle(palette.ink)
+                .foregroundStyle(ReiseStil.tinte)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.small))
+                .background(Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.small))
                 .frame(maxWidth: .infinity, minHeight: TageslichtMetrics.hit)
                 .contentShape(Rectangle())
             }
@@ -194,10 +195,10 @@ struct TodaySunArc: View {
                 }
                 .accessibilityIdentifier("tageslicht-now")
             }
-            if !type.isAccessibilitySize { Text("23:00").foregroundStyle(palette.secondaryInk) }
+            if !type.isAccessibilitySize { Text("23:00").foregroundStyle(ReiseStil.sekundaer) }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(palette.ink)
+        .foregroundStyle(ReiseStil.tinte)
         .schrift(.klein.semibold)
         .monospacedDigit()
         .padding(.horizontal, Stitch.Space.m)
@@ -209,18 +210,18 @@ struct TodaySunArc: View {
         let edge = daylight ? palette.sunEdge : Color(red: 0.66, green: 0.72, blue: 0.91)
         return ZStack(alignment: .topLeading) {
             scale.path(until: SunArcScale.range.upperBound)
-                .stroke(palette.outline, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 5]))
+                .stroke(ReiseStil.sekundaer, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 5]))
             scale.path(until: current)
                 .stroke(LinearGradient(colors: [edge, palette.accent], startPoint: .leading, endPoint: .trailing),
                         style: StrokeStyle(lineWidth: 3, lineCap: .round))
-            Rectangle().fill(palette.outline.opacity(0.45)).frame(height: 1).offset(y: SunArcScale.height)
+            Rectangle().fill(ReiseStil.sekundaer.opacity(0.45)).frame(height: 1).offset(y: SunArcScale.height)
             ForEach(clusters(scale)) { cluster in
                 let hot = cluster.stops.contains { $0.id == focusID }
                 let stop = cluster.stops.first { $0.id == focusID } ?? cluster.first
                 SunArcPhoto(stop: stop, root: store.root, grouped: cluster.stops.count > 1)
                     .equatable()
                     .frame(width: 24, height: 24)
-                    .overlay(Circle().strokeBorder(hot ? palette.selection : palette.card, lineWidth: 2))
+                    .overlay(Circle().strokeBorder(hot ? ReiseStil.link : Stitch.card, lineWidth: 2))
                     .stitchElevation(.object)
                     .scaleEffect(hot ? 1.3 : 1)
                     .position(cluster.point)
@@ -229,7 +230,7 @@ struct TodaySunArc: View {
                 .fill(RadialGradient(colors: [.white, glow, edge], center: UnitPoint(x: 0.35, y: 0.35),
                                      startRadius: 1, endRadius: 21))
                 .frame(width: 30, height: 30)
-                .overlay(Circle().strokeBorder(palette.outline, lineWidth: 1))
+                .overlay(Circle().strokeBorder(ReiseStil.sekundaer, lineWidth: 1))
                 .background(Circle().fill(glow.opacity(0.26)).padding(-6))
                 .shadow(color: glow.opacity(0.75), radius: 11)
                 .overlay {

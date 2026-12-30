@@ -179,11 +179,16 @@ struct AlbumSchrift {
         return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size), maximumPointSize: maximum)
     }
 
-    /// Systemtitel der Navigationsleiste in `titel` (wie `PlaceSheetHeader`) und `text`; Farben und Hintergrund bleiben vom System.
+    /// Systemtitel der Navigationsleiste in `titel` (wie `PlaceSheetHeader`) und `text`; der Hintergrund bleibt vom System.
     static func applyNavigationTitles() {
         let bar = UINavigationBar.appearance()
-        bar.largeTitleTextAttributes = [.font: titel.uiFont(maximum: 40), .kern: titel.tracking]
-        bar.titleTextAttributes = [.font: text.semibold.uiFont(maximum: 22)]
+        // Das System lässt 16 pt Rand, unsere Blätter beginnen bei 20.
+        let indent = NSMutableParagraphStyle()
+        indent.firstLineHeadIndent = Stitch.Space.page - 16
+        indent.lineBreakMode = .byTruncatingTail
+        bar.largeTitleTextAttributes = [.font: titel.uiFont(maximum: 40), .kern: titel.tracking,
+                                        .foregroundColor: UIColor(ReiseStil.tinte), .paragraphStyle: indent]
+        bar.titleTextAttributes = [.font: text.semibold.uiFont(maximum: 22), .foregroundColor: UIColor(ReiseStil.tinte)]
     }
 }
 

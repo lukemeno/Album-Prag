@@ -159,14 +159,14 @@ struct SchnellMenue: View {
                     .font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: 40, height: 40)
                     .foregroundStyle(ReiseStil.tinte)
-                    .background(ReiseStil.auswahl, in: Circle())
+                    .background(ReiseStil.schwebendSymbol, in: Circle())
             }
             .foregroundStyle(active ? ReiseStil.papier : ReiseStil.tinte)
             .padding(.leading, Stitch.Space.l)
             .padding(.trailing, Stitch.Space.xs)
             .padding(.vertical, item.hint == nil ? Stitch.Space.xs : Stitch.Space.s)
             .frame(minHeight: 56)
-            .background(active ? ReiseStil.tinte : Stitch.card, in: RoundedRectangle(cornerRadius: Stitch.Radius.floating, style: .continuous))
+            .background(active ? ReiseStil.tinte : ReiseStil.schwebend, in: RoundedRectangle(cornerRadius: Stitch.Radius.floating, style: .continuous))
             .stitchElevation(.floating)
             .contentShape(Rectangle())
         }

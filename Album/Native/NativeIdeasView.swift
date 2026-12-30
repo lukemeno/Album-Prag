@@ -265,6 +265,7 @@ struct NativeIdeasView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: type.isAccessibilitySize ? .infinity : 260)
                         .accessibilityAddTraits(.isHeader)
+                    moreFavorites
                     openRow
                     if !store.isShared && !isExampleTrip && !agreedIdeas.isEmpty { inviteRow }
                 }
@@ -288,18 +289,28 @@ struct NativeIdeasView: View {
                     .buttonStyle(StitchButton(primary: true))
                     .accessibilityIdentifier("native-ideas-list")
             } else {
-                Button("Auf Tage verteilen") {
-                    if store.tripCalendar.days.isEmpty {
-                        sheet = .editTrip(focusDates: true)
-                    } else {
-                        distributing = true
-                    }
+                // Ohne Reisetage gibt es nichts zu verteilen, dann kommt zuerst der Zeitraum.
+                let undated = store.tripCalendar.days.isEmpty
+                Button(undated ? "Zeitraum festlegen" : "Auf Tage verteilen") {
+                    if undated { sheet = .editTrip(focusDates: true) } else { distributing = true }
                 }
                     .buttonStyle(StitchButton(primary: true))
                     .accessibilityIdentifier("native-ideas-distribute")
             }
         }
         .sheet(isPresented: $distributing) { DayPlanPreview() }
+    }
+
+    /// Der Fächer zeigt drei Favoriten, die übrigen stehen hier mit Namen.
+    @ViewBuilder private var moreFavorites: some View {
+        let rest = agreedIdeas.dropFirst(3).map(\.title)
+        if !rest.isEmpty {
+            let names = rest.count <= 2 ? rest.joined(separator: " und ") : "\(rest[0]) und \(rest.count - 1) weitere"
+            Button("Auch dabei: \(names)") { openList() }
+                .buttonStyle(TextActionButton(tint: ReiseStil.link))
+                .accessibilityHint("Öffnet alle Ideen")
+                .accessibilityIdentifier("native-ideas-more")
+        }
     }
 
     /// Wer allein plant und Favoriten hat, kann jetzt die anderen abstimmen lassen.

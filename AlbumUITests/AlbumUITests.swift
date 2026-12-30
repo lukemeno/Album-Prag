@@ -118,7 +118,7 @@ final class AlbumUITests: XCTestCase {
         }
         // Dynamic Type verschiebt die sichtbaren Zeilen im Kartenblatt. Den Kontrast
         // zuerst an der unveränderten Position messen, danach alle weiteren Prüfungen.
-        let passes: [XCUIAccessibilityAuditType] = screen.hasPrefix("Karte") || screen.hasPrefix("Reise")
+        let passes: [XCUIAccessibilityAuditType] = screen.hasPrefix("Karte") || screen.hasPrefix("Reise") || screen.hasPrefix("Ideen")
             ? [.contrast, .all.subtracting(.contrast)] : [.all]
         for pass in passes {
             do {
@@ -305,12 +305,17 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Ort ansehen: Letná"].waitForExistence(timeout: 5),
                       "Letná ist nicht abgehakt und erscheint trotzdem")
 
+        // Ein Streifen über dem festen Knopf gilt schon als antippbar, getippt wird aber die Mitte.
+        let action = app.buttons["recap-open"]
+        func shown(_ element: XCUIElement) -> Bool {
+            element.exists && element.isHittable && element.frame.midY < action.frame.minY - 24
+        }
         func reveal(_ element: XCUIElement) -> Bool {
-            for _ in 0..<8 where !(element.exists && element.isHittable) {
+            for _ in 0..<8 where !shown(element) {
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.8))
                     .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.35)))
             }
-            return element.exists && element.isHittable
+            return shown(element)
         }
         XCTAssertTrue(reveal(app.buttons["album-photo-memory-photo-letna"]), "Foto vom 4.10. im Album")
         XCTAssertTrue(reveal(app.buttons["album-photo-memory-photo-day2"]), "Foto vom 5.10. im Album")
@@ -322,8 +327,9 @@ final class AlbumUITests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
 
+        let tapped = "Foto \(home.frame), Knopf \(action.frame)"
         home.tap()
-        XCTAssertTrue(app.buttons["Foto schließen"].waitForExistence(timeout: 5), "Eigenes Foto öffnet groß")
+        XCTAssertTrue(app.buttons["Foto schließen"].waitForExistence(timeout: 5), "Eigenes Foto öffnet groß. \(tapped)")
     }
 
     /// Paket 2: Eine mit Nein aussortierte Idee steht in der Liste unter „Aussortiert“ und kommt zurück in den Stapel.
@@ -473,6 +479,7 @@ final class AlbumUITests: XCTestCase {
         reopened.openIdeasArea("Entscheiden")
         XCTAssertTrue(reopened.stackCard.waitForExistence(timeout: 5))
         XCTAssertFalse(reopened.buttons["Auf Tage verteilen"].exists)
+        XCTAssertFalse(reopened.buttons["Zeitraum festlegen"].exists)
     }
 
     func testCreateIdeaAndPersistence() throws {
@@ -714,7 +721,7 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(app.buttons["native-decide-undo"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.waitForIdeaCount(1))
         ticket.swipeRight()
-        let done = app.buttons.matching(NSPredicate(format: "label == 'Auf Tage verteilen' OR label == 'Auswahl öffnen'")).firstMatch
+        let done = app.buttons.matching(NSPredicate(format: "label IN {'Auf Tage verteilen', 'Zeitraum festlegen', 'Auswahl öffnen'}")).firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Ideen abgeschlossen"

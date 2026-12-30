@@ -38,7 +38,7 @@ final class ScreenKatalogUITests: XCTestCase {
 
     // MARK: Start und Helfer
 
-    private func launch(_ fixture: Fixture, _ variant: Variant = .normal, web: Bool = false) {
+    private func launch(_ fixture: Fixture, _ variant: Variant = .normal, web: Bool = false, time: String? = nil) {
         self.variant = variant
         XCUIDevice.shared.appearance = variant == .dunkel ? .dark : .light
         app = XCUIApplication()
@@ -74,6 +74,7 @@ final class ScreenKatalogUITests: XCTestCase {
             env["ALBUM_DELETION_PREVIEW"] = "1"
             env["ALBUM_EMPTY_TEST_STORE"] = "1"
         }
+        if let time { env["ALBUM_TAGESLICHT_TIME"] = time }
         if web { env["ALBUM_DEMO_WEB_URL"] = "https://album.example" }
         if variant == .dunkel { args += ["-tageslicht.appearance", "dark"] }
         if variant == .ax3 {
@@ -216,6 +217,16 @@ final class ScreenKatalogUITests: XCTestCase {
     func test07_Schnellmenue() { schnellmenue(.normal) }
     func test07_SchnellmenueDunkel() { schnellmenue(.dunkel) }
 
+    /// Kurz nach Sonnenuntergang: Zeitkarte und Seite müssen denselben Ton haben.
+    func test08_ReiseInDerDaemmerung() {
+        launch(.unterwegs, time: "18:40")
+        expect(app.buttons["native-tab-plan"], "Dock")
+        openTab("plan")
+        tap("trip-time-preview")
+        expect(app.descendants(matching: .any)["tageslicht-arc"].firstMatch, "Zeitkarte")
+        shot("08-reise-daemmerung")
+    }
+
     private func ideenFertig(_ variant: Variant) {
         launch(.eingang, variant)
         expect(app.buttons["native-tab-ideas"], "Dock")
@@ -347,6 +358,10 @@ final class ScreenKatalogUITests: XCTestCase {
 
     func test27_Karte() {
         openMap()
+        // Apple verlangt, dass Logo und Rechtslink sichtbar sind, also über dem Blatt.
+        let legal = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Rechtl. Informationen'")).firstMatch
+        expect(legal, "Rechtslink der Karte")
+        XCTAssertLessThanOrEqual(legal.frame.maxY, app.buttons["Liste ausklappen"].firstMatch.frame.minY + 1, "Rechtslink liegt unter dem Blatt")
         shot("27-karte")
         tap("Liste ausklappen")
         expect(app.buttons["Liste einklappen"], "Volle Ortsliste")
