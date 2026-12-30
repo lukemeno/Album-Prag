@@ -347,6 +347,10 @@ final class ScreenKatalogUITests: XCTestCase {
 
     func test27_Karte() {
         openMap()
+        // Apple verlangt, dass Logo und Rechtslink sichtbar sind, also über dem Blatt.
+        let legal = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Rechtl. Informationen'")).firstMatch
+        expect(legal, "Rechtslink der Karte")
+        XCTAssertLessThanOrEqual(legal.frame.maxY, app.buttons["Liste ausklappen"].firstMatch.frame.minY + 1, "Rechtslink liegt unter dem Blatt")
         shot("27-karte")
         tap("Liste ausklappen")
         expect(app.buttons["Liste einklappen"], "Volle Ortsliste")

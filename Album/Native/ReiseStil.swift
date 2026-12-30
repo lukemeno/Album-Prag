@@ -6,6 +6,9 @@ enum ReiseStil {
     static let tinte = Stitch.dynamic(light: (23, 23, 29), dark: (242, 242, 247))
     static let sekundaer = Stitch.dynamic(light: (96, 96, 106), dark: (184, 187, 200))
     static let link = Stitch.dynamic(light: (41, 36, 72), dark: (204, 198, 255))
+    /// Schwebende Zeilen über der abgedunkelten Seite. Im Dunkeln heller als eine Karte, sonst verschwinden sie.
+    static let schwebend = Stitch.dynamic(light: (255, 255, 255), dark: (52, 54, 72))
+    static let schwebendSymbol = Stitch.dynamic(light: (233, 232, 230), dark: (80, 83, 106))
     static let auswahl = Stitch.dynamic(light: (233, 232, 230), dark: (52, 54, 72))
 
     static func zeitraum(_ trip: TripInfo, includeYear: Bool = false) -> String? {

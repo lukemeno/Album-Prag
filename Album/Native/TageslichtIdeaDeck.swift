@@ -219,7 +219,8 @@ struct TageslichtIdeaDeck: View {
                         front(place)
                     } else {
                         let shift = CGFloat(depth) - progress
-                        IdeaPoster(place: place, position: seen + depth + 1, total: total, height: height, store: store)
+                        IdeaPoster(place: place, position: seen + depth + 1, total: total, height: height, store: store,
+                                   showsText: moving)
                             .frame(height: height, alignment: .top)
                             .clipShape(RoundedRectangle(cornerRadius: Stitch.Radius.stage, style: .circular))
                             .scaleEffect(1 - shift * 0.04)
@@ -282,6 +283,9 @@ struct TageslichtIdeaDeck: View {
         .sensoryFeedback(.selection, trigger: drag.armed) { _, armed in armed }
         .sensoryFeedback(.impact(weight: .medium), trigger: exit?.place.id) { _, current in current != nil }
     }
+
+    /// Solange sich vorne etwas bewegt, wird die nächste Karte sichtbar und braucht ihren Text.
+    private var moving: Bool { drag.id != nil || exit != nil || entry != .zero || nudge != 0 }
 
     private var progress: CGFloat {
         guard !reduceMotion, let choice = drag.choice else { return 0 }
@@ -467,6 +471,8 @@ struct IdeaPoster: View {
     let height: CGFloat
     let store: AlbumStore
     var interactiveCounter = false
+    /// Karten hinter der vordersten zeigen in Ruhe nur ihr Bild. Unsichtbarer Text ist nichts für Bedienungshilfen.
+    var showsText = true
     @Environment(\.dynamicTypeSize) private var type
 
     private var author: String {
@@ -563,39 +569,44 @@ struct IdeaPoster: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Text(initial).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xLarge)
-                        .foregroundStyle(Color(white: 0.09))
-                        .frame(width: 24, height: 24)
-                        .background(Color(red: 0.90, green: 0.85, blue: 0.80), in: Circle())
-                    Text("Von \(author)").lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.leading, 5).padding(.trailing, 11)
-                .padding(.vertical, 5)
-                .modifier(IdeaPill())
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                Spacer(minLength: 0)
-                IdeaCounter(position: position, total: total)
-                    .opacity(interactiveCounter ? 0 : 1)
-                    .layoutPriority(1)
-            }
-            .frame(minHeight: 44)
-            .padding(.horizontal, 15)
-            .padding(.top, 10)
-            Spacer(minLength: height < 300 ? 12 : type.isAccessibilitySize ? 72 : 105)
-            caption
-                .background {
-                    if type.isAccessibilitySize || height < 455 {
-                        let ink = Color(red: 0.05, green: 0.05, blue: 0.14)
-                        VStack(spacing: 0) {
-                            LinearGradient(colors: [.clear, ink.opacity(0.68)], startPoint: .top, endPoint: .bottom)
-                                .frame(height: 44)
-                            LinearGradient(colors: [ink.opacity(0.68), ink.opacity(0.86)], startPoint: .top, endPoint: .bottom)
-                        }
-                        .padding(.top, -44)
+            if showsText {
+                HStack(spacing: 8) {
+                    HStack(spacing: 6) {
+                        Text(initial).schrift(.klein.semibold).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                            .foregroundStyle(Color(white: 0.09))
+                            .frame(width: 24, height: 24)
+                            .background(Color(red: 0.90, green: 0.85, blue: 0.80), in: Circle())
+                        Text("Von \(author)").lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.leading, 5).padding(.trailing, 11)
+                    .padding(.vertical, 5)
+                    .modifier(IdeaPill())
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    Spacer(minLength: 0)
+                    // Im Stapel liegt der Zähler als eigene Ebene darüber, hier hält er nur den Platz frei.
+                    if interactiveCounter {
+                        IdeaCounter(position: position, total: total).hidden().layoutPriority(1)
+                    } else {
+                        IdeaCounter(position: position, total: total).layoutPriority(1)
                     }
                 }
+                .frame(minHeight: 44)
+                .padding(.horizontal, 15)
+                .padding(.top, 10)
+                Spacer(minLength: height < 300 ? 12 : type.isAccessibilitySize ? 72 : 105)
+                caption
+                    .background {
+                        if type.isAccessibilitySize || height < 455 {
+                            let ink = Color(red: 0.05, green: 0.05, blue: 0.14)
+                            VStack(spacing: 0) {
+                                LinearGradient(colors: [.clear, ink.opacity(0.68)], startPoint: .top, endPoint: .bottom)
+                                    .frame(height: 44)
+                                LinearGradient(colors: [ink.opacity(0.68), ink.opacity(0.86)], startPoint: .top, endPoint: .bottom)
+                            }
+                            .padding(.top, -44)
+                        }
+                    }
+            }
         }
         .foregroundStyle(.white)
         .multilineTextAlignment(.leading)

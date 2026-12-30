@@ -114,8 +114,9 @@ struct TripMapView: View {
             ZStack(alignment: isLandscape ? .topLeading : .bottom) {
                 mapStage
                     // Kartenlogo und Rechtslink bleiben über dem Blatt, die Knöpfe oben verdecken keinen Halt.
-                    .safeAreaPadding(.bottom, bottom)
-                    .safeAreaPadding(.top, isLandscape ? 0 : controlsHeight)
+                    // `ignoresSafeArea` nimmt der Karte die Ränder des Geräts, deshalb zählen sie hier mit.
+                    .safeAreaPadding(.bottom, bottom + geo.safeAreaInsets.bottom)
+                    .safeAreaPadding(.top, isLandscape ? 0 : controlsHeight + geo.safeAreaInsets.top)
                     .safeAreaPadding(.leading, side)
                     .ignoresSafeArea()
                     .accessibilityHidden(detent == .full && !isLandscape)
@@ -130,6 +131,9 @@ struct TripMapView: View {
                         MapUserLocationButton(scope: mapScope)
                             .buttonBorderShape(.circle)
                             .tint(ReiseStil.tinte)
+                            // Weiß und rund wie Zurück und Suche, statt die Farbe der Karte durchzulassen.
+                            .background(Stitch.card, in: Circle())
+                            .stitchElevation(.pinned)
                             .padding(.trailing, Stitch.Space.page)
                             .padding(.bottom, bottom + Stitch.Space.m)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
