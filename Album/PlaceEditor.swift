@@ -108,7 +108,6 @@ struct PlaceEditor: View {
                 .blattKopf(dynamicTypeSize.isAccessibilitySize ? "" : editorTitle, closeLabel: "Abbrechen",
                            closeIdentifier: "PlaceEditor-Cancel", showsClose: !dynamicTypeSize.isAccessibilitySize,
                            onClose: cancel)
-                .toolbarBackground(Stitch.paper, for: .navigationBar)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: Stitch.Space.s) {
                         if dynamicTypeSize.isAccessibilitySize {
