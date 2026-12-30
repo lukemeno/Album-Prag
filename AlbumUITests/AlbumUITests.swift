@@ -473,6 +473,7 @@ final class AlbumUITests: XCTestCase {
         reopened.openIdeasArea("Entscheiden")
         XCTAssertTrue(reopened.stackCard.waitForExistence(timeout: 5))
         XCTAssertFalse(reopened.buttons["Auf Tage verteilen"].exists)
+        XCTAssertFalse(reopened.buttons["Zeitraum festlegen"].exists)
     }
 
     func testCreateIdeaAndPersistence() throws {
@@ -714,7 +715,7 @@ final class AlbumUITests: XCTestCase {
         XCTAssertTrue(app.buttons["native-decide-undo"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.waitForIdeaCount(1))
         ticket.swipeRight()
-        let done = app.buttons.matching(NSPredicate(format: "label == 'Auf Tage verteilen' OR label == 'Auswahl öffnen'")).firstMatch
+        let done = app.buttons.matching(NSPredicate(format: "label IN {'Auf Tage verteilen', 'Zeitraum festlegen', 'Auswahl öffnen'}")).firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Ideen abgeschlossen"
